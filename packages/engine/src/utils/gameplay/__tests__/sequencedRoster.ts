@@ -1,4 +1,43 @@
-import { GameSide, type IGameUnit } from '@/types/gameplay';
+import {
+  GameSide,
+  WeaponCategory,
+  type IGameUnit,
+  type IWeaponAttack,
+} from '@/types/gameplay';
+
+/** The one melee order of these suites: a finished move of 3 hexes. */
+export const MELEE_CONTEXT = {
+  attackerTonnage: 50,
+  pilotingSkill: 5,
+  targetMovementComplete: true,
+  hexesMoved: 3,
+};
+
+/** The seeded elimination battle of these suites. */
+export function sequencedConfig(mapRadius: number) {
+  return {
+    mapRadius,
+    turnLimit: 10,
+    optionalRules: [],
+    victoryConditions: ['elimination'],
+    seed: 12,
+  };
+}
+
+export function mediumLaser(weaponId: string): IWeaponAttack {
+  return {
+    weaponId,
+    weaponName: 'Medium Laser',
+    damage: 5,
+    heat: 3,
+    category: WeaponCategory.ENERGY,
+    minRange: 0,
+    shortRange: 3,
+    mediumRange: 6,
+    longRange: 9,
+  };
+}
+
 export function turnUnit(
   id: string,
   overrides: Partial<IGameUnit> = {},

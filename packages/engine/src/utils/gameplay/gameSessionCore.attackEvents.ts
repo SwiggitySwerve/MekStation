@@ -83,29 +83,22 @@ export function createDeclaredAttackEvent(
     weaponAttackData(context, toHit),
   );
 
-  const baseEvent = isStrafing(
+  const strafing = isStrafing(
     context.session.currentState.units[context.attackerId],
-  )
-    ? {
-        ...declared,
-        payload: {
-          ...(declared.payload as IAttackDeclaredPayload),
-          strafing: true as const,
-        },
-      }
-    : declared;
-
+  );
   if (
+    !strafing &&
     context.selectedAMSWeaponIds === undefined &&
     context.selectedAMSWeaponMounts === undefined
   ) {
-    return baseEvent;
+    return declared;
   }
 
   return {
-    ...baseEvent,
+    ...declared,
     payload: {
-      ...(baseEvent.payload as IAttackDeclaredPayload),
+      ...(declared.payload as IAttackDeclaredPayload),
+      ...(strafing && { strafing: true as const }),
       ...selectedAmsPayload(context),
     },
   };
@@ -143,33 +136,21 @@ function appendSpotterIndirectFireEvents(
   weaponId: string,
   targetHex: IHexCoordinate,
 ): IGameSession {
-  if (!resolution.spotterId) return session;
+  const { spotterId } = resolution;
+  if (!spotterId) return session;
 
-  let updatedSession = appendEvent(
-    session,
-    createIndirectFireSpotterSelectedEvent(
-      session.id,
-      session.events.length,
-      context.session.currentState.turn,
-      context.attackerId,
-      resolution.spotterId,
-      weaponId,
-      targetHex,
-      resolution.toHitPenalty,
-      undefined,
-      resolution.spotterAttackedThisTurn,
-    ),
-  );
-
-  if (resolution.forwardObserverApplied) {
-    updatedSession = appendEvent(
-      updatedSession,
-      createIndirectFireForwardObserverEvent(
-        updatedSession.id,
-        updatedSession.events.length,
+  const append = (
+    log: IGameSession,
+    create: typeof createIndirectFireSpotterSelectedEvent,
+  ): IGameSession =>
+    appendEvent(
+      log,
+      create(
+        log.id,
+        log.events.length,
         context.session.currentState.turn,
         context.attackerId,
-        resolution.spotterId,
+        spotterId,
         weaponId,
         targetHex,
         resolution.toHitPenalty,
@@ -177,9 +158,11 @@ function appendSpotterIndirectFireEvents(
         resolution.spotterAttackedThisTurn,
       ),
     );
-  }
 
-  return updatedSession;
+  const selected = append(session, createIndirectFireSpotterSelectedEvent);
+  return resolution.forwardObserverApplied
+    ? append(selected, createIndirectFireForwardObserverEvent)
+    : selected;
 }
 
 export function appendIndirectFireEvents(

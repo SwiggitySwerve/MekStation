@@ -14,18 +14,13 @@ import {
 } from './electronicWarfare';
 import { calculateInitiativeQuirkModifier } from './quirkModifiers';
 import { hasSPA, unitAbilityIds } from './spaModifiers/canonicalize';
+import { getUnitOperability } from './unitOperability';
 
 function isActiveInitiativeUnit(
   unit: IGameState['units'][string],
   side: GameSide,
 ): boolean {
-  return (
-    unit.side === side &&
-    !unit.destroyed &&
-    !unit.hasRetreated &&
-    !unit.hasEjected &&
-    unit.pilotConscious
-  );
+  return unit.side === side && getUnitOperability(unit).crewActive;
 }
 
 function isDefaultCommunicationsMode(

@@ -67,8 +67,6 @@ export interface IBattleMechArmorValidationInput {
   readonly tonnage?: number;
   readonly configuration?: MechConfiguration;
   readonly frankenStructure?: Pick<ISerializedStructure, 'locationTonnage'>;
-  /** Flat armor point map (e.g. `centerTorso`, `centerTorsoRear`, `MechLocation.*`). */
-  readonly armorAllocation?: Readonly<Record<string, number>>;
   /** Projected per-location armor map (from `buildArmorByLocation`). */
   readonly armorByLocation?: IArmorByLocation;
   readonly totalArmorPoints?: number;
@@ -96,22 +94,6 @@ const TORSO_BASE_KEYS = new Set<string>([
   'lefttorso',
   'righttorso',
 ]);
-
-const DEFAULT_DISPLAY_NAMES: Readonly<Record<string, string>> = {
-  head: 'Head',
-  centerTorso: 'Center Torso',
-  leftTorso: 'Left Torso',
-  rightTorso: 'Right Torso',
-  leftArm: 'Left Arm',
-  rightArm: 'Right Arm',
-  leftLeg: 'Left Leg',
-  rightLeg: 'Right Leg',
-  centerLeg: 'Center Leg',
-  frontLeftLeg: 'Front Left Leg',
-  frontRightLeg: 'Front Right Leg',
-  rearLeftLeg: 'Rear Left Leg',
-  rearRightLeg: 'Rear Right Leg',
-};
 
 function isHeadKey(key: string): boolean {
   const token = key.toLowerCase().replace(/[^a-z]/g, '');
@@ -212,35 +194,12 @@ interface ILocationAggregate {
 function collectLocationAggregates(
   input: IBattleMechArmorValidationInput,
 ): ILocationAggregate[] {
-  const rawEntries: Array<{
-    key: string;
-    current: number;
-    displayName?: string;
-    max?: number;
-  }> = [];
-
-  if (input.armorByLocation) {
-    for (const [key, entry] of Object.entries(input.armorByLocation)) {
-      rawEntries.push({
-        key,
-        current: entry.current,
-        displayName: entry.displayName,
-        max: entry.max,
-      });
-    }
-  } else if (input.armorAllocation) {
-    for (const [key, value] of Object.entries(input.armorAllocation)) {
-      if (typeof value === 'number' && Number.isFinite(value)) {
-        rawEntries.push({ key, current: value });
-      }
-    }
-  }
-
-  const presentKeys = new Set(rawEntries.map((entry) => entry.key));
+  const entries = Object.entries(input.armorByLocation ?? {});
+  const presentKeys = new Set(entries.map(([key]) => key));
   const aggregates = new Map<string, ILocationAggregate>();
 
-  for (const entry of rawEntries) {
-    const rearBase = extractRearBaseKey(entry.key, presentKeys);
+  for (const [key, entry] of entries) {
+    const rearBase = extractRearBaseKey(key, presentKeys);
     if (rearBase !== undefined) {
       const existing = aggregates.get(rearBase);
       if (existing) {
@@ -248,7 +207,7 @@ function collectLocationAggregates(
       } else {
         aggregates.set(rearBase, {
           locationKey: rearBase,
-          displayName: DEFAULT_DISPLAY_NAMES[rearBase] ?? rearBase,
+          displayName: rearBase,
           front: 0,
           rear: entry.current,
         });
@@ -256,17 +215,14 @@ function collectLocationAggregates(
       continue;
     }
 
-    const existing = aggregates.get(entry.key);
+    const existing = aggregates.get(key);
     if (existing) {
       existing.front += entry.current;
-      if (entry.max !== undefined) {
-        existing.fallbackMax = entry.max;
-      }
+      existing.fallbackMax = entry.max;
     } else {
-      aggregates.set(entry.key, {
-        locationKey: entry.key,
-        displayName:
-          entry.displayName ?? DEFAULT_DISPLAY_NAMES[entry.key] ?? entry.key,
+      aggregates.set(key, {
+        locationKey: key,
+        displayName: entry.displayName,
         front: entry.current,
         fallbackMax: entry.max,
       });

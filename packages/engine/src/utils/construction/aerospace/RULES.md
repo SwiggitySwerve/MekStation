@@ -233,7 +233,6 @@ and unresolved drone/equipment identities retain partial scope; no resolver
 coverage is added by the independently callable final-stage component.
 Existing equipment-ID gaps, screen/APDS coverage, variable equipment values,
 Blue Shield and mount working/destroyed state are not resolved here.
-Numeric armor codes retain the existing aerospace adapter's standard fallback.
 
 ## Max thrust
 

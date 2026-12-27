@@ -8,13 +8,11 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { PSRTrigger } from '@/types/gameplay';
 
-import type { IAerospaceCombatState } from './state';
-
-import { roll2d6, type D6Roller } from '../diceTypes';
-import { createPSRResolvedEvent } from '../gameEvents';
-import { appendEvent } from '../gameSessionEvents';
+import { type D6Roller } from '../diceTypes';
 import { appendPilotDamage } from '../unitFall';
 import { controlRollTarget } from './controlRoll';
+import { aeroState } from './flightStatus';
+import { appendPilotingRoll } from './pilotingRoll';
 import { appendStructureLoss } from './structureLoss';
 
 export interface IStrainCheck {
@@ -23,12 +21,8 @@ export interface IStrainCheck {
   readonly targetNumber: number;
 }
 
-function aeroStateOf(
-  unit: IUnitGameState | undefined,
-): IAerospaceCombatState | undefined {
-  return unit?.combatState?.kind === 'aero' && !unit.destroyed
-    ? unit.combatState.state
-    : undefined;
+function aeroStateOf(unit: IUnitGameState | undefined) {
+  return unit?.destroyed ? undefined : aeroState(unit);
 }
 
 /**
@@ -104,24 +98,12 @@ export function appendFlightStrain<Log extends ICombatLog>(
     needsPilot: boolean,
   ): boolean => {
     if (!check) return false;
-    const { total } = roll2d6(d6Roller);
-    const passed =
-      total >= check.targetNumber && (unit.pilotConscious || !needsPilot);
-    current = appendEvent(
-      current,
-      createPSRResolvedEvent({
-        ...check,
-        gameId: current.id,
-        sequence: current.events.length,
-        turn: current.currentState.turn,
-        phase: current.currentState.phase,
-        unitId,
-        roll: total,
-        modifiers: check.targetNumber - (unit.piloting ?? 5),
-        passed,
-      }),
-    );
-    return !passed;
+    const rolled = appendPilotingRoll(current, unit, check, d6Roller, {
+      unitId,
+      eligible: unit.pilotConscious || !needsPilot,
+    });
+    current = rolled.log;
+    return !rolled.passed;
   };
   for (const thrust of thrustByHex) {
     let unit = unitNow();

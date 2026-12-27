@@ -2,6 +2,8 @@ import type { HeatSinkType } from '@/types/construction/HeatSinkType';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import type { CapitalShipBVType } from './aerospaceBVTypes';
+
 import { calculateAerospaceDefensiveBV } from './aerospaceBVCalculator';
 import { assertLargeAerospaceDefenseInputs } from './aerospaceBVInputGuards';
 import { resolveAerospaceArmorTypeKey } from './aerospaceBVUnitAdapter';
@@ -38,12 +40,27 @@ export type IDropShipDefensiveBVBreakdown = ReturnType<
 export function calculateDropShipDefensiveBV(
   unit: IDropShipBVUnit,
 ): IDropShipDefensiveBVBreakdown {
-  assertLargeAerospaceDefenseInputs('DropShip', unit);
+  return calculateLargeAerospaceDefenseOnly(
+    'DropShip',
+    unit,
+    UnitType.DROPSHIP,
+  );
+}
+
+/** Defense-only result shared by the DropShip and capital ship entry points. */
+export function calculateLargeAerospaceDefenseOnly(
+  label: 'DropShip' | 'Capital ship',
+  unit: Omit<IDropShipBVUnit, 'unitType'>,
+  subType: UnitType.DROPSHIP | CapitalShipBVType,
+  defensiveEquipmentBV?: number,
+): IDropShipDefensiveBVBreakdown {
+  assertLargeAerospaceDefenseInputs(label, unit);
   const defensive = calculateAerospaceDefensiveBV({
-    subType: UnitType.DROPSHIP,
+    subType,
     structuralIntegrity: unit.structuralIntegrity,
     totalArmorPoints: unit.totalArmorPoints,
     armorType: resolveAerospaceArmorTypeKey(unit.armorType),
+    defensiveEquipmentBV,
     equipment: (unit.equipment ?? []).map((item) => ({
       id: item.equipmentId,
       location: item.location ?? item.arc ?? '',

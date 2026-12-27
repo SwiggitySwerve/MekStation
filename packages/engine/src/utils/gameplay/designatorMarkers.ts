@@ -275,9 +275,7 @@ export function nemesisInterceptors(
         id !== attackerId &&
         id !== targetId &&
         unit.side === attacker.side &&
-        !unit.destroyed &&
-        unit.hasRetreated !== true &&
-        unit.hasEjected !== true &&
+        getUnitOperability(unit).onField &&
         hasINarcPodType(unit, 'nemesis') &&
         step(unit) >= 0,
     )

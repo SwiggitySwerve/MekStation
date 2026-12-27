@@ -47,9 +47,7 @@ Construction B-Pods retain their defensive equipment BV without an explosive
 deduction. The weapon flag alone does not establish mounted eligibility:
 EquipmentType.java:448-460 and CoreRulesExplosions.java:241-247 at pin
 48fcb2f64 exclude pods. validate-bv-bpod-eligibility.test.ts enforces the
-separate defensive identity and unrelated explosive deductions. M-Pod's
-legacy offense assignment and explosion deduction remain a separate coupled
-correction so neither half moves compensated totals away from Java.
+separate defensive identity and unrelated explosive deductions.
 
 MASS mounts from the critical grid use the existing resolved canonical identity
 and catalog BV in defensive equipment. Each one-slot mount is counted, including

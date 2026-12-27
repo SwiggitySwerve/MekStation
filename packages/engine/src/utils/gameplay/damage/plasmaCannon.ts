@@ -10,6 +10,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { D6Roller } from '../diceTypes';
 
+import { damageGroups } from '../infantry/platoonFire';
 import { isDropShipUnit } from '../unitFootprint';
 import { weaponTypeText } from '../weaponTypeText';
 
@@ -82,7 +83,5 @@ export function plasmaDamageGroups(
   let points = roll.points;
   for (let die = 0; die < roll.dice; die++) points += d6();
   if (target.combatState?.kind === 'platoon') return [points];
-  return Array.from({ length: Math.ceil(points / 5) }, (_, group) =>
-    Math.min(5, points - group * 5),
-  );
+  return damageGroups(points, 5);
 }

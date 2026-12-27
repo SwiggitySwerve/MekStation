@@ -73,8 +73,6 @@ function deriveEngineBVOverride(
   engineType: EngineType,
   unitIsSuperheavy: boolean,
 ): number | undefined {
-  let engineBVOverride: number | undefined;
-
   if (unitIsSuperheavy) {
     switch (engineType) {
       case EngineType.XL_IS:
@@ -114,11 +112,11 @@ function deriveEngineBVOverride(
       maxSTEngineSlots = Math.max(maxSTEngineSlots, engSlots);
     }
     if (maxSTEngineSlots > 0 && maxSTEngineSlots <= 4) {
-      engineBVOverride = maxSTEngineSlots <= 2 ? 0.75 : 0.5;
+      return maxSTEngineSlots <= 2 ? 0.75 : 0.5;
     }
   }
 
-  return engineBVOverride;
+  return undefined;
 }
 
 function deriveTotalArmorForBv(

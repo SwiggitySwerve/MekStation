@@ -27,10 +27,8 @@ import {
   getTotalAllocatedArmor,
   type IArmorAllocation,
 } from '@/types/construction/ArmorAllocation';
-import {
-  getLocationsForConfig,
-  getLocationSlotCount,
-} from '@/types/construction/MechConfigurationSystem';
+import { LOCATION_SLOT_COUNTS } from '@/types/construction/CriticalSlotAllocation';
+import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import {
   TechBaseMode,
   isEffectivelyMixed,
@@ -114,7 +112,6 @@ export function useUnitEditorRoutingStats(
     armActuators,
     jumpMP,
     jumpJetType,
-    validation,
   } = input;
 
   const { isReady: registryReady, error: registryError } =
@@ -238,7 +235,7 @@ export function useUnitEditorRoutingStats(
   const totalWeight = roundTonnage(rawTotalWeight);
   const weightRemaining = tonnageDifference(tonnage, rawTotalWeight);
   const totalSlots = getLocationsForConfig(configuration).reduce(
-    (sum, location) => sum + getLocationSlotCount(location, configuration),
+    (sum, location) => sum + LOCATION_SLOT_COUNTS[location],
     0,
   );
   const totalSlotsUsed =
@@ -274,17 +271,11 @@ export function useUnitEditorRoutingStats(
       battleValue,
       equipmentDataUnavailable,
       equipmentDataError,
-      validationStatus: validation.status,
-      errorCount: validation.errorCount,
-      warningCount: validation.warningCount,
     }),
     [
       unitName,
       tonnage,
       engineRating,
-      validation.status,
-      validation.errorCount,
-      validation.warningCount,
       effectiveTechBaseMode,
       calculations,
       maxRunMP,

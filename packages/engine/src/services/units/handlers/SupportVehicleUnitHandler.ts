@@ -76,22 +76,18 @@ import {
   resolveSupportVehicleBarSource,
 } from './vehicleHandlerBV';
 import { nativeVehicleTechnology } from './vehicleHandlerWeight';
+import {
+  COMBAT_MOTION_TYPES,
+  COMBAT_VEHICLE_LOCATIONS,
+  overStandardVehicleArmor,
+} from './vehicleLayoutShared';
 
 /**
  * Motion type string to enum mapping for support vehicles
  */
 const MOTION_TYPE_MAP: Record<string, GroundMotionType> = {
-  tracked: GroundMotionType.TRACKED,
-  wheeled: GroundMotionType.WHEELED,
-  hover: GroundMotionType.HOVER,
-  vtol: GroundMotionType.VTOL,
-  naval: GroundMotionType.NAVAL,
-  hydrofoil: GroundMotionType.HYDROFOIL,
-  submarine: GroundMotionType.SUBMARINE,
-  wige: GroundMotionType.WIGE,
+  ...COMBAT_MOTION_TYPES,
   glider: GroundMotionType.WIGE, // EntityMovementMode.parseFromString alias
-  rail: GroundMotionType.RAIL,
-  maglev: GroundMotionType.MAGLEV,
   airship: GroundMotionType.HOVER, // Airships use hover movement
   fixed: GroundMotionType.TRACKED, // Fixed-wing uses tracked as placeholder
 };
@@ -100,20 +96,8 @@ const VEHICLE_LOCATION_MAP: Record<
   string,
   VehicleLocation | SuperHeavyVehicleLocation | VTOLLocation
 > = {
-  front: VehicleLocation.FRONT,
-  'front right': SuperHeavyVehicleLocation.FRONT_RIGHT,
-  'front left': SuperHeavyVehicleLocation.FRONT_LEFT,
-  'rear right': SuperHeavyVehicleLocation.REAR_RIGHT,
-  'rear left': SuperHeavyVehicleLocation.REAR_LEFT,
-  left: VehicleLocation.LEFT,
-  'left side': VehicleLocation.LEFT,
-  right: VehicleLocation.RIGHT,
-  'right side': VehicleLocation.RIGHT,
-  rear: VehicleLocation.REAR,
-  turret: VehicleLocation.TURRET,
-  'turret 2': VehicleLocation.TURRET_2,
+  ...COMBAT_VEHICLE_LOCATIONS,
   rotor: VTOLLocation.ROTOR,
-  body: VehicleLocation.BODY,
 };
 
 // Support Vehicle Unit Handler
@@ -189,7 +173,9 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
       document.tonnage,
       armor,
     );
-    const armorByLocation = this.parseArmorByLocation(placed.byLocation);
+    const armorByLocation = overStandardVehicleArmor(
+      placed.byLocation,
+    ) as ISupportVehicle['armorByLocation'];
     const totalArmorPoints = armor.reduce((sum, val) => sum + val, 0);
 
     // Patchwork armor extraction (BLKFile.java:484-500); fail closed on incomplete/invalid tags.
@@ -238,7 +224,6 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     // Entity.getEngineTechRating falls back to the structural rating.
     const engineTechRating =
       this.parseBlkRating(rawTags, 'engine_tech_rating') ??
-      this.parseBlkRating(rawTags, 'structural_tech_rating') ??
       structuralTechRating;
 
     return {
@@ -297,30 +282,6 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
       errors,
       warnings,
     };
-  }
-
-  /**
-   * Armor in MegaMek's layout for this chassis (six sides for a
-   * LargeSupportTank, Turret 2 for a dual turret, Rotor for a VTOL), over
-   * zeroes for the standard locations
-   */
-  private parseArmorByLocation(
-    layoutArmor: Readonly<Record<string, number>>,
-  ): ISupportVehicle['armorByLocation'] {
-    const result: Record<string, number> = {
-      [VehicleLocation.FRONT]: 0,
-      [VehicleLocation.LEFT]: 0,
-      [VehicleLocation.RIGHT]: 0,
-      [VehicleLocation.REAR]: 0,
-      [VehicleLocation.TURRET]: 0,
-      [VehicleLocation.TURRET_2]: 0,
-      [VehicleLocation.BODY]: 0,
-    };
-
-    return Object.assign(
-      result,
-      layoutArmor,
-    ) as ISupportVehicle['armorByLocation'];
   }
 
   /**

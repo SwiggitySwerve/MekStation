@@ -45,12 +45,7 @@ function requireIntegerAtLeast(
   if (value === undefined) {
     throw new Error(`Missing required Infantry BV input: ${field}`);
   }
-  if (
-    typeof value !== 'number' ||
-    !Number.isFinite(value) ||
-    !Number.isInteger(value) ||
-    value < min
-  ) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min) {
     const qualifier =
       min === 1 ? 'a positive integer' : 'a non-negative integer';
     throw new Error(

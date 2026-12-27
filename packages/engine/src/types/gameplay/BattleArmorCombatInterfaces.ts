@@ -97,68 +97,6 @@ export interface IBattleArmorCombatState {
   readonly destroyed: boolean;
 }
 
-// Anti-mech: leg attack
-
-/**
- * Result of a BA anti-mech leg attack.
- */
-export interface IBattleArmorLegAttackResult {
-  /** 2d6 attacker roll. */
-  readonly attackerDice: readonly [number, number];
-  readonly attackerRoll: number;
-  /** TN: mech piloting + 4 (TW). */
-  readonly targetNumber: number;
-  readonly success: boolean;
-  /** Damage dealt to the target mech leg on success (0 on failure). */
-  readonly damageToLeg: number;
-  /** 1d6 self-damage applied on failure (0 on success). */
-  readonly selfDamage: number;
-  /** Survivors at moment of attack (scales damage on success). */
-  readonly survivingTroopers: number;
-}
-
-// Anti-mech: swarm attack
-
-/**
- * Result of an attach-swarm roll.
- */
-export interface IBattleArmorSwarmAttachResult {
-  readonly attackerDice: readonly [number, number];
-  readonly attackerRoll: number;
-  readonly targetNumber: number;
-  readonly success: boolean;
-  /** Required to attach — if false the attempt is rejected before rolling. */
-  readonly eligible: boolean;
-  /** Why the attach was not eligible (mag clamps missing, out of range, etc.). */
-  readonly reason?:
-    | 'no_magnetic_clamp'
-    | 'target_not_mech'
-    | 'target_not_adjacent';
-}
-
-/**
- * Result of a per-turn swarm damage tick (while attached).
- */
-export interface IBattleArmorSwarmDamageResult {
-  readonly rollD6: number;
-  readonly survivingTroopers: number;
-  readonly damage: number;
-  /** Random mech location hit this tick (caller-supplied location label). */
-  readonly locationLabel: string;
-}
-
-/**
- * Result of a dismount attempt by the attached mech.
- */
-export interface IBattleArmorSwarmDismountResult {
-  readonly pilotingDice: readonly [number, number];
-  readonly pilotingRoll: number;
-  readonly targetNumber: number;
-  readonly success: boolean;
-  /** 2d6 dismount damage applied to the squad on success (0 on failure). */
-  readonly dismountDamage: number;
-}
-
 // Vibro-claw physical attack
 
 /**
@@ -198,21 +136,6 @@ export interface IVibroClawAttackResolvedPayload {
   readonly vibroClawCount: number;
   /** Surviving troopers in the attacking squad at resolution time. */
   readonly survivingTroopers: number;
-}
-
-// Squad fire aggregation
-
-/**
- * Aggregated squad-fire result: number of shots / damage scaled by survivors.
- */
-export interface IBattleArmorSquadFireResult {
-  readonly survivingTroopers: number;
-  /** Number of effective weapon-shots this attack (one per survivor). */
-  readonly effectiveShots: number;
-  /** Raw total damage before to-hit resolution (sum of shots × perShot). */
-  readonly totalDamage: number;
-  /** Heat generated (always 0 — BA has no heat). */
-  readonly heatGenerated: 0;
 }
 
 // Event payloads

@@ -10,7 +10,6 @@ import {
 } from '@/types/gameplay';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
-  buildDefaultCriticalSlotManifest,
   type CriticalHitEvent,
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
@@ -41,6 +40,7 @@ import {
   applyDumpingAmmoExplosions,
 } from './weaponAttackAmmoExplosions';
 import { emitCritEvents } from './weaponAttackCriticalEvents';
+import { createWeaponAttackManifestResolver } from './weaponAttackManifest';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 interface IApplyPhysicalDamageOptions {
@@ -64,20 +64,6 @@ interface IApplyPhysicalDamageOptions {
 }
 
 type PhysicalDamageResult = ReturnType<typeof resolveDamage>;
-
-function getOrSeedPhysicalCriticalManifest(
-  manifestsByUnit: Map<string, CriticalSlotManifest> | undefined,
-  unitId: string,
-): CriticalSlotManifest | undefined {
-  if (!manifestsByUnit) return undefined;
-
-  const existing = manifestsByUnit.get(unitId);
-  if (existing) return existing;
-
-  const seeded = buildDefaultCriticalSlotManifest();
-  manifestsByUnit.set(unitId, seeded);
-  return seeded;
-}
 
 function resolvePhysicalDamageResult(
   options: IApplyPhysicalDamageOptions & {
@@ -263,10 +249,10 @@ export function applyPhysicalDamage(
   const unitBefore = options.state.units[options.unitId];
   if (!unitBefore || unitBefore.destroyed) return options.state;
 
-  const kept = getOrSeedPhysicalCriticalManifest(
-    options.manifestsByUnit,
-    options.unitId,
-  );
+  // Undefined without a map: a default manifest would start rolling criticals.
+  const kept =
+    options.manifestsByUnit &&
+    createWeaponAttackManifestResolver(options.manifestsByUnit)(options.unitId);
   const manifest = kept && criticalSlotsNow(unitBefore, kept);
   const damageResult = resolvePhysicalDamageResult({
     ...options,

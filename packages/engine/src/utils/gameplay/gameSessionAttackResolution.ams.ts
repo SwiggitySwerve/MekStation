@@ -13,12 +13,9 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import { consumeAmmo, isEnergyWeapon } from './ammoTracking';
 import {
   checkReactiveAMSDefenderEligibility,
-  countPriorAMSUsesThisTurn,
   getEligibleReactiveAMSMounts,
   hasAlreadyInterceptedIncomingAttack,
-  hasAMSAmmoAvailable,
-  hasAMSRemainingShotBudget,
-  isAMSMount,
+  isReactiveAMSMountReady,
   resolveAMSAmmoWeaponType,
   type IReactiveAMSMountCandidate,
 } from './amsEligibility';
@@ -28,10 +25,7 @@ import {
   isSingleMissileWeapon,
   type IIncomingMissileHit,
 } from './amsEligibilityAssignment';
-import {
-  getLiveWeaponLegality,
-  type ILiveWeaponCandidate,
-} from './attackLegality';
+import { type ILiveWeaponCandidate } from './attackLegality';
 import {
   getDeclaredAttackLifecycle,
   isExplicitIndirectWeapon,
@@ -86,54 +80,25 @@ function canSelectedAMSIntercept(input: {
     targetState,
   } = input;
 
-  if (!checkReactiveAMSDefenderEligibility(targetState).eligible) {
-    return { eligible: false };
-  }
-
-  if (!isAMSMount(mount.weaponId, mount.weaponName)) {
-    return { eligible: false };
-  }
-
+  const usableAmmo = usableBins(targetState.ammoState, targetState);
   if (
-    !getLiveWeaponLegality(
-      { weaponId: mount.weaponId, weaponName: mount.weaponName },
-      targetState,
-      { roster: input.targetRoster },
-    ).legal
-  ) {
-    return { eligible: false };
-  }
-
-  if (
+    !checkReactiveAMSDefenderEligibility(targetState).eligible ||
     hasAlreadyInterceptedIncomingAttack({
       events: session.events,
       turn: session.currentState.turn,
       attackerId,
       targetId: targetState.id,
       incomingWeaponId,
-    })
-  ) {
-    return { eligible: false };
-  }
-
-  const priorUsesThisTurn = countPriorAMSUsesThisTurn({
-    weaponId: mount.weaponId,
-    weaponsFiredThisTurn: targetState.weaponsFiredThisTurn,
-    events: session.events,
-    turn: session.currentState.turn,
-    defenderId: targetState.id,
-  });
-  if (
-    !hasAMSRemainingShotBudget({
-      mount,
+    }) ||
+    !isReactiveAMSMountReady(mount, {
+      targetState,
+      legalityOptions: { roster: input.targetRoster },
+      usableAmmo,
       optionalRules,
-      priorUsesThisTurn,
-    })
-  ) {
-    return { eligible: false };
-  }
-
-  if (
+      events: session.events,
+      turn: session.currentState.turn,
+    }) ||
+    // The arc is read with the arms as they are held.
     !weaponMountCoversTargetArc(
       mountAsHeld(
         targetState.armsFlipped,
@@ -146,18 +111,6 @@ function canSelectedAMSIntercept(input: {
         session.currentState.units[attackerId]?.position,
         incomingArc,
       ),
-    )
-  ) {
-    return { eligible: false };
-  }
-
-  const usableAmmo = usableBins(targetState.ammoState, targetState);
-  if (
-    !hasAMSAmmoAvailable(
-      mount.weaponId,
-      mount.weaponName,
-      usableAmmo,
-      mount.ammoWeaponType,
     )
   ) {
     return { eligible: false };
@@ -317,6 +270,18 @@ export function assignPhaseAMS(
   );
 }
 
+/** The given cluster modifier, or the one the weapon has by its type. */
+function unopposedClusterModifier(input: {
+  readonly clusterModifier?: number;
+  readonly weaponId: string;
+  readonly weaponName: string;
+}): number {
+  return (
+    input.clusterModifier ??
+    missileHitModifier(weaponTypeText(input.weaponId, input.weaponName), {})
+  );
+}
+
 export function resolveSelectedAMSCluster(input: {
   readonly clusterModifier?: number;
   readonly streakLockBroken?: boolean;
@@ -420,13 +385,7 @@ export function resolveSelectedAMSCluster(input: {
       return dice.reduce((sum, die) => sum + die, 0);
     });
     const clusterRoll = itemAt(parts, 0).roll;
-    const guidance = streakClusterRoll
-      ? 0
-      : (input.clusterModifier ??
-        missileHitModifier(
-          weaponTypeText(input.weaponId, input.weaponName),
-          {},
-        ));
+    const guidance = streakClusterRoll ? 0 : unopposedClusterModifier(input);
     // MissileWeaponHandler.java:492-656: -4 on the cluster roll.
     const clusterModifier = -4;
     shot = {
@@ -544,11 +503,7 @@ export function resolveMissileClusterDamage(input: {
     rackSize,
     countClusterHits(
       rollClusterParts(rackSize, () => input.diceRoller().total),
-      input.clusterModifier ??
-        missileHitModifier(
-          weaponTypeText(input.weaponId, input.weaponName),
-          {},
-        ),
+      unopposedClusterModifier(input),
     ),
   );
 }

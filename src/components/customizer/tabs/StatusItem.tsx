@@ -1,6 +1,7 @@
 import React from 'react';
 
 import styles from '../CustomizerWorkbench.module.css';
+import { STAT_STATUS_TEXT_CLASS } from '../shared/unitStatStatus';
 
 export type StatusLevel = 'normal' | 'warning' | 'error' | 'success';
 
@@ -18,9 +19,7 @@ interface StatusItemProps {
 
 /** A settled value reads like any other number; colour marks a problem only. */
 const STATUS_COLORS: Record<StatusLevel, string> = {
-  normal: 'text-text-theme-primary',
-  warning: 'text-warning',
-  error: 'text-red-400',
+  ...STAT_STATUS_TEXT_CLASS,
   success: 'text-text-theme-primary',
 };
 

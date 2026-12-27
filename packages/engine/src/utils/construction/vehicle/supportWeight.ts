@@ -243,11 +243,7 @@ export function computeSupportArmorWeight(unit: SupportArmorWeightInput): {
     };
   }
   const pointsPerTon = supportPatchworkPointsPerTon(unit.armorType, clanArmor);
-  if (
-    pointsPerTon !== undefined &&
-    Number.isFinite(pointsPerTon) &&
-    pointsPerTon > 0
-  ) {
+  if (pointsPerTon !== undefined) {
     return {
       armor:
         unit.totalArmorPoints === 0

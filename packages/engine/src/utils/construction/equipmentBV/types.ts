@@ -34,9 +34,9 @@ export interface EquipmentCatalogEntry {
   clanIntroductionYear?: number | null;
   special?: readonly string[];
   /**
-   * Unit types the pinned Java registry allows the weapon on (EquipmentFacts.java
-   * `allowedUnitTypes`, from F_PROTO_WEAPON and the other weapon flags). Absent
-   * for entries the registry did not describe, including all non-weapons.
+   * Unit types the pinned Java registry allows the item on (EquipmentFacts.java
+   * `allowedUnitTypes`; weapons get it from F_PROTO_WEAPON and the other weapon
+   * flags). Absent where the registry did not describe it; a list may be empty.
    */
   allowedUnitTypes?: readonly string[];
   variableEquipmentId?: string;

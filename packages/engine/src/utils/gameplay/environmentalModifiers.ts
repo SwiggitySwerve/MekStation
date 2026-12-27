@@ -1,9 +1,3 @@
-/**
- * Environmental Modifiers Module
- * Implements BattleTech environmental combat modifiers for light, weather,
- * wind, gravity, and atmosphere conditions.
- */
-
 import type { IToHitModifierDetail } from '@/types/gameplay/CombatInterfaces';
 import type {
   FogCondition,
@@ -182,8 +176,6 @@ const WIND_MISSILE_MODIFIERS: Readonly<Record<WindCondition, number>> = {
 };
 
 /**
- * Calculate missile to-hit modifier from wind conditions.
- * Moderate wind: +1 missiles, Strong wind: +2 missiles.
  * Only applies to missile weapons — caller must filter.
  */
 export function calculateWindMissileModifier(
@@ -246,14 +238,7 @@ function calculateGravityModifier(
   };
 }
 
-/**
- * Scale fall damage by gravity factor.
- * Higher gravity = more fall damage, lower gravity = less.
- *
- * @param baseDamage - Base fall damage
- * @param gravity - Gravity in G units (1.0 = standard)
- * @returns Adjusted fall damage (minimum 0)
- */
+/** Fall damage scaled by gravity in G (1.0 = standard), never negative. */
 export function scaleFallDamage(baseDamage: number, gravity: number): number {
   if (gravity <= 0) return 0; // Safety
   return Math.max(0, Math.round(baseDamage * gravity));
@@ -265,11 +250,6 @@ export function scaleFallDamage(baseDamage: number, gravity: number): number {
  * Get heat dissipation modifier from temperature extremes. MegaMek changes
  * heat by 1 for each 10 degrees C above 50 or below -30 (HeatResolver.java
  * :1365-1396), so these two steps stand for 70 and -50 degrees.
- * Extreme cold: +2 effective heat sinks.
- * Extreme heat: -2 effective heat sinks.
- *
- * @param temperature - Temperature condition
- * @returns Heat dissipation modifier
  */
 export function getTemperatureHeatModifier(
   temperature: TemperatureCondition,
@@ -406,6 +386,20 @@ export function environmentalSpecialtyOf(
     : undefined;
 }
 
+/** The specialist's -1, named for the designated environment. */
+function environmentalSpecialist(
+  specialty: string,
+  reason: string,
+): IToHitModifierDetail {
+  const name = `Environmental Specialist (${specialty})`;
+  return {
+    name,
+    value: -1,
+    source: 'spa',
+    description: `${name}: -1 ${reason}`,
+  };
+}
+
 export function calculateEnvironmentalSpecialistRangedToHitModifier(
   conditions: IEnvironmentalConditions,
   options: Pick<
@@ -429,13 +423,10 @@ export function calculateEnvironmentalSpecialistRangedToHitModifier(
       targetIlluminated && conditions.light === 'pitch_black';
 
     if (appliesToUnilluminated || appliesToIlluminatedPitchBlack) {
-      return {
-        name: 'Environmental Specialist (Light)',
-        value: -1,
-        source: 'spa',
-        description:
-          'Environmental Specialist (Light): -1 with represented target illumination state',
-      };
+      return environmentalSpecialist(
+        'Light',
+        'with represented target illumination state',
+      );
     }
   }
 
@@ -444,31 +435,15 @@ export function calculateEnvironmentalSpecialistRangedToHitModifier(
     conditions.fog === 'heavy_fog' &&
     options.isEnergyWeapon === true
   ) {
-    return {
-      name: 'Environmental Specialist (Fog)',
-      value: -1,
-      source: 'spa',
-      description:
-        'Environmental Specialist (Fog): -1 with energy weapons in heavy fog',
-    };
+    return environmentalSpecialist('Fog', 'with energy weapons in heavy fog');
   }
 
   if (designation === 'snow' && conditions.precipitation === 'snow') {
-    return {
-      name: 'Environmental Specialist (Snow)',
-      value: -1,
-      source: 'spa',
-      description: 'Environmental Specialist (Snow): -1 in snow',
-    };
+    return environmentalSpecialist('Snow', 'in snow');
   }
 
   if (designation === 'rain' && conditions.precipitation === 'heavy_rain') {
-    return {
-      name: 'Environmental Specialist (Rain)',
-      value: -1,
-      source: 'spa',
-      description: 'Environmental Specialist (Rain): -1 in heavy rain',
-    };
+    return environmentalSpecialist('Rain', 'in heavy rain');
   }
 
   if (
@@ -476,13 +451,7 @@ export function calculateEnvironmentalSpecialistRangedToHitModifier(
     conditions.wind === 'moderate' &&
     options.isMissileWeapon === true
   ) {
-    return {
-      name: 'Environmental Specialist (Wind)',
-      value: -1,
-      source: 'spa',
-      description:
-        'Environmental Specialist (Wind): -1 for missiles in moderate wind',
-    };
+    return environmentalSpecialist('Wind', 'for missiles in moderate wind');
   }
 
   return null;
@@ -517,23 +486,9 @@ export function calculateEnvironmentalSpecialistPhysicalToHitModifier(
   }
   if (options.targetIlluminated === true) return null;
 
-  return {
-    name: 'Environmental Specialist (Light)',
-    value: -1,
-    source: 'spa',
-    description:
-      'Environmental Specialist (Light): -1 against unilluminated targets',
-  };
+  return environmentalSpecialist('Light', 'against unilluminated targets');
 }
 
-/**
- * Calculate all applicable environmental to-hit modifiers.
- * Returns array of modifier details for inclusion in to-hit calculation.
- *
- * @param conditions - Current environmental conditions
- * @param options - Additional options (e.g., weapon type for wind)
- * @returns Array of environmental modifiers (empty if all conditions are normal)
- */
 export function calculateEnvironmentalModifiers(
   conditions: IEnvironmentalConditions,
   options: IEnvironmentalModifierOptions = {},
@@ -608,15 +563,10 @@ export function calculateEnvironmentalModifiers(
 
   // Weathered takes one off weather that adds anything
   // (ComputeEnvironmentalToHitMods.java:129-132).
-  const weather = modifiers
-    .filter(
-      (mod) =>
-        mod.source === 'environmental' &&
-        mod !== lightMod &&
-        mod !== litMod &&
-        mod !== heatMod,
-    )
-    .reduce((total, { value }) => total + value, 0);
+  const weather = [precipMod, fogMod, sandMod, windMod].reduce(
+    (total, mod) => total + (mod?.value ?? 0),
+    0,
+  );
   if (weather > 0 && hasSPA(abilities, 'weathered')) {
     modifiers.push({
       name: 'Weathered',

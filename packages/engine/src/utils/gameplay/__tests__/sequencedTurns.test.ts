@@ -27,34 +27,20 @@ import {
   lockAttack,
 } from '../gameSessionCore';
 import { chooseFirstMover, pendingInitiativeWinner } from '../turnSequence';
-import { turnUnit } from './sequencedRoster';
+import { cold } from './sequenced.test-helpers';
+import { sequencedConfig, turnUnit } from './sequencedRoster';
 
 function start(live: boolean): IGameSession {
   const units: IGameUnit[] = ['p1', 'p2', 'p3', 'o1', 'o2'].map((id) =>
     turnUnit(id),
   );
-  const config = {
-    mapRadius: 8,
-    turnLimit: 10,
-    optionalRules: [],
-    victoryConditions: ['elimination'],
-    seed: 12,
-  };
   return startGame(
-    createGameSession(config, units, {
+    createGameSession(sequencedConfig(8), units, {
       id: 'sequenced',
       ...(live ? { sequencedTurns: true } : {}),
     }),
     Side.Player,
   );
-}
-function cold(s: IGameSession): IGameSession {
-  const loaded = hydrateGameSessionFromEvents(
-    s.id,
-    JSON.parse(JSON.stringify(s.events)),
-  );
-  expect(loaded.currentState).toEqual(s.currentState);
-  return loaded;
 }
 function dice() {
   const faces = [5, 6, 1, 1];

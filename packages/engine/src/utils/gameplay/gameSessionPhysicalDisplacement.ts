@@ -7,7 +7,7 @@ import type {
 
 import type { D6Roller } from './diceTypes';
 
-import { coordToKey } from './hexMath';
+import { coordToKey, hexEquals } from './hexMath';
 import {
   gridForForcedMovement,
   unitsAfterDisplacements,
@@ -85,10 +85,7 @@ function displacementOutcomeOnGrid(
       attacker.facing,
       d6Roller,
     );
-    if (
-      destination.q === attacker.position.q &&
-      destination.r === attacker.position.r
-    ) {
+    if (hexEquals(destination, attacker.position)) {
       return { displacements: [] };
     }
     const displacements = computeDisplacementWithDominoChain({

@@ -14,9 +14,7 @@ import type {
 import type { MidMoveCheckHandler } from './gameSessionMidMoveChecks';
 import type { walkedTo } from './gameSessionMoveStop';
 
-import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
-import { appendEvent } from './gameSessionEvents';
-import { appendRoll } from './gameSessionMoveRoll';
+import { appendMovementInterrupted, appendRoll } from './gameSessionMoveRoll';
 import {
   appendDisplacedAftermath,
   appendLandingLosses,
@@ -65,15 +63,7 @@ export function stayingBack(
       path: soFar.path,
       ...(displaced.length > 0 ? { displaced } : {}),
     };
-    const stopped = appendEvent(
-      rolled.session,
-      createMovementInterruptedEvent({
-        gameId: session.id,
-        sequence: rolled.session.events.length,
-        turn: session.currentState.turn,
-        payload: ended,
-      }),
-    );
+    const stopped = appendMovementInterrupted(rolled.session, ended);
     return {
       session: appendDisplacedAftermath(appendLandingLosses(stopped, landing), {
         moverId: unitId,

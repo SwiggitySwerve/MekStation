@@ -43,8 +43,8 @@ export function applyCriticalHitComponentDamage(
 ): IComponentDamageState {
   const handler = COMPONENT_DAMAGE_HANDLERS[payload.componentType];
   const updatedDamage = handler
-    ? handler({ ...componentDamage }, payload)
-    : { ...componentDamage };
+    ? handler(componentDamage, payload)
+    : componentDamage;
 
   return applyVehicleCriticalLocationDamage(updatedDamage, payload);
 }
@@ -197,12 +197,12 @@ function applyAutocannonHeld(
   payload: ICriticalHitResolvedPayload,
 ): IComponentDamageState {
   const key = payload.weaponId ?? payload.componentName;
-  const previous = componentDamage.playtestAutocannonFirstCrits ?? [];
   return {
     ...componentDamage,
-    playtestAutocannonFirstCrits: previous.includes(key)
-      ? previous
-      : [...previous, key],
+    playtestAutocannonFirstCrits: addUniqueString(
+      componentDamage.playtestAutocannonFirstCrits,
+      key,
+    ),
   };
 }
 

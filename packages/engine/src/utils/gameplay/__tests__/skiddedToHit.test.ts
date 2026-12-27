@@ -73,7 +73,6 @@ describe('a unit that skidded this turn', () => {
     const result = resolveIndirectFire({
       attackerEntityId: 'a',
       attackerTeamId: GameSide.Player,
-      attackerPosition: { q: 0, r: 0 },
       targetPosition: { q: 4, r: 0 },
       weaponId: 'lrm-15',
       attackerHasLOS: false,

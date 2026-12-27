@@ -57,13 +57,10 @@ export function selectC3RangeBracket({
   }
 
   let bestSelection: IC3RangeBracketSelection | undefined;
-  for (
-    let weaponIndex = 0;
-    weaponIndex < weaponRangeProfiles.length;
-    weaponIndex += 1
-  ) {
-    const weaponRangeProfile = weaponRangeProfiles[weaponIndex];
-    if (!weaponRangeProfile) continue;
+  for (const [
+    weaponIndex,
+    weaponRangeProfile,
+  ] of weaponRangeProfiles.entries()) {
     const c3Result = getC3TargetingBenefit(
       attackerEntityId,
       targetPosition,
@@ -139,19 +136,11 @@ function buildBaseToHitInput(
   { benefitApplied, underEcm }: IC3TargetingResult,
 ): ICalculateToHitInput {
   return {
-    attacker: input.attacker,
-    target: input.target,
-    rules: input.rules,
+    ...input,
     rangeBracket: effectiveBracket,
-    range: input.range,
-    minRange: input.minRange,
     c3BenefitApplied: benefitApplied,
     ...(underEcm && { c3UnderEcm: true }),
     directRangeBracket: input.rangeBracket,
-    ...(input.weaponId !== undefined ? { weaponId: input.weaponId } : {}),
-    ...(input.semiGuidedTagContext !== undefined
-      ? { semiGuidedTagContext: input.semiGuidedTagContext }
-      : {}),
   };
 }
 

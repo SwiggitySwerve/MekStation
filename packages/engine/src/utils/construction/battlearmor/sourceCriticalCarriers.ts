@@ -97,23 +97,19 @@ export function buildBattleArmorCarrierLinks(
   const weapons = mounts.filter((m) => m.kind === 'weapon');
   for (const mount of mounts) {
     if (mount.kind !== 'misc' || linked.has(mount)) continue;
-    if (mount.isDwp) {
-      const target = weapons.find(
-        (w) =>
-          w.parsed.dwpMounted &&
-          !linkedBy.has(w) &&
-          w.parsed.entityLocation === mount.parsed.entityLocation,
-      );
-      if (target) linkPair(mount, target);
-    } else if (mount.isApMount) {
-      const target = weapons.find(
-        (w) =>
-          w.parsed.apmMounted &&
-          !linkedBy.has(w) &&
-          w.parsed.entityLocation === mount.parsed.entityLocation,
-      );
-      if (target) linkPair(mount, target);
-    }
+    const flag = mount.isDwp
+      ? 'dwpMounted'
+      : mount.isApMount
+        ? 'apmMounted'
+        : undefined;
+    if (flag === undefined) continue;
+    const target = weapons.find(
+      (w) =>
+        w.parsed[flag] &&
+        !linkedBy.has(w) &&
+        w.parsed.entityLocation === mount.parsed.entityLocation,
+    );
+    if (target) linkPair(mount, target);
   }
 
   const massMounts: ResolvedBAMount[] = [];

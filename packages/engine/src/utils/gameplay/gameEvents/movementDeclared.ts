@@ -14,6 +14,7 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import { normalizeNonNegativeInteger } from '@/utils/gameplay/movement/altitudeControlAccounting';
 import {
   movementAnimationModeForType,
   normalizeMovementEventPath,
@@ -121,12 +122,14 @@ export function movementDeclaredPayload(
     options?.conversionStepCount,
     options?.conversionMpCost,
   );
-  const conversionMpCost = normalizedMpCost(options?.conversionMpCost);
+  const conversionMpCost = normalizeNonNegativeInteger(
+    options?.conversionMpCost,
+  );
   const altitudeControlStepCount = normalizedStepCount(
     options?.altitudeControlStepCount,
     options?.altitudeControlMpCost,
   );
-  const altitudeControlMpCost = normalizedMpCost(
+  const altitudeControlMpCost = normalizeNonNegativeInteger(
     options?.altitudeControlMpCost,
   );
   const conversionSteps = buildConversionSteps(
@@ -134,6 +137,17 @@ export function movementDeclaredPayload(
     conversionStepCount,
     conversionMpCost,
   );
+  // A choice made in place: its step after any conversion, and no displacement.
+  const inPlace = (kind: 'goProne' | 'hullDown', mpCost: number) => ({
+    steps: [
+      ...conversionSteps,
+      { kind, index: conversionSteps.length, at: from, mpCost },
+    ],
+    hexesMoved: 0,
+    straightHexes: 0,
+    turningMpCost: 0,
+    netDisplacement: 0,
+  });
   return {
     unitId,
     from,
@@ -173,40 +187,10 @@ export function movementDeclaredPayload(
     ...(options?.hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
     ...(options?.afterFall ? { afterFall: true as const } : {}),
     ...(options?.hullDownEntryAttempt
-      ? {
-          hullDownEntryAttempt: true,
-          steps: [
-            ...conversionSteps,
-            {
-              kind: 'hullDown' as const,
-              index: conversionSteps.length,
-              at: from,
-              mpCost: mpUsed,
-            },
-          ],
-          hexesMoved: 0,
-          straightHexes: 0,
-          turningMpCost: 0,
-          netDisplacement: 0,
-        }
+      ? { hullDownEntryAttempt: true, ...inPlace('hullDown', mpUsed) }
       : {}),
     ...(options?.goProneAttempt
-      ? {
-          goProneAttempt: true,
-          steps: [
-            ...conversionSteps,
-            {
-              kind: 'goProne' as const,
-              index: conversionSteps.length,
-              at: from,
-              mpCost: 0,
-            },
-          ],
-          hexesMoved: 0,
-          straightHexes: 0,
-          turningMpCost: 0,
-          netDisplacement: 0,
-        }
+      ? { goProneAttempt: true, ...inPlace('goProne', 0) }
       : {}),
   };
 }
@@ -264,11 +248,6 @@ function normalizedStepCount(
     return Math.max(0, Math.floor(stepCount));
   }
   return mpCost !== undefined && mpCost > 0 ? 1 : 0;
-}
-
-function normalizedMpCost(mpCost: number | undefined): number {
-  if (mpCost === undefined || !Number.isFinite(mpCost)) return 0;
-  return Math.max(0, Math.floor(mpCost));
 }
 
 function movementDeclaredInput(

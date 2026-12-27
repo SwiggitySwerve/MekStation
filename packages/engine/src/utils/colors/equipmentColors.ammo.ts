@@ -54,7 +54,6 @@ const BALLISTIC_AMMO_PATTERNS = [
   'ultra ac',
   'uac',
   'rotary',
-  'rac/',
   'light ac',
   'lac',
 ];

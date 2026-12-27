@@ -105,12 +105,9 @@ export function buildMechBVWeapons(
   const isMountsLeft = new Map<string, number>();
   for (const eq of equipment) {
     // Strip numeric prefix from equipment ID (e.g., "1-iseherppc" → "iseherppc")
-    const qtyMatch = eq.id.match(/^(\d+)-/);
-    const qty =
-      qtyMatch && parseInt(itemAt(qtyMatch, 1), 10) > 1
-        ? parseInt(itemAt(qtyMatch, 1), 10)
-        : 1;
-    const resolveId = qtyMatch ? eq.id.replace(/^\d+-/, '') : eq.id;
+    const qtyMatch = eq.id.match(/^(\d+)-([\s\S]*)$/);
+    const qty = qtyMatch ? Math.max(1, Number(itemAt(qtyMatch, 1))) : 1;
+    const resolveId = qtyMatch ? itemAt(qtyMatch, 2) : eq.id;
 
     const lo = resolveId.toLowerCase();
     if (

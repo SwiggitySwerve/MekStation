@@ -230,8 +230,6 @@ export interface IQuickGameState {
   isLoading: boolean;
   /** Error message */
   error: string | null;
-  /** Has unsaved changes */
-  isDirty: boolean;
   /**
    * Debug `?seed=N` override parsed from the quick-game page's query string
    * (mirrors `multiplayerHttpServer.js`'s MP seed parse). Consumed by
@@ -287,10 +285,6 @@ export interface IQuickGameActions {
   startSpectatorMode: () => Promise<void>;
   /** Launch a human-controlled skirmish via InteractiveSession */
   startInteractiveSkirmish: () => Promise<void>;
-  /** Record a game event */
-  recordEvent: (event: IGameEvent) => void;
-  /** End the game */
-  endGame: (winner: 'player' | 'opponent' | 'draw', reason: string) => void;
   /** Adopt a recorded terminal result only for the same linked quick game. */
   reconcileTacticalCompletion: (
     expectedGameId: string,

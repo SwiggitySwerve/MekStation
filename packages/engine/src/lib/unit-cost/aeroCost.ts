@@ -33,7 +33,6 @@ import { isAmplifiedEnergyMount, tonsOf, wholeCents } from './mounts';
 /** The parts of a canonical fighter file that its price is made from. */
 export interface IAeroCostUnit extends IAeroEquipmentUnit {
   readonly subType: string;
-  readonly tonnage: number;
   readonly isOmni?: boolean;
   readonly vstol?: boolean;
   readonly cockpit?: string;

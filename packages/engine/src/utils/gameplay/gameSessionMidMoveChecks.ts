@@ -241,6 +241,32 @@ export function walkMovementChecks(
   };
 }
 
+/** Roll the check of one step now; undefined leaves it for the phase's end. */
+function rollCheckNow(
+  session: IGameSession,
+  { effect, step, control }: IPlannedMovementCheck,
+  move: IMidMove,
+  jumped: boolean,
+): IMidMoveCheckResult | undefined {
+  if (control && !jumped)
+    return resolveVehicleControl(session, {
+      control,
+      move,
+      walked: walkedUntilSlide(move, control),
+    });
+  if (effect.kind === 'ice')
+    return strainIce(session, { step, move, landing: effect.landing });
+  if (effect.kind === 'roof') return landOnWeakRoof(session, { step, move });
+  if (effect.kind === 'wall') return enterBuilding(session, { step, move });
+  if (effect.kind !== 'psr' || jumped || effect.psr.reasonCode === undefined)
+    return undefined;
+  return MID_MOVE_CHECK_HANDLERS[effect.psr.reasonCode]?.(session, {
+    psr: effect.psr,
+    step,
+    move,
+  });
+}
+
 function walkChecks(
   session: IGameSession,
   move: IMidMove,
@@ -252,7 +278,6 @@ function walkChecks(
   const lastIndex = move.steps.at(-1)?.index ?? 0;
   let current = session;
   for (const planned of terrainChecks) {
-    const { effect, step, control } = planned;
     const reachedEnd = lastMinedStep(planned) >= lastIndex;
     if (mines) {
       const blast = mines.enterUpTo(current, lastMinedStep(planned));
@@ -266,48 +291,11 @@ function walkChecks(
           reachedEnd: false,
         };
     }
-    if (control && !jumped) {
-      const slid = resolveVehicleControl(current, {
-        control,
-        move,
-        walked: walkedUntilSlide(move, control),
-      });
-      current = slid.session;
-      if (slid.ended)
-        return { session: current, ended: slid.ended, queued, reachedEnd };
-      continue;
-    }
-    if (effect.kind === 'ice') {
-      const { landing } = effect;
-      const trod = strainIce(current, { step, move, landing });
-      current = trod.session;
-      if (trod.ended)
-        return { session: current, ended: trod.ended, queued, reachedEnd };
-      continue;
-    }
-    if (effect.kind === 'roof') {
-      const landed = landOnWeakRoof(current, { step, move });
-      current = landed.session;
-      if (landed.ended)
-        return { session: current, ended: landed.ended, queued, reachedEnd };
-      continue;
-    }
-    if (effect.kind === 'wall') {
-      const entered = enterBuilding(current, { step, move });
-      current = entered.session;
-      if (entered.ended)
-        return { session: current, ended: entered.ended, queued, reachedEnd };
-      continue;
-    }
-    const handler =
-      effect.kind === 'psr' && !jumped && effect.psr.reasonCode !== undefined
-        ? MID_MOVE_CHECK_HANDLERS[effect.psr.reasonCode]
-        : undefined;
-    if (!handler || effect.kind !== 'psr') {
+    const result = rollCheckNow(current, planned, move, jumped);
+    if (!result) {
       queued.push(planned);
       continue;
     }
-    const result = handler(current, { psr: effect.psr, step, move });
     current = result.session;
     if (result.ended)
       return { session: current, ended: result.ended, queued, reachedEnd };

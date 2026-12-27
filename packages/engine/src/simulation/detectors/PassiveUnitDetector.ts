@@ -1,16 +1,3 @@
-/**
- * PassiveUnitDetector - Detects units inactive for N consecutive turns
- *
- * Identifies units that have not moved or attacked for a configurable number
- * of consecutive turns, with exemptions for shutdown or destroyed units.
- *
- * @example
- * ```typescript
- * const detector = new PassiveUnitDetector();
- * const anomalies = detector.detect(gameEvents, battleState, 5);
- * ```
- */
-
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
 
 import {
@@ -45,8 +32,6 @@ interface DetectorTrackingState {
   anomalies: IAnomaly[];
   /** ID counter for anomaly generation */
   anomalyCounter: number;
-  /** Current turn */
-  currentTurn: number;
 }
 
 type PassiveUnitEventHandler = (
@@ -96,14 +81,6 @@ export class PassiveUnitDetector {
       this.processStartupAttempt(event, state),
   };
 
-  /**
-   * Detects passive unit anomalies from a stream of game events.
-   *
-   * @param events - Ordered array of game events to process
-   * @param battleState - Static battle context (units, sides)
-   * @param threshold - Inactivity threshold in turns (default: 5)
-   * @returns Array of detected anomalies
-   */
   detect(
     events: readonly IGameEvent[],
     battleState: BattleState,
@@ -137,7 +114,6 @@ export class PassiveUnitDetector {
       shutdownUnits: new Set(),
       anomalies: [],
       anomalyCounter: 0,
-      currentTurn: 0,
     };
   }
 
@@ -149,9 +125,6 @@ export class PassiveUnitDetector {
     state: DetectorTrackingState,
     threshold: number,
   ): void {
-    // Update current turn
-    state.currentTurn = event.turn;
-
     this.eventHandlers[event.type]?.(event, battleState, state, threshold);
   }
 

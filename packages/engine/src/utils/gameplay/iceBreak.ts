@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
+import { DEFAULT_PILOTING } from '@/constants/PilotConstants';
 import { TerrainType } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
@@ -24,6 +25,7 @@ import { fallWaterDepth } from './movement/fallDrop';
 import { isDrivingQuadVee } from './movement/quadVee';
 import { effectiveSessionGrid, terrainFeaturesAt } from './sessionTerrain';
 import { unitFallEvents } from './unitFall';
+import { getUnitOperability } from './unitOperability';
 
 /** Ways of moving that carry a unit over or through open water. */
 const STAYS_UP =
@@ -42,9 +44,7 @@ function fallsIn(unit: IUnitGameState): boolean {
       ? (combat.state.altitude ?? 0)
       : 0;
   return (
-    !unit.destroyed &&
-    !unit.hasRetreated &&
-    !unit.hasEjected &&
+    getUnitOperability(unit).onField &&
     unit.isAirborne !== true &&
     altitude === 0 &&
     // A squad on another unit goes down with it.
@@ -107,7 +107,7 @@ export function dropThroughIce<Log extends ICombatLog>(
       });
       continue;
     }
-    const { piloting = 5 } = skillsInBattle(next, id);
+    const { piloting = DEFAULT_PILOTING } = skillsInBattle(next, id);
     next = unitFallEvents(next, {
       ...iceFall(
         {

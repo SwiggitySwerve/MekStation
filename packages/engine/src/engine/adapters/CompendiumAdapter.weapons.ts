@@ -36,6 +36,7 @@ import { logger } from '@/utils/logger';
 import type { IVehiclePod, IWeaponData } from '../types';
 
 import {
+  booleanField as equipmentBooleanField,
   normalizedKey,
   recordField,
   stringField,
@@ -309,9 +310,6 @@ function weaponMountArcsFromEquipment(
     vehicleMountLocation: mountLocation,
     vehicleIsTurretMounted: isTurretMounted,
   };
-  if (arcs.length === 0) {
-    return { ...vehicleMountMetadata, mountingArcs: [] };
-  }
   if (arcs.length === 1) {
     return {
       ...vehicleMountMetadata,
@@ -380,13 +378,6 @@ function locationHas(
     stringField(item, 'location', 'mountLocation', 'locationKey'),
   );
   return needles.some((needle) => normalized.includes(normalizedKey(needle)));
-}
-
-function equipmentBooleanField(
-  item: AdaptableEquipmentItem,
-  ...fieldNames: readonly string[]
-): boolean {
-  return fieldNames.some((fieldName) => item[fieldName] === true);
 }
 
 function primaryTurretTypeFromUnitData(

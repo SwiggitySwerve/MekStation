@@ -193,27 +193,17 @@ function trackDestructionEvents(
   state: ICriticalResolutionState,
   events: readonly CriticalHitEvent[],
 ): void {
-  if (events.some(isEngineDestructionEvent)) {
-    state.unitDestroyed = true;
-    state.destructionCause = 'engine_destroyed';
+  // Pilot death comes last, so it wins over an engine loss in the same batch.
+  for (const cause of ['engine_destroyed', 'pilot_death'] as const) {
+    const lost = events.some(
+      (event) =>
+        event.type === 'unit_destroyed' && event.payload.cause === cause,
+    );
+    if (lost) {
+      state.unitDestroyed = true;
+      state.destructionCause = cause;
+    }
   }
-  if (events.some(isPilotDeathDestructionEvent)) {
-    state.unitDestroyed = true;
-    state.destructionCause = 'pilot_death';
-  }
-}
-
-function isEngineDestructionEvent(event: CriticalHitEvent): boolean {
-  return (
-    event.type === 'unit_destroyed' &&
-    event.payload.cause === 'engine_destroyed'
-  );
-}
-
-function isPilotDeathDestructionEvent(event: CriticalHitEvent): boolean {
-  return (
-    event.type === 'unit_destroyed' && event.payload.cause === 'pilot_death'
-  );
 }
 
 function getLinkedCriticalWeaponId(

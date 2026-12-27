@@ -43,7 +43,7 @@ import {
 } from '@/utils/construction/infantry/nativeArmorKits';
 
 import { parseBlkMovementMode } from './blkConstructionFields';
-import { validateBlkLine } from './BlkExportCommon';
+import { validateBlkLines } from './blkLine';
 import { parseBlkLineList } from './BlkParserService.helpers';
 
 // BLKInfantryFile.java:98-99 and InfantryMount.java:213-261 (48fcb2f64).
@@ -101,7 +101,6 @@ function motionStringMatchesEnum(
   raw: string,
   motionType: SquadMotionType,
 ): boolean {
-  if (raw.startsWith('Beast:')) return motionType === SquadMotionType.BEAST;
   const mode = parseBlkMovementMode(raw);
   if (motionType === SquadMotionType.FOOT) {
     return (
@@ -117,25 +116,11 @@ function motionStringMatchesEnum(
   return expected !== undefined && mode === parseBlkMovementMode(expected);
 }
 
-function checkBeastMotion(
-  motionType: SquadMotionType,
-  motionStr: string,
-  errors: string[],
-): string {
-  if (motionType !== SquadMotionType.BEAST) return motionStr;
+function checkBeastMotion(motionStr: string, errors: string[]): string {
   if (motionStr.startsWith('Beast:') && parseInfantryMount(motionStr))
     return motionStr;
   errors.push(MISSING_INFANTRY_BEAST_REASON);
   return 'Leg';
-}
-
-export function validateLines(
-  lines: readonly string[],
-  label: string,
-  errors: string[],
-): string[] {
-  for (const line of lines) validateBlkLine(line, label, errors);
-  return [...lines];
 }
 
 export function divisorOffsets(
@@ -157,7 +142,6 @@ export function resolveNativeHandlerFacts(
   let motionStr: string;
   if (unit.motionType === SquadMotionType.BEAST) {
     motionStr = checkBeastMotion(
-      unit.motionType,
       unit.beastMount ??
         (sourceMotion?.startsWith('Beast:') ? sourceMotion : ''),
       errors,
@@ -185,7 +169,7 @@ export function resolveNativeHandlerFacts(
   );
   const fieldGuns =
     unit.fieldGuns.length > 0
-      ? validateLines(
+      ? validateBlkLines(
           infantryEditedEquipment(
             rawFieldGuns?.length
               ? {
@@ -211,7 +195,7 @@ export function resolveNativeHandlerFacts(
           errors,
         )
       : [];
-  const troopers = validateLines(
+  const troopers = validateBlkLines(
     parseBlkLineList(unit.constructionSource?.['Troopers Equipment']) ?? [],
     'Infantry trooper equipment',
     errors,

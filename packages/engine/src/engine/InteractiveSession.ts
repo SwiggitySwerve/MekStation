@@ -1239,15 +1239,9 @@ export class InteractiveSession
   };
 
   /**
-   * End the match by surrender from `side`. Appends a `GameEnded` event with
-   * `reason: 'concede'` and the OPPOSITE side as winner.
-   *
-   * Spec scenario "Concede rejected after completion": when the session is not
-   * in `GameStatus.Active` (e.g., already `Completed` because the AI just
-   * destroyed the player force, or the session is still in `Setup`), the call
-   * SHALL throw `Error('Game is not active')` rather than silently no-op.
-   * Surfacing the contract violation is what lets tests + UI guards catch a
-   * wrongly-routed concede press.
+   * End the match by surrender from `side`. Throws `Error('Game is not active')`
+   * outside `GameStatus.Active`. A sole opponent (in a free-for-all, a sole
+   * one still standing) wins by `concede`; otherwise `side` withdraws.
    *
    * Every entry point that may transition the session into `Completed` (concede
    * here, advancePhase / runAITurn / applyAttack indirectly via the auto-end

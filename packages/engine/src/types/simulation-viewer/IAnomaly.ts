@@ -2,20 +2,6 @@
  * Represents a detected simulation issue or unexpected behavior.
  * Anomalies are categorized by type and severity for filtering and alerting.
  *
- * @example
- * const heatSuicideAnomaly: IAnomaly = {
- *   id: 'anom-001',
- *   type: 'heat-suicide',
- *   severity: 'warning',
- *   battleId: 'battle-123',
- *   turn: 8,
- *   unitId: 'unit-001',
- *   message: 'Atlas AS7-D generated 35 heat (threshold: 30)',
- *   thresholdUsed: 30,
- *   actualValue: 35,
- *   configKey: 'heatSuicideThreshold',
- *   timestamp: Date.now()
- * };
  */
 export interface IAnomaly {
   readonly id: string;

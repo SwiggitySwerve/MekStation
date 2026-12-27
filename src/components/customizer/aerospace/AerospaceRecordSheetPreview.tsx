@@ -19,7 +19,6 @@ import { useAerospaceRecordSheetUnit } from './useAerospaceRecordSheetUnit';
 interface AerospaceRecordSheetPreviewProps {
   /** Paper size for rendering. */
   paperSize?: PaperSize;
-  /** Display scale factor. */
   scale?: number;
   /** CSS class name. */
   className?: string;
@@ -31,7 +30,6 @@ interface AerospaceRecordSheetPreviewProps {
  */
 export function AerospaceRecordSheetPreview({
   paperSize = PaperSize.LETTER,
-  scale = 0.75,
   className = '',
 }: AerospaceRecordSheetPreviewProps): React.ReactElement {
   const unitObject = useAerospaceRecordSheetUnit();
@@ -50,7 +48,6 @@ export function AerospaceRecordSheetPreview({
       testId={canvasTestId}
       width={width}
       height={height}
-      scale={scale}
       className={className}
     />
   );

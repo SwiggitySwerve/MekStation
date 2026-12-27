@@ -215,9 +215,7 @@ function infantryParts(unit: IRunningDesign): number | undefined {
   const weight = computeInfantryCarryingWeightFromContract({
     ...unit,
     platoon,
-  } as unknown as Parameters<
-    typeof computeInfantryCarryingWeightFromContract
-  >[0]);
+  });
   if (!weight.available) return undefined;
   const mechanized = /^(HOVER|WHEELED|TRACKED|VTOL|SUBMARINE)$/.test(motion);
   return weight.weightDesign * (mechanized ? 0.001 : 0.002) * 10_000;

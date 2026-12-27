@@ -19,7 +19,7 @@ import { createEventBase } from '../gameEvents/base';
 import { appendUnitDestroyedEvent } from '../gameSessionAttackResolutionHelpers';
 import { appendEvent } from '../gameSessionEvents';
 import { rollTrooper } from '../gameSessionSmallUnitResolution';
-import { platoonCasualties } from '../infantry/platoonDamage';
+import { platoonCasualties, rollDice } from '../infantry/platoonDamage';
 import {
   PLATOON_LOCATION,
   trooperIndexOf,
@@ -171,12 +171,6 @@ export function hitPlatoon<Log extends ICombatLog>(
 
 const isPlatoon = (session: ICombatLog, unitId: string): boolean =>
   session.currentState.units[unitId]?.combatState?.kind === 'platoon';
-
-const rollDice = (count: number, d6Roller: D6Roller): number =>
-  Array.from({ length: count }, () => d6Roller()).reduce(
-    (sum, die) => sum + die,
-    0,
-  );
 
 /** A squad that lands in water drowns (MovePathHandler.java:1739-1747). */
 function drown<Log extends ICombatLog>(session: Log, squadId: string): Log {

@@ -37,11 +37,6 @@ import { assignedPilot } from './assignedPilot';
 type ForceAssignment = IForce['assignments'][number];
 type AssignedForceUnit = ForceAssignment & { unitId: string };
 
-interface IPilotSkills {
-  gunnery: number;
-  piloting: number;
-}
-
 /** The roster fields that prove which design revision a slot fights as. */
 export type CampaignRosterBinding = AssignedDesignUnit;
 
@@ -104,26 +99,6 @@ function getAssignedPilot(
   pilots: readonly IPilot[],
 ): IPilot | undefined {
   return assignedPilot(pilotId, (id) => pilots.find((item) => item.id === id));
-}
-
-function getPilotSkills(
-  pilotId: string | null,
-  pilots: readonly IPilot[],
-): IPilotSkills {
-  const { gunnery, piloting } =
-    getAssignedPilot(pilotId, pilots)?.skills ?? DEFAULT_PILOT_SKILLS;
-  return { gunnery, piloting };
-}
-
-function getPilotToughness(
-  pilotId: string | null,
-  pilots: readonly IPilot[],
-): number | undefined {
-  const pilot = getAssignedPilot(pilotId, pilots);
-  const toughness = pilot?.rpgToughness;
-  return typeof toughness === 'number' && Number.isFinite(toughness)
-    ? toughness
-    : undefined;
 }
 
 function getAssignedPilotDisplayName(
@@ -231,8 +206,10 @@ async function adaptAssignments(
 
   for (const assignment of assignments) {
     assertSkirmishUnitReference(assignment.unitId);
-    const skills = getPilotSkills(assignment.pilotId, pilots);
-    const options = { side, ...skills };
+    const { gunnery, piloting } =
+      getAssignedPilot(assignment.pilotId, pilots)?.skills ??
+      DEFAULT_PILOT_SKILLS;
+    const options = { side, gunnery, piloting };
     const unit = rosterBinding(assignment, campaignRoster);
     const resolvedRef = unit?.unitRef ?? assignment.unitId;
     resolvedUnitRefs?.push(unit?.unitRef);
@@ -341,7 +318,8 @@ function buildGameUnit(
   carrierId: string | undefined,
 ): IGameUnit {
   const pilot = getAssignedPilot(assignment.pilotId, pilots);
-  const { gunnery, piloting } = getPilotSkills(assignment.pilotId, pilots);
+  const { gunnery, piloting } = pilot?.skills ?? DEFAULT_PILOT_SKILLS;
+  const toughness = pilot?.rpgToughness;
   return {
     id: buildSessionUnitId(side, index, assignment.unitId),
     name: name ?? assignment.unitId,
@@ -350,7 +328,10 @@ function buildGameUnit(
     pilotRef: assignment.pilotId ?? UNKNOWN_PILOT_REF,
     gunnery,
     piloting,
-    pilotToughness: getPilotToughness(assignment.pilotId, pilots),
+    pilotToughness:
+      typeof toughness === 'number' && Number.isFinite(toughness)
+        ? toughness
+        : undefined,
     ...projectAssignedPilotAbilities(pilot, optionalRules, assignment.position),
     ...frozenCustomDefinition(adapted),
     ...arrivalOf(assignment.id),

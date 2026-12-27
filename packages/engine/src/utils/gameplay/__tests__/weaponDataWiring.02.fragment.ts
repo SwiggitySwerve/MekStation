@@ -1,152 +1,19 @@
-/**
- * Weapon Data Wiring Integration Tests
- *
- * Verifies that real weapon data (damage, heat, ranges) flows from
- * attack declaration through resolution, replacing hardcoded values.
- */
-
 import {
   GameSide,
-  Facing,
-  MovementType,
-  type IGameConfig,
-  type IGameUnit,
-  type IGameSession,
-  type IHexCoordinate,
   RangeBracket,
-  type IWeaponAttack,
   GameEventType,
   type IAttackDeclaredPayload,
 } from '@/types/gameplay';
 
+import { createGameSession, startGame, declareAttack } from '../gameSession';
 import {
-  createGameSession,
-  startGame,
-  rollInitiative,
-  advancePhase,
-  declareMovement,
-  lockMovement,
-  declareAttack,
-} from '../gameSession';
+  createConfig,
+  makeCreateUnits,
+  advanceToWeaponAttack,
+  ac20,
+} from './weaponDataWiring.test-helpers';
 
-// =============================================================================
-// Fixtures
-// =============================================================================
-
-function createConfig(): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  };
-}
-
-// Seed ammo bins on the player unit so ammo-consuming weapon tests can fire.
-// Per wire-ammo-consumption, firing an ammo weapon with no matching bin
-// emits AttackInvalid and no AttackResolved.
-const TEST_AMMO_BINS = [
-  {
-    binId: 'bin-ac20-1',
-    weaponType: 'AC/20',
-    location: 'rt',
-    maxRounds: 40, // plenty for test flows
-    damagePerRound: 20,
-    isExplosive: true,
-  },
-  {
-    binId: 'bin-ac10-1',
-    weaponType: 'AC/10',
-    location: 'rt',
-    maxRounds: 40,
-    damagePerRound: 10,
-    isExplosive: true,
-  },
-  {
-    binId: 'bin-ac-20-1',
-    weaponType: 'AC-20',
-    location: 'rt',
-    maxRounds: 40,
-    damagePerRound: 20,
-    isExplosive: true,
-  },
-  {
-    binId: 'bin-lrm10-1',
-    weaponType: 'LRM-10',
-    location: 'ct',
-    maxRounds: 40,
-    damagePerRound: 1,
-    isExplosive: true,
-  },
-];
-
-function createUnits(options?: {
-  playerHeatSinks?: number;
-  opponentHeatSinks?: number;
-  opponentAmmoConstruction?: IGameUnit['ammoConstruction'];
-}): readonly IGameUnit[] {
-  return [
-    {
-      id: 'player-1',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-1',
-      gunnery: 4,
-      piloting: 5,
-      heatSinks: options?.playerHeatSinks,
-      ammoConstruction: TEST_AMMO_BINS,
-    },
-    {
-      id: 'opponent-1',
-      name: 'Hunchback',
-      side: GameSide.Opponent,
-      unitRef: 'hbk-4g',
-      pilotRef: 'pilot-2',
-      gunnery: 4,
-      piloting: 5,
-      heatSinks: options?.opponentHeatSinks,
-      ammoConstruction: options?.opponentAmmoConstruction,
-    },
-  ];
-}
-
-function advanceToWeaponAttack(session: IGameSession): IGameSession {
-  let s = rollInitiative(session);
-  s = advancePhase(s); // → Movement
-
-  const from: IHexCoordinate = { q: 0, r: 0 };
-  const to: IHexCoordinate = { q: 1, r: 0 };
-  s = declareMovement(
-    s,
-    'player-1',
-    from,
-    to,
-    Facing.North,
-    MovementType.Walk,
-    1,
-    1,
-  );
-  s = lockMovement(s, 'player-1');
-  s = declareMovement(
-    s,
-    'opponent-1',
-    from,
-    { q: -1, r: 0 },
-    Facing.South,
-    MovementType.Walk,
-    1,
-    1,
-  );
-  s = lockMovement(s, 'opponent-1');
-  s = advancePhase(s); // → WeaponAttack
-
-  return s;
-}
-
-// =============================================================================
-// Tests: Weapon damage flows from declaration to resolution
-// =============================================================================
+const createUnits = makeCreateUnits();
 
 describe('Weapon Data Wiring', () => {
   describe('Task 1.10: weaponAttacks data stored in attack event', () => {
@@ -156,26 +23,11 @@ describe('Weapon Data Wiring', () => {
       session = startGame(session, GameSide.Player);
       session = advanceToWeaponAttack(session);
 
-      const attacks: IWeaponAttack[] = [
-        {
-          weaponId: 'ac-20-1',
-          weaponName: 'AC/20',
-          damage: 20,
-          heat: 7,
-          category: 'ballistic' as never,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
-
       session = declareAttack(
         session,
         'player-1',
         'opponent-1',
-        attacks,
+        [ac20()],
         3,
         RangeBracket.Short,
       );
@@ -183,14 +35,15 @@ describe('Weapon Data Wiring', () => {
       const declaredEvent = session.events.find(
         (e) => e.type === GameEventType.AttackDeclared,
       );
-      expect(declaredEvent).toBeDefined();
-
-      const payload = declaredEvent!.payload as IAttackDeclaredPayload;
-      expect(payload.weaponAttacks).toBeDefined();
-      expect(payload.weaponAttacks!.length).toBe(1);
-      expect(payload.weaponAttacks![0].damage).toBe(20);
-      expect(payload.weaponAttacks![0].heat).toBe(7);
-      expect(payload.weaponAttacks![0].weaponName).toBe('AC/20');
+      const weaponAttacks = (
+        declaredEvent?.payload as IAttackDeclaredPayload | undefined
+      )?.weaponAttacks;
+      expect(weaponAttacks).toHaveLength(1);
+      expect(weaponAttacks![0]).toMatchObject({
+        damage: 20,
+        heat: 7,
+        weaponName: 'AC/20',
+      });
     });
   });
 });

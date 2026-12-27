@@ -12,42 +12,49 @@ import { itemAt } from '@/utils/indexed';
 
 export type InfantryPlatoonKind = 'foot' | 'jump' | 'motorized' | 'mechanized';
 
-export type SupportDelegatedTransporterKind =
-  | 'battlearmorhandles - troopers'
-  | 'troopspace'
-  | 'cargobay'
-  | 'liquidcargobay'
-  | 'insulatedcargobay'
-  | 'refrigeratedcargobay'
-  | 'livestockcargobay'
-  | 'lightvehiclebay'
-  | 'battlearmorbay'
-  | 'infantrybay'
-  | 'crewquarters'
-  | '1stclassquarters'
-  | '2ndclassquarters'
-  | 'steeragequarters'
-  | 'standardseats'
-  | 'pillionseats'
-  | 'ejectionseats';
+const SUPPORT_BAY_KIND_LIST = [
+  'cargobay',
+  'liquidcargobay',
+  'insulatedcargobay',
+  'refrigeratedcargobay',
+  'livestockcargobay',
+  'lightvehiclebay',
+  'battlearmorbay',
+  'infantrybay',
+  'crewquarters',
+  '1stclassquarters',
+  '2ndclassquarters',
+  'steeragequarters',
+  'standardseats',
+  'pillionseats',
+  'ejectionseats',
+] as const;
 
-export type AerospaceOwnedBayKind =
-  | 'bay'
-  | 'asfbay'
-  | 'artsasfbay'
-  | 'smallcraftbay'
-  | 'artssmallcraftbay'
-  | 'mekbay'
-  | 'mechbay'
-  | 'protomekbay'
-  | 'heavyvehiclebay'
-  | 'superheavyvehiclebay'
-  | 'dropshuttlebay'
-  | 'navalrepairpressurized'
-  | 'navalrepairunpressurized'
-  | 'artsnavalrepairpressurized'
-  | 'artsnavalrepairunpressurized'
-  | 'reinforcedrepairfacility';
+export type SupportDelegatedTransporterKind =
+  | (typeof SUPPORT_BAY_KIND_LIST)[number]
+  | 'battlearmorhandles - troopers'
+  | 'troopspace';
+
+const AEROSPACE_BAY_KIND_LIST = [
+  'bay',
+  'asfbay',
+  'artsasfbay',
+  'smallcraftbay',
+  'artssmallcraftbay',
+  'mekbay',
+  'mechbay',
+  'protomekbay',
+  'heavyvehiclebay',
+  'superheavyvehiclebay',
+  'dropshuttlebay',
+  'navalrepairpressurized',
+  'navalrepairunpressurized',
+  'artsnavalrepairpressurized',
+  'artsnavalrepairunpressurized',
+  'reinforcedrepairfacility',
+] as const;
+
+export type AerospaceOwnedBayKind = (typeof AEROSPACE_BAY_KIND_LIST)[number];
 
 export type ParsedAerospaceTransporter =
   | {
@@ -86,42 +93,9 @@ const TECH_CLAN_BASE = 2;
 const UNSET_BAY = '-1';
 const LOC_NONE = '-1';
 
-const SUPPORT_BAY_KINDS = new Set<string>([
-  'cargobay',
-  'liquidcargobay',
-  'insulatedcargobay',
-  'refrigeratedcargobay',
-  'livestockcargobay',
-  'lightvehiclebay',
-  'battlearmorbay',
-  'infantrybay',
-  'crewquarters',
-  '1stclassquarters',
-  '2ndclassquarters',
-  'steeragequarters',
-  'standardseats',
-  'pillionseats',
-  'ejectionseats',
-]);
+const SUPPORT_BAY_KINDS = new Set<string>(SUPPORT_BAY_KIND_LIST);
 
-const AEROSPACE_BAY_KINDS = new Set<string>([
-  'bay',
-  'asfbay',
-  'artsasfbay',
-  'smallcraftbay',
-  'artssmallcraftbay',
-  'mekbay',
-  'mechbay',
-  'protomekbay',
-  'heavyvehiclebay',
-  'superheavyvehiclebay',
-  'dropshuttlebay',
-  'navalrepairpressurized',
-  'navalrepairunpressurized',
-  'artsnavalrepairpressurized',
-  'artsnavalrepairunpressurized',
-  'reinforcedrepairfacility',
-]);
+const AEROSPACE_BAY_KINDS = new Set<string>(AEROSPACE_BAY_KIND_LIST);
 
 const PLATOON_KINDS = new Set<InfantryPlatoonKind>([
   'foot',
@@ -185,9 +159,8 @@ function normalizeBayFields(
   if (parts.length === 2) return temp;
 
   const third = itemAt(parts, 2);
-  if (parseStrictInt(third) !== undefined) {
-    temp[2] = String(parseStrictInt(third));
-  }
+  const thirdNumber = parseStrictInt(third);
+  if (thirdNumber !== undefined) temp[2] = String(thirdNumber);
 
   let bitmap = clanTechBase ? TECH_CLAN_BASE : 0;
   let indicator = '';

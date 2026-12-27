@@ -16,16 +16,11 @@ import type { D6Roller } from './diceTypes';
 
 import { isPlasmaCannon, isPlasmaRifle } from './damage/plasmaCannon';
 import { isFlamer } from './damage/targetHeat';
-import { createTerrainChangedEvent } from './gameEvents';
-import { appendEvent } from './gameSessionEvents';
-import { firesCanStart, isIgnitable } from './hexFire';
+import { change, firesCanStart, isIgnitable, record } from './hexFire';
 import { coordToKey } from './hexMath';
 import { dropThroughIce } from './iceBreak';
 import { effectiveSessionGrid } from './sessionTerrain';
-import {
-  terrainFeaturesFromString,
-  terrainStringFromFeatures,
-} from './terrainEncoding';
+import { terrainFeaturesFromString } from './terrainEncoding';
 
 const isFrozen = ({ type }: ITerrainFeature): boolean =>
   type === TerrainType.Snow || type === TerrainType.Ice;
@@ -98,20 +93,14 @@ export function meltHex<Log extends ICombatLog>(
   const wet = left.some(
     ({ type }) => type === TerrainType.Water || type === TerrainType.Mud,
   );
-  const { phase, turn } = log.currentState;
-  const melted = appendEvent(
+  const melted = record(
     log,
-    createTerrainChangedEvent(log.id, log.events.length, turn, phase, {
-      hex: tile.coord,
-      terrain: terrainStringFromFeatures(
-        wet ? left : [...left, { type: TerrainType.Mud, level: 1 }],
-      ),
-      elevation: tile.elevation,
-      previousTerrain: tile.terrain,
-      previousElevation: tile.elevation,
-      reason: 'melted',
+    change(
+      tile,
+      wet ? left : [...left, { type: TerrainType.Mud, level: 1 }],
+      'melted',
       sourceUnitId,
-    }),
+    ),
   );
   return features.some(({ type }) => type === TerrainType.Ice)
     ? dropThroughIce(melted, hex, { d6Roller, grid })

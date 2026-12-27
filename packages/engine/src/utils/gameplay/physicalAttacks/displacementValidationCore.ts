@@ -20,7 +20,8 @@ import { itemAt } from '@/utils/indexed';
 
 import { determineArc } from '../firingArcs';
 import { isInBounds } from '../hexGrid';
-import { hexNeighbor } from '../hexMath';
+import { coordToKey, hexEquals as sameCoord, hexNeighbor } from '../hexMath';
+import { isAdjacent } from '../range';
 
 export const DISPLACEMENT_OFFSETS = [0, 1, 5, 2, 4, 3] as const;
 export const BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE = 2;
@@ -157,17 +158,7 @@ function isBattleMechDisplacementTerrainProhibited(terrain: string): boolean {
   });
 }
 
-export function coordKey(coord: IHexCoordinate): string {
-  return `${coord.q},${coord.r}`;
-}
-
-function sameCoord(a: IHexCoordinate, b: IHexCoordinate): boolean {
-  return a.q === b.q && a.r === b.r;
-}
-
-function isAdjacent(a: IHexCoordinate, b: IHexCoordinate): boolean {
-  return directionFromAdjacent(a, b) !== undefined;
-}
+export const coordKey = coordToKey;
 
 function sameBoard(
   a: Pick<IDisplacementSourceUnit, 'boardId'>,
@@ -300,16 +291,10 @@ function usesBlockerStepOutDecision(
 }
 
 /**
- * Per Resolved Q3: thin wrapper over `hexNeighbor` to mirror MegaMek's
- * `Coords.translated(facing)` API name. `facing` is the integer 0-5
- * encoding from `Facing`.
+ * Per Resolved Q3: `hexNeighbor` under MegaMek's `Coords.translated(facing)`
+ * API name. `facing` is the integer 0-5 encoding from `Facing`.
  */
-export function translateHex(
-  coord: IHexCoordinate,
-  facing: Facing,
-): IHexCoordinate {
-  return hexNeighbor(coord, facing);
-}
+export const translateHex = hexNeighbor;
 
 export function translateHexByRange(
   coord: IHexCoordinate,

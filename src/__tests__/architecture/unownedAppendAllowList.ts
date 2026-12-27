@@ -38,12 +38,6 @@ export interface IUnownedAppendAllowance {
 export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
   Record<string, IUnownedAppendAllowance>
 > = {
-  'packages/engine/src/utils/gameplay/__tests__/integrateDamagePipeline.smoke.test.ts':
-    {
-      category: 'fixture-fold-diverges',
-      reason:
-        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (integrateDamagePipeline.smoke.test-helpers.ts)',
-    },
   'src/components/gameplay/__tests__/addPhysicalAttackPhaseUI.smoke.test.tsx': {
     category: 'fixture-fold-diverges',
     reason:
@@ -357,5 +351,5 @@ export const UNOWNED_APPEND_CATEGORY_CEILINGS: Readonly<
 > = {
   'production-path': 0,
   'fixture-fold-equal': 9,
-  'fixture-fold-diverges': 46,
+  'fixture-fold-diverges': 45,
 };

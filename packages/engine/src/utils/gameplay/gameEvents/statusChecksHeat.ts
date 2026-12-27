@@ -8,13 +8,9 @@ import {
 
 import * as statusCheckCommon from './statusChecksCommon';
 
-interface ICreateShutdownCheckEventInput
-  extends statusCheckCommon.IStatusCheckEventContext {
-  readonly heatLevel: number;
-  readonly targetNumber: number;
-  readonly roll: number;
-  readonly shutdownOccurred: boolean;
-}
+type ICreateShutdownCheckEventInput =
+  statusCheckCommon.IStatusCheckEventContext &
+    Omit<IShutdownCheckPayload, 'automatic' | 'rolls'>;
 
 export function createShutdownCheckEvent(
   input: ICreateShutdownCheckEventInput,

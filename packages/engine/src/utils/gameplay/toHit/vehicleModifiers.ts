@@ -7,10 +7,7 @@
  * surgically scoped.
  */
 
-import type {
-  IToHitModifierDetail,
-  VehicleArmorLocation,
-} from '@/types/gameplay';
+import type { IToHitModifierDetail } from '@/types/gameplay';
 
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
@@ -34,9 +31,6 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
  * @param params.turretType - Vehicle's primary turret type (must be CHIN).
  * @param params.turretPivotedThisTurn - Derived from this turn's recorded
  *   facing changes. Display fixtures can supply it directly.
- * @param params.weaponMountLocation - Where on the vehicle the firing
- *   weapon is mounted. Only weapons mounted in the chin turret receive
- *   the penalty.
  * @param params.weaponIsTurretMounted - True when the weapon's mount is the
  *   primary turret. False for body/sponson mounts.
  * @returns A +1 modifier when all conditions met; `null` otherwise.
@@ -44,7 +38,6 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 export function calculateChinTurretPivotModifier(params: {
   readonly turretType?: TurretType;
   readonly turretPivotedThisTurn: boolean;
-  readonly weaponMountLocation: VehicleArmorLocation;
   readonly weaponIsTurretMounted: boolean;
 }): IToHitModifierDetail | null {
   // Penalty only applies to weapons in a CHIN turret.

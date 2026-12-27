@@ -34,6 +34,7 @@ import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
 import { coordToKey, hexEquals } from './hexMath';
 import { isAirborneAerospaceGameUnit } from './indirectFireSpotters';
+import { isSmallUnit } from './infantry/identity';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -105,13 +106,11 @@ function bestSpotter(
     )
     .map((unit): IShellSpotter => {
       const abilities = unit.abilities ?? [];
-      const kind = unit.combatState?.kind;
       return {
         gunnery: skillsInBattle(log, unit.id).gunnery ?? 4,
         forwardObserver: hasSPA(abilities, 'forward_observer'),
         commImplant:
-          kind !== 'platoon' &&
-          kind !== 'squad' &&
+          !isSmallUnit(unit) &&
           (hasSPA(abilities, 'comm_implant') ||
             hasSPA(abilities, 'boost_comm_implant')),
       };

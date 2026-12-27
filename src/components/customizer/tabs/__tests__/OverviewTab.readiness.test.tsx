@@ -21,7 +21,6 @@ import { TonnageBreakdownBar } from '../overview/TonnageBreakdownBar';
 const balanced: ReadinessInput = {
   tonnage: 100,
   weightUsed: 96,
-  weightRemaining: 4,
   criticalSlotsUsed: 62,
   criticalSlotsTotal: 78,
   armorPoints: 304,
@@ -104,7 +103,6 @@ describe('Overview build readiness', () => {
       {
         ...balanced,
         weightUsed: 107,
-        weightRemaining: -7,
         heatGenerated: 33,
         unplacedInstanceIds: ['ppc-1'],
         unplacedItemNames: ['ER PPC'],
@@ -130,10 +128,7 @@ describe('Overview build readiness', () => {
   it.each([true, false])(
     'keeps issue actions and reasons consistent (compact: %s)',
     (compact) => {
-      const rows = getReadinessRows(
-        { ...balanced, weightUsed: 107, weightRemaining: -7 },
-        null,
-      );
+      const rows = getReadinessRows({ ...balanced, weightUsed: 107 }, null);
       const onNavigate = jest.fn();
       render(
         <BuildReadinessList
@@ -222,7 +217,6 @@ describe('Overview build readiness', () => {
         {
           ...balanced,
           weightUsed: 107,
-          weightRemaining: -7,
           heatGenerated: 31,
         },
         resultOf([
@@ -416,7 +410,6 @@ describe('Overview build readiness', () => {
         {
           ...balanced,
           weightUsed: 107,
-          weightRemaining: -7,
           criticalSlotsUsed: 80,
           heatGenerated: 31,
         },
@@ -485,6 +478,18 @@ describe('Overview build readiness', () => {
 });
 
 describe('Overview tonnage breakdown', () => {
+  const zeroCalcs = {
+    structureWeight: 10,
+    engineWeight: 19,
+    gyroWeight: 3,
+    cockpitWeight: 3,
+    heatSinkWeight: 0,
+    jumpJetWeight: 0,
+    conversionWeight: 0,
+    retainedEquipmentWeight: 0,
+    armorWeight: 19,
+  };
+
   it('includes conversion gear and other installed systems in the displayed total', () => {
     const breakdown = getTonnageBreakdown(
       {
@@ -499,7 +504,7 @@ describe('Overview tonnage breakdown', () => {
         retainedEquipmentWeight: 3.5,
       },
       11,
-      { used: 35, max: 35, remaining: 0 },
+      { used: 35, max: 35 },
     );
     expect(
       breakdown.segments.reduce((sum, segment) => sum + segment.tons, 0),
@@ -510,21 +515,10 @@ describe('Overview tonnage breakdown', () => {
   });
 
   it('keeps non-zero segments and reports overweight tonnage', () => {
-    const breakdown = getTonnageBreakdown(
-      {
-        structureWeight: 10,
-        engineWeight: 19,
-        gyroWeight: 3,
-        cockpitWeight: 3,
-        heatSinkWeight: 0,
-        jumpJetWeight: 0,
-        conversionWeight: 0,
-        retainedEquipmentWeight: 0,
-        armorWeight: 19,
-      },
-      53,
-      { used: 107, max: 100, remaining: -7 },
-    );
+    const breakdown = getTonnageBreakdown(zeroCalcs, 53, {
+      used: 107,
+      max: 100,
+    });
     expect(breakdown.segments.map((segment) => segment.id)).toEqual([
       'structure',
       'engine',
@@ -544,7 +538,6 @@ describe('Overview tonnage breakdown', () => {
           ...balanced,
           tonnage: 100,
           weightUsed: 100.004,
-          weightRemaining: -0.004,
         },
         null,
       ),
@@ -558,7 +551,6 @@ describe('Overview tonnage breakdown', () => {
           ...balanced,
           tonnage: 100,
           weightUsed: 100.005,
-          weightRemaining: -0.005,
         },
         null,
       ),
@@ -569,29 +561,14 @@ describe('Overview tonnage breakdown', () => {
     );
 
     const freeHundredthRows = byId(
-      getReadinessRows(
-        { ...balanced, tonnage: 100, weightUsed: 99.99, weightRemaining: 0.01 },
-        null,
-      ),
+      getReadinessRows({ ...balanced, tonnage: 100, weightUsed: 99.99 }, null),
     );
     expect(freeHundredthRows.weight.status).toBe('normal');
     expect(freeHundredthRows.weight.sentence).toBe('0.01 t free of 100.0 t.');
 
-    const zeroCalcs = {
-      structureWeight: 10,
-      engineWeight: 19,
-      gyroWeight: 3,
-      cockpitWeight: 3,
-      heatSinkWeight: 0,
-      jumpJetWeight: 0,
-      conversionWeight: 0,
-      retainedEquipmentWeight: 0,
-      armorWeight: 19,
-    };
     const withinNoiseBreakdown = getTonnageBreakdown(zeroCalcs, 46.004, {
       used: 100.004,
       max: 100,
-      remaining: -0.004,
     });
     expect(withinNoiseBreakdown.free).toBe(0);
     expect(withinNoiseBreakdown.over).toBe(0);
@@ -599,7 +576,6 @@ describe('Overview tonnage breakdown', () => {
     const overHundredthBreakdown = getTonnageBreakdown(zeroCalcs, 46.005, {
       used: 100.005,
       max: 100,
-      remaining: -0.005,
     });
     expect(overHundredthBreakdown.free).toBe(0);
     expect(overHundredthBreakdown.over).toBe(0.01);
@@ -623,9 +599,6 @@ describe('Overview tonnage breakdown', () => {
             criticalSlotsTotal: 78,
             heatGenerated: 20,
             heatDissipation: 20,
-            validationStatus: 'error',
-            errorCount: 1,
-            warningCount: 0,
           },
           calculations: zeroCalcs as never,
           equipmentWeight: 46.01,
@@ -663,7 +636,7 @@ describe('Overview tonnage breakdown', () => {
         armorWeight: 5,
       },
       0.004,
-      { used: 15.01, max: 50, remaining: 34.99 },
+      { used: 15.01, max: 50 },
     );
     expect(breakdown.segments.map((s) => [s.id, s.tons])).toEqual([
       ['structure', 10],
@@ -673,21 +646,9 @@ describe('Overview tonnage breakdown', () => {
   });
 
   it('distinguishes invalid weight from zero in breakdown, bar, and readiness without fabricating 0.0 t', () => {
-    const zeroCalcs = {
-      structureWeight: 10,
-      engineWeight: 19,
-      gyroWeight: 3,
-      cockpitWeight: 3,
-      heatSinkWeight: 0,
-      jumpJetWeight: 0,
-      conversionWeight: 0,
-      retainedEquipmentWeight: 0,
-      armorWeight: 19,
-    };
     const staleRemaining = getTonnageBreakdown(zeroCalcs, 0, {
       used: 49.995,
       max: 50,
-      remaining: 50 - 49.995,
     });
     expect(staleRemaining.used).toBe(50);
     expect(staleRemaining.max).toBe(50);
@@ -697,7 +658,6 @@ describe('Overview tonnage breakdown', () => {
     const invalidBreakdown = getTonnageBreakdown(zeroCalcs, 0, {
       used: Number.NaN,
       max: 100,
-      remaining: Number.NaN,
     });
     expect(Number.isNaN(invalidBreakdown.used)).toBe(true);
     expect(Number.isNaN(invalidBreakdown.free)).toBe(true);
@@ -715,7 +675,6 @@ describe('Overview tonnage breakdown', () => {
           ...balanced,
           tonnage: 100,
           weightUsed: Number.NaN,
-          weightRemaining: Number.NaN,
         },
         null,
       ),

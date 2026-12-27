@@ -332,9 +332,9 @@ export interface IShelterFire {
 }
 
 /**
- * The order to shell the building, or undefined when the volley does more. The
- * unit turns for it as for any target (FireControl.java:3085-3155, MegaMek
- * 48fcb2f64), and like there a building that would fall counts for nothing.
+ * The order to shell the building, or undefined when the volley does more. Turn
+ * as for any target (MegaMek 48fcb2f64 FireControl.java:3085-3155). No melee is
+ * expected after a building that would fall; the guns still count.
  */
 export function chooseShelterFire(
   choice: IShelterFireChoice,

@@ -13,15 +13,12 @@ import {
 
 import { ACTUATOR_COST, ratedActuator } from './ratedActuator';
 import { ratedEngine } from './ratedEngine';
-import { spareSystem } from './spareSystem';
+import { slug, spareSystem } from './spareSystem';
 
 const VEHICLE_PLACE = /-(?:front|left|right|rear|body|turret.*|rotor)$/;
 
 export function systemTechnologyOf(part: string): PartTechnology | undefined {
-  const id = part
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+  const id = slug(part);
   if (/^standard-armor(?:-pt)?$/.test(id))
     return systemTechnology('armor', ArmorTypeEnum.STANDARD);
   if (id.startsWith('internal-structure-'))

@@ -19,13 +19,7 @@ export function detectCritArmorType(allSlotsLo: string[]): string | null {
     return 'ballistic-reinforced';
   if (allSlotsLo.some((s) => s.includes('reactive') && !s.includes('ferro')))
     return 'reactive';
-  if (
-    allSlotsLo.some(
-      (s) =>
-        (s.includes('reflective') || s.includes('laser-reflective')) &&
-        !s.includes('ferro'),
-    )
-  )
+  if (allSlotsLo.some((s) => s.includes('reflective') && !s.includes('ferro')))
     return 'reflective';
   if (
     allSlotsLo.some(
@@ -61,6 +55,7 @@ export function countCritHeatSinks(unit: UnitData): CritHeatSinkCounts {
   let dhsCritSlots = 0;
   let protoDHSCritSlots = 0;
   const isClanTech = unit.techBase === 'CLAN';
+  let laserHSCritSlots = 0;
 
   for (const [, slots] of Object.entries(unit.criticalSlots || {})) {
     if (!Array.isArray(slots)) continue;
@@ -86,6 +81,7 @@ export function countCritHeatSinks(unit: UnitData): CritHeatSinkCounts {
         dhsCritSlots++;
         if (isProto) protoDHSCritSlots++;
       }
+      if (lo.includes('laser heat sink')) laserHSCritSlots++;
     }
   }
 
@@ -104,22 +100,6 @@ export function countCritHeatSinks(unit: UnitData): CritHeatSinkCounts {
         ),
     );
     if (hasClanDHS) slotsPerDHS = 2;
-  }
-
-  let laserHSCritSlots = 0;
-  for (const [, slots] of Object.entries(unit.criticalSlots || {})) {
-    if (!Array.isArray(slots)) continue;
-    for (const s of slots) {
-      if (!s || typeof s !== 'string') continue;
-      if (
-        s
-          .toLowerCase()
-          .replace(/\s*\(omnipod\)/gi, '')
-          .trim()
-          .includes('laser heat sink')
-      )
-        laserHSCritSlots++;
-    }
   }
 
   return {

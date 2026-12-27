@@ -367,11 +367,6 @@ export function getVehicleTurretMechanismFigures(
   };
 }
 
-export interface TurretEligibilityResult {
-  isEligible: boolean;
-  errors: Array<{ ruleId: string; message: string }>;
-}
-
 /**
  * Validate that a turret configuration is legal for the given motion type.
  *
@@ -382,7 +377,7 @@ export interface TurretEligibilityResult {
 export function validateTurretEligibility(
   turretType: TurretType,
   motionType: GroundMotionType,
-): TurretEligibilityResult {
+): Array<{ ruleId: string; message: string }> {
   const errors: Array<{ ruleId: string; message: string }> = [];
   const isVTOL = motionType === GroundMotionType.VTOL;
 
@@ -425,10 +420,7 @@ export function validateTurretEligibility(
       break;
   }
 
-  return {
-    isEligible: errors.length === 0,
-    errors,
-  };
+  return errors;
 }
 
 /** The error when the mechanism or the declared turret mass cannot be compared. */

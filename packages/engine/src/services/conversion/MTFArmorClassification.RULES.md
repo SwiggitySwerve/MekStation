@@ -29,10 +29,8 @@ MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
 
 Patchwork has a known MTF name. Writing that global name without each
 location's points, armor identity and technology would lose construction data.
-The frozen catalog's five Patchwork mechs have empty `armor.allocation` maps;
-their numeric `typeByLocation` maps do not restore the missing points or carry
-the full per-location technology context. `ISerializedArmor` exposes only the
-global type and allocation. The exporter therefore refuses Patchwork with a
-named context diagnostic and no content. A faithful location writer depends on
-the separate typed representation and data repair; it must not infer values
-from unit names, equipment, critical slots or source defaults.
+The exporter (`patchworkArmorNames`) therefore checks the armor type of every
+allocated location and refuses a unit that lacks one, with a named diagnostic
+and no content. A location with no stated technology side takes the unit's own;
+that is the only default. A type must never be inferred from unit names,
+equipment, critical slots or source defaults.

@@ -139,8 +139,6 @@ export function mapBrushOffInvalidReason(
   reasonCode: BrushOffAttackInvalidReason | undefined,
 ): PhysicalAttackInvalidReason | undefined {
   switch (reasonCode) {
-    case 'InvalidArmSelection':
-      return 'InvalidArmSelection';
     case 'InvalidTarget':
       return 'InvalidBrushOffTarget';
     case 'ArmMissing':

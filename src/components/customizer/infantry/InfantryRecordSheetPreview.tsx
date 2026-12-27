@@ -32,7 +32,6 @@ interface InfantryRecordSheetPreviewProps {
  */
 export function InfantryRecordSheetPreview({
   paperSize = PaperSize.LETTER,
-  scale = 0.75,
   className = '',
 }: InfantryRecordSheetPreviewProps): React.ReactElement {
   const source = useInfantryStore((s) => s);
@@ -51,7 +50,6 @@ export function InfantryRecordSheetPreview({
       testId="infantry-record-sheet-canvas"
       width={width}
       height={height}
-      scale={scale}
       className={className}
     />
   );

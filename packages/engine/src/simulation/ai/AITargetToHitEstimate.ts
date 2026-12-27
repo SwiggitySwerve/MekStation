@@ -68,8 +68,6 @@ import {
   buildAttackerToHitState,
   buildTargetToHitState,
 } from './AIShotProjection';
-export { canWeaponsEngageWithGridLOS } from './AIAttackSight';
-
 import {
   createWeaponPlanningLegalityCheck,
   isAIWeaponReachableWithAmmo,

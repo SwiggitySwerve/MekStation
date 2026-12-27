@@ -155,10 +155,9 @@ export function convertWeapon(raw: IRawWeaponData): IWeapon {
 }
 
 /**
- * Physical weapons have no fixed weight, slots or damage: each follows the
- * 'Mech's tonnage through its `variableEquipmentFormulas` entry, keyed by id.
- * Fixed fields are 0, as in the constants fallback (`equipmentAggregation`),
- * and physical attacks build no heat.
+ * A physical weapon's figures come from its `variableEquipmentFormulas` entry,
+ * keyed by id, so these fields are placeholders: 0, as in the constants fallback
+ * (`equipmentAggregation`). Physical attacks build no heat.
  */
 export function convertPhysicalWeapon(raw: IRawPhysicalWeaponData): IWeapon {
   const allowedUnitTypes = parseAllowedUnitTypes(raw.allowedUnitTypes);

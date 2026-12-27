@@ -213,23 +213,10 @@ function weaponRangeOptionForStatus({
   sensorCheck,
   shelter,
   placed,
-}: {
-  readonly placed?: IPlacedUnits;
-  readonly shelter?: number;
-  readonly target?: IUnitGameState;
-  readonly shooter?: IProjectedShooter;
-  readonly sensorCheck?: SensorRangeCheck;
+}: Omit<IWeaponRangeOptions, 'weapons' | 'targetFootprint'> & {
   readonly weapon: IWeaponStatus;
-  readonly distance: number;
   readonly targetArc: ReturnType<typeof determineArc>['arc'] | null;
   readonly inArc: boolean;
-  readonly grid: IHexGrid;
-  readonly attackerPosition: IHexCoordinate;
-  readonly targetPosition: IHexCoordinate;
-  readonly minimumRangeApplies: boolean;
-  readonly weaponRuleBlockedReason?: (
-    weapon: IWeaponStatus,
-  ) => string | undefined;
 }): ICombatWeaponRangeOption {
   const rangeBracket = weaponBracketAtDistance(weapon, distance);
   const sensorBlock = sensorCheck?.(

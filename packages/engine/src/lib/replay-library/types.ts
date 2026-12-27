@@ -33,9 +33,8 @@ export interface IReplayManifestEntryBase {
   /** ISO 8601 timestamp at manifest-write time. */
   readonly createdAt: string;
   /**
-   * Number of turns played. Derived from `GameEnded.turns` when present;
-   * falls back to count of `turn_started` events; falls back to `0` when
-   * neither is present (e.g. crashed mid-run).
+   * Number of turns played: `GameEnded.turns` when present, else the larger of
+   * the highest event turn and the count of `turn_started` events.
    */
   readonly turns: number;
   /** Winner side, or `null` for draws / no result. */
@@ -63,9 +62,8 @@ export interface ISwarmReplayManifestEntry extends IReplayManifestEntryBase {
 }
 
 /**
- * In-app quick game. Stored under `simulation-reports/quick/`. Persisted
- * by `QuickGameResults` on completion (today the stream lives in memory
- * and dies with the React tree — this is the new write path).
+ * In-app quick game. Stored under `simulation-reports/quick/`, persisted by
+ * `QuickGameResults` on completion.
  */
 export interface IQuickReplayManifestEntry extends IReplayManifestEntryBase {
   readonly replaySource: ReplaySource.Quick;
@@ -142,8 +140,7 @@ export interface IEncounterReplayManifestEntry extends IReplayManifestEntryBase 
 
 /**
  * Discriminated union of every manifest entry shape. Narrows on
- * `entry.replaySource`. Consumers iterating `IReplayManifestEntry[]`
- * must handle every variant or fail compilation.
+ * `entry.replaySource`.
  */
 export type IReplayManifestEntry =
   | ISwarmReplayManifestEntry

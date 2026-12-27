@@ -58,7 +58,7 @@ export function getECMProtectedFlag(
  * both included, and both hexes where the line runs between two
  * (ComputeECM.java:544-575, MegaMek 48fcb2f64a1b). With `endsOnly`, the two
  * ends alone. ECCM counts hex by hex. The one answer for Artemis, ATM, Streak
- * and C3; what asks about a single hex does not come here.
+ * and C3. The ends may coincide.
  */
 function isLineCovered(
   from: IHexCoordinate,

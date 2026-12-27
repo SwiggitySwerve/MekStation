@@ -26,10 +26,6 @@ export class SeededRandom {
     return Math.floor(this.next() * max);
   }
 
-  nextRange(min: number, max: number): number {
-    return min + this.next() * (max - min);
-  }
-
   /** Runtime transaction state; not a stored replay identity. */
   snapshot(): number {
     return this.state;

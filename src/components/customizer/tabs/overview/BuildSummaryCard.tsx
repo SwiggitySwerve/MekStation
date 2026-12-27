@@ -81,15 +81,8 @@ export function BuildSummaryCard({
       getTonnageBreakdown(calculations, equipmentWeight, {
         used: stats.weightUsed,
         max: stats.tonnage,
-        remaining: stats.weightRemaining,
       }),
-    [
-      calculations,
-      equipmentWeight,
-      stats.weightUsed,
-      stats.tonnage,
-      stats.weightRemaining,
-    ],
+    [calculations, equipmentWeight, stats.weightUsed, stats.tonnage],
   );
 
   const readiness = useBuildReadiness(data);

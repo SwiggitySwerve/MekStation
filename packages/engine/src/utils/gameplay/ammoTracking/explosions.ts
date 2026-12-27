@@ -1,8 +1,3 @@
-/**
- * Ammo Explosion Resolution
- * The damage and bin state of one exploding ammo bin.
- */
-
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { CASEProtectionLevel, IAmmoExplosionResult } from './types';

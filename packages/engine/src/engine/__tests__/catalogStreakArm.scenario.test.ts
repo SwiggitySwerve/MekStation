@@ -72,7 +72,6 @@ function simulatedPunch(fires: boolean): number | null | undefined {
     ...common,
     currentState: { ...fired, phase: GamePhase.PhysicalAttack },
     botPlayer: puncher,
-    random: new SeededRandom(1),
     d6Roller: () => 6,
   });
   return number;

@@ -1,9 +1,3 @@
-/**
- * Unit Loader Service - Component Type Mappers
- *
- * Functions for mapping string values from serialized units to typed enums.
- */
-
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
@@ -97,9 +91,6 @@ export function mapEngineType(typeStr: string, techBase: TechBase): EngineType {
   return ENGINE_TYPE_BY_NORMALIZED_VALUE[normalized] ?? EngineType.STANDARD;
 }
 
-/**
- * Map gyro type string to GyroType enum
- */
 export function mapGyroType(typeStr: string): GyroType {
   const native = getNativeGyroType(typeStr);
   if (native) return native;
@@ -125,9 +116,6 @@ export function mapGyroType(typeStr: string): GyroType {
   return GyroType.STANDARD;
 }
 
-/**
- * Map cockpit type string to CockpitType enum
- */
 export function mapCockpitType(typeStr: string): CockpitType {
   return getNativeCockpitType(typeStr) ?? CockpitType.STANDARD;
 }
@@ -212,7 +200,6 @@ export function resolveArmorType(
   if (normalized === 'BALLISTICREINFORCED') {
     return ArmorTypeEnum.BALLISTIC_REINFORCED;
   }
-  // The facade retains the existing Standard fallback for unresolved identities.
 
   return undefined;
 }
@@ -225,9 +212,6 @@ export function mapArmorType(
   return resolveArmorType(typeStr, techBase) ?? ArmorTypeEnum.STANDARD;
 }
 
-/**
- * Map tech base string to TechBase enum
- */
 export function mapTechBase(techBaseStr: string): TechBase {
   const normalized = techBaseStr.toUpperCase().replace(/[_\s-]/g, '');
 
@@ -348,9 +332,9 @@ export function sidedArmorTechBase(
  * Mixed mek, where the converter writes XL only for an Inner Sphere engine
  * line, `battlemech.test.ts`); then the stated component side; then a
  * pure mek's tech base. A Mixed mek that states neither is unknown and this
- * returns `undefined`. Today its only caller, `deriveComponentTechBases`, falls
- * back to the binary editor default (Inner Sphere); C1's Stage A BV consumer is
- * the planned reader of unknown (see RULES.md, "Mixed Tech component sides").
+ * returns `undefined`. `deriveComponentTechBases` then falls back to the binary
+ * editor default (Inner Sphere) and the simulation's critical-slot hydration to
+ * the unit's tech base (see RULES.md, "Mixed Tech component sides").
  */
 export function resolveMechEngineTechBase(
   definition: IComponentTechSideSource,
@@ -392,9 +376,6 @@ export function mapUnitTechBaseIdentity(
   };
 }
 
-/**
- * Map rules level string to RulesLevel enum
- */
 export function mapRulesLevel(levelStr: string): RulesLevel {
   const normalized = levelStr.toUpperCase().replace(/[_\s-]/g, '');
 
@@ -407,7 +388,6 @@ export function mapRulesLevel(levelStr: string): RulesLevel {
   if (normalized === 'EXPERIMENTAL') {
     return RulesLevel.EXPERIMENTAL;
   }
-  // ERA is mapped to ADVANCED for now
 
   return RulesLevel.STANDARD;
 }
@@ -448,9 +428,6 @@ export function mapUnitPublication(
   };
 }
 
-/**
- * Map MechLocation string to MechLocation enum
- */
 export function mapMechLocation(locationStr: string): MechLocation | undefined {
   const normalized = locationStr.toUpperCase().replace(/[_\s-]/g, '');
 
@@ -539,9 +516,6 @@ function applyArmorAllocationEntry(
   setRearArmorValue(result, location, value.rear);
 }
 
-/**
- * Map armor allocation from JSON format to IArmorAllocation
- */
 export function mapArmorAllocation(
   allocation: Record<string, RawArmorValue> | undefined,
 ): IArmorAllocation {

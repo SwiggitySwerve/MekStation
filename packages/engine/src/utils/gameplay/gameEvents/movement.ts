@@ -9,7 +9,10 @@ import {
   type MovementEnhancementActivationKind,
 } from '@/types/gameplay';
 
-import type { IGameplayEventContext } from './eventContext';
+import type {
+  GameplayEventContextArgs,
+  IGameplayEventContext,
+} from './eventContext';
 
 import { createEventBase } from './base';
 
@@ -49,29 +52,24 @@ interface ICreateFacingChangedEventInput extends IGameplayEventContext {
   readonly payload: Omit<IFacingChangedPayload, 'unitId'>;
 }
 
+type FacingChangedEventArgs = [
+  ...GameplayEventContextArgs,
+  payload: Omit<IFacingChangedPayload, 'unitId'>,
+];
+
+function normalizeFacingChangedEventInput(
+  args: [ICreateFacingChangedEventInput] | FacingChangedEventArgs,
+): ICreateFacingChangedEventInput {
+  if (args.length === 1) return args[0];
+
+  const [gameId, sequence, turn, phase, unitId, payload] = args;
+  return { gameId, sequence, turn, phase, unitId, payload };
+}
+
 export function createFacingChangedEvent(
-  input: ICreateFacingChangedEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        payload: Omit<IFacingChangedPayload, 'unitId'>,
-      ]
+  ...args: [ICreateFacingChangedEventInput] | FacingChangedEventArgs
 ): IGameEvent {
-  const [sequence, turn, phase, unitId, payload] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    Omit<IFacingChangedPayload, 'unitId'>,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : { gameId: input, sequence, turn, phase, unitId, payload };
+  const eventInput = normalizeFacingChangedEventInput(args);
   const facingPayload: IFacingChangedPayload = {
     unitId: eventInput.unitId,
     ...eventInput.payload,

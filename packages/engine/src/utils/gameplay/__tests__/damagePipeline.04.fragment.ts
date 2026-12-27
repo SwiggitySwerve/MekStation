@@ -1,119 +1,18 @@
-/**
- * Damage Pipeline Integration Tests
- *
- * Tests for Phase 3: Wire Damage Pipeline
- * Covers: armor absorption, structure penetration, transfer chain,
- * side torso cascade, head full damage, damageThisPhase tracking
- */
-
-import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
-  GamePhase,
-  GameSide,
   GameEventType,
-  RangeBracket,
-  type IGameConfig,
-  type IGameUnit,
   type IAttackResolvedPayload,
   type IDamageAppliedPayload,
 } from '@/types/gameplay';
 
-import {
-  createGameSession,
-  startGame,
-  declareAttack,
-  resolveAttack,
-  type DiceRoller,
-} from '../gameSession';
-import { rollInitiative, advancePhase } from '../gameSession';
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function createTestConfig(): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'test',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    heatSinks: 10,
-    // Seed ammo bins so ammo-consuming weapon tests (AC/20, etc.) can
-    // fire. Per wire-ammo-consumption, firing with no matching non-empty
-    // bin emits AttackInvalid instead of AttackResolved.
-    ammoConstruction: [
-      {
-        binId: 'bin-ac20-1',
-        weaponType: 'AC/20',
-        location: 'rt',
-        maxRounds: 40,
-        damagePerRound: 20,
-        isExplosive: true,
-      },
-    ],
-    ...overrides,
-  };
-}
+import { resolveAttack, type DiceRoller } from '../gameSession';
+import { declareMediumLaserAttack } from './damagePipeline.test-helpers';
 
 describe('Damage Pipeline - Full Integration', () => {
   it('should use resolveDamage() in resolveAttack() and emit proper events', () => {
-    const units = [
-      createTestUnit({
-        id: 'attacker',
-        name: 'Attacker',
-        side: GameSide.Player,
-      }),
-      createTestUnit({
-        id: 'target',
-        name: 'Target',
-        side: GameSide.Opponent,
-        abilities: ['edge_when_headhit'],
-        edgePointsRemaining: 1,
-      }),
-    ];
-    const config = createTestConfig();
-    let session = createGameSession(config, units);
-    session = startGame(session, GameSide.Player);
-
-    session = rollInitiative(session);
-    session = advancePhase(session);
-    session = advancePhase(session);
-
-    expect(session.currentState.phase).toBe(GamePhase.WeaponAttack);
-
-    session = declareAttack(
-      session,
-      'attacker',
-      'target',
-      [
-        {
-          weaponId: 'wpn-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ],
-      3,
-      RangeBracket.Short,
-    );
+    let session = declareMediumLaserAttack({
+      abilities: ['edge_when_headhit'],
+      edgePointsRemaining: 1,
+    });
     let rollCount = 0;
     const deterministicRoller: DiceRoller = () => {
       rollCount++;
@@ -146,48 +45,10 @@ describe('Damage Pipeline - Full Integration', () => {
   });
 
   it('spends target Edge to replace a head-hit location in resolveAttack()', () => {
-    const units = [
-      createTestUnit({
-        id: 'attacker',
-        name: 'Attacker',
-        side: GameSide.Player,
-      }),
-      createTestUnit({
-        id: 'target',
-        name: 'Target',
-        side: GameSide.Opponent,
-        abilities: ['edge_when_headhit'],
-        edgePointsRemaining: 1,
-      }),
-    ];
-    const config = createTestConfig();
-    let session = createGameSession(config, units);
-    session = startGame(session, GameSide.Player);
-
-    session = rollInitiative(session);
-    session = advancePhase(session);
-    session = advancePhase(session);
-    session = declareAttack(
-      session,
-      'attacker',
-      'target',
-      [
-        {
-          weaponId: 'wpn-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ],
-      3,
-      RangeBracket.Short,
-    );
+    let session = declareMediumLaserAttack({
+      abilities: ['edge_when_headhit'],
+      edgePointsRemaining: 1,
+    });
 
     let rollCount = 0;
     const deterministicRoller: DiceRoller = () => {
@@ -227,49 +88,10 @@ describe('Damage Pipeline - Full Integration', () => {
   });
 
   it('spends target Edge to replace a TAC location in resolveAttack without stale TAC critical effects', () => {
-    const units = [
-      createTestUnit({
-        id: 'attacker',
-        name: 'Attacker',
-        side: GameSide.Player,
-      }),
-      createTestUnit({
-        id: 'target',
-        name: 'Target',
-        side: GameSide.Opponent,
-        abilities: ['edge_when_tac'],
-        edgePointsRemaining: 1,
-      }),
-    ];
-    const config = createTestConfig();
-    let session = createGameSession(config, units);
-    session = startGame(session, GameSide.Player);
-
-    session = rollInitiative(session);
-    session = advancePhase(session);
-    session = advancePhase(session);
-
-    session = declareAttack(
-      session,
-      'attacker',
-      'target',
-      [
-        {
-          weaponId: 'wpn-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ],
-      3,
-      RangeBracket.Short,
-    );
+    let session = declareMediumLaserAttack({
+      abilities: ['edge_when_tac'],
+      edgePointsRemaining: 1,
+    });
 
     let rollCount = 0;
     const deterministicRoller: DiceRoller = () => {

@@ -137,7 +137,7 @@ export function infernoTriples(
 }
 
 /** The missiles that landed, from the points the salvo is counted in. */
-function infernoMissiles(points: number): number {
+export function infernoMissiles(points: number): number {
   return Math.ceil(points / DAMAGE_PER_INFERNO_MISSILE);
 }
 

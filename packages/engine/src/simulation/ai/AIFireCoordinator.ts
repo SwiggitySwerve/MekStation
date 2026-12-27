@@ -132,10 +132,6 @@ const REFERENCE_DURABILITY = 150;
  *     meets the target's `remainingDurability`, the target is recorded in
  *     `finishableTargets` and **no further units are assigned to it** — the
  *     surplus is released to the next-ranked target (no dog-piling).
- *   - When the walk finishes with units still unassigned (no remaining
- *     target was finishable by them), each leftover unit is assigned to the
- *     highest-aggregate-threat target it can engage — concentrating residual
- *     fire on the single biggest threat the most units can reach.
  *
  * The output `assignments` map is a *bias*, not a mandate — `playAttackPhase`
  * falls back to the unit's own pick when the assigned target is out of arc or
@@ -155,7 +151,7 @@ export function coordinateFire(
 
   const assigned = new Set<string>();
 
-  // Pass 1 — walk the threat ranking, concentrating fire to finish targets.
+  // Walk the threat ranking, concentrating fire to finish targets.
   for (const entry of threatMap) {
     const target = enemyById.get(entry.enemyId);
     if (!target || target.destroyed) continue;
@@ -186,27 +182,6 @@ export function coordinateFire(
     }
     if (finished) {
       finishableTargets.push(entry.enemyId);
-    }
-  }
-
-  // Pass 2 — any friendly unit still unassigned (released surplus, or units
-  // no finishable target took) concentrates on the highest-aggregate-threat
-  // target it can engage. Targets already finishable are SKIPPED — they have
-  // enough assigned firepower, so the surplus must go to the next-ranked
-  // threat rather than dog-piling.
-  const finished = new Set(finishableTargets);
-  for (const entry of threatMap) {
-    if (finished.has(entry.enemyId)) continue;
-    const target = enemyById.get(entry.enemyId);
-    if (!target || target.destroyed) continue;
-    for (const friendlyId of entry.engageableBy) {
-      if (assigned.has(friendlyId)) continue;
-      if (options?.grid !== undefined) {
-        const ally = friendlyById.get(friendlyId);
-        if (!ally || expectedDamage(ally, target, options) <= 0) continue;
-      }
-      assignments.set(friendlyId, entry.enemyId);
-      assigned.add(friendlyId);
     }
   }
 

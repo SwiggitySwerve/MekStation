@@ -25,15 +25,7 @@ export interface IRankSystem {
   readonly officerCut: number;
 }
 
-export const RANK_TIERS = {
-  ENLISTED_MIN: 0,
-  ENLISTED_MAX: 20,
-  WARRANT_MIN: 21,
-  WARRANT_MAX: 30,
-  OFFICER_MIN: 31,
-  OFFICER_MAX: 50,
-  TOTAL: 51,
-} as const;
+export const RANK_COUNT = 51;
 
 export function createEmptyRank(): IRank {
   return { names: {}, officer: false, payMultiplier: 1.0 };
@@ -43,7 +35,7 @@ export function createRanks(
   populatedRanks: Record<number, IRank>,
 ): readonly IRank[] {
   const ranks: IRank[] = [];
-  for (let i = 0; i < RANK_TIERS.TOTAL; i++) {
+  for (let i = 0; i < RANK_COUNT; i++) {
     ranks.push(populatedRanks[i] ?? createEmptyRank());
   }
   return Object.freeze(ranks);

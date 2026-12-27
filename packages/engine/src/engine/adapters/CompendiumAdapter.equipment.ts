@@ -62,7 +62,11 @@ import { lightsByItself } from '@/utils/gameplay/searchlights';
 import { mountedWeaponQuirks } from '@/utils/serialization/designQuirks';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
-import { mountsGear, recordField } from './CompendiumAdapter.fields';
+import {
+  mountsGear,
+  normalizedKey,
+  recordField,
+} from './CompendiumAdapter.fields';
 import { isFullyAmphibious } from './CompendiumAdapter.waterGear';
 import { canonicalizeWeaponId } from './CompendiumAdapter.weaponData';
 
@@ -209,8 +213,7 @@ const ALTERED_STRUCTURE: Partial<
 
 /** What a FrankenMek's unlike legs add to its piloting rolls. */
 function unlikeLegs(fullUnit: IFullUnit): number | undefined {
-  const { structure } = fullUnit as Record<string, unknown>;
-  const stated = frankenStructure.safeParse(structure);
+  const stated = frankenStructure.safeParse(fullUnit.structure);
   if (!stated.success) return undefined;
   return (
     unlikeLegsModifier(
@@ -232,9 +235,8 @@ const frankenStructure = statedStructure.extend({
 
 /** Whether standing up builds no heat: see `standUpHeatCost`. */
 function standsWithoutHeat(fullUnit: IFullUnit): boolean {
-  const { engine } = fullUnit as Record<string, unknown>;
   const type = mapEngineType(
-    String(recordField(engine)?.type),
+    String(recordField(fullUnit.engine)?.type),
     TechBase.INNER_SPHERE,
   );
   return (
@@ -242,11 +244,6 @@ function standsWithoutHeat(fullUnit: IFullUnit): boolean {
     (type === EngineType.ICE || type === EngineType.FUEL_CELL)
   );
 }
-
-const locationKey = (location: unknown): string =>
-  typeof location === 'string'
-    ? location.toLowerCase().replace(/[^a-z0-9]/g, '')
-    : '';
 
 /** The first PPCs of a location get its capacitors (MekFileParser.java:472-487). */
 function capacitorWeaponIds(
@@ -259,7 +256,8 @@ function capacitorWeaponIds(
     const mount = recordField(entry);
     if (!/^ppc-?capacitor/i.test(String(mount?.id))) return [];
     const index = free.findIndex(
-      (weapon) => locationKey(weapon.location) === locationKey(mount?.location),
+      (weapon) =>
+        normalizedKey(weapon.location) === normalizedKey(mount?.location),
     );
     return index < 0 ? [] : free.splice(index, 1).map(({ id }) => id);
   });

@@ -1,13 +1,3 @@
-/**
- * Unit Structure Store Slice
- *
- * Engine, gyro, internal structure, cockpit, heat sink, armor type,
- * enhancement, jump jet, tonnage, and configuration actions.
- *
- * Contains cascade/displacement logic: engine and gyro changes
- * can displace mounted equipment. This logic is centralized here.
- */
-
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { CockpitType } from '@/types/construction/CockpitType';
 import type { EngineType } from '@/types/construction/EngineType';
@@ -46,8 +36,7 @@ import {
   type ChassisActions,
 } from './useUnitStructureStore.chassis';
 import {
-  applyEngineTypeChange,
-  applyEngineRatingChange,
+  applyEngineChange,
   applyGyroTypeChange,
   applyInternalStructureTypeChange,
   fitHeatSinks,
@@ -56,7 +45,6 @@ import {
   applyJumpMPChange,
   enhancementTechBase,
   refitJump,
-  applyJumpJetTypeChange,
 } from './useUnitStructureStore.helpers';
 import {
   createIdentityActions,
@@ -147,40 +135,24 @@ export function createStructureSlice(
     // =================================================================
 
     setEngineType: (type) =>
-      set((state) => {
-        const equipment = applyEngineTypeChange({
-          equipment: state.equipment,
-          oldEngineType: state.engineType,
-          newEngineType: type,
-          gyroType: state.gyroType,
-          engineRating: state.engineRating,
-          heatSinkType: state.heatSinkType,
-          heatSinkCount: state.heatSinkCount,
-          enhancement: state.enhancement,
-          tonnage: state.tonnage,
-          techBase: enhancementTechBase(state),
-        });
-
-        return modifiedPatch({
+      set((state) =>
+        modifiedPatch({
           engineType: type,
-          equipment,
-        });
-      }),
+          equipment: applyEngineChange(
+            state,
+            { engineType: type },
+            enhancementTechBase(state),
+          ),
+        }),
+      ),
 
     setEngineRating: (rating) =>
       set((state) => {
-        const equipment = applyEngineRatingChange({
-          equipment: state.equipment,
-          oldEngineRating: state.engineRating,
-          engineRating: rating,
-          engineType: state.engineType,
-          gyroType: state.gyroType,
-          heatSinkType: state.heatSinkType,
-          heatSinkCount: state.heatSinkCount,
-          enhancement: state.enhancement,
-          tonnage: state.tonnage,
-          techBase: enhancementTechBase(state),
-        });
+        const equipment = applyEngineChange(
+          state,
+          { engineRating: rating },
+          enhancementTechBase(state),
+        );
 
         return modifiedPatch({
           engineRating: rating,
@@ -339,12 +311,12 @@ export function createStructureSlice(
 
     setJumpJetType: (jumpJetType) =>
       set((state) => {
-        const { equipment, jumpMP: clampedJumpMP } = applyJumpJetTypeChange(
+        const { equipment, jumpMP: clampedJumpMP } = applyJumpMPChange(
           state.equipment,
           state.tonnage,
           state.engineRating,
-          state.jumpMP,
           jumpJetType,
+          state.jumpMP,
           state.cockpitType,
         );
 

@@ -11,23 +11,7 @@ import {
   isLineUnderECM,
 } from '../electronicWarfare';
 import { c3MasterComputers, hasUsableC3EquipmentForRole } from './equipment';
-import { c3MasterOf } from './state';
-
-/**
- * A unit on its way out stays linked until it has left: MegaMek asks only for
- * working gear, power, stealth and ECM (Entity.java:7961-8010).
- */
-function isC3UnitActive(
-  unit: IGameState['units'][string] | undefined,
-): unit is IGameState['units'][string] {
-  return (
-    unit !== undefined &&
-    !unit.destroyed &&
-    !unit.hasEjected &&
-    !unit.hasRetreated &&
-    unit.shutdown !== true
-  );
-}
+import { c3MasterOf, isC3UnitActive } from './state';
 
 export function canUnitParticipateInC3(
   unit: IGameState['units'][string] | undefined,

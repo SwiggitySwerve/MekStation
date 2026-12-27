@@ -51,6 +51,7 @@ import {
 } from '@/utils/gameplay/movement/movementAccess';
 import { createPathSearchSpace } from '@/utils/gameplay/movement/pathfinding';
 import { finalStepCost } from '@/utils/gameplay/movement/rangeHexProjection';
+import { jumpPostureBlockedReason } from '@/utils/gameplay/movement/standaloneStandUp';
 import { TurnAwareGroundSearch } from '@/utils/gameplay/movement/turnAwareGroundSearch';
 
 import {
@@ -101,9 +102,7 @@ export function resolveIntentModeLegContext(
   const { intent, unit, capability, legs } = inputs;
   if (
     mode === MovementType.Jump &&
-    (unit.prone === true ||
-      unit.hullDown === true ||
-      inputs.hasJustStood === true)
+    jumpPostureBlockedReason(unit, inputs.hasJustStood)
   ) {
     return null;
   }
@@ -237,9 +236,7 @@ export function buildFollowOnEnvelopeHexes({
     cells.forEach(add);
   }
 
-  const merged: IMovementRangeHex[] = [];
-  byHex.forEach((entries) => merged.push(withSameHexMovementOptions(entries)));
-  return merged;
+  return Array.from(byHex.values(), withSameHexMovementOptions);
 }
 
 function jumpFollowOnCells(
@@ -384,7 +381,7 @@ function followOnCell(
 
 /**
  * Legacy reasons that describe the destination itself, so they hold from any
- * anchor (`useHoverUnreachableReason` shows them on the Unreachable tooltip).
+ * anchor: the movement tooltip still shows them once a waypoint is placed.
  */
 const ANCHOR_INDEPENDENT_REASONS: ReadonlySet<
   NonNullable<IMovementRangeHex['movementInvalidReason']>

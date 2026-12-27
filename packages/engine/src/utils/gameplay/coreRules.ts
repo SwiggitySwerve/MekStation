@@ -24,128 +24,62 @@ export const CORE_PROBE_SMOKE = 'core_probe_smoke';
 export const CORE_PROBE_ECM = 'core_probe_ecm';
 export const CORE_CONSCIOUSNESS = 'core_consciousness';
 
-/** Whether a destroyed hip costs 1 MP and a 'Mech short a leg can still run. */
-export function usesCoreLegDamage(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_LEG_DAMAGE) ?? false;
+/** The reader of one house rule: whether the game lists its id. */
+function houseRule(id: string) {
+  return (optionalRules: readonly string[] | undefined): boolean =>
+    optionalRules?.includes(id) ?? false;
 }
+
+/** Whether a destroyed hip costs 1 MP and a 'Mech short a leg can still run. */
+export const usesCoreLegDamage = houseRule(CORE_LEG_DAMAGE);
 
 /** Whether a charge or death from above counts an immobile target's piloting as 4. */
-export function usesCoreImmobileCharge(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_IMMOBILE_CHARGE) ?? false;
-}
+export const usesCoreImmobileCharge = houseRule(CORE_IMMOBILE_CHARGE);
 
 /** Whether the Core seatbelt check applies. */
-export function usesCoreSeatbelt(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_SEATBELT) ?? false;
-}
+export const usesCoreSeatbelt = houseRule(CORE_SEATBELT);
 
 /** Whether artillery past one map sheet gets +4 to hit, as direct fire does. */
-export function usesCoreArtillery(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_ARTILLERY) ?? false;
-}
+export const usesCoreArtillery = houseRule(CORE_ARTILLERY);
 
 /** Whether a try to stand up gets -1 to its piloting roll. */
-export function usesCoreStandingUp(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_STANDING_UP) ?? false;
-}
+export const usesCoreStandingUp = houseRule(CORE_STANDING_UP);
 
 /** Whether actuator hits call for one piloting roll per leg and phase. */
-export function usesCoreLegRolls(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_LEG_ROLLS) ?? false;
-}
+export const usesCoreLegRolls = houseRule(CORE_LEG_ROLLS);
 
 /** Whether a 'Mech with too few legs left to move is an immobile target. */
-export function usesCoreLeglessImmobile(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_LEGLESS_IMMOBILE) ?? false;
-}
+export const usesCoreLeglessImmobile = houseRule(CORE_LEGLESS_IMMOBILE);
 
 /** Whether a leg with a hole in it, where air matters, counts as lost. */
-export function usesCoreBreachedLeg(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_BREACHED_LEG) ?? false;
-}
+export const usesCoreBreachedLeg = houseRule(CORE_BREACHED_LEG);
 
 /** Whether a hand weapon reaches a prone 'Mech on the attacker's own level. */
-export function usesCoreStrikeProne(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_STRIKE_PRONE) ?? false;
-}
+export const usesCoreStrikeProne = houseRule(CORE_STRIKE_PRONE);
 
 /** Whether a large target gets its -1 in melee too. */
-export function usesCoreLargeInMelee(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_LARGE_IN_MELEE) ?? false;
-}
+export const usesCoreLargeInMelee = houseRule(CORE_LARGE_IN_MELEE);
 
 /** Whether shields strengthen punches and take a charger's own damage. */
-export function usesCoreShieldBlows(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_SHIELD_BLOWS) ?? false;
-}
+export const usesCoreShieldBlows = houseRule(CORE_SHIELD_BLOWS);
 
 /** Whether a unit that clears a jammed Rotary autocannon may still attack. */
-export function usesCoreJamClearing(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_JAM_CLEARING) ?? false;
-}
+export const usesCoreJamClearing = houseRule(CORE_JAM_CLEARING);
 
 /** Whether the first critical hit on an autocannon leaves it working. */
-export function usesCoreAutocannonHits(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_AUTOCANNON_HITS) ?? false;
-}
+export const usesCoreAutocannonHits = houseRule(CORE_AUTOCANNON_HITS);
 
 /** Whether a flamer heats its target besides damaging it. */
-export function usesCoreFlamers(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_FLAMERS) ?? false;
-}
+export const usesCoreFlamers = houseRule(CORE_FLAMERS);
 
 /** Whether an anti-missile system stops two salvos a turn. */
-export function usesCoreAntiMissile(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_ANTI_MISSILE) ?? false;
-}
+export const usesCoreAntiMissile = houseRule(CORE_ANTI_MISSILE);
 
 /** Whether C3 under enemy ECM still gives half its help. */
-export function usesCoreC3UnderEcm(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_C3_UNDER_ECM) ?? false;
-}
+export const usesCoreC3UnderEcm = houseRule(CORE_C3_UNDER_ECM);
 
 /** Whether a wounded pilot rolls once at the end of the phase to stay awake. */
-export function usesCoreConsciousness(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_CONSCIOUSNESS) ?? false;
-}
+export const usesCoreConsciousness = houseRule(CORE_CONSCIOUSNESS);
 
 /** Whether the Core water rules apply. */
-export function usesCoreWater(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return optionalRules?.includes(CORE_WATER) ?? false;
-}
+export const usesCoreWater = houseRule(CORE_WATER);

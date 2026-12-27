@@ -432,32 +432,6 @@ export interface IMovementCapability {
 }
 
 /**
- * Path node for pathfinding.
- */
-export interface IPathNode {
-  /** Hex coordinate */
-  readonly coord: IHexCoordinate;
-  /** Cumulative MP cost to reach this node */
-  readonly cost: number;
-  /** Estimated total cost (cost + heuristic) */
-  readonly estimatedTotal: number;
-  /** Previous node in path */
-  readonly parent: IPathNode | null;
-}
-
-/**
- * Range calculation result.
- */
-export interface IRangeResult {
-  /** Distance in hexes */
-  readonly distance: number;
-  /** Range bracket */
-  readonly bracket: RangeBracket;
-  /** To-hit modifier from range */
-  readonly modifier: number;
-}
-
-/**
  * Arc determination result.
  */
 export interface IArcResult {

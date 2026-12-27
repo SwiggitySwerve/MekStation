@@ -39,9 +39,7 @@ import { assertUnitShape } from './unitShapeGuard';
  * Optional temporal fields (`currentVersion`, `createdAt`, `updatedAt`) carry
  * version metadata for custom units that have been persisted via the
  * `CustomUnitApiService` versioning endpoints. They are absent on canonical
- * (bundled) units and on unsaved drafts. Collapsed in here from the former
- * `IUnitWithVersion` extension — the wrapper added no architectural value
- * and forced ad-hoc casts at the API boundary.
+ * (bundled) units and on unsaved drafts.
  */
 export interface IFullUnit {
   readonly id: string;

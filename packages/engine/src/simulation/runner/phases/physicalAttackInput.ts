@@ -131,7 +131,6 @@ export function buildPhysicalAttackInput(options: {
       rightArmCarryingCargo: unit.rightArmCarryingCargo,
       optionalRules,
       attackerGrappledTargetId: unit.grappledUnitId,
-      targetGrappledTargetId: target.grappledUnitId,
       attackerIsGrappleAttacker: unit.isGrappleAttacker,
       targetIsGrappleAttacker: target.isGrappleAttacker,
       attackerChainWhipGrappled: unit.isChainWhipGrappled,

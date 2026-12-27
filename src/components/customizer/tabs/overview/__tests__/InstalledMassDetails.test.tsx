@@ -44,9 +44,6 @@ function makeSummaryData(
       criticalSlotsTotal: 78,
       heatGenerated: 24,
       heatDissipation: 30,
-      validationStatus: 'valid',
-      errorCount: 0,
-      warningCount: 0,
     },
     calculations: {
       structureWeight: 3.75,

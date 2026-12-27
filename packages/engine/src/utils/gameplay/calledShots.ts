@@ -19,7 +19,7 @@ import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { CALLED_SHOTS } from './calledShotsId';
 import { calculateFiringArc } from './firingArc';
-import { facingToAngle, hexAngle } from './hexMath';
+import { angleOffFacing } from './firingArcs';
 import {
   getTargetCoverInfo,
   targetCoverOptionsForUnitState,
@@ -89,8 +89,7 @@ export function struckArc(
   const arc = calculateFiringArc(attacker, target.position, facing);
   if (facing === target.facing || target.combatState?.kind !== 'vehicle')
     return arc;
-  const off =
-    (hexAngle(target.position, attacker) - facingToAngle(facing) + 360) % 360;
-  if (arc !== FiringArc.Front || (off !== 60 && off !== 300)) return arc;
+  const off = angleOffFacing({ coord: target.position, facing }, attacker);
+  if (arc !== FiringArc.Front || Math.abs(off) !== 60) return arc;
   return off === 60 ? FiringArc.Right : FiringArc.Left;
 }

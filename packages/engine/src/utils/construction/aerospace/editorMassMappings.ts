@@ -169,12 +169,9 @@ export function resolveEditorTransporters(
     const rawQuartersLines = state.transporters.filter(
       isQuartersTransporterLine,
     );
-    const rawBayLines = state.transporters.filter(
-      (line) => !isQuartersTransporterLine(line),
-    );
     const baysUnchanged =
       state.bays === undefined ||
-      baysMatchRawTransporters(state.bays, rawBayLines);
+      baysMatchRawTransporters(state.bays, state.transporters);
     hasExactQuarters =
       rawQuartersLines.length > 0 ||
       (verifier === 'TestSmallCraft' &&

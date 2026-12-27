@@ -59,18 +59,13 @@ export function toggleWeaponAssignmentReducer(
     (assignment) => assignment.weaponId === weaponId,
   );
 
-  if (existing && existing.targetId === focused) {
-    return {
-      ...state,
-      assignments: state.assignments.filter(
-        (assignment) => assignment.weaponId !== weaponId,
-      ),
-    };
-  }
-
   const withoutWeapon = state.assignments.filter(
     (assignment) => assignment.weaponId !== weaponId,
   );
+  if (existing && existing.targetId === focused) {
+    return { ...state, assignments: withoutWeapon };
+  }
+
   // A location of one target says nothing about another.
   const next: IWeaponAssignment = existing
     ? { ...withoutAim(existing), targetId: focused }
@@ -267,7 +262,6 @@ export function selectVolleyGroups(state: IAttackIntentState): readonly {
   readonly aimedLocationsByWeaponId?: Readonly<Record<string, AimedLocation>>;
   readonly calledShots?: Readonly<Record<string, CalledShot>>;
 }[] {
-  const order: string[] = [];
   const byTarget = new Map<
     string,
     { weaponIds: string[]; modes: Record<string, WeaponFireMode> }
@@ -277,19 +271,15 @@ export function selectVolleyGroups(state: IAttackIntentState): readonly {
     if (!group) {
       group = { weaponIds: [], modes: {} };
       byTarget.set(assignment.targetId, group);
-      order.push(assignment.targetId);
     }
     group.weaponIds.push(assignment.weaponId);
     if (assignment.mode) group.modes[assignment.weaponId] = assignment.mode;
   }
-  return order.map((targetId) => {
-    const group = byTarget.get(targetId)!;
-    return {
-      targetId,
-      weaponIds: group.weaponIds,
-      modesByWeaponId: group.modes,
-      ...groupAim(state, targetId),
-      ...groupCalls(state, targetId),
-    };
-  });
+  return Array.from(byTarget, ([targetId, group]) => ({
+    targetId,
+    weaponIds: group.weaponIds,
+    modesByWeaponId: group.modes,
+    ...groupAim(state, targetId),
+    ...groupCalls(state, targetId),
+  }));
 }

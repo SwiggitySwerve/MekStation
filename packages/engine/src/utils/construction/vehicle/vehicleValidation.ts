@@ -1,4 +1,3 @@
-import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { VehicleEngineType } from '@/types/construction/EngineType';
 /**
  * Vehicle Construction Validation Pipeline
@@ -95,8 +94,6 @@ export interface VehicleValidationInput
   secondaryTurretEquipmentWeight: number | null;
   /** Current declared secondary turret structure weight */
   secondaryTurretStructureWeight: number | null;
-  /** Armor type */
-  armorType: ArmorTypeEnum;
   /** Per-location armor allocation */
   armorAllocation: Record<string, number>;
   /** Total weight of energy weapons (tons) — for power amp check */
@@ -315,7 +312,7 @@ export function validateVehicleConstruction(
   warnings.push(...engineResult.warnings);
 
   // ── VAL-VEHICLE-TURRET (eligibility & weight rule) ────────────────────
-  errors.push(...validateTurretEligibility(turretType, motionType).errors);
+  errors.push(...validateTurretEligibility(turretType, motionType));
   const primaryMechanism = resolveTurretMechanism(
     turretType,
     input.turretEquipmentWeight,

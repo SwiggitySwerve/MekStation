@@ -3,8 +3,6 @@ import { itemAt } from '@/utils/indexed';
 
 import type { AerospaceChassisFamily as AerospacePayloadFamily } from './sourceFamily';
 
-import { isCapitalAerospaceFamily } from './sourceFamily';
-
 /**
  * Narrowly scoped leaf helper for aerospace/capital BLK mount line parsing,
  * location/arc canonicalization, and `TestEntity.getWeightMiscEquip` exclusion
@@ -56,11 +54,7 @@ export function parseAerospaceBlkMountLine(
   const sizeIndex = working.toUpperCase().indexOf(':SIZE:');
   if (sizeIndex >= 0) {
     const rawSize = working.slice(sizeIndex + 6).trim();
-    if (
-      !rawSize ||
-      !/^\d+(?:\.\d+)?$/.test(rawSize) ||
-      !Number.isFinite(Number(rawSize))
-    ) {
+    if (!/^\d+(?:\.\d+)?$/.test(rawSize) || !Number.isFinite(Number(rawSize))) {
       return {
         ok: false,
         code: 'invalid-mount-size',
@@ -223,7 +217,6 @@ export function canonicalizeAerospaceArc(
 
   if (!base) return undefined;
   if (
-    !isCapitalAerospaceFamily(family) &&
     (family === 'smallCraft' || family === 'dropShip') &&
     isSpheroid &&
     isRearMounted &&
@@ -285,7 +278,6 @@ export function toEquipmentCategory(category: string): EquipmentCategory {
     case 'Missile':
     case EquipmentCategory.MISSILE_WEAPON:
       return EquipmentCategory.MISSILE_WEAPON;
-    case 'Artillery':
     case EquipmentCategory.ARTILLERY:
       return EquipmentCategory.ARTILLERY;
     case 'Capital':

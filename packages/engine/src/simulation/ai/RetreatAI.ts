@@ -6,8 +6,9 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import { BASE_HEAT_SINKS, HEAT_THRESHOLDS } from '@/constants/heat';
+import { MovementType } from '@/types/gameplay';
 
-import type { IAIUnitState, IBotBehavior, RetreatEdge } from './types';
+import type { IAIUnitState, IBotBehavior } from './types';
 
 /**
  * Concrete edge the unit moves toward, or `null` when retreat is
@@ -129,13 +130,8 @@ export function heatBudgetBeforeSinks(
 export function retreatMovementType(opts: {
   walkAvailable: boolean;
   runAvailable: boolean;
-}): 'walk' | 'run' | 'stationary' {
-  if (opts.runAvailable) return 'run';
-  if (opts.walkAvailable) return 'walk';
-  return 'stationary';
+}): MovementType {
+  if (opts.runAvailable) return MovementType.Run;
+  if (opts.walkAvailable) return MovementType.Walk;
+  return MovementType.Stationary;
 }
-
-/**
- * Re-export for downstream consumers using string-literal edges.
- */
-export type { RetreatEdge };

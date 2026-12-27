@@ -6,6 +6,7 @@ import {
   isLookUpOnlyFamily,
   UNIT_FAMILIES,
   type UnitFamily,
+  isUnitFamily,
 } from '@/types/unit/UnitIndex';
 export type {
   UnitSource,
@@ -121,9 +122,7 @@ export function isLookUpOnlyDefinition(definition: unknown): boolean {
     unitType?: unknown;
   };
   return (
-    UNIT_FAMILIES.some(
-      (known) => known === family && isLookUpOnlyFamily(known),
-    ) ||
+    (isUnitFamily(family) && isLookUpOnlyFamily(family)) ||
     (typeof unitType === 'string' &&
       isLookUpOnlyFamily(getFamilyForUnitType(unitType)))
   );

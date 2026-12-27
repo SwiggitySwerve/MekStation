@@ -13,7 +13,7 @@ const PER_SEAT: Readonly<Record<string, number>> = {
 };
 
 /** Quarters: [tons a person, price a person] (*QuartersCargoBay.java:66, getCost). */
-const QUARTERS: Readonly<Record<string, readonly [number, number]>> = {
+export const QUARTERS: Readonly<Record<string, readonly [number, number]>> = {
   crewquarters: [7, 15_000],
   '1stclassquarters': [10, 30_000],
   '2ndclassquarters': [7, 15_000],

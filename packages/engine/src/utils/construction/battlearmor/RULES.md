@@ -3,10 +3,9 @@
 Pins, unless a line says otherwise: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` for every `File.java:line`; MegaMekLab `62bf1936` for `BattleArmorUtil.java` and `PrintBattleArmor.java`.
 
 The native chassis technology controls missile burden and anti-Mek eligibility.
-Mixed equipment on a Clan chassis retains Clan eligibility. The BLK loader uses
-the shared conversion owner `isClanSourceChassis`, also used by BLK engine
-decoding. It supplies an explicit chassis technology to the shared field builder;
-other families retain their existing default parsing. Both loaded-unit and editor
+Mixed equipment on a Clan chassis retains Clan eligibility. The chassis fact comes
+from `decodeBlkTechnologyHeader`, common to all families; `isClanSourceChassis`
+serves source checks such as the exoskeleton guard. Both loaded-unit and editor
 BV paths use `canMakeBAAntiMekAttacks` and the same mount projection/calculator.
 
 The canonical BA mapper uses its typed `clanChassis` fact for MIXED definitions,

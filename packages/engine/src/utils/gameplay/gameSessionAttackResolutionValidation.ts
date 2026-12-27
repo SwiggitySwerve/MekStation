@@ -38,7 +38,7 @@ export function appendAttackInvalid(
 }
 
 /** One AttackInvalid for each weapon of a refused attack, or one naming none. */
-function appendInvalidForEach(
+export function appendInvalidForEach(
   session: IGameSession,
   attackerId: string,
   targetId: string,
@@ -154,75 +154,63 @@ export function invalidateInvalidTargetAttack(
 }
 
 /**
- * Audit B-2 (W1.2): canonical details strings for attacker-state attack
- * rejections. Exported so the tactical-map projection
- * (`deriveAttackInvalidState`) surfaces byte-identical reason details to the
- * engine's AttackInvalid events — the agreement tests compare them directly.
+ * Audit B-2 (W1.2): why the attacker's own state refuses ranged fire, if it
+ * does: evading first, then charging, then sprinting. The declaration and the
+ * tactical-map projection (`deriveAttackInvalidState`) share it, so both give
+ * byte-identical reasons and details.
  */
-export function evadingAttackerAttackDetails(attackerId: string): string {
-  return `Attacker '${attackerId}' is evading and cannot fire ranged weapons`;
+export function attackerStateRefusal(
+  attackerId: string,
+  attacker:
+    | Pick<
+        IUnitGameState,
+        'isEvading' | 'madeMovementAttackThisTurn' | 'sprintedThisTurn'
+      >
+    | undefined,
+):
+  | {
+      readonly reason: IAttackInvalidPayload['reason'];
+      readonly details: string;
+    }
+  | undefined {
+  if (attacker?.isEvading) {
+    return {
+      reason: 'AttackerEvading',
+      details: `Attacker '${attackerId}' is evading and cannot fire ranged weapons`,
+    };
+  }
+  if (attacker?.madeMovementAttackThisTurn) {
+    return {
+      reason: 'AttackerCharging',
+      details: chargingAttackerAttackDetails(attackerId),
+    };
+  }
+  if (attacker?.sprintedThisTurn === true) {
+    return {
+      reason: 'AttackerSprinted',
+      details: `Attacker '${attackerId}' sprinted and cannot fire ranged weapons`,
+    };
+  }
+  return undefined;
 }
 
-export function sprintingAttackerAttackDetails(attackerId: string): string {
-  return `Attacker '${attackerId}' sprinted and cannot fire ranged weapons`;
-}
-
-export function invalidateEvadingAttackerAttack(
+export function invalidateRefusedAttackerAttack(
   session: IGameSession,
   attackerId: string,
   targetId: string,
   weaponIds: readonly string[],
 ): IGameSession | null {
-  const attacker = session.currentState.units[attackerId];
-  if (!attacker?.isEvading) return null;
-
-  const details = evadingAttackerAttackDetails(attackerId);
-  return appendInvalidForEach(
-    session,
+  const refusal = attackerStateRefusal(
     attackerId,
-    targetId,
-    weaponIds,
-    'AttackerEvading',
-    details,
+    session.currentState.units[attackerId],
   );
-}
-
-export function invalidateChargingAttackerAttack(
-  session: IGameSession,
-  attackerId: string,
-  targetId: string,
-  weaponIds: readonly string[],
-): IGameSession | null {
-  const attacker = session.currentState.units[attackerId];
-  if (!attacker?.madeMovementAttackThisTurn) return null;
-
-  const details = chargingAttackerAttackDetails(attackerId);
+  if (!refusal) return null;
   return appendInvalidForEach(
     session,
     attackerId,
     targetId,
     weaponIds,
-    'AttackerCharging',
-    details,
-  );
-}
-
-export function invalidateSprintingAttackerAttack(
-  session: IGameSession,
-  attackerId: string,
-  targetId: string,
-  weaponIds: readonly string[],
-): IGameSession | null {
-  const attacker = session.currentState.units[attackerId];
-  if (attacker?.sprintedThisTurn !== true) return null;
-
-  const details = sprintingAttackerAttackDetails(attackerId);
-  return appendInvalidForEach(
-    session,
-    attackerId,
-    targetId,
-    weaponIds,
-    'AttackerSprinted',
-    details,
+    refusal.reason,
+    refusal.details,
   );
 }

@@ -5,7 +5,7 @@ import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 import { MechLocation } from '@/types/construction';
 import {
   LAMMode,
-  LAM_CONFIGURATION,
+  MechConfiguration,
   configurationRegistry,
 } from '@/types/construction/MechConfigurationSystem';
 
@@ -18,7 +18,10 @@ import {
   REALISTIC_SILHOUETTE,
   FIGHTER_SILHOUETTE,
 } from '../shared/MechSilhouette';
-import { SilhouetteArmorDiagram } from '../shared/SilhouetteArmorDiagram';
+import {
+  MECH_LOCATION_KEY,
+  SilhouetteArmorDiagram,
+} from '../shared/SilhouetteArmorDiagram';
 
 const LAM_MODES: readonly LAMMode[] = [
   LAMMode.MECH,
@@ -30,7 +33,7 @@ function calculateFighterArmor(
   mechArmorData: LocationArmorData[],
 ): LocationArmorData[] {
   const armorMapping = configurationRegistry.getFighterArmorMapping(
-    LAM_CONFIGURATION.id,
+    MechConfiguration.LAM,
   );
 
   if (!armorMapping) {
@@ -103,14 +106,6 @@ function LamModeSelector({
     </div>
   );
 }
-
-const MECH_LOCATION_KEY = [
-  'HD = Head',
-  'CT = Center Torso',
-  'LT/RT = Left/Right Torso',
-  'LA/RA = Left/Right Arm',
-  'LL/RL = Left/Right Leg',
-];
 
 const FIGHTER_LOCATION_KEY = [
   'NOS = Nose',

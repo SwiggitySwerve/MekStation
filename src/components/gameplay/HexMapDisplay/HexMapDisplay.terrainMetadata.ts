@@ -1,11 +1,9 @@
 import type { IHexTerrain } from '@/types/gameplay';
 
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { Facing, TerrainType } from '@/types/gameplay';
 import { isFacing } from '@/utils/gameplay/hexMath';
-import {
-  getFacingAbbreviation,
-  getFacingName,
-} from '@/utils/gameplay/unitPosition';
+import { getFacingName } from '@/utils/gameplay/unitPosition';
 
 type TerrainFeature = IHexTerrain['features'][number];
 
@@ -104,7 +102,7 @@ export function terrainCliffExitLabelsAttributeForFeatures(
 ): string | undefined {
   const directions = terrainCliffExitDirectionsForFeatures(features);
   return directions.length > 0
-    ? directions.map(getFacingAbbreviation).join(',')
+    ? directions.map((direction) => HEX6_LABELS[direction]).join(',')
     : undefined;
 }
 

@@ -3,8 +3,6 @@
  * reaches the structure, its critical at -2 (TWGameManager.java:14606-14625,
  * MegaMek 48fcb2f64a1b).
  */
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   MovementType,
@@ -12,10 +10,9 @@ import {
   type IDamageAppliedPayload,
   type IGameEvent,
 } from '@/types/gameplay';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-import { closeQuarters, type MeleeBattle } from './meleeBattle';
-import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
+import { of } from './catalogSupport.test-helpers';
+import { closeQuarters, simulate, type MeleeBattle } from './meleeBattle';
 import { hasMoved } from './unitCircumstances';
 
 /** 30 tons, lance in the right arm. */
@@ -30,11 +27,6 @@ function duel(): MeleeBattle {
   }
   return battle;
 }
-
-const of = <T>(events: readonly IGameEvent[], wanted: GameEventType) =>
-  events
-    .filter(({ type }) => type === wanted)
-    .map(({ payload }) => payload as T);
 
 /** The battle's lance blow on `dice`, each the face the next die shows. */
 function strike(dice: readonly number[]): readonly IGameEvent[] {
@@ -81,21 +73,7 @@ describe('a lance against a vehicle', () => {
   });
 
   it('pierces in the simulator too', () => {
-    const { session } = duel();
-    const live = session.getSession();
-    const events: IGameEvent[] = [];
-    const dice = [...HIT_FRONT, 6, 4];
-    let next = 0;
-    runPhysicalAttackForUnit({
-      currentState: live.currentState,
-      unitId: 'attacker',
-      botPlayer: new BotPlayer(new SeededRandom(1)),
-      events,
-      gameId: live.id,
-      random: new SeededRandom(1),
-      d6Roller: () => dice[next++] ?? 3,
-      grid: createRecoveredGridFromSession(live),
-    });
+    const events = simulate(duel(), [...HIT_FRONT, 6, 4]);
     expect(
       of<IDamageAppliedPayload>(events, GameEventType.DamageApplied),
     ).toMatchObject([

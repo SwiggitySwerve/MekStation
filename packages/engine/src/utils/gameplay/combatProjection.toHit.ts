@@ -86,6 +86,7 @@ interface IResolvedProjectionInput extends IToHitProjectionInput {
   readonly targetUnit: UnitState;
   readonly targetUnitId: string;
   readonly contextModifiers: readonly IToHitModifierDetail[];
+  readonly semiGuidedTagContext: ISemiGuidedTagToHitContext | undefined;
 }
 
 function formatToHitReason(
@@ -124,18 +125,7 @@ function buildProjectionAttackerState(
   const hydrated = buildWeaponAttackAttackerToHitState(
     attackerUnit,
     attackerUnit.gunnery ?? DEFAULT_GUNNERY,
-    primaryWeapon
-      ? {
-          id: primaryWeapon.id,
-          name: primaryWeapon.name,
-          ...(primaryWeapon.category !== undefined
-            ? { category: primaryWeapon.category }
-            : {}),
-          location: primaryWeapon.location,
-          ...(primaryWeapon.mode !== undefined && { mode: primaryWeapon.mode }),
-          aimedLocation: primaryWeapon.aimedLocation,
-        }
-      : undefined,
+    primaryWeapon,
     targetUnitId,
     secondaryTarget,
     {
@@ -228,10 +218,6 @@ function calculateProjectionToHit(
     input.targetPartialCover,
     resolvedTargetTerrainFeatures,
   );
-  const semiGuidedTagContext = buildProjectionSemiGuidedTagContext({
-    ...input,
-    primaryWeapon,
-  });
   const minimumRange = minimumRangeForWeapons(
     weapons,
     distance,
@@ -247,7 +233,7 @@ function calculateProjectionToHit(
       range: distance,
       minRange: minimumRange,
       weaponId: primaryWeapon?.id,
-      semiGuidedTagContext,
+      semiGuidedTagContext: input.semiGuidedTagContext,
     },
     {
       attackerEntityId: attacker.unitId,
@@ -315,12 +301,19 @@ export function deriveToHitProjection(
   const targetUnit = combatState.units[targetUnitId];
   if (!attackerUnit || !targetUnit) return undefined;
 
+  const tagContext = buildProjectionSemiGuidedTagContext({
+    attackerUnit,
+    targetUnit,
+    indirectFire: input.indirectFire,
+    primaryWeapon: weapons[0],
+  });
   const { toHitCalc, c3Result } = calculateProjectionToHit({
     ...input,
     combatState,
     targetUnitId,
     attackerUnit,
     targetUnit,
+    semiGuidedTagContext: tagContext,
     contextModifiers: buildAttackContextModifiers({
       state: combatState,
       attackerUnit,
@@ -336,12 +329,6 @@ export function deriveToHitProjection(
     }),
   });
   if (impossibleRangeModifier(toHitCalc.modifiers)) return undefined;
-  const tagContext = buildProjectionSemiGuidedTagContext({
-    attackerUnit,
-    targetUnit,
-    indirectFire: input.indirectFire,
-    primaryWeapon: weapons[0],
-  });
   const marked: readonly IToHitModifier[] = applySemiGuidedTag(
     tagContext,
     modifiersWithIndirectFire(toHitCalc, input.indirectFire),

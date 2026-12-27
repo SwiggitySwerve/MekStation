@@ -92,7 +92,6 @@ export function getTonnageBreakdown(
   weight: {
     readonly used: number;
     readonly max: number;
-    readonly remaining: number;
   },
 ): TonnageBreakdown {
   const entries: ReadonlyArray<[TonnageSegmentId, string, number]> = [

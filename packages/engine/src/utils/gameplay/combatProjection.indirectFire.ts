@@ -33,14 +33,15 @@ function formatIndirectFireReason({
   spotterAttackedThisTurn,
   forwardObserverApplied,
   commImplantApplied,
-}: {
-  readonly basis: IndirectFireBasis;
-  readonly spotterId?: string | null;
-  readonly toHitPenalty: number;
-  readonly spotterAttackedThisTurn?: boolean;
-  readonly forwardObserverApplied?: boolean;
-  readonly commImplantApplied?: boolean;
-}): string {
+}: Pick<
+  IIndirectFireProjection,
+  | 'basis'
+  | 'spotterId'
+  | 'toHitPenalty'
+  | 'spotterAttackedThisTurn'
+  | 'forwardObserverApplied'
+  | 'commImplantApplied'
+>): string {
   if (basis === 'los') {
     const details = [
       spotterAttackedThisTurn === true
@@ -120,25 +121,20 @@ export function deriveIndirectFireProjection({
     return undefined;
   }
 
-  const spotterId = result.spotter?.entityId ?? null;
-  return {
-    available: true,
-    spotterId,
+  const details = {
+    spotterId: result.spotter?.entityId ?? null,
     basis: result.basis,
     toHitPenalty: result.toHitPenalty,
     spotterAttackedThisTurn: result.spotterAttackedThisTurn,
     forwardObserverApplied: result.forwardObserverApplied,
     commImplantApplied: result.commImplantApplied,
+  };
+  return {
+    available: true,
+    ...details,
     penaltyCancelled: result.spotterMovementPenaltyCancelled,
     interveningTerrainEffects:
       spotterLosResult?.interveningTerrainEffects ?? [],
-    reason: formatIndirectFireReason({
-      basis: result.basis,
-      spotterId,
-      toHitPenalty: result.toHitPenalty,
-      spotterAttackedThisTurn: result.spotterAttackedThisTurn,
-      forwardObserverApplied: result.forwardObserverApplied,
-      commImplantApplied: result.commImplantApplied,
-    }),
+    reason: formatIndirectFireReason(details),
   };
 }

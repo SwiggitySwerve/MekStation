@@ -1,27 +1,5 @@
-/**
- * Swarm manifest entry builder.
- *
- * Replay-library spec "IReplayManifestEntry Discriminated Union" and
- * quick-session spec "Per-Game Event Log Persistence": every successful swarm
- * run SHALL produce an `ISwarmReplayManifestEntry` and append it to the central
- * `simulation-reports/replay-index.json` index. The fields are derived from the
- * run's IGameEvent log + a few caller-supplied bits that are not on the events
- * themselves (configName, runSeed, batchTimestamp).
- *
- * This module is the pure derivation function. Side effects (writing
- * the JSONL, calling `appendManifestEntry`) live at the call site in
- * `scripts/simulation/run-simulation.ts`. Keeping the derivation pure means we
- * can unit-test it without spinning up filesystem fixtures.
- *
- * `bvTotal` resolution:
- *   IGameUnit has no `bv` field for cheap access — so the writer cannot
- *   sum from `GameCreated.payload.units`. The cleanest answer in the
- *   swarm-runner context is to use the actual force totals from the
- *   force generator (`force.stats.totalBV`), which the caller already
- *   has at hand. We expose `bvTotal` as a required argument so the
- *   caller threads it in explicitly — the helper does not guess.
- */
-
+// Builds the replay index entry of one swarm run from its events; the caller
+// writes the file.
 // `ISwarmReplayManifestEntry` lives in `@/lib/replay-library/types`. The runtime
 // imports from `@/types/gameplay` come through the gameplay barrel.
 import type { ISwarmReplayManifestEntry } from '@/lib/replay-library/types';

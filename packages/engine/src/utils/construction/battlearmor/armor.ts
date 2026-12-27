@@ -7,12 +7,17 @@
  */
 
 import {
-  type BAArmorType,
-  type BAWeightClass,
-  BA_ARMOR_TYPE_DATA,
+  BAArmorType,
+  BAWeightClass,
   BA_VALIDATION_RULES,
   BA_WEIGHT_CLASS_LIMITS,
 } from '@/types/unit/BattleArmorInterfaces';
+
+/** Mimetic is not available on Heavy or Assault per standard rules. */
+const MIMETIC_FORBIDDEN_CLASSES: readonly BAWeightClass[] = [
+  BAWeightClass.HEAVY,
+  BAWeightClass.ASSAULT,
+];
 
 export interface ArmorValidationResult {
   readonly isValid: boolean;
@@ -33,7 +38,6 @@ export function validateArmor(
 ): ArmorValidationResult {
   const errors: string[] = [];
   const limits = BA_WEIGHT_CLASS_LIMITS[weightClass];
-  const typeData = BA_ARMOR_TYPE_DATA[armorType];
 
   if (armorPoints > limits.maxArmorPoints) {
     errors.push(
@@ -41,7 +45,10 @@ export function validateArmor(
     );
   }
 
-  if (typeData.forbiddenClasses?.includes(weightClass)) {
+  if (
+    armorType === BAArmorType.MIMETIC &&
+    MIMETIC_FORBIDDEN_CLASSES.includes(weightClass)
+  ) {
     errors.push(
       `${BA_VALIDATION_RULES.VAL_BA_ARMOR}: ${armorType} is not available for ${weightClass} class`,
     );

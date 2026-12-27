@@ -14,10 +14,8 @@ selects the loaded entity calculator. The unchanged AC/2 Carrier and Astrolux
 sources pin 403 and 296 respectively; other families retain their mapper results.
 
 Force totals and pre-battle summaries call this boundary for every family.
-They never read combat projections or stored totals for BV. Pinned
-BVCalculator.java:103-139 selects the calculator for every loaded family.
+They never read combat projections or stored totals for BV.
 
 Unknown unit types fail explicitly with `Unsupported BV unitType`. The flat
 legacy BATTLEARMOR shape is unsupported rather than a valid zero-BV unit.
 Recognized contracts keep the existing projections and positive-BV guard.
-Pinned BVCalculator.java:103-139 selects a recognized entity calculator.

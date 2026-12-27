@@ -1,10 +1,9 @@
 /**
  * Per-change smoke test for wire-heat-generation-and-effects.
  *
- * Asserts that the heat phase now emits per-source HeatGenerated events
- * (movement / firing / engine_hit) and that shut-down units attempt a
- * startup roll after dissipation brings heat below the auto-shutdown
- * threshold.
+ * Asserts the per-source HeatGenerated events and heat dissipation for a
+ * running and a standing attacker that each fire a PPC. Startup rolls are
+ * covered in gameSessionHeat.startupContract.test.ts.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -12,10 +11,8 @@ import { describe, it, expect } from '@jest/globals';
 import {
   GameEventType,
   GameSide,
-  type IGameConfig,
   type IGameEvent,
   type IGameSession,
-  type IGameUnit,
   type IHeatPayload,
   MovementType,
   RangeBracket,
@@ -27,42 +24,17 @@ import {
   createGameSession,
   declareAttack,
   declareMovement,
-  type DiceRoller,
   lockMovement,
   resolveAllAttacks,
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { resolveHeatPhase } from '@/utils/gameplay/gameSessionHeat';
 
-const config: IGameConfig = {
-  mapRadius: 10,
-  turnLimit: 10,
-  victoryConditions: ['destruction'],
-  optionalRules: [],
-};
+import { mockDiceRoller } from './diceRoller.test-helpers';
+import { wireConfig, wireRoster } from './wireSession.test-helpers';
 
-const units: IGameUnit[] = [
-  {
-    id: 'attacker',
-    name: 'Attacker',
-    side: GameSide.Player,
-    unitRef: 'hbk-4g',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    heatSinks: 10,
-  },
-  {
-    id: 'target',
-    name: 'Target',
-    side: GameSide.Opponent,
-    unitRef: 'mad-3r',
-    pilotRef: 'pilot-2',
-    gunnery: 4,
-    piloting: 5,
-    heatSinks: 10,
-  },
-];
+const config = wireConfig();
+const units = wireRoster();
 
 const ppc = [
   {
@@ -75,25 +47,8 @@ const ppc = [
     shortRange: 6,
     mediumRange: 12,
     longRange: 18,
-    isCluster: false,
   },
 ];
-
-function mockDiceRoller(
-  rolls: Array<{ dice: [number, number]; total: number }>,
-): DiceRoller {
-  let i = 0;
-  return () => {
-    const r = rolls[i] ?? rolls[rolls.length - 1];
-    i++;
-    return {
-      dice: r.dice,
-      total: r.total,
-      isSnakeEyes: r.total === 2,
-      isBoxcars: r.total === 12,
-    };
-  };
-}
 
 /**
  * Run the full turn sequence to weapon phase: create → start → movement
@@ -144,38 +99,44 @@ function heatGenEvents(session: IGameSession, unitId: string): IGameEvent[] {
   );
 }
 
+/**
+ * Fires one PPC from a fresh weapon phase and resolves the turn's heat. The
+ * PPC's heat rides on the declaration, so the fixed dice only keep resolution
+ * predictable.
+ */
+function firePpcAndResolveHeat(running: boolean): IGameSession {
+  let session = setupToWeaponPhase({ running });
+  session = declareAttack(
+    session,
+    'attacker',
+    'target',
+    ppc,
+    4,
+    RangeBracket.Medium,
+  );
+  session = resolveAllAttacks(
+    session,
+    mockDiceRoller([
+      { dice: [5, 5], total: 10 },
+      { dice: [4, 3], total: 7 },
+    ]),
+  );
+
+  // Advance: physical → heat
+  session = advancePhase(session); // physical
+  session = advancePhase(session); // heat
+  return resolveHeatPhase(
+    session,
+    mockDiceRoller([{ dice: [4, 4], total: 8 }]),
+  );
+}
+
 describe('wire-heat-generation-and-effects — smoke test', () => {
   it('emits per-source HeatGenerated events (movement + firing) for a running + firing attacker', () => {
     // Attacker runs (+2 heat) and fires 1 PPC (+10 heat). Expect two
     // HeatGenerated events (source=movement, source=firing) plus a
     // HeatDissipated covering the 10 HS budget. Final heat = 0+2+10-10=2.
-    let session = setupToWeaponPhase({ running: true });
-    session = declareAttack(
-      session,
-      'attacker',
-      'target',
-      ppc,
-      4,
-      RangeBracket.Medium,
-    );
-    // Guarantee a hit so firing heat still accrues (heat accrues on
-    // fire regardless of hit, but declareAttack's weaponAttacks carries
-    // the heat so resolution does not change the heat path).
-    session = resolveAllAttacks(
-      session,
-      mockDiceRoller([
-        { dice: [5, 5], total: 10 },
-        { dice: [4, 3], total: 7 },
-      ]),
-    );
-
-    // Advance: physical → heat
-    session = advancePhase(session); // physical
-    session = advancePhase(session); // heat
-    session = resolveHeatPhase(
-      session,
-      mockDiceRoller([{ dice: [4, 4], total: 8 }]),
-    );
+    const session = firePpcAndResolveHeat(true);
 
     const attackerHeatEvents = heatGenEvents(session, 'attacker');
     const sources = attackerHeatEvents.map(
@@ -198,29 +159,7 @@ describe('wire-heat-generation-and-effects — smoke test', () => {
   });
 
   it('does NOT emit a movement HeatGenerated when unit stood still', () => {
-    let session = setupToWeaponPhase({ running: false });
-    session = declareAttack(
-      session,
-      'attacker',
-      'target',
-      ppc,
-      4,
-      RangeBracket.Medium,
-    );
-    session = resolveAllAttacks(
-      session,
-      mockDiceRoller([
-        { dice: [5, 5], total: 10 },
-        { dice: [4, 3], total: 7 },
-      ]),
-    );
-
-    session = advancePhase(session);
-    session = advancePhase(session);
-    session = resolveHeatPhase(
-      session,
-      mockDiceRoller([{ dice: [4, 4], total: 8 }]),
-    );
+    const session = firePpcAndResolveHeat(false);
 
     const attackerHeatEvents = heatGenEvents(session, 'attacker');
     const sources = attackerHeatEvents.map(

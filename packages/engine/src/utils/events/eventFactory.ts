@@ -15,8 +15,8 @@ import { generateUUID } from '@/utils/uuid';
 // Sequence Management
 
 /**
- * Global sequence counter for event ordering.
- * In production, this would be persisted.
+ * Global sequence counter for event ordering. It restarts with each page load or
+ * server start.
  */
 let globalSequence = 0;
 
@@ -29,23 +29,9 @@ export function getNextSequence(): number {
 }
 
 /**
- * Get the current sequence number without incrementing.
- */
-export function getCurrentSequence(): number {
-  return globalSequence;
-}
-
-/**
  * Reset the sequence counter (for testing).
  */
 export function resetSequence(value = 0): void {
-  globalSequence = value;
-}
-
-/**
- * Set the sequence to a specific value (for loading persisted state).
- */
-export function setSequence(value: number): void {
   globalSequence = value;
 }
 
@@ -78,25 +64,6 @@ export function createEvent<T>(params: ICreateEventParams<T>): IBaseEvent<T> {
   };
 
   return event;
-}
-
-/**
- * Create a game event (convenience wrapper).
- */
-export function createGameEvent<T>(
-  type: string,
-  payload: T,
-  gameId: string,
-  additionalContext?: Partial<IEventContext>,
-  causedBy?: ICausedBy,
-): IBaseEvent<T> {
-  return createEvent({
-    category: EventCategory.Game,
-    type,
-    payload,
-    context: { gameId, ...additionalContext },
-    causedBy,
-  });
 }
 
 /**

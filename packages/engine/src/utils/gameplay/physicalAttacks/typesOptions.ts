@@ -1,4 +1,4 @@
-import type { FiringArc, IUnitGameState } from '@/types/gameplay';
+import type { FiringArc } from '@/types/gameplay';
 
 import type { CriticalSlotManifest } from '../criticalHitResolution';
 import type { GrappleAttackSide } from './grappleEligibility';
@@ -84,7 +84,6 @@ export interface IChooseBestPhysicalAttackOptions {
   tacOpsGrapplingEnabled?: boolean;
   grappleSide?: GrappleAttackSide;
   attackerGrappledTargetId?: string;
-  targetGrappledTargetId?: string;
   attackerIsGrappleAttacker?: boolean;
   targetIsGrappleAttacker?: boolean;
   attackerChainWhipGrappled?: boolean;
@@ -109,11 +108,6 @@ export interface IChooseBestPhysicalAttackOptions {
 export interface IPhysicalAttackCandidate {
   type: PhysicalAttackType;
   expectedDamage: number;
-}
-
-export interface IPhysicalAttackUnitStatePair {
-  attacker: IUnitGameState;
-  target: IUnitGameState;
 }
 
 /**

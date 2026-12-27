@@ -10,6 +10,13 @@ import type {
 
 import { AXIAL_DIRECTION_DELTAS, MovementType } from '@/types/gameplay';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
+import {
+  isBattleMechLikeUnitType,
+  isQuadMekStandUpUnitType,
+  isQuadVeeUnitType,
+  isTripodMekUnitType,
+  normalizedKey,
+} from '@/utils/unit/mekUnitTypeTokens';
 
 import { isLegLost } from '../legDamage';
 import { legLocations } from '../legLocations';
@@ -63,41 +70,6 @@ const MEK_LATERAL_MOTIVE_MODES: ReadonlySet<MovementMotiveMode> = new Set([
   'quad_swim',
 ]);
 
-const QUAD_UNIT_TYPES: ReadonlySet<string> = new Set([
-  'quad',
-  'quadmech',
-  'quadmek',
-  'quadomnimech',
-  'quadomnimek',
-  'quadvee',
-]);
-const TRIPOD_UNIT_TYPES: ReadonlySet<string> = new Set([
-  'tripod',
-  'tripodmech',
-  'tripodmek',
-  'tripodomnimech',
-  'tripodomnimek',
-]);
-const MEK_LATERAL_UNIT_TYPES: ReadonlySet<string> = new Set([
-  'battlemech',
-  'battlemek',
-  'mech',
-  'mek',
-  'omnimech',
-  'omnimek',
-  'industrialmech',
-  'industrialmek',
-  'lam',
-  'landairmek',
-  'landairmech',
-  ...QUAD_UNIT_TYPES,
-  ...TRIPOD_UNIT_TYPES,
-]);
-
-function canonicalUnitTypeToken(value: string | undefined): string | undefined {
-  return value?.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
 type LateralShiftUnitInput = Pick<
   IUnitGameState,
   | 'unitType'
@@ -129,7 +101,7 @@ export function isQuadVeeVehicleMode(
   const profile = capability?.unitHeightProfile;
   const isQuadVee =
     profile?.kind === 'quadvee' ||
-    canonicalUnitTypeToken(unit.unitType) === 'quadvee';
+    isQuadVeeUnitType(normalizedKey(unit.unitType));
   return (
     (profile?.kind === 'quadvee' &&
       normalizedConversionMode(unit.conversionMode, profile) === 'vehicle') ||
@@ -157,7 +129,7 @@ export function isQuadVeeConverting(
 ): boolean {
   const isQuadVee =
     capability?.unitHeightProfile?.kind === 'quadvee' ||
-    canonicalUnitTypeToken(unit.unitType) === 'quadvee';
+    isQuadVeeUnitType(normalizedKey(unit.unitType));
   return (
     isQuadVee &&
     (hasPendingConversionMovementCost(pendingConversionMovementCost(unit)) ||
@@ -303,14 +275,7 @@ function isExplicitlyNonMekForLateralShift(
   ) {
     return true;
   }
-  const canonicalUnitType = canonicalUnitTypeToken(unitCtx?.unitType);
-  if (
-    canonicalUnitType !== undefined &&
-    !MEK_LATERAL_UNIT_TYPES.has(canonicalUnitType)
-  ) {
-    return true;
-  }
-  return false;
+  return !isBattleMechLikeUnitType(unitCtx?.unitType);
 }
 
 /**
@@ -353,15 +318,14 @@ function authoritativeLateralShiftRawSurcharge(
   }
 
   const hasMA = hasSPA(movementContext.pilotAbilities ?? [], 'maneuvering_ace');
-  const canonicalUnitType = canonicalUnitTypeToken(unitCtx?.unitType);
+  const unitTypeKey = normalizedKey(unitCtx?.unitType);
 
   // TripodMek (`MovePath.java:290`, `SideStepStep.java:55-57`):
   // intact -> +1 even with MA; damaged or unproven -> blocked even with MA.
   const isTripod =
     unitCtx?.isTripod === true ||
     capability?.standUpCapability?.standUpLegProfile === 'tripod' ||
-    (canonicalUnitType !== undefined &&
-      TRIPOD_UNIT_TYPES.has(canonicalUnitType)) ||
+    isTripodMekUnitType(unitTypeKey) ||
     turnRules?.onlyFirstOfConsecutiveTurnsCosts === true;
   if (isTripod) {
     if (unitCtx?.hasBadTripodLeg === true) return null;
@@ -379,8 +343,8 @@ function authoritativeLateralShiftRawSurcharge(
       (capability?.mekLegProfile === 'quad' ||
         capability?.standUpCapability?.standUpLegProfile === 'quad' ||
         capability?.unitHeightProfile?.kind === 'quadvee' ||
-        (canonicalUnitType !== undefined &&
-          QUAD_UNIT_TYPES.has(canonicalUnitType))));
+        isQuadMekStandUpUnitType(unitTypeKey) ||
+        isQuadVeeUnitType(unitTypeKey)));
   if (isQuad) {
     return hasMA ? 0 : 1;
   }

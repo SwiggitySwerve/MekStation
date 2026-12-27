@@ -1,65 +1,5 @@
-import type { IHexGrid, IHex } from '@/types/gameplay/HexGridInterfaces';
-
-import { MovementType } from '@/types/gameplay';
-
-import {
-  isIndirectFireCapable,
-  resolveIndirectFire,
-  type ISpotterCandidate,
-  type IIndirectFireRequest,
-} from '../indirectFire';
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function makeSpotter(
-  overrides: Partial<ISpotterCandidate> = {},
-): ISpotterCandidate {
-  return {
-    entityId: 'spotter-1',
-    teamId: 'team-A',
-    position: { q: 2, r: 0 },
-    movementType: MovementType.Stationary,
-    isOperational: true,
-    ...overrides,
-  };
-}
-
-function makeHex(
-  q: number,
-  r: number,
-  terrain: string = 'clear',
-  elevation: number = 0,
-): IHex {
-  return { coord: { q, r }, occupantId: null, terrain, elevation };
-}
-
-function makeClearGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -5; q <= 10; q++) {
-    for (let r = -5; r <= 10; r++) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
-  return { config: { radius: 10 }, hexes };
-}
-
-function makeRequest(
-  overrides: Partial<IIndirectFireRequest> = {},
-): IIndirectFireRequest {
-  return {
-    attackerEntityId: 'attacker-1',
-    attackerTeamId: 'team-A',
-    attackerPosition: { q: 0, r: 0 },
-    targetPosition: { q: 5, r: 0 },
-    weaponId: 'lrm-15',
-    attackerHasLOS: false,
-    spotterCandidates: [makeSpotter()],
-    grid: makeClearGrid(),
-    ...overrides,
-  };
-}
+import { isIndirectFireCapable, resolveIndirectFire } from '../indirectFire';
+import { makeRequest } from './indirectFire.test-helpers';
 
 // =============================================================================
 // 15.1: LRM Indirect Fire Mode
@@ -136,13 +76,6 @@ describe('LRM Indirect Fire Mode', () => {
       );
       expect(result.permitted).toBe(false);
       expect(result.reason).toContain('not capable of indirect fire');
-    });
-
-    it('should calculate range from attacker to target, not spotter to target', () => {
-      const result = resolveIndirectFire(makeRequest());
-      expect(result.permitted).toBe(true);
-      expect(result.isIndirect).toBe(true);
-      // Range is calculated externally, but the system validates LOS from spotter
     });
   });
 });

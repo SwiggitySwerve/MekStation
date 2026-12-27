@@ -84,7 +84,6 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   'srm-2-os': { bv: 21, heat: 2 },
   'srm-6-os': { bv: 59, heat: 4 },
   'narc-i-os': { bv: 30, heat: 0 },
-  // Prototype launchers without a catalog identity.
   'rocket-launcher-10-pp': { bv: 15, heat: 3 },
   clrocketlauncher10prototype: { bv: 15, heat: 3 },
   clrocketlauncher15prototype: { bv: 18, heat: 4 },
@@ -165,22 +164,16 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
 // BV overrides for weapons that exist in the catalog but have WRONG BV values.
 // These take priority over catalog values. Values from MegaMek source.
 const CATALOG_BV_OVERRIDES: Record<string, { bv: number; heat: number }> = {
-  'heavy-ppc': { bv: 317, heat: 15 },
   isheavyppc: { bv: 317, heat: 15 },
-  'er-flamer': { bv: 16, heat: 4 },
   erflamer: { bv: 16, heat: 4 },
   iserflamer: { bv: 16, heat: 4 },
   // MegaMek 48fcb2f64, CLERFlamer.java:73.
   clerflamer: { bv: 16, heat: 4 },
-  'clan-er-flamer': { bv: 16, heat: 4 },
   clanerflamer: { bv: 16, heat: 4 },
-  'small-re-engineered-laser': { bv: 14, heat: 4 },
   smallreengineeredlaser: { bv: 14, heat: 4 },
   issmallreengineeredlaser: { bv: 14, heat: 4 },
-  'medium-re-engineered-laser': { bv: 65, heat: 6 },
   mediumreengineeredlaser: { bv: 65, heat: 6 },
   ismediumreengineeredlaser: { bv: 65, heat: 6 },
-  'large-re-engineered-laser': { bv: 161, heat: 9 },
   largereengineeredlaser: { bv: 161, heat: 9 },
   islargereengineeredlaser: { bv: 161, heat: 9 },
   // M-Pod: one-shot anti-infantry weapon, BV=5, heat=0 per MegaMek
@@ -188,7 +181,6 @@ const CATALOG_BV_OVERRIDES: Record<string, { bv: number; heat: number }> = {
   mpod: { bv: 5, heat: 0 },
   ismpod: { bv: 5, heat: 0 },
   clmpod: { bv: 5, heat: 0 },
-  // Thunderbolt missiles: catalog has heat=0, correct values per MegaMek
   'thunderbolt-5': { bv: 64, heat: 3 },
   'thunderbolt-10': { bv: 127, heat: 5 },
   'thunderbolt-15': { bv: 229, heat: 7 },
@@ -214,7 +206,6 @@ const CATALOG_BV_OVERRIDES: Record<string, { bv: number; heat: number }> = {
   'clan-mech-mortar-2': { bv: 14, heat: 2 },
   'clan-mech-mortar-4': { bv: 26, heat: 5 },
   'clan-mech-mortar-8': { bv: 50, heat: 10 },
-  // Primitive Prototype PPC: normalizeEquipmentId maps 'ppcp' → 'ppc' (heat=10), must override
   'primitive-prototype-ppc': { bv: 176, heat: 15 },
   ppcp: { bv: 176, heat: 15 },
   // === PROTOTYPE WEAPON OVERRIDES ===
@@ -403,7 +394,6 @@ export function isWeaponEquip(
     'b-pod',
     'apod',
     'bpod',
-    'blue-shield',
     'null-signature',
     'chameleon',
     'coolant-pod',
@@ -412,18 +402,11 @@ export function isWeaponEquip(
     'drone',
     'improved-sensors',
     'beagle',
-    'angel-ecm',
-    'guardian-ecm',
-    'light-active-probe',
     'bloodhound',
     'apollo',
     'tag',
     'machine-gun-array',
-    'light-machine-gun-array',
-    'heavy-machine-gun-array',
     'mga',
-    'lmga',
-    'hmga',
     'lift-hoist',
     'lifthoist',
     'retractable-blade',

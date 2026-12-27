@@ -326,13 +326,7 @@ export function validateAerospaceSourceIntroYears(
       isTank: false,
       margin: INTRO_YEAR_MARGIN,
     }),
-    ...equipmentIntroductionErrors({
-      equipment: collectSourceEquipmentLines(source),
-      years,
-      clan: unitTech.clan,
-      mixed: unitTech.mixed,
-      margin: INTRO_YEAR_MARGIN,
-    }),
+    ...validateAerospaceSourceEquipmentIntroYears(source, validationYear),
     ...aerospaceArmorIntroErrors(source, family, years, unitTech),
     ...aerospaceCockpitIntroErrors(source, family, years, unitTech),
     ...aerospaceEngineIntroErrors(

@@ -1,6 +1,7 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IInitiativeEquipmentProfile } from '@/types/gameplay';
 
+import { numberField as initiativeNumberField } from '@/engine/adapters/CompendiumAdapter.fields';
 import { normalizeEquipmentSignalKey } from '@/utils/equipment/equipmentNameKeys';
 
 import {
@@ -16,19 +17,6 @@ function initiativeStringField(
   for (const fieldName of fieldNames) {
     const value = source?.[fieldName];
     if (typeof value === 'string' && value.trim().length > 0) {
-      return value;
-    }
-  }
-  return undefined;
-}
-
-function initiativeNumberField(
-  source: Record<string, unknown> | undefined,
-  ...fieldNames: readonly string[]
-): number | undefined {
-  for (const fieldName of fieldNames) {
-    const value = source?.[fieldName];
-    if (typeof value === 'number' && Number.isFinite(value)) {
       return value;
     }
   }
@@ -189,18 +177,8 @@ function communicationsModeFromFullUnit(
       : undefined;
 
   return (
-    initiativeStringField(
-      unit,
-      'communicationsMode',
-      'communicationMode',
-      'communications_mode',
-    ) ??
-    initiativeStringField(
-      communicationsRecord,
-      'mode',
-      'communicationsMode',
-      'communicationMode',
-    )
+    initiativeStringField(unit, 'communicationsMode') ??
+    initiativeStringField(communicationsRecord, 'mode', 'communicationsMode')
   );
 }
 
@@ -246,12 +224,7 @@ export function hydrateInitiativeEquipmentFromFullUnit(
   // A command console Mek has its second crew member unless the unit says
   // otherwise (MegaMek 48fcb2f64 Mek.java:434-437).
   const commandConsoleCrewActive =
-    initiativeBooleanField(
-      unit,
-      'commandConsoleCrewActive',
-      'commandConsoleCrewed',
-      'hasCommandConsoleCrew',
-    ) ??
+    initiativeBooleanField(unit, 'commandConsoleCrewActive') ??
     (normalizeCriticalSlotText(cockpitType ?? '') === 'commandconsole'
       ? true
       : undefined);
@@ -260,7 +233,6 @@ export function hydrateInitiativeEquipmentFromFullUnit(
   const hasAdvancedFireControl = initiativeBooleanField(
     unit,
     'hasAdvancedFireControl',
-    'advancedFireControl',
   );
   const commandConsoleProducerEquipmentIds =
     commandConsoleProducerEquipmentIdsFromFullUnit(fullUnit);

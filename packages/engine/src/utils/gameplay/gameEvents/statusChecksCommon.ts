@@ -6,7 +6,7 @@ import type {
 
 import type { IGameplayEventContext } from './eventContext';
 
-import { createEventBase } from './base';
+import { createBattleArmorEventBase as createUnitEventBase } from './battleArmorCommon';
 
 export type IStatusCheckEventContext = IGameplayEventContext;
 
@@ -16,14 +16,7 @@ export function createStatusCheckEvent(
   payload: GameEventPayload,
 ): IGameEvent {
   return {
-    ...createEventBase(
-      context.gameId,
-      context.sequence,
-      eventType,
-      context.turn,
-      context.phase,
-      context.unitId,
-    ),
+    ...createUnitEventBase(context, eventType),
     payload,
   };
 }

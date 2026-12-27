@@ -19,6 +19,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { D6Roller } from '../diceTypes';
 import type { IOrderLog } from '../orderLog';
+import type { FlownLog } from './flightAction';
 import type { IAircraftOrders } from './flightState';
 import type { IRunwayObstacle } from './runway';
 import type { IAerospaceCombatState } from './state';
@@ -89,10 +90,12 @@ function takeOffModifier(
   );
 }
 
-/** The orders of a take-off, which ends at altitude 1 and velocity 1. */
+/** A take-off ends at altitude 1 and velocity 1. */
+const TAKE_OFF_END = { velocity: 1, altitude: 1 };
+
 export const takeOffOrders = (
   takeOff: ITakeOffMove['kind'],
-): IAircraftOrders => ({ velocity: 1, altitude: 1, turns: [], takeOff });
+): IAircraftOrders => ({ ...TAKE_OFF_END, turns: [], takeOff });
 
 /** Whether the unit is an aircraft on the ground, which might take off. */
 export function isLandedAircraft(
@@ -233,14 +236,10 @@ function takeOffEvent(
         : {
             flight: flightRecord(
               {
-                path: [to],
+                ...TAKE_OFF_END,
                 facings: [facing],
-                velocity: 1,
-                altitude: 1,
                 straightHexes: 0,
-                thrust: 0,
                 thrustInOneHex: 0,
-                thrustByHex: [],
                 overThrust: false,
                 leftMap: false,
               },
@@ -257,7 +256,7 @@ function appendRunwayTakeOff<Log extends ICombatLog>(
   unit: IUnitGameState,
   orders: IAircraftOrders,
   grid: IHexGrid,
-): TakenOff<Log> {
+): FlownLog<Log> {
   const plan = planRunwayTakeOff(log, unit, orders, grid);
   if (!plan.ok) return plan;
   const path = [unit.position, ...plan.strip];
@@ -270,10 +269,6 @@ function appendRunwayTakeOff<Log extends ICombatLog>(
   };
 }
 
-type TakenOff<Log> =
-  | { readonly ok: true; readonly log: Log }
-  | { readonly ok: false; readonly reason: string };
-
 /** Take off the way `orders` say, or say why it cannot. */
 export function appendTakeOff<Log extends ICombatLog>(
   log: Log,
@@ -281,7 +276,7 @@ export function appendTakeOff<Log extends ICombatLog>(
   orders: IAircraftOrders,
   grid: IHexGrid,
   d6Roller: D6Roller,
-): TakenOff<Log> {
+): FlownLog<Log> {
   const unit = log.currentState.units[unitId];
   if (!unit) return { ok: false, reason: 'Unknown unit' };
   return orders.takeOff === 'runway'
@@ -300,7 +295,7 @@ function appendVerticalTakeOff<Log extends ICombatLog>(
   orders: IAircraftOrders,
   grid: IHexGrid,
   d6Roller: D6Roller,
-): TakenOff<Log> {
+): FlownLog<Log> {
   const plan = planVerticalTakeOff(unit, orders, grid);
   if (!plan.ok) return plan;
   let current = log;

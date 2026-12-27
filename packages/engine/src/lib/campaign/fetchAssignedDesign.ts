@@ -25,13 +25,10 @@ import { matchesAssignedConstruction } from '@/lib/campaign/assignedDesignIdenti
 import { lifecycleRulesRequestHeaders } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { isAtHomeDoor } from '@/utils/browserPage';
+import { isRecord } from '@/utils/isRecord';
 
 function refused(message: string): AssignedDesignResult {
   return { kind: 'refused', message };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Narrow a 200 payload, or null. The copy must have the source asked for. */
@@ -157,11 +154,7 @@ function readRow(
   if (!isRecord(row) || row.unitId !== unit.unitId) return malformed;
   const { unitId: _, ...answer } = row;
   if (answer.kind === 'refused')
-    return refused(
-      typeof answer.message === 'string' && answer.message
-        ? answer.message
-        : 'assigned design was refused',
-    );
+    return refused(refusalMessage(answer) ?? 'assigned design was refused');
   const payload =
     answer.kind === 'bound'
       ? { ...answer, design: designs[Number(answer.design)] }

@@ -82,21 +82,25 @@ function entryKey(
   return JSON.stringify([entry.matchId, entry.terminalEventId]);
 }
 
+/** The publication still to make for a session, or null before it ends. */
+function pendingFor(session: IGameSession): IPendingOutcomePublication | null {
+  const terminal = getSessionTerminalEvent(session);
+  return terminal
+    ? createPendingOutcomePublication(session.matchId ?? session.id, terminal)
+    : null;
+}
+
 /** Publication transitions are separate from the deterministic gameplay log. */
 export class CombatOutcomeJournal {
   private readonly entries = new Map<string, JournalEntry>();
 
   adopt(session: IGameSession, record?: IOutcomePublicationRecord): void {
-    const terminal = getSessionTerminalEvent(session);
-    if (!terminal) return;
-    const pending = createPendingOutcomePublication(
-      session.matchId ?? session.id,
-      terminal,
-    );
+    const pending = pendingFor(session);
+    if (!pending) return;
     if (
       record &&
       (entryKey(record) !== entryKey(pending) ||
-        record.terminalSequence !== terminal.sequence)
+        record.terminalSequence !== pending.terminalSequence)
     ) {
       throw new Error(
         'Outcome publication receipt does not match the terminal event',
@@ -108,33 +112,20 @@ export class CombatOutcomeJournal {
       record ?? {
         ...pending,
         state: 'acknowledged',
-        acknowledgedAt: terminal.timestamp,
+        acknowledgedAt: pending.createdAt,
       },
     );
   }
 
   hasAcknowledged(session: IGameSession): boolean {
-    const terminal = getSessionTerminalEvent(session);
-    if (!terminal) return false;
-    return (
-      this.entries.get(
-        entryKey(
-          createPendingOutcomePublication(
-            session.matchId ?? session.id,
-            terminal,
-          ),
-        ),
-      )?.state === 'acknowledged'
-    );
+    const pending = pendingFor(session);
+    if (!pending) return false;
+    return this.entries.get(entryKey(pending))?.state === 'acknowledged';
   }
 
   begin(session: IGameSession): IPendingOutcomePublication | null {
-    const terminal = getSessionTerminalEvent(session);
-    if (!terminal) return null;
-    const pending = createPendingOutcomePublication(
-      session.matchId ?? session.id,
-      terminal,
-    );
+    const pending = pendingFor(session);
+    if (!pending) return null;
     const key = entryKey(pending);
     const existing = this.entries.get(key);
     if (existing && existing.state !== 'pending') return null;

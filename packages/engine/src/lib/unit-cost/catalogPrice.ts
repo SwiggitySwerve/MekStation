@@ -15,17 +15,20 @@ import {
   type IPricedEquipment,
 } from './priceLookup';
 
+let items: readonly IPricedEquipment[] | undefined;
 let lookup: EquipmentPriceLookup | undefined;
 
 /** A later file wins, so weapons come last, as in the loaded catalog. */
+export function catalogItems(): readonly IPricedEquipment[] {
+  return (items ??= [
+    ...ELECTRONICS_CATALOG_FILES,
+    ...MISCELLANEOUS_CATALOG_FILES,
+    ...AMMUNITION_CATALOG_FILES,
+    ...WEAPON_CATALOG_FILES,
+  ].flatMap((file) => (file.items ?? []) as unknown as IPricedEquipment[]));
+}
+
 export const catalogPrice: EquipmentPriceLookup = (id, kind) => {
-  lookup ??= createEquipmentPriceLookup(
-    [
-      ...ELECTRONICS_CATALOG_FILES,
-      ...MISCELLANEOUS_CATALOG_FILES,
-      ...AMMUNITION_CATALOG_FILES,
-      ...WEAPON_CATALOG_FILES,
-    ].flatMap((file) => (file.items ?? []) as unknown as IPricedEquipment[]),
-  );
+  lookup ??= createEquipmentPriceLookup(catalogItems());
   return lookup(id, kind);
 };

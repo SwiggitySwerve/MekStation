@@ -3,13 +3,14 @@ import type { EngineType } from '@/types/construction/EngineType';
 import type { GyroType } from '@/types/construction/GyroType';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
+import { LOCATION_SLOT_COUNTS } from '@/types/construction/CriticalSlotAllocation';
 import {
   getLocationsForConfig,
-  getLocationSlotCount,
   MechConfiguration,
 } from '@/types/construction/MechConfigurationSystem';
 import { isFixedOmniEquipment } from '@/utils/construction/equipmentMutationPolicy';
 
+import type { ISingleLocationLayout } from './placementOptions';
 import type { KeptCell, SlotAssignment, SlotOperationResult } from './types';
 
 import { getSlotParts } from './parts';
@@ -33,7 +34,7 @@ function createLocationAssignments(
   cockpitType?: string,
   keptCells: readonly KeptCell[] = [],
 ): SlotOperationResult {
-  const totalSlots = getLocationSlotCount(location, configuration);
+  const totalSlots = LOCATION_SLOT_COUNTS[location];
   const fixedSlots = getFixedSlotIndices(
     location,
     engineType,
@@ -99,17 +100,20 @@ function createLocationAssignments(
 }
 
 function organizeEquipment(
-  equipment: readonly IMountedEquipmentInstance[],
-  engineType: EngineType,
-  engineRating: number,
-  gyroType: GyroType,
-  configuration: MechConfiguration,
+  layout: ISingleLocationLayout,
   comparator: EquipmentComparator,
-  isOmni: boolean,
-  armActuators?: ArmActuatorConfig,
-  cockpitType?: string,
-  keptCells: readonly KeptCell[] = [],
 ): SlotOperationResult {
+  const {
+    equipment,
+    engineType,
+    engineRating,
+    gyroType,
+    configuration,
+    isOmni,
+    armActuators,
+    cockpitType,
+    keptCells,
+  } = layout;
   const assignments: SlotAssignment[] = [];
   const unassigned: string[] = [];
 
@@ -187,60 +191,22 @@ function organizeEquipment(
 }
 
 export function compactEquipmentSlots(
-  equipment: readonly IMountedEquipmentInstance[],
-  engineType: EngineType,
-  engineRating: number,
-  gyroType: GyroType,
-  configuration: MechConfiguration = MechConfiguration.BIPED,
-  isOmni = false,
-  armActuators?: ArmActuatorConfig,
-  cockpitType?: string,
-  keptCells: readonly KeptCell[] = [],
+  layout: ISingleLocationLayout,
 ): SlotOperationResult {
-  return organizeEquipment(
-    equipment,
-    engineType,
-    engineRating,
-    gyroType,
-    configuration,
-    (a, b) => {
-      const aMin = Math.min(...(a.slots || [Infinity]));
-      const bMin = Math.min(...(b.slots || [Infinity]));
-      return aMin - bMin;
-    },
-    isOmni,
-    armActuators,
-    cockpitType,
-    keptCells,
-  );
+  return organizeEquipment(layout, (a, b) => {
+    const aMin = Math.min(...(a.slots || [Infinity]));
+    const bMin = Math.min(...(b.slots || [Infinity]));
+    return aMin - bMin;
+  });
 }
 
 export function sortEquipmentBySize(
-  equipment: readonly IMountedEquipmentInstance[],
-  engineType: EngineType,
-  engineRating: number,
-  gyroType: GyroType,
-  configuration: MechConfiguration = MechConfiguration.BIPED,
-  isOmni = false,
-  armActuators?: ArmActuatorConfig,
-  cockpitType?: string,
-  keptCells: readonly KeptCell[] = [],
+  layout: ISingleLocationLayout,
 ): SlotOperationResult {
-  return organizeEquipment(
-    equipment,
-    engineType,
-    engineRating,
-    gyroType,
-    configuration,
-    (a, b) => {
-      if (b.criticalSlots !== a.criticalSlots) {
-        return b.criticalSlots - a.criticalSlots;
-      }
-      return a.name.localeCompare(b.name);
-    },
-    isOmni,
-    armActuators,
-    cockpitType,
-    keptCells,
-  );
+  return organizeEquipment(layout, (a, b) => {
+    if (b.criticalSlots !== a.criticalSlots) {
+      return b.criticalSlots - a.criticalSlots;
+    }
+    return a.name.localeCompare(b.name);
+  });
 }

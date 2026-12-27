@@ -33,10 +33,7 @@ export function protoIntroductionErrors(
   unit: ProtoIntroUnit,
   validationYear?: number,
 ): string[] {
-  const armorCode =
-    unit.armorType === undefined || unit.armorType === 0
-      ? PROTO_ARMOR_CODES.STANDARD_PROTOMEK
-      : unit.armorType;
+  const armorCode = unit.armorType || PROTO_ARMOR_CODES.STANDARD_PROTOMEK;
   const result = checkPersonnelIntroduction(unit, armorCode, validationYear);
   if (!result) return [];
   const { errors, years, unitTech } = result;

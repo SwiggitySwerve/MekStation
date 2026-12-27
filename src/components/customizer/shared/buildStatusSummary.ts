@@ -87,6 +87,11 @@ export const BUILD_STATUS_GROUPS: readonly {
   },
 ];
 
+/** Each group's item word by kind. */
+export const ITEM_LABEL = Object.fromEntries(
+  BUILD_STATUS_GROUPS.map((group) => [group.kind, group.itemLabel]),
+) as Record<BuildStatusKind, string>;
+
 /** Rule-result totals, as kept by `useUnitValidation`. */
 export interface BuildStatusCounts {
   readonly errorCount: number;
@@ -123,13 +128,7 @@ export interface BuildStatusSummary {
 
 export const BUILD_STATUS_SEPARATOR = ' \u00b7 ';
 
-const KIND_WORD: Record<BuildStatusKind, string> = {
-  error: 'error',
-  warning: 'warning',
-  note: 'note',
-};
-
-function countText(count: number): string {
+export function countText(count: number): string {
   return count > 99 ? '99+' : String(count);
 }
 
@@ -138,7 +137,7 @@ export function buildStatusCountText(
   kind: BuildStatusKind,
   count: number,
 ): string {
-  return `${countText(count)} ${KIND_WORD[kind]}${count === 1 ? '' : 's'}`;
+  return `${countText(count)} ${kind}${count === 1 ? '' : 's'}`;
 }
 
 /** A readout item's short visible text, e.g. "Runs Hot +11". */

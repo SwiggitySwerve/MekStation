@@ -35,12 +35,48 @@ import {
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
-import { defaults, OptionGroupId } from './campaignOptionMeta';
+import { defaults } from './campaignOptionMeta';
+import { byKey, toggle } from './optionMetaBuilders';
+
+/** The options that switch one battle rule on, each with that rule's texts. */
+const RULE_SWITCHES = [
+  ['calledShots', CALLED_SHOTS_OPTION],
+  ['startingFires', STARTING_FIRES],
+  ['fuelConsumption', FUEL_COUNTS],
+  ['cappedAmmoExplosions', CAPPED_EXPLOSIONS],
+  ['narcImprovesToHit', NARC_HELPS_TO_HIT],
+  ['atmGroupsOfSix', ATM_GROUPS],
+  ['coreLegDamage', LIGHTER_LEG_DAMAGE],
+  ['coreImmobileCharge', IMMOBILE_CHARGES],
+  ['coreSeatbelt', SIMPLER_SEATBELT],
+  ['coreWater', EASIER_WATER],
+  ['coreArtillery', EASIER_ARTILLERY],
+  ['coreStandingUp', EASIER_STANDING],
+  ['coreLegRolls', ONE_ROLL_PER_LEG],
+  ['coreLeglessImmobile', LEGLESS_IMMOBILE],
+  ['coreBreachedLeg', BREACHED_LEG],
+  ['coreStrikeProne', STRIKE_PRONE],
+  ['coreLargeInMelee', LARGE_IN_MELEE],
+  ['coreShieldBlows', SHIELD_BLOWS],
+  ['coreJamClearing', FIGHT_WHILE_CLEARING],
+  ['coreAutocannonHits', TOUGHER_AUTOCANNONS],
+  ['coreFlamers', HOTTER_FLAMERS],
+  ['coreAntiMissile', TWO_SALVO_AMS],
+  ['coreC3UnderEcm', HALF_C3_UNDER_ECM],
+  ['coreProbeSmoke', PROBES_THROUGH_SMOKE],
+  ['coreProbeEcm', BLOODHOUND_BEATS_ECM],
+  ['coreConsciousness', ONE_CONSCIOUSNESS_ROLL],
+  ['walkBackwardsLevels', BACKWARDS_BETWEEN_LEVELS],
+  ['tacopsSprint', SPRINTING],
+  ['proneFireWithOneArm', PRONE_ONE_ARM],
+  ['ecmLineEndsOnly', ECM_ENDS_ONLY],
+  ['probesSeeThroughWoods', PROBES_THROUGH_WOODS],
+  ['ghostTargets', GHOST_TARGETS_OPTION],
+] as const;
 
 export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   allowPilotCapture: {
     key: 'allowPilotCapture',
-    group: OptionGroupId.Combat,
     label: 'Enemy Captures Your Pilots',
     description:
       'After a lost contract battle the enemy may take pilots who were left on the field. You can buy them back.',
@@ -49,7 +85,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   autoEject: {
     key: 'autoEject',
-    group: OptionGroupId.Combat,
     label: 'Automatic Ejection',
     description:
       "In this campaign's battles the pilot of a 'Mech without CASE is thrown clear when ammunition or equipment explodes inside it.",
@@ -58,7 +93,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   playWithoutQuirks: {
     key: 'playWithoutQuirks',
-    group: OptionGroupId.Combat,
     // The Options page shows the opposite of the stored value.
     label: 'Use Design Quirks',
     description:
@@ -66,265 +100,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.playWithoutQuirks ?? false,
   },
-  calledShots: {
-    key: 'calledShots',
-    group: OptionGroupId.Combat,
-    label: CALLED_SHOTS_OPTION.label,
-    description: CALLED_SHOTS_OPTION.description,
-    type: 'boolean',
-    defaultValue: defaults.calledShots ?? false,
-  },
-  startingFires: {
-    key: 'startingFires',
-    group: OptionGroupId.Combat,
-    label: STARTING_FIRES.label,
-    description: STARTING_FIRES.description,
-    type: 'boolean',
-    defaultValue: defaults.startingFires ?? false,
-  },
-  fuelConsumption: {
-    key: 'fuelConsumption',
-    group: OptionGroupId.Combat,
-    label: FUEL_COUNTS.label,
-    description: FUEL_COUNTS.description,
-    type: 'boolean',
-    defaultValue: defaults.fuelConsumption ?? false,
-  },
-  cappedAmmoExplosions: {
-    key: 'cappedAmmoExplosions',
-    group: OptionGroupId.Combat,
-    label: CAPPED_EXPLOSIONS.label,
-    description: CAPPED_EXPLOSIONS.description,
-    type: 'boolean',
-    defaultValue: defaults.cappedAmmoExplosions ?? false,
-  },
-  narcImprovesToHit: {
-    key: 'narcImprovesToHit',
-    group: OptionGroupId.Combat,
-    label: NARC_HELPS_TO_HIT.label,
-    description: NARC_HELPS_TO_HIT.description,
-    type: 'boolean',
-    defaultValue: defaults.narcImprovesToHit ?? false,
-  },
-  atmGroupsOfSix: {
-    key: 'atmGroupsOfSix',
-    group: OptionGroupId.Combat,
-    label: ATM_GROUPS.label,
-    description: ATM_GROUPS.description,
-    type: 'boolean',
-    defaultValue: defaults.atmGroupsOfSix ?? false,
-  },
-  coreLegDamage: {
-    key: 'coreLegDamage',
-    group: OptionGroupId.Combat,
-    label: LIGHTER_LEG_DAMAGE.label,
-    description: LIGHTER_LEG_DAMAGE.description,
-    type: 'boolean',
-    defaultValue: defaults.coreLegDamage ?? false,
-  },
-  coreImmobileCharge: {
-    key: 'coreImmobileCharge',
-    group: OptionGroupId.Combat,
-    label: IMMOBILE_CHARGES.label,
-    description: IMMOBILE_CHARGES.description,
-    type: 'boolean',
-    defaultValue: defaults.coreImmobileCharge ?? false,
-  },
-  coreSeatbelt: {
-    key: 'coreSeatbelt',
-    group: OptionGroupId.Combat,
-    label: SIMPLER_SEATBELT.label,
-    description: SIMPLER_SEATBELT.description,
-    type: 'boolean',
-    defaultValue: defaults.coreSeatbelt ?? false,
-  },
-  coreWater: {
-    key: 'coreWater',
-    group: OptionGroupId.Combat,
-    label: EASIER_WATER.label,
-    description: EASIER_WATER.description,
-    type: 'boolean',
-    defaultValue: defaults.coreWater ?? false,
-  },
-  coreArtillery: {
-    key: 'coreArtillery',
-    group: OptionGroupId.Combat,
-    label: EASIER_ARTILLERY.label,
-    description: EASIER_ARTILLERY.description,
-    type: 'boolean',
-    defaultValue: defaults.coreArtillery ?? false,
-  },
-  coreStandingUp: {
-    key: 'coreStandingUp',
-    group: OptionGroupId.Combat,
-    label: EASIER_STANDING.label,
-    description: EASIER_STANDING.description,
-    type: 'boolean',
-    defaultValue: defaults.coreStandingUp ?? false,
-  },
-  coreLegRolls: {
-    key: 'coreLegRolls',
-    group: OptionGroupId.Combat,
-    label: ONE_ROLL_PER_LEG.label,
-    description: ONE_ROLL_PER_LEG.description,
-    type: 'boolean',
-    defaultValue: defaults.coreLegRolls ?? false,
-  },
-  coreLeglessImmobile: {
-    key: 'coreLeglessImmobile',
-    group: OptionGroupId.Combat,
-    label: LEGLESS_IMMOBILE.label,
-    description: LEGLESS_IMMOBILE.description,
-    type: 'boolean',
-    defaultValue: defaults.coreLeglessImmobile ?? false,
-  },
-  coreBreachedLeg: {
-    key: 'coreBreachedLeg',
-    group: OptionGroupId.Combat,
-    label: BREACHED_LEG.label,
-    description: BREACHED_LEG.description,
-    type: 'boolean',
-    defaultValue: defaults.coreBreachedLeg ?? false,
-  },
-  coreStrikeProne: {
-    key: 'coreStrikeProne',
-    group: OptionGroupId.Combat,
-    label: STRIKE_PRONE.label,
-    description: STRIKE_PRONE.description,
-    type: 'boolean',
-    defaultValue: defaults.coreStrikeProne ?? false,
-  },
-  coreLargeInMelee: {
-    key: 'coreLargeInMelee',
-    group: OptionGroupId.Combat,
-    label: LARGE_IN_MELEE.label,
-    description: LARGE_IN_MELEE.description,
-    type: 'boolean',
-    defaultValue: defaults.coreLargeInMelee ?? false,
-  },
-  coreShieldBlows: {
-    key: 'coreShieldBlows',
-    group: OptionGroupId.Combat,
-    label: SHIELD_BLOWS.label,
-    description: SHIELD_BLOWS.description,
-    type: 'boolean',
-    defaultValue: defaults.coreShieldBlows ?? false,
-  },
-  coreJamClearing: {
-    key: 'coreJamClearing',
-    group: OptionGroupId.Combat,
-    label: FIGHT_WHILE_CLEARING.label,
-    description: FIGHT_WHILE_CLEARING.description,
-    type: 'boolean',
-    defaultValue: defaults.coreJamClearing ?? false,
-  },
-  coreAutocannonHits: {
-    key: 'coreAutocannonHits',
-    group: OptionGroupId.Combat,
-    label: TOUGHER_AUTOCANNONS.label,
-    description: TOUGHER_AUTOCANNONS.description,
-    type: 'boolean',
-    defaultValue: defaults.coreAutocannonHits ?? false,
-  },
-  coreFlamers: {
-    key: 'coreFlamers',
-    group: OptionGroupId.Combat,
-    label: HOTTER_FLAMERS.label,
-    description: HOTTER_FLAMERS.description,
-    type: 'boolean',
-    defaultValue: defaults.coreFlamers ?? false,
-  },
-  coreAntiMissile: {
-    key: 'coreAntiMissile',
-    group: OptionGroupId.Combat,
-    label: TWO_SALVO_AMS.label,
-    description: TWO_SALVO_AMS.description,
-    type: 'boolean',
-    defaultValue: defaults.coreAntiMissile ?? false,
-  },
-  coreC3UnderEcm: {
-    key: 'coreC3UnderEcm',
-    group: OptionGroupId.Combat,
-    label: HALF_C3_UNDER_ECM.label,
-    description: HALF_C3_UNDER_ECM.description,
-    type: 'boolean',
-    defaultValue: defaults.coreC3UnderEcm ?? false,
-  },
-  coreProbeSmoke: {
-    key: 'coreProbeSmoke',
-    group: OptionGroupId.Combat,
-    label: PROBES_THROUGH_SMOKE.label,
-    description: PROBES_THROUGH_SMOKE.description,
-    type: 'boolean',
-    defaultValue: defaults.coreProbeSmoke ?? false,
-  },
-  coreProbeEcm: {
-    key: 'coreProbeEcm',
-    group: OptionGroupId.Combat,
-    label: BLOODHOUND_BEATS_ECM.label,
-    description: BLOODHOUND_BEATS_ECM.description,
-    type: 'boolean',
-    defaultValue: defaults.coreProbeEcm ?? false,
-  },
-  coreConsciousness: {
-    key: 'coreConsciousness',
-    group: OptionGroupId.Combat,
-    label: ONE_CONSCIOUSNESS_ROLL.label,
-    description: ONE_CONSCIOUSNESS_ROLL.description,
-    type: 'boolean',
-    defaultValue: defaults.coreConsciousness ?? false,
-  },
-  walkBackwardsLevels: {
-    key: 'walkBackwardsLevels',
-    group: OptionGroupId.Combat,
-    label: BACKWARDS_BETWEEN_LEVELS.label,
-    description: BACKWARDS_BETWEEN_LEVELS.description,
-    type: 'boolean',
-    defaultValue: defaults.walkBackwardsLevels ?? false,
-  },
-  tacopsSprint: {
-    key: 'tacopsSprint',
-    group: OptionGroupId.Combat,
-    label: SPRINTING.label,
-    description: SPRINTING.description,
-    type: 'boolean',
-    defaultValue: defaults.tacopsSprint ?? false,
-  },
-  proneFireWithOneArm: {
-    key: 'proneFireWithOneArm',
-    group: OptionGroupId.Combat,
-    label: PRONE_ONE_ARM.label,
-    description: PRONE_ONE_ARM.description,
-    type: 'boolean',
-    defaultValue: defaults.proneFireWithOneArm ?? false,
-  },
-  ecmLineEndsOnly: {
-    key: 'ecmLineEndsOnly',
-    group: OptionGroupId.Combat,
-    label: ECM_ENDS_ONLY.label,
-    description: ECM_ENDS_ONLY.description,
-    type: 'boolean',
-    defaultValue: defaults.ecmLineEndsOnly ?? false,
-  },
-  probesSeeThroughWoods: {
-    key: 'probesSeeThroughWoods',
-    group: OptionGroupId.Combat,
-    label: PROBES_THROUGH_WOODS.label,
-    description: PROBES_THROUGH_WOODS.description,
-    type: 'boolean',
-    defaultValue: defaults.probesSeeThroughWoods ?? false,
-  },
-  ghostTargets: {
-    key: 'ghostTargets',
-    group: OptionGroupId.Combat,
-    label: GHOST_TARGETS_OPTION.label,
-    description: GHOST_TARGETS_OPTION.description,
-    type: 'boolean',
-    defaultValue: defaults.ghostTargets ?? false,
-  },
+  ...byKey(
+    RULE_SWITCHES.map(([key, rule]) => ({
+      ...toggle(key, rule.label, rule.description),
+      defaultValue: defaults[key] ?? false,
+    })),
+  ),
   reinforcementsArriveLater: {
     key: 'reinforcementsArriveLater',
-    group: OptionGroupId.Combat,
     label: 'Reinforcements Arrive Later',
     description:
       'Only the company of the force a contract battle belongs to starts on the map. Units from other forces arrive on a later turn, sooner under a commander with Strategy. In co-op the host chooses this for each battle.',
@@ -333,7 +116,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',
-    group: OptionGroupId.Combat,
     label: 'Weekly Contract Battles',
     description:
       'Every Monday the enemy may meet each of your forces. A battle you decline or let pass counts as lost, and a contract ended without any battle pays less.',
@@ -342,7 +124,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   difficultyMultiplier: {
     key: 'difficultyMultiplier',
-    group: OptionGroupId.Combat,
     label: 'Enemy Strength',
     description:
       'How strong the enemy is next to your units, from 0.5 (half) to 2 (double). It varies by 15 to 20 percent from battle to battle.',
@@ -354,7 +135,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   enemyMechLances: {
     key: 'enemyMechLances',
-    group: OptionGroupId.Combat,
     label: "All-'Mech Enemy Lances",
     description:
       "How often an enemy lance is all 'Mechs, next to the two numbers below: 3, 2 and 1 make that three lances in six. A Clan before 3101 goes by its own custom and seldom brings vehicles.",
@@ -366,7 +146,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   enemyMixedLances: {
     key: 'enemyMixedLances',
-    group: OptionGroupId.Combat,
     label: 'Mixed Enemy Lances',
     description:
       "How often an enemy lance mixes 'Mechs and vehicles. The enemy stays about as strong as without vehicles, so a strong company meets fewer of them than the numbers say. With this and the next number at 0, enemies bring 'Mechs only.",
@@ -378,7 +157,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   enemyVehicleLances: {
     key: 'enemyVehicleLances',
-    group: OptionGroupId.Combat,
     label: 'All-Vehicle Enemy Lances',
     description:
       'How often an enemy lance is all vehicles. Pirates and minor powers bring them more often than the numbers say. Vehicles alone cannot match a strong company, so with the other two numbers at 0 the enemy can be weaker.',
@@ -390,7 +168,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   enemyAirSupport: {
     key: 'enemyAirSupport',
-    group: OptionGroupId.Combat,
     label: 'Enemy Air Support (%)',
     description:
       'In how many contract battles of a hundred the enemy brings fighters. They count toward its strength and fly home once half their armor or their ground force is gone. The mission page warns you.',
@@ -402,7 +179,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   maxUnitsPerLance: {
     key: 'maxUnitsPerLance',
-    group: OptionGroupId.ForceOrganization,
     label: 'Units Per Lance',
     description:
       'A lance with more units than this is warned about. A Clan star holds one more, a ComStar Level II two more.',
@@ -414,7 +190,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   maxLancesPerCompany: {
     key: 'maxLancesPerCompany',
-    group: OptionGroupId.ForceOrganization,
     label: 'Lances Per Company',
     description: 'A company with more lances than this is warned about.',
     type: 'number',
@@ -425,7 +200,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   enforceFormationRules: {
     key: 'enforceFormationRules',
-    group: OptionGroupId.ForceOrganization,
     label: 'Enforce Formation Rules',
     description:
       'A lance refuses a unit that would break the rules above, and a full company another lance. Off, the Forces page only warns. Forces that already break them stay as they are.',
@@ -434,7 +208,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   allowMixedFormations: {
     key: 'allowMixedFormations',
-    group: OptionGroupId.ForceOrganization,
     label: 'Allow Mixed Formations',
     description:
       'A lance may hold both Inner Sphere and Clan technology. Off, a lance that mixes them is warned about.',
@@ -443,7 +216,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   requireForceCommanders: {
     key: 'requireForceCommanders',
-    group: OptionGroupId.ForceOrganization,
     label: 'Require Force Commanders',
     description:
       'A force that has units but nobody who can command it is warned about.',
@@ -452,7 +224,6 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useCombatTeams: {
     key: 'useCombatTeams',
-    group: OptionGroupId.ForceOrganization,
     label: 'Use Combat Teams',
     description: 'Whether to use combat teams (AtB)',
     type: 'boolean',

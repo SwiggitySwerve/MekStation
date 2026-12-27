@@ -68,7 +68,6 @@ export function isC3EquipmentDestroyedByCriticalManifest(
     slots.some((slot) => {
       const component = normalizeC3CriticalText(slot.componentName);
       const isMatchingMount =
-        component === sourceEquipment ||
         component.includes(sourceEquipment) ||
         sourceEquipment.includes(component) ||
         criticalSlotTextMatchesC3Role(equipment.role, slot.componentName);
@@ -106,13 +105,9 @@ export function hasUsableC3EquipmentForRole(
   const c3Equipment = unit.c3Equipment;
   if (!c3Equipment || c3Equipment.length === 0) return true;
 
-  const roleEquipment = c3Equipment.filter(
-    (equipment) => equipment.role === role,
-  );
-  if (roleEquipment.length === 0) return false;
-
-  return roleEquipment.some(
+  return c3Equipment.some(
     (equipment) =>
+      equipment.role === role &&
       !isC3EquipmentDestroyedByCriticalManifest(equipment, manifest),
   );
 }

@@ -10,8 +10,6 @@ export type AttackEffectPrimitiveKind =
   | 'tracer'
   | 'shockwave';
 
-export type AttackEffectMetadataSource = 'event' | 'fallback';
-
 export interface AttackEffectPayloadHints {
   readonly weaponName?: string;
   readonly weaponType?: string;
@@ -49,12 +47,6 @@ export interface WeaponEffectDescriptor {
   readonly ringStrokeWidth: number;
   readonly showArc: boolean;
   readonly originShockwave: boolean;
-  readonly metadataSource: {
-    readonly category: AttackEffectMetadataSource;
-    readonly color: AttackEffectMetadataSource;
-    readonly projectiles: AttackEffectMetadataSource;
-    readonly stagger: AttackEffectMetadataSource;
-  };
 }
 
 export const ATTACK_EFFECT_COLORS = {

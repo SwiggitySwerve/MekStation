@@ -3,6 +3,8 @@ import { GameSide } from '@/types/gameplay';
 import { unitWith } from '@/utils/gameplay/__tests__/unitFlagDomain.test-helpers';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks';
 
+import { BotPlayer } from '../../ai/BotPlayer';
+import { DEFAULT_BEHAVIOR } from '../../ai/types';
 import { SeededRandom } from '../../core/SeededRandom';
 import { buildPhysicalAttackInput } from '../phases/physicalAttackInput';
 import { selectPhysicalAttack } from '../phases/physicalAttackSelection';
@@ -28,7 +30,7 @@ it('punches a target on its left with the left arm', () => {
   const selection = selectPhysicalAttack({
     unit,
     enemies: [target],
-    random: new SeededRandom(1),
+    botPlayer: new BotPlayer(new SeededRandom(1), DEFAULT_BEHAVIOR),
     toHitFor: toHit,
   });
 

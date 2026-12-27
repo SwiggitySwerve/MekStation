@@ -7,17 +7,6 @@
  * live on `IUnitCombatState` under `ICampaign.unitCombatStates[unitId]`,
  * the single source of truth.
  *
- * ## Cleavage
- *
- * Three orthogonal type families sit in the roster/combat domain:
- *
- * 1. **Construction state** (owned by `unit-entity-model`) — what the unit
- *    was built with: armor max, structure max, ammo bins, components.
- * 2. **Combat state** (`IUnitCombatState` here in `./UnitCombatState`) —
- *    what the unit currently has after wear: remaining armor, destroyed
- *    components, ammo remaining, end-of-battle heat.
- * 3. **Roster projection** (this file) — display identity + derived
- *    readiness. NEVER duplicates fields from the other two.
  *
  * ## Why a separate type?
  *
@@ -30,14 +19,6 @@
  * - Repair tickets diff the canonical `IUnitCombatState` against
  *   `IUnitMaxState` — the projection is irrelevant to repair flows.
  *
- * ## Naming rationale
- *
- * The projection is NOT named `IUnitDamageState` because that name belongs
- * to the damage pipeline's mech damage state
- * (`packages/engine/src/utils/gameplay/damage/types.ts`).
- *
- * `IRosterUnitProjection` is unambiguous and accurately describes the
- * shape: it's a projection of the roster onto display fields.
  *
  * @module types/campaign/RosterUnitProjection
  */

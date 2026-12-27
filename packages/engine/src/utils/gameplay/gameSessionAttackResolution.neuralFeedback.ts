@@ -48,14 +48,7 @@ export function appendNeuralFeedbackEvents<Log extends ICombatLog>(input: {
         'neural_feedback',
         feedback.consciousnessCheckRequired,
         feedback.conscious && pilot?.pilotConscious,
-        {
-          knockedOutRoles: feedback.knockedOutRoles,
-          pilotExtraHits: feedback.pilotExtraHits,
-          edgeReroll: feedback.edgeReroll,
-          edgeSuperseded: feedback.edgeSuperseded,
-          edgeTrigger: feedback.edgeTrigger,
-          edgePointsRemaining: feedback.edgePointsRemaining,
-        },
+        feedback,
       ),
     );
   }

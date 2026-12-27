@@ -219,7 +219,6 @@ export function computeTestAeroAvailableSpace(
         rawArcCode === undefined ? undefined : parseJavaInt(rawArcCode);
       if (
         arcCode === undefined ||
-        arcCode === T_ARMOR_PATCHWORK ||
         !Object.hasOwn(FIGHTER_ARMOR_SLOTS, arcCode)
       ) {
         avail[loc] = undefined;
@@ -284,12 +283,7 @@ export function computeTestAeroAvailableSpace(
         tonnage: source.tonnage,
         safeThrust: source.safeThrust!,
       });
-      if (rating === undefined) {
-        avail[3] = undefined;
-        gaps.push(
-          'Unable to compute ConvFighter engine rating for LARGE_ENGINE Aft slot deduction',
-        );
-      } else if (rating > 400 && avail[3] !== undefined) {
+      if (rating !== undefined && rating > 400 && avail[3] !== undefined) {
         avail[3] = avail[3]! - 1;
       }
     }

@@ -198,30 +198,13 @@ export const WEAPON_DATABASE: Readonly<Record<string, IWeaponData>> = {
 };
 
 /**
- * IS/Clan weapon ID canonicalization.
+ * Weapon id aliases.
  *
- * Weapon ids arrive from several upstream sources (unit JSON, MTF parser,
- * compendium catalog, ad-hoc test fixtures) in inconsistent shapes.
- * `getWeaponData` SHALL resolve both IS and Clan variants against the static
- * engine weapon database without the caller having to know which casing /
- * prefix / separator a given producer uses.
- *
- * Normalization rules:
- * - Lowercase + trim
- * - Replace whitespace and slashes with hyphens (`AC/20` → `ac-20`,
- *   `Medium Laser` → `medium-laser`)
- * - Strip `clan-`, `clan `, `cl-`, and `c-` prefixes BEFORE lookup when the
- *   clan variant is not present in the static DB — the engine DB only ships
- *   IS stats today, so Clan weapons fall back to the IS equivalent. When
- *   proper Clan stats land (follow-up change), add the Clan rows to the DB
- *   and this prefix strip becomes a no-op for those ids (direct hit wins).
- * - Strip common abbreviations' ambiguity (`ML` → `medium-laser`,
- *   `SL` → `small-laser`, `LL` → `large-laser`, `MG` → `machine-gun`,
- *   `PPC` stays `ppc`).
- *
- * The returned record is the IS entry from `WEAPON_DATABASE`. Callers that
- * need tech-base awareness SHALL read it elsewhere; this helper is
- * stat-resolution only.
+ * Producers (unit JSON, MTF parser, compendium catalog, test fixtures) spell
+ * weapon ids differently. `canonicalizeWeaponId` folds case, spaces and
+ * slashes, then applies these. `WEAPON_DATABASE` above holds an older subset
+ * and only backs up the official catalog; an imported registry entry can take
+ * precedence over both.
  */
 export const WEAPON_ID_ALIASES: Readonly<Record<string, string>> = {
   // Common abbreviations
@@ -230,19 +213,6 @@ export const WEAPON_ID_ALIASES: Readonly<Record<string, string>> = {
   ll: 'large-laser',
   mg: 'machine-gun',
   clnarcbeacon: 'clan-narc',
-  // Slash-style canonical (from MegaMek-ish sources)
-  'ac-2': 'ac-2',
-  'ac-5': 'ac-5',
-  'ac-10': 'ac-10',
-  'ac-20': 'ac-20',
-  // LRM / SRM "LRM-N" vs "lrm-N"
-  'lrm-5': 'lrm-5',
-  'lrm-10': 'lrm-10',
-  'lrm-15': 'lrm-15',
-  'lrm-20': 'lrm-20',
-  'srm-2': 'srm-2',
-  'srm-4': 'srm-4',
-  'srm-6': 'srm-6',
   // Explicit "Inner Sphere" prefixes
   'is-medium-laser': 'medium-laser',
   'is-small-laser': 'small-laser',

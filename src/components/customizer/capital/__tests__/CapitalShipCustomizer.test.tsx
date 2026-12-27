@@ -482,7 +482,6 @@ it('opens the capital Preview and exports the same scoped payload', async () => 
     );
     expect(pdf).toHaveBeenCalledWith(data, {
       paperSize: PaperSize.LETTER,
-      includePilotData: false,
     });
   } finally {
     pages.mockRestore();

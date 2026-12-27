@@ -7,8 +7,10 @@ import { MovementType } from '@/types/gameplay';
  * (`Run`, `Sprint`, or `Evade`). Kept separate from chassis motive modes so
  * motive-specific vehicles and swimming mechs preserve their terrain mode
  * while still enforcing running-gait legality.
+ *
+ * `MoveStep.java` L2257-L2260 makes an evade step a run.
  */
-function isRunningMovementType(
+export function isRunningMovementType(
   movementType: MovementType | undefined,
 ): boolean {
   return (

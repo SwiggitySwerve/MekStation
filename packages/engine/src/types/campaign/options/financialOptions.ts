@@ -1,11 +1,10 @@
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
-import { defaults, OptionGroupId } from './campaignOptionMeta';
+import { defaults } from './campaignOptionMeta';
 
 export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   startingFunds: {
     key: 'startingFunds',
-    group: OptionGroupId.Financial,
     label: 'Starting Funds',
     description: 'Starting funds in C-bills',
     type: 'number',
@@ -15,7 +14,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   maintenanceCostMultiplier: {
     key: 'maintenanceCostMultiplier',
-    group: OptionGroupId.Financial,
     label: 'Maintenance Cost Multiplier',
     description: 'Multiplies what maintenance costs. 1 is normal.',
     type: 'number',
@@ -26,7 +24,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   repairCostMultiplier: {
     key: 'repairCostMultiplier',
-    group: OptionGroupId.Financial,
     label: 'Refit Cost Multiplier',
     description: 'Multiplies what a refit costs. 1 is normal.',
     type: 'number',
@@ -37,7 +34,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   acquisitionCostMultiplier: {
     key: 'acquisitionCostMultiplier',
-    group: OptionGroupId.Financial,
     label: 'Part Cost Multiplier',
     description:
       'Multiplies what ordered parts and ammunition cost. 1 is normal.',
@@ -49,7 +45,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   rentedHospitalPrice: {
     key: 'rentedHospitalPrice',
-    group: OptionGroupId.Financial,
     label: 'Rented MASH Theater A Month',
     description:
       'What a contract pays for 25 more hospital beds. Rent them on the Missions page. 0 offers none.',
@@ -60,7 +55,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   rentedKitchenPrice: {
     key: 'rentedKitchenPrice',
-    group: OptionGroupId.Financial,
     label: 'Rented Field Kitchen A Month',
     description:
       'What a contract pays to feed 150 more people. Rent them on the Missions page. 0 offers none.',
@@ -71,7 +65,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   rentedGuardPrice: {
     key: 'rentedGuardPrice',
-    group: OptionGroupId.Financial,
     label: 'Rented Guard Detail A Month',
     description:
       'What a contract pays for guards for 35 more prisoners. Rent them on the Missions page. 0 offers none.',
@@ -82,7 +75,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   rentedRepairBayPrice: {
     key: 'rentedRepairBayPrice',
-    group: OptionGroupId.Financial,
     label: 'Rented Repair Bay A Week',
     description:
       'What a better bay costs for each unit, for easier maintenance and refits. Factory conditions cost 20 times as much. At 0 there are no bays for rent; 1,000 is a good start. Then rent them in the Mech Bay.',
@@ -93,7 +85,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   payForMaintenance: {
     key: 'payForMaintenance',
-    group: OptionGroupId.Financial,
     label: 'Pay For Maintenance',
     description: 'Units cost maintenance.',
     type: 'boolean',
@@ -101,7 +92,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   payForRepairs: {
     key: 'payForRepairs',
-    group: OptionGroupId.Financial,
     label: 'Pay For Parts And Refits',
     description: 'Ordered parts and refits cost money.',
     type: 'boolean',
@@ -109,7 +99,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   payForSalaries: {
     key: 'payForSalaries',
-    group: OptionGroupId.Financial,
     label: 'Pay Salaries',
     description: 'Personnel are paid.',
     type: 'boolean',
@@ -117,7 +106,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   payForAmmunition: {
     key: 'payForAmmunition',
-    group: OptionGroupId.Financial,
     label: 'Pay For Ammunition',
     description: 'Ordered ammunition costs money.',
     type: 'boolean',
@@ -125,7 +113,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   checkMaintenance: {
     key: 'checkMaintenance',
-    group: OptionGroupId.Financial,
     label: 'Maintenance Checks',
     description:
       'Every unit is checked regularly. Its quality rises or falls, and each check takes an hour of work.',
@@ -134,7 +121,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   maintenanceCycleDays: {
     key: 'maintenanceCycleDays',
-    group: OptionGroupId.Financial,
     label: 'Days Between Maintenance Checks',
     description:
       'A day outside a combat contract counts for a quarter of a day. 0 means no checks.',
@@ -146,7 +132,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useLoanSystem: {
     key: 'useLoanSystem',
-    group: OptionGroupId.Financial,
     label: 'Loans',
     description:
       'The campaign can take new loans. Loans already taken are still repaid.',
@@ -155,7 +140,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useTaxes: {
     key: 'useTaxes',
-    group: OptionGroupId.Financial,
     label: 'Taxes',
     description: 'Pay tax on the profit of the campaign.',
     type: 'boolean',
@@ -163,7 +147,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   taxRate: {
     key: 'taxRate',
-    group: OptionGroupId.Financial,
     label: 'Tax Rate (%)',
     description: 'Share of the profit paid as tax.',
     type: 'number',
@@ -174,7 +157,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   overheadPercent: {
     key: 'overheadPercent',
-    group: OptionGroupId.Financial,
     label: 'Overhead (%)',
     description: 'Monthly overhead as a share of the salaries.',
     type: 'number',
@@ -185,7 +167,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useRoleBasedSalaries: {
     key: 'useRoleBasedSalaries',
-    group: OptionGroupId.Financial,
     label: 'Salaries By Role',
     description:
       'Pay a monthly salary by role and skill instead of the same daily amount for everyone. Overhead, food, housing and taxes come with it.',
@@ -194,7 +175,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   payForSecondaryRole: {
     key: 'payForSecondaryRole',
-    group: OptionGroupId.Financial,
     label: 'Pay For A Second Job',
     description: 'A second job adds half its salary.',
     type: 'boolean',
@@ -202,7 +182,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   maxLoanPercent: {
     key: 'maxLoanPercent',
-    group: OptionGroupId.Financial,
     label: 'Max Loan Percent',
     description: 'Maximum loan as percentage of total assets',
     type: 'number',
@@ -213,7 +192,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   loanLimits: {
     key: 'loanLimits',
-    group: OptionGroupId.Financial,
     label: 'Loan Limits',
     description:
       'Lenders look at the average experience of the people and at what the company owns. That sets the lowest interest, the longest term and the largest loan. Loans already taken keep their terms.',
@@ -222,7 +200,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   defaultLoanRate: {
     key: 'defaultLoanRate',
-    group: OptionGroupId.Financial,
     label: 'Loan Interest Rate (%)',
     description: 'The interest rate a new loan starts with.',
     type: 'number',
@@ -233,7 +210,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   taxFrequency: {
     key: 'taxFrequency',
-    group: OptionGroupId.Financial,
     label: 'Tax Collection',
     description: 'How often tax is collected.',
     type: 'enum',
@@ -242,7 +218,6 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   damagedEquipmentMultiplier: {
     key: 'damagedEquipmentMultiplier',
-    group: OptionGroupId.Financial,
     label: 'Damaged Price',
     description:
       'Something that still needs repair sells for this share of its used price.',

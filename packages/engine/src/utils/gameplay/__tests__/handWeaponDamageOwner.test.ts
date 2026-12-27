@@ -6,14 +6,8 @@
  */
 import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCalculatorService';
 import {
-  calculateFlailDamage,
-  calculateHatchetDamage,
-  calculateLanceDamage,
-  calculateMaceDamage,
+  calculateHandWeaponDamage,
   calculatePunchDamage,
-  calculateRetractableBladeDamage,
-  calculateSwordDamage,
-  calculateWreckingBallDamage,
 } from '@/utils/gameplay/physicalAttacks';
 
 import { makeInput } from './physicalAttacks.test-helpers';
@@ -21,15 +15,20 @@ import { makeInput } from './physicalAttacks.test-helpers';
 const punchWithClaw = (input: ReturnType<typeof makeInput>) =>
   calculatePunchDamage({ ...input, arm: 'right', rightArmHasClaw: true });
 
+const hand =
+  (weapon: Parameters<typeof calculateHandWeaponDamage>[0]) =>
+  (input: ReturnType<typeof makeInput>) =>
+    calculateHandWeaponDamage(weapon, input);
+
 // [weapon, combat rule, damage at 20, 45, 55, 75 and 100 tons]
 const WEAPONS = [
-  ['hatchet', calculateHatchetDamage, [4, 9, 11, 15, 20]], // :114
-  ['sword', calculateSwordDamage, [3, 6, 7, 9, 11]], // :115-116
-  ['retractable-blade', calculateRetractableBladeDamage, [2, 5, 6, 8, 10]], // :117-118
-  ['mace', calculateMaceDamage, [5, 12, 14, 19, 25]], // :119-120
-  ['flail', calculateFlailDamage, [9, 9, 9, 9, 9]], // :124-126
-  ['wrecking-ball', calculateWreckingBallDamage, [8, 8, 8, 8, 8]], // :147-149
-  ['lance', calculateLanceDamage, [4, 9, 11, 15, 20]], // :114, no branch of its own
+  ['hatchet', hand('hatchet'), [4, 9, 11, 15, 20]], // :114
+  ['sword', hand('sword'), [3, 6, 7, 9, 11]], // :115-116
+  ['retractable-blade', hand('retractable-blade'), [2, 5, 6, 8, 10]], // :117-118
+  ['mace', hand('mace'), [5, 12, 14, 19, 25]], // :119-120
+  ['flail', hand('flail'), [9, 9, 9, 9, 9]], // :124-126
+  ['wrecking-ball', hand('wrecking-ball'), [8, 8, 8, 8, 8]], // :147-149
+  ['lance', hand('lance'), [4, 9, 11, 15, 20]], // :114, no branch of its own
   ['claws', punchWithClaw, [3, 7, 8, 11, 15]], // PunchAttackAction :399
 ] as const;
 const TONNAGES = [20, 45, 55, 75, 100];

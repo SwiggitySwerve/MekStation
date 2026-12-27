@@ -1,4 +1,3 @@
-import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -11,7 +10,7 @@ import type {
 
 import { type D6Roller, roll2d6 } from '../hitLocation';
 import { createEdgeState, resolveEdgeBattleMechTrigger } from '../spaModifiers';
-import { isSlotHittable } from './resolverState';
+import { getSlotsForLocation, isSlotHittable } from './resolverState';
 
 const CRITICAL_EXPLOSION_EDGE_TRIGGER = 'edge_when_explosion' as const;
 
@@ -31,28 +30,10 @@ export function rollCriticalHits(
   const roll = roll2d6(diceRoller);
   const modifiedTotal = roll.total + modifier;
 
-  if (modifiedTotal <= 7) {
-    return {
-      roll,
-      criticalHits: 0,
-      limbBlownOff: false,
-      headDestroyed: false,
-    };
-  }
-
-  if (modifiedTotal <= 9) {
-    return {
-      roll,
-      criticalHits: 1,
-      limbBlownOff: false,
-      headDestroyed: false,
-    };
-  }
-
   if (modifiedTotal <= 11) {
     return {
       roll,
-      criticalHits: 2,
+      criticalHits: modifiedTotal <= 7 ? 0 : modifiedTotal <= 9 ? 1 : 2,
       limbBlownOff: false,
       headDestroyed: false,
     };
@@ -106,10 +87,7 @@ export function selectCriticalSlotWithEdge(
   diceRoller: D6Roller,
   edgeOptions: ICriticalEdgeOptions = {},
 ): ICriticalSlotSelectionResult {
-  const normalizedLocation = getFrontCombatLocation(location);
-  const slots = manifest[normalizedLocation];
-  if (!slots || slots.length === 0) return { slot: null };
-
+  const slots = getSlotsForLocation(manifest, location);
   if (!slots.some(isSlotHittable)) return { slot: null };
 
   const firstSlot = selectSlotFromLocation(slots, diceRoller, isSlotHittable);

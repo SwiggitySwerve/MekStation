@@ -81,10 +81,7 @@ interface IResolvedUnit extends IUnitSightLevel {
   readonly isLargeSupportTank: boolean;
   readonly isLargeSupport: boolean;
   readonly elev: number;
-  readonly stackingLow: number;
   readonly stackingHigh: number;
-  readonly enemyLow: number;
-  readonly enemyHigh: number;
 }
 
 const isFiniteNumber = (value: number | undefined): value is number =>
@@ -316,10 +313,7 @@ function resolveUnit(
     naval: NAVAL_MOTIONS.has(groundMotion),
     elev,
     height,
-    stackingLow: elev,
     stackingHigh: inBuilding ? elev : elev + height,
-    enemyLow: elev,
-    enemyHigh: elev + height,
   };
 }
 
@@ -354,9 +348,9 @@ function violatorAmong(
   for (const other of others) {
     if (
       !bandsOverlap(
-        mover.stackingLow,
+        mover.elev,
         mover.stackingHigh,
-        other.stackingLow,
+        other.elev,
         other.stackingHigh,
       )
     ) {
@@ -447,10 +441,10 @@ export function movementStackingDecision(
 
   for (const other of others) {
     const enemyOverlap = bandsOverlap(
-      moverResolved.enemyLow,
-      moverResolved.enemyHigh,
-      other.enemyLow,
-      other.enemyHigh,
+      moverResolved.elev,
+      moverResolved.elev + moverResolved.height,
+      other.elev,
+      other.elev + other.height,
     );
     if (other.unit.side !== moverResolved.unit.side && enemyOverlap) {
       if (moverResolved.isMek && other.isMek) blockedByEnemyMekEntry = true;

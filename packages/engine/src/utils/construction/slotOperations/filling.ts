@@ -5,7 +5,6 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import {
   getLocationsForConfig,
-  getLocationSlotCount,
   MechConfiguration,
 } from '@/types/construction/MechConfigurationSystem';
 import { hasFixedFrameSlots } from '@/utils/equipment/frameSlots';
@@ -58,7 +57,6 @@ function createAvailableSlotsByLocation(
 ): AvailableSlotsByLocation {
   const availableByLocation: AvailableSlotsByLocation = new Map();
   for (const location of getLocationsForConfig(configuration)) {
-    const slotCount = getLocationSlotCount(location, configuration);
     availableByLocation.set(
       location,
       getAvailableSlotIndices(
@@ -71,7 +69,7 @@ function createAvailableSlotsByLocation(
         cockpitType,
         configuration,
         keptCells,
-      ).filter((index) => index < slotCount),
+      ),
     );
   }
   return availableByLocation;

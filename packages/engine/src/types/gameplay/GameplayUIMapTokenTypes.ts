@@ -184,17 +184,6 @@ export enum InfantryMotiveType {
   Beast = 'beast',
 }
 
-/**
- * Infantry specialization — optional icon overlay on InfantryToken.
- */
-export enum InfantryTokenSpecialization {
-  AntiMech = 'anti_mech',
-  Marine = 'marine',
-  Scuba = 'scuba',
-  Mountain = 'mountain',
-  XCT = 'xct',
-}
-
 export type UnitFogStatus = 'visible' | 'hidden' | 'lastKnown';
 
 export type BattleArmorPassengerBadgeSlot = 'shoulder' | 'side' | 'back';
@@ -392,8 +381,6 @@ export interface IInfantryToken extends IUnitTokenBase {
   readonly platoonCount: number;
   /** Motive type badge. */
   readonly infantryMotiveType?: InfantryMotiveType;
-  /** Specialization icon. */
-  readonly infantrySpecialization?: InfantryTokenSpecialization;
 }
 
 /**

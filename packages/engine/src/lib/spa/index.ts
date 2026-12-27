@@ -1,9 +1,8 @@
 /**
  * Unified SPA loader and query API.
  *
- * Public entry point for the canonical SPA catalog. Provides id lookup
- * (with legacy-alias resolution), category / pipeline / source filters,
- * and predicates consumers use for random selection and UI filtering.
+ * Public entry point for the canonical SPA catalog: id lookup with
+ * legacy-alias resolution, and predicates for random selection and filtering.
  */
 
 import type { ISPADefinition } from '@/types/spa/SPADefinition';

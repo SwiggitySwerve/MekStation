@@ -7,28 +7,9 @@
  * `loadNameMappings`. Mirrors the `parseUnit` pattern from
  * `packages/engine/src/services/units/unitLoaderService/unitContractAdapter.ts`.
  *
- * Why this exists:
- *  - `name-mappings.json` is a 6,170-key alias dictionary mapping legacy
- *    / variant equipment names (the source-of-truth keys MegaMek emits
- *    in MTF/BLK files) to the canonical kebab-case equipment id used
- *    internally. New entries land via name-mapping audits when MegaMek
- *    releases or imports surface unmapped variants — the surface area
- *    is wide enough that drift is plausible without a parse-boundary
- *    check.
- *  - Parsing through the JSON-Schema-derived Zod contract makes drift
- *    fail loudly with a Zod issue path instead of a silent BV
- *    miscalculation.
- *
- * Design notes:
- *  - The adapter is permissive on the happy path: the Zod contract
- *    treats the dict as `Record<string, string>` plus an optional
- *    `$schema` field plus an optional legacy nested `mappings` block
- *    retained from an earlier two-tier dictionary layout. The legacy
- *    block is dropped here so the adapter return matches the simpler
- *    `NameMappingsSource` shape `loadNameMappings` already expected.
- *  - On failure the adapter throws an `Error`
- *    with the first 5 Zod issue paths so a CI log can pinpoint the
- *    offending alias entry without re-running the parse.
+ * Parsing through the JSON-Schema-derived Zod contract makes drift in the
+ * alias dictionary fail loudly with a Zod issue path instead of a silent BV
+ * miscalculation.
  *
  * @see packages/engine/src/types/contracts/index.ts — NameMappingsContract source of truth
  * @see packages/engine/src/utils/construction/equipmentBVCatalogData.ts — main consumer
@@ -43,10 +24,6 @@ import type { NameMappingsSource } from './types';
  * boundary-shape mapping usable by `loadNameMappings`.
  *
  * Throws an `Error` on validation failure.
- * Successful parses produce a value compatible with `NameMappingsSource`:
- * the Zod-inferred shape is structurally identical (optional `$schema`
- * plus a string-valued catchall), so the boundary is statically sound
- * after this call returns.
  *
  * @param json    Untyped input — typically the imported
  *                `name-mappings.json` module.

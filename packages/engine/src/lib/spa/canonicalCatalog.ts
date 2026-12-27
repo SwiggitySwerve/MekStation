@@ -6,17 +6,6 @@
  * to match the Java constants. When a later supplement renamed / split
  * an ability, the legacy id is registered in catalog/legacyAliases.ts
  * so code that still uses the older form keeps resolving correctly.
- *
- * Roster:
- *  - 19 Piloting abilities     (catalog/pilotingSPAs.ts)
- *  - 13 Gunnery abilities      (catalog/gunnerySPAs.ts)
- *  - 7  Miscellaneous + 2 Infantry + 3 aToW
- *                              (catalog/miscAndInfantrySPAs.ts)
- *  - 26 Manei Domini / proto DNI / suicide bioware
- *                              (catalog/biowareSPAs.ts)
- *  - 13 Unofficial / legacy     (catalog/unofficialSPAs.ts)
- *  - 15 Edge triggers           (catalog/edgeSPAs.ts)
- *  = 95 canonical entries.
  */
 
 import type { ISPADefinition } from '@/types/spa/SPADefinition';

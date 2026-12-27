@@ -17,8 +17,8 @@ export function representedWeaponMountArcs(
 
 /**
  * A weapon without arc data covers every arc. A mount can cover several: an arm
- * covers the front and its own side (MegaMek `Mek.getWeaponArc`), and vehicle
- * sponsons and turrets do the same.
+ * covers the front and its own side (MegaMek `Mek.getWeaponArc`), and an
+ * unlocked vehicle sponson does the same.
  */
 export function weaponMountCoversTargetArc(
   weapon: IWeaponMountArcProfile,

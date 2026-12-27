@@ -24,14 +24,15 @@ function assertValidQuickGameBV(bv: unknown, context: string): number {
 
 /**
  * Resolve base 4/5 BV for a real unit definition via the authoritative live
- * `calculateUnitBV` owner. Missing or uncomputable BV throws instead of
- * defaulting to 0, while units with a legitimate 0 BV are preserved.
+ * `calculateUnitBV` owner, which throws for a BV it cannot compute above 0.
  */
 export function resolveQuickGameDefinitionBV(definition: unknown): number {
   return assertValidQuickGameBV(calculateUnitBV(definition), 'unit definition');
 }
 
-function resolveQuickGameUnitBaseBV(unit: QuickGameUnitWithBaseBV): number {
+function resolveQuickGameUnitBaseBV(
+  unit: QuickGameUnitWithBaseBV | QuickGameUnitRequestWithBaseBV,
+): number {
   const candidate = unit.baseBV !== undefined ? unit.baseBV : unit.bv;
   return assertValidQuickGameBV(candidate, unit.name || unit.sourceUnitId);
 }
@@ -44,11 +45,7 @@ function resolveQuickGameUnitBaseBV(unit: QuickGameUnitWithBaseBV): number {
 export function createQuickGameUnitRecord(
   request: QuickGameUnitRequestWithBaseBV,
 ): QuickGameUnitWithBaseBV {
-  const rawBaseBV = request.baseBV !== undefined ? request.baseBV : request.bv;
-  const baseBV = assertValidQuickGameBV(
-    rawBaseBV,
-    request.name || request.sourceUnitId,
-  );
+  const baseBV = resolveQuickGameUnitBaseBV(request);
   const unit = createQuickGameUnit({ ...request, bv: baseBV });
   const bv = calculateAdjustedBV(baseBV, unit.gunnery, unit.piloting);
   return {

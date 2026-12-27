@@ -10,7 +10,7 @@ import type { IUnitGameState } from '@/types/gameplay';
 import type { IActiveProbeMount } from './types';
 
 import { normalizeEquipmentText } from '../gameState/criticalHitPayloadPredicates';
-import { infantryKind } from '../infantry/identity';
+import { isPlatoon } from '../infantry/identity';
 import { hasQuirk } from '../quirkModifiers/catalog';
 import { unitAbilityIds } from '../spaModifiers/canonicalize';
 import { hasSPA } from '../spaModifiers/catalog';
@@ -46,11 +46,7 @@ export function probeRange(unit: IUnitGameState): number {
   const enhanced = has('enh_mm_implants');
   const multiModal = enhanced || has('mm_implants');
   const basic = has('cyber_imp_audio') || has('cyber_imp_visual');
-  const infantry =
-    infantryKind({
-      unitType: unit.unitType,
-      combatStateKind: unit.combatState?.kind,
-    }) === 'platoon';
+  const infantry = isPlatoon(unit);
   const implanted =
     ((basic || multiModal) && infantry) ||
     (multiModal && (has('vdni') || has('bvdni')));

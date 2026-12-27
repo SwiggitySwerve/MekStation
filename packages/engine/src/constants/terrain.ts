@@ -57,17 +57,6 @@ export const WATER_DEPTH_COLORS: Record<number, string> = {
 /**
  * Terrain render order (lower = rendered first, appears below).
  * Controls visual layering so water appears under woods, fire on top, etc.
- *
- * Layering strategy:
- * - 0: Water (base layer)
- * - 1: Base terrain (clear, sand, snow, ice)
- * - 2: Paved surfaces (pavement, roads)
- * - 3: Bridges (over water)
- * - 4-6: Difficult terrain (mud, swamp, rough, rubble)
- * - 7-8: Woods (light then heavy)
- * - 9: Buildings (structures)
- * - 10: Smoke (obscuring)
- * - 11: Fire (hazard, top layer)
  */
 export const TERRAIN_LAYER_ORDER: Record<TerrainType, number> = {
   [TerrainType.Water]: 0,

@@ -10,7 +10,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { MovementType, RangeBracket } from '@/types/gameplay';
+import { RangeBracket } from '@/types/gameplay';
 
 import type { IBlastCell } from '../blastShape';
 import type { IArtilleryWeapon } from './artilleryWeapons';
@@ -26,6 +26,7 @@ import { rangedTargetNumber } from '../toHit/aggregation';
 import { calculateToHit } from '../toHit/calculate';
 import { directFireBlockedReason, MAP_SHEET } from './artilleryToHit';
 import { shellBlast } from './blast';
+import { recordedModifiers, shooterAlone, STILL_TARGET } from './toHitParts';
 
 /** A shell that bursts in the air. */
 export interface IFlak {
@@ -119,38 +120,15 @@ export function flakToHit(input: {
 } {
   const { attacker, flak } = input;
   const { modifiers: own } = calculateToHit({
-    attacker: {
-      gunnery: attacker.gunnery,
-      abilities: attacker.abilities,
-      unitQuirks: attacker.unitQuirks,
-      weaponQuirks: attacker.weaponQuirks,
-      weaponType: attacker.weaponType,
-      weaponCategory: attacker.weaponCategory,
-      designatedWeaponType: attacker.designatedWeaponType,
-      designatedWeaponCategory: attacker.designatedWeaponCategory,
-      movementType: attacker.movementType,
-      heat: 0,
-      damageModifiers: [],
-    },
-    target: {
-      movementType: MovementType.Stationary,
-      hexesMoved: 0,
-      prone: false,
-      immobile: false,
-      partialCover: false,
-    },
+    attacker: shooterAlone(attacker, attacker.movementType),
+    target: STILL_TARGET,
     rangeBracket: RangeBracket.Short,
     range: input.range,
     weaponId: input.weaponId,
   });
   const high = altitudeModifier(flak);
   const modifiers: IToHitModifier[] = [
-    ...own.map(({ name, value, source, description }) => ({
-      name,
-      value,
-      source,
-      description,
-    })),
+    ...recordedModifiers(own),
     {
       name: 'Artillery at a unit in the air',
       value: usesCoreArtillery(input.optionalRules) ? 4 : 3,

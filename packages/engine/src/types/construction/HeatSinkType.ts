@@ -32,8 +32,6 @@ export interface HeatSinkDefinition {
   readonly weight: number;
   /** Critical slots per heat sink (external) */
   readonly criticalSlots: number;
-  /** Slots when engine-integrated */
-  readonly integratedSlots: number;
   /** Introduction year */
   readonly introductionYear: number;
 }
@@ -50,7 +48,6 @@ export const HEAT_SINK_DEFINITIONS: readonly HeatSinkDefinition[] = [
     dissipation: 1,
     weight: 1.0,
     criticalSlots: 1,
-    integratedSlots: 0,
     introductionYear: 2022,
   },
   {
@@ -61,7 +58,6 @@ export const HEAT_SINK_DEFINITIONS: readonly HeatSinkDefinition[] = [
     dissipation: 2,
     weight: 1.0,
     criticalSlots: 3,
-    integratedSlots: 0,
     introductionYear: 2567,
   },
   {
@@ -72,7 +68,6 @@ export const HEAT_SINK_DEFINITIONS: readonly HeatSinkDefinition[] = [
     dissipation: 2,
     weight: 1.0,
     criticalSlots: 2,
-    integratedSlots: 0,
     introductionYear: 2828,
   },
   {
@@ -83,7 +78,6 @@ export const HEAT_SINK_DEFINITIONS: readonly HeatSinkDefinition[] = [
     dissipation: 1,
     weight: 1.5,
     criticalSlots: 1,
-    integratedSlots: 0,
     introductionYear: 3068,
   },
   {
@@ -94,7 +88,6 @@ export const HEAT_SINK_DEFINITIONS: readonly HeatSinkDefinition[] = [
     dissipation: 2,
     weight: 1.0,
     criticalSlots: 2,
-    integratedSlots: 0,
     introductionYear: 3079,
   },
 ] as const;

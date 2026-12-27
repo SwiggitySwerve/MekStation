@@ -18,7 +18,7 @@ import { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { ECMMode } from './types';
 
-import { infantryKind } from '../infantry/identity';
+import { isPlatoon } from '../infantry/identity';
 import {
   ecmSuiteMode,
   electronicWarfareFromUnits,
@@ -186,14 +186,7 @@ export function seesThroughGhostTargets(
   return !isStealthArmorActive(unit) && hasWorkingProbe(state, unit);
 }
 
-export function isPlatoon(unit: IUnitGameState): boolean {
-  return (
-    infantryKind({
-      unitType: unit.unitType,
-      combatStateKind: unit.combatState?.kind,
-    }) === 'platoon'
-  );
-}
+export { isPlatoon };
 
 /** The ghost targets that count between two units. */
 export interface IGhostTargetEffect {

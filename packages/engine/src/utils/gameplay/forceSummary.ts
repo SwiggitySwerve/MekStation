@@ -1,16 +1,6 @@
 /**
- * Force Summary — Pre-Battle Aggregation
- *
- * Pure helpers that aggregate one side's force statistics for the
- * pre-battle force comparison panel. Produces an `IForceSummary`
- * containing total BV, tonnage, heat dissipation, average pilot skill,
- * weapon DPT potential, and the active SPA roster.
- *
- * Designed to be input-agnostic: the primary entry point
- * `deriveForceSummary` takes a normalized `IForceSummaryInput` shape so
- * callers can adapt from `ISkirmishLaunchConfig`, `IAdaptedUnit[]`,
- * `IForce`, or any other source. Adapter helpers exist for the most
- * common call sites.
+ * One side's force statistics for the comparison panel;
+ * `src/utils/gameplay/forceSummaryBuilder.ts` builds the input.
  */
 
 import type { GameSide } from '@/types/gameplay';
@@ -33,11 +23,6 @@ export interface IForcePilotSpa {
   readonly name: string;
 }
 
-/**
- * Per-unit input shape for `deriveForceSummary`. All fields are required
- * for correct aggregation; missing data should be substituted with the
- * documented defaults at the adapter layer.
- */
 export interface IForceSummaryUnitInput {
   /** Unique unit instance id (e.g. `player-0-WSP-1A`). */
   readonly unitId: string;
@@ -224,16 +209,13 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
   // the snapshot at runtime. Spec (game-session-management §
   // Force Config Stability) requires emitted configs to be immutable
   // snapshots; compile-time `readonly` is not enforced at runtime.
-  const spaSummary: IForceSummarySpaEntry[] = [];
-  spaMap.forEach((entry, spaId) => {
-    spaSummary.push(
-      Object.freeze({
-        spaId,
-        name: entry.name,
-        unitIds: Object.freeze([...entry.unitIds]) as readonly string[],
-      }),
-    );
-  });
+  const spaSummary = Array.from(spaMap, ([spaId, entry]) =>
+    Object.freeze({
+      spaId,
+      name: entry.name,
+      unitIds: Object.freeze(entry.unitIds) as readonly string[],
+    }),
+  );
 
   return Object.freeze({
     side: input.side,
@@ -248,5 +230,3 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
     warnings: Object.freeze(warnings) as readonly string[],
   });
 }
-
-// Adapter — Engine Adapted Units

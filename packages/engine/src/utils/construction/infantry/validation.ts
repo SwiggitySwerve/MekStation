@@ -26,11 +26,7 @@ import {
 } from '@/types/unit/InfantryInterfaces';
 
 import { getEquipmentEntry } from '../equipmentBVResolver';
-import {
-  deriveFieldGunCrewCount,
-  findFieldGunById,
-  totalFieldGunCrew,
-} from './fieldGuns';
+import { findFieldGunById, totalFieldGunCrew } from './fieldGuns';
 import {
   INFANTRY_BEAST_SIZE_SPECS,
   findInfantrySampleMountByName,
@@ -179,14 +175,13 @@ export function validateFieldGuns(
       continue;
     }
 
-    const derivedCrew = deriveFieldGunCrewCount(weaponId);
     if (
       !isWholeNumber(gun.crewCount) ||
       gun.crewCount < 1 ||
-      (derivedCrew !== undefined && gun.crewCount !== derivedCrew)
+      gun.crewCount !== catalogEntry.crewRequired
     ) {
       errors.push(
-        `[VAL-INF-FIELD-GUN] field gun ${weaponId} crew must be ${derivedCrew}, got ${gun.crewCount}`,
+        `[VAL-INF-FIELD-GUN] field gun ${weaponId} crew must be ${catalogEntry.crewRequired}, got ${gun.crewCount}`,
       );
     }
   }

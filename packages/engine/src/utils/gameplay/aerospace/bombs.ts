@@ -15,6 +15,7 @@ import type { IAerospaceCombatState } from './state';
 
 import { hexDistance, hexEquals } from '../hexMath';
 import { hasQuirk, UNIT_QUIRK_IDS } from '../quirkModifiers/catalog';
+import { aeroState as stateOf } from './flightStatus';
 
 /** Weapons on bomb points: they are fired, never dropped. */
 export const POD_TYPES = [
@@ -170,12 +171,6 @@ export interface ILoadedBombs {
 
 /** Bombs that leave a bomb bay in a turn (ComputeToHitIsImpossible.java:962-966). */
 export const BAY_BOMBS_PER_TURN = 6;
-
-function stateOf(unit: Carrier | undefined): IAerospaceCombatState | undefined {
-  return unit?.combatState?.kind === 'aero'
-    ? unit.combatState.state
-    : undefined;
-}
 
 function withState<T extends Carrier>(
   unit: T,

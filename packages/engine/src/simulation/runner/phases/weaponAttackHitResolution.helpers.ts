@@ -15,7 +15,7 @@ import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
 import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { phaseDamageField, type resolveDamage } from '@/utils/gameplay/damage';
 import { mountJamRoll } from '@/utils/gameplay/directionalTorsoMounts';
-import { cascadedArmFor } from '@/utils/gameplay/gameSessionAttackResolution.ammoExplosions';
+import { cascadedArmFor } from '@/utils/gameplay/gameSessionAttackResolution.locationEvents';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { entryAt } from '@/utils/indexed';

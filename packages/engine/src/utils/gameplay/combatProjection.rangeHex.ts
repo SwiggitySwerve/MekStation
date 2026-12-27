@@ -72,6 +72,7 @@ import { attackerArcContextFromToken } from './weaponMountFiringArc';
 interface IPreparedProjectionInput extends ICombatProjectionInput {
   readonly attacker: NonNullable<ICombatProjectionInput['attacker']>;
   readonly shooter: ReturnType<typeof attackerShotState>;
+  readonly untargeted: ReturnType<typeof deriveShotState>;
   readonly operationalWeapons: readonly IWeaponStatus[];
   readonly weaponReadinessInvalidState?: ReturnType<
     typeof deriveWeaponReadinessInvalidState
@@ -153,12 +154,15 @@ function buildCombatRangeHex(
     projectedTargetUnit: targetState.projectedTargetUnit,
     directLos: targetHasDirectLos,
     attackerIsRepresentedVehicle,
-    shot: deriveShotState(
-      attackerUnit,
-      targetState.projectedTargetUnit,
-      input.firedTargetIds,
-      input.shooter,
-    ),
+    firedTargetIds: input.firedTargetIds,
+    shot: targetState.projectedTargetUnit
+      ? deriveShotState(
+          attackerUnit,
+          targetState.projectedTargetUnit,
+          input.firedTargetIds,
+          input.shooter,
+        )
+      : input.untargeted,
   };
   const ruleBlocker = createWeaponRuleBlocker(weaponRules);
   const shelter =
@@ -280,9 +284,7 @@ function buildCombatRangeHex(
     targetVisibilityState,
     targetState.visibleTargetUnitIds.length,
   );
-  const hasTarget =
-    targetState.shouldProjectSelectedTarget ||
-    targetState.targetUnitIds.length > 0;
+  const hasTarget = targetState.targetUnitIds.length > 0;
   const attackInvalidState = deriveAttackInvalidState({
     hasTarget,
     distance: rangeArc.distance,
@@ -338,35 +340,10 @@ function buildCombatRangeHex(
     distance: rangeArc.distance,
     fallbackRangeBracket: rangeArc.rangeBracket,
   });
-  const toHitProjection = attackable
-    ? deriveToHitProjection({
-        attacker,
-        firedTargetIds: input.firedTargetIds,
-        firingFacts: input.firingFactsByUnit?.[attacker.unitId],
-        targetUnitId: targetState.projectedTargetUnitId,
-        combatState,
-        rangeBracket: usableRangeBracket,
-        distance: rangeArc.distance,
-        weapons: availableWeaponState.availableWeapons,
-        targetPartialCover: targetCoverState.targetCover.partialCover,
-        targetAirborneTerrainFeatures,
-        targetTerrainModifier,
-        interveningTerrainEffects: toHitInterveningTerrainEffects,
-        indirectFire,
-        grid,
-        optionalRules,
-        losContext: input.losContext,
-        environmentalConditions,
-      })
-    : undefined;
-  const effectiveRangeBracket =
-    toHitProjection?.rangeBracket ?? usableRangeBracket;
-  const weaponRangeOptions = withPerWeaponToHitProjections({
-    enabled: attackable && toHitProjection !== undefined,
-    options: baseWeaponRangeOptions,
+  const toHitInput = {
+    attacker,
     firedTargetIds: input.firedTargetIds,
     firingFacts: input.firingFactsByUnit?.[attacker.unitId],
-    attacker,
     targetUnitId: targetState.projectedTargetUnitId,
     combatState,
     distance: rangeArc.distance,
@@ -380,6 +357,19 @@ function buildCombatRangeHex(
     optionalRules,
     losContext: input.losContext,
     environmentalConditions,
+  };
+  const toHitProjection = attackable
+    ? deriveToHitProjection({
+        ...toHitInput,
+        rangeBracket: usableRangeBracket,
+      })
+    : undefined;
+  const effectiveRangeBracket =
+    toHitProjection?.rangeBracket ?? usableRangeBracket;
+  const weaponRangeOptions = withPerWeaponToHitProjections({
+    ...toHitInput,
+    enabled: attackable && toHitProjection !== undefined,
+    options: baseWeaponRangeOptions,
   });
   const expectedDamage = attackable
     ? expectedDamageForProjection(
@@ -535,10 +525,17 @@ export function deriveCombatRangeHexes({
     optionalRules: input.optionalRules,
   });
 
+  const shooter = attackerShotState(attackerUnit);
   const prepared: IPreparedProjectionInput = {
     ...input,
     attacker,
-    shooter: attackerShotState(attackerUnit),
+    shooter,
+    untargeted: deriveShotState(
+      attackerUnit,
+      undefined,
+      input.firedTargetIds,
+      shooter,
+    ),
     attackingUnitIds,
     operationalWeapons,
     weaponReadinessInvalidState,

@@ -38,6 +38,7 @@ import {
   mapSourceArmorKit,
   mapSourceSpecialization,
   sourceBeastMount,
+  trooperArmorKitName,
 } from './libraryMappingHelpers';
 import {
   getInfantryKitDivisor,
@@ -105,19 +106,14 @@ export interface LegacyInfantryUpgradeResult<
   readonly ignoreStateDivisor: boolean;
 }
 
-const copyNonEmpty = <T>(
+export const copyNonEmpty = <T>(
   record: Readonly<Record<string, T>> | undefined,
 ): Readonly<Record<string, T>> | undefined =>
   record && Object.keys(record).length > 0 ? { ...record } : undefined;
 
 const hasTrooperArmorKitRow = (
   equipment: ILegacyInfantryEdits['equipment'],
-): boolean =>
-  (equipment ?? []).some(
-    (row) =>
-      row.location === 'TROOPERS' &&
-      getInfantryKitDivisor(row.name ?? row.id) !== undefined,
-  );
+): boolean => trooperArmorKitName(equipment ?? []) !== undefined;
 
 export function explicitCatalogFactsFromDefinition(
   definition: IUnitContract,
@@ -129,9 +125,7 @@ export function explicitCatalogFactsFromDefinition(
     definition.beastMount,
     definition.motiveType,
   );
-  const trooperKit = mountedInstallations.find(
-    (m) => m.location === 'TROOPERS' && getInfantryKitDivisor(m.name) != null,
-  )?.name;
+  const trooperKit = trooperArmorKitName(mountedInstallations);
   const armorKitName =
     typeof definition.armorKit === 'string' &&
     getInfantryKitDivisor(definition.armorKit) != null

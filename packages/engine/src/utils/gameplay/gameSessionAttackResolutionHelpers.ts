@@ -4,7 +4,6 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import {
   type CombatLocation,
   type CombatLocationValues,
-  GameEventType,
   GamePhase,
   type IGameEvent,
   type IGameSession,
@@ -21,6 +20,7 @@ import { buildDefaultComponentDamageState } from './componentDamage';
 import { skillsInBattle } from './crewSeats';
 import { cowlArmorAgainst } from './damage/cowl';
 import { coreRollIn } from './damage/pilot';
+import { getUnitDestroyedPayload } from './eventPayloads';
 import {
   createComponentDestroyedEvent,
   createCriticalHitEvent,
@@ -76,23 +76,14 @@ export function emitCriticalEvents<Log extends ICombatLog>(
       }
       currentSession = appendEvent(
         currentSession,
-        createCriticalHitResolvedEvent(
-          currentSession.id,
-          currentSession.events.length,
+        createCriticalHitResolvedEvent({
+          ...payload,
+          flags: payload,
+          gameId: currentSession.id,
+          sequence: currentSession.events.length,
           turn,
           phase,
-          payload.unitId,
-          payload.location,
-          payload.slotIndex,
-          payload.componentType,
-          payload.componentName,
-          payload.effect,
-          payload.destroyed,
-          payload.ammoBinId,
-          payload.edgePointsRemaining,
-          payload.weaponId,
-          payload,
-        ),
+        }),
       );
       // When a `CriticalHitResolved` flags the component as destroyed, also
       // emit a `ComponentDestroyed` event so UI + replay consumers
@@ -188,9 +179,7 @@ export function hasUnitDestroyedEvent(
   unitId: string,
 ): boolean {
   return session.events.some(
-    (event) =>
-      event.type === GameEventType.UnitDestroyed &&
-      (event.payload as IUnitDestroyedPayload).unitId === unitId,
+    (event) => getUnitDestroyedPayload(event)?.unitId === unitId,
   );
 }
 
@@ -209,12 +198,10 @@ export function buildUnitDestroyedEventOnce(
 
 export function appendUnitDestroyedEvent<Log extends ICombatLog>(
   session: Log,
-  input: {
-    readonly turn: number;
-    readonly phase: GamePhase;
-    readonly unitId: string;
-    readonly cause: IUnitDestroyedPayload['cause'];
-  },
+  input: Omit<
+    ICreateUnitDestroyedEventInput,
+    'gameId' | 'sequence' | 'options'
+  >,
 ): Log {
   const event = buildUnitDestroyedEventOnce(session.events, {
     gameId: session.id,

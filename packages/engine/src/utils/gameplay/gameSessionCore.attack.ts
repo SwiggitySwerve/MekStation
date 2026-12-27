@@ -21,11 +21,9 @@ import {
 } from './gameSessionActivation';
 import {
   appendAttackInvalid,
-  invalidateChargingAttackerAttack,
-  invalidateEvadingAttackerAttack,
   invalidateInvalidTargetAttack,
+  invalidateRefusedAttackerAttack,
   invalidateSameHexAttack,
-  invalidateSprintingAttackerAttack,
 } from './gameSessionAttackResolutionValidation';
 import {
   type DeclareAttack,
@@ -69,33 +67,12 @@ function getAttacker(session: IGameSession, attackerId: string): IGameUnit {
 function invalidateAttackDeclaration(
   context: IDeclareAttackContext,
   weaponIds: readonly string[],
-): IGameSession | undefined {
+): IGameSession | null {
+  const { session, attackerId, targetId } = context;
+  const args = [session, attackerId, targetId, weaponIds] as const;
   return (
-    invalidateInvalidTargetAttack(
-      context.session,
-      context.attackerId,
-      context.targetId,
-      weaponIds,
-    ) ??
-    invalidateEvadingAttackerAttack(
-      context.session,
-      context.attackerId,
-      context.targetId,
-      weaponIds,
-    ) ??
-    invalidateChargingAttackerAttack(
-      context.session,
-      context.attackerId,
-      context.targetId,
-      weaponIds,
-    ) ??
-    invalidateSprintingAttackerAttack(
-      context.session,
-      context.attackerId,
-      context.targetId,
-      weaponIds,
-    ) ??
-    undefined
+    invalidateInvalidTargetAttack(...args) ??
+    invalidateRefusedAttackerAttack(...args)
   );
 }
 

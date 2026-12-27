@@ -71,11 +71,8 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
         continue;
 
       const sequence = currentSession.events.length;
-      // Per `denormalize-event-envelope-and-close-emission-contract-gaps`
-      // (piloting-skill-rolls delta): carry the unit's base piloting
-      // skill onto the trigger event so consumers can render the full
-      // PSR target-number arithmetic without joining to the unit
-      // record. It is the unmodified skill of who drives now.
+      // The trigger carries the current driver's unmodified piloting skill, so
+      // consumers need no roster join.
       currentSession = appendEvent(
         currentSession,
         createPSRTriggeredEvent({

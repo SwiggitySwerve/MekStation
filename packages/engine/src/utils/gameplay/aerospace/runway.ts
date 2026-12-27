@@ -16,7 +16,6 @@ import {
 import type { IOrderLog } from '../orderLog';
 import type { IAerospaceCombatState } from './state';
 
-import { isRepresentedAerospaceAirborne } from '../combatAirborne';
 import { getHex, isInBounds } from '../hexGrid';
 import { hexEquals, hexNeighbor } from '../hexMath';
 import { isMovementOccupant } from '../movement/stacking';
@@ -105,8 +104,7 @@ export function groundUnitsAt(
     (unit) =>
       unit.id !== exceptId &&
       hexEquals(unit.position, hex) &&
-      isMovementOccupant(unit) &&
-      isRepresentedAerospaceAirborne(unit) !== true,
+      isMovementOccupant(unit),
   );
 }
 

@@ -54,7 +54,6 @@ import { isPositiveTonnage } from './unitTonnage';
  * battle armor retain the default. TestBattleArmor.java:1038,1050-1052
  * applies it only to the whole squad. */
 const DEFAULT_MAX_OVERWEIGHT_TONS = 0.25;
-export const AERO_MAX_OVERWEIGHT_TONS = DEFAULT_MAX_OVERWEIGHT_TONS;
 
 /** Strict `0` t tolerance for `<mek>`, `<protomek>`, `<tank>` (including support vehicles & FWS) and fallback. */
 export const STRICT_MAX_OVERWEIGHT_TONS = 0;

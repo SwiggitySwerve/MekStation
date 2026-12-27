@@ -12,43 +12,51 @@ import {
 } from '../physicalAttacks/constants';
 import { PSRTrigger } from './types';
 
+/** A check whose trigger source is its reason code. */
+function pendingPsr(
+  entityId: string,
+  trigger: PSRTrigger,
+  reason: string,
+  additionalModifier: number,
+): IPendingPSR {
+  return {
+    entityId,
+    reason,
+    reasonCode: trigger,
+    additionalModifier,
+    triggerSource: trigger,
+  };
+}
+
 /**
  * Create a pending PSR for being kicked.
  */
 export function createKickedPSR(entityId: string): IPendingPSR {
-  return {
-    entityId,
-    reason: 'Kicked',
-    reasonCode: PSRTrigger.Kicked,
-    additionalModifier: 0,
-    triggerSource: PSRTrigger.Kicked,
-  };
+  return pendingPsr(entityId, PSRTrigger.Kicked, 'Kicked', 0);
 }
 
 /**
  * Create a pending PSR for being charged (target).
  */
 export function createChargedPSR(entityId: string): IPendingPSR {
-  return {
+  return pendingPsr(
     entityId,
-    reason: 'Charged',
-    reasonCode: PSRTrigger.Charged,
-    additionalModifier: CHARGE_HIT_PSR_MODIFIER,
-    triggerSource: PSRTrigger.Charged,
-  };
+    PSRTrigger.Charged,
+    'Charged',
+    CHARGE_HIT_PSR_MODIFIER,
+  );
 }
 
 /**
  * Create a pending PSR for being hit by DFA (target).
  */
 export function createDFATargetPSR(entityId: string): IPendingPSR {
-  return {
+  return pendingPsr(
     entityId,
-    reason: 'Hit by DFA',
-    reasonCode: PSRTrigger.DFATarget,
-    additionalModifier: DFA_TARGET_PSR_MODIFIER,
-    triggerSource: PSRTrigger.DFATarget,
-  };
+    PSRTrigger.DFATarget,
+    'Hit by DFA',
+    DFA_TARGET_PSR_MODIFIER,
+  );
 }
 
 /**
@@ -72,13 +80,7 @@ export function createDFAAttackerPSR(entityId: string): IPendingPSR {
  * Create a pending PSR for being pushed.
  */
 export function createPushedPSR(entityId: string): IPendingPSR {
-  return {
-    entityId,
-    reason: 'Pushed',
-    reasonCode: PSRTrigger.Pushed,
-    additionalModifier: 0,
-    triggerSource: PSRTrigger.Pushed,
-  };
+  return pendingPsr(entityId, PSRTrigger.Pushed, 'Pushed', 0);
 }
 
 /**
@@ -87,13 +89,7 @@ export function createPushedPSR(entityId: string): IPendingPSR {
  * MegaMek queues this as `PilotingRollData(..., 0, "domino effect")`.
  */
 export function createDominoEffectPSR(entityId: string): IPendingPSR {
-  return {
-    entityId,
-    reason: 'Domino effect',
-    reasonCode: PSRTrigger.DominoEffect,
-    additionalModifier: 0,
-    triggerSource: PSRTrigger.DominoEffect,
-  };
+  return pendingPsr(entityId, PSRTrigger.DominoEffect, 'Domino effect', 0);
 }
 
 /**
@@ -108,26 +104,14 @@ export function createPushedAsidePSR(
   const { reason, unitId } = displacement;
   if (reason === 'domino') return createDominoEffectPSR(unitId);
   if (reason !== 'fallen_on') return undefined;
-  return {
-    entityId: unitId,
-    reason: 'Fallen on',
-    reasonCode: PSRTrigger.FallenOn,
-    additionalModifier: 2,
-    triggerSource: PSRTrigger.FallenOn,
-  };
+  return pendingPsr(unitId, PSRTrigger.FallenOn, 'Fallen on', 2);
 }
 
 /**
  * Create a pending PSR for attacker kick miss.
  */
 export function createKickMissPSR(entityId: string): IPendingPSR {
-  return {
-    entityId,
-    reason: 'Kick missed',
-    reasonCode: PSRTrigger.KickMiss,
-    additionalModifier: 0,
-    triggerSource: PSRTrigger.KickMiss,
-  };
+  return pendingPsr(entityId, PSRTrigger.KickMiss, 'Kick missed', 0);
 }
 
 /**
@@ -137,24 +121,12 @@ export function createKickMissPSR(entityId: string): IPendingPSR {
  * normal PSR; terrain displacement can still trigger its own PSRs separately.
  */
 export function createChargeMissPSR(entityId: string): IPendingPSR {
-  return {
-    entityId,
-    reason: 'Charge missed',
-    reasonCode: PSRTrigger.ChargeMiss,
-    additionalModifier: 0,
-    triggerSource: PSRTrigger.ChargeMiss,
-  };
+  return pendingPsr(entityId, PSRTrigger.ChargeMiss, 'Charge missed', 0);
 }
 
 /**
  * Create a pending PSR for attacker DFA miss (with +4 modifier).
  */
 export function createDFAMissPSR(entityId: string): IPendingPSR {
-  return {
-    entityId,
-    reason: 'DFA missed',
-    reasonCode: PSRTrigger.DFAMiss,
-    additionalModifier: 4,
-    triggerSource: PSRTrigger.DFAMiss,
-  };
+  return pendingPsr(entityId, PSRTrigger.DFAMiss, 'DFA missed', 4);
 }

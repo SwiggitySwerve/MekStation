@@ -5,6 +5,7 @@ import { configurationRegistry } from '@/types/construction/mechConfigRegistry';
 import { itemAt } from '@/utils/indexed';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
+import type { RetainedCombatWeightBreakdown } from './retainedCombatWeight';
 import type { RetainedEquipmentWeightInput } from './retainedEquipmentWeight';
 
 import { getEquipmentEntry } from './equipmentBVResolver';
@@ -36,17 +37,12 @@ const SIZED = new Map([
   ['communications equipment', 'communications-equipment'],
 ]);
 
-export interface RetainedIndustrialWeightBreakdown {
-  readonly miscEquipment: number;
-  readonly ammo: number;
-}
-
 /** Only unrepresented source cells reach this calculation, split into
  * TestEntity misc equipment vs ammunition (MegaMek 48fcb2f64:
  * AmmoType.java:169,173,2986,3350,6138-6143; MiscType.java). */
 export function getRetainedIndustrialWeightBreakdown(
   input: RetainedEquipmentWeightInput,
-): RetainedIndustrialWeightBreakdown {
+): RetainedCombatWeightBreakdown {
   const { sourceOnlySlots, tonnage, configuration, engineWeight } = input;
   if (sourceOnlySlots.length === 0) return { miscEquipment: 0, ammo: 0 };
   const context = { tonnage, engineWeight, isSupportVehicle: false };

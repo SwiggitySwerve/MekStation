@@ -11,9 +11,8 @@ reference at the browser or Node canonical catalog boundary. Cache lookup and
 invalidation use the same decoded identity. Explicit lookup family options must
 agree with a qualified reference, and a qualified reference must have an id.
 
-Pre-battle combat admission lives in `preBattleSessionBuilder.ts`. It admits
-BattleMechs, vehicles and aerospace. The picker calls that policy; capital ships
-remain read-only, and Battle Armor, infantry and ProtoMech combat are unavailable.
+`CombatUnitFamily.ts` owns which families a skirmish and the picker admit; capital
+ships remain read-only, and a campaign also refuses ProtoMechs.
 Missing force units fail before session construction rather than shifting slots.
 
 Enforcement: `nonMechReferences.integration.test.ts` persists both `tomahawk-c`

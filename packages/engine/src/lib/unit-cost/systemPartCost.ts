@@ -39,9 +39,6 @@ export type IPartDesign = IDesignTechnology &
   IGroupedDesign &
   Partial<Omit<IMechCostUnit, 'techBase' | 'tonnage'>>;
 
-/** A design whose tons are known, in the shape the unit cost rules read. */
-type ISizedDesign = IMechCostUnit;
-
 const words = (text: string): string =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
 
@@ -67,7 +64,7 @@ const SHORT_NAMES: Readonly<Record<string, string>> = {
  * its points per ton (parts/Armor.java:135). Patchwork is not priced, because a
  * part does not say which location it is for.
  */
-function armorPoint(unit: ISizedDesign): number | undefined {
+function armorPoint(unit: IMechCostUnit): number | undefined {
   const source = unit.armor?.type;
   if (source === undefined || /patchwork/i.test(source)) return undefined;
   const definition = armorDefinitionOf(source, unit.techBase);
@@ -82,7 +79,7 @@ function armorPoint(unit: ISizedDesign): number | undefined {
  * in a head are their own parts.
  */
 function structurePoint(
-  unit: ISizedDesign,
+  unit: IMechCostUnit,
   location: string,
 ): number | undefined {
   const source = unit.structure?.type;
@@ -101,8 +98,8 @@ function structurePoint(
 
 /** A 'Mech cost term for the unit; undefined where it leaves it unpriced. */
 function priced(
-  unit: ISizedDesign,
-  term: (unit: ISizedDesign, unpriced: Set<string>) => number,
+  unit: IMechCostUnit,
+  term: (unit: IMechCostUnit, unpriced: Set<string>) => number,
 ): number | undefined {
   const unpriced = new Set<string>();
   const cost = term(unit, unpriced);
@@ -113,7 +110,7 @@ function priced(
  * An item MegaMek prices by the unit: what one mount of it adds to the price of
  * this unit's equipment.
  */
-function variableItem(unit: ISizedDesign, part: string): number | undefined {
+function variableItem(unit: IMechCostUnit, part: string): number | undefined {
   const slots = mechCostSlots(unit);
   const name = words(part);
   const own = slots.filter(
@@ -152,7 +149,7 @@ export function systemPartCost(
     ...design,
     tonnage,
     techBase: String(design.techBase ?? ''),
-  } as ISizedDesign;
+  } as IMechCostUnit;
   const group = 'gyro' in design ? 'mech' : unitPriceGroup(design);
   const mech = group.startsWith('mech');
   if (!mech && group !== 'vehicle') return undefined;

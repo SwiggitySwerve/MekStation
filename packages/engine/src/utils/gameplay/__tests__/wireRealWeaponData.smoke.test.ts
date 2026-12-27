@@ -1,13 +1,13 @@
 /**
  * Per-change smoke test for wire-real-weapon-data.
  *
- * Asserts the full attack-declare + attack-resolve flow carries real
- * per-weapon damage and heat values from the catalog all the way through
- * the event stream — no more `?? 5` damage and `?? 3` heat fallbacks,
- * and no more `weapons.length * 3` heat approximation.
+ * Asserts that declaring and resolving an attack carries each weapon's own
+ * damage and heat through the event stream, from the values written here —
+ * no more `?? 5` damage and `?? 3` heat fallbacks, and no more
+ * `weapons.length * 3` heat approximation.
  *
  * Fixture: Hunchback-style attacker firing AC/20 + 2 Medium Lasers
- * (catalog damage 20/5/5, catalog heat 7/3/3 = 13 total).
+ * (damage 20/5/5, heat 7/3/3 = 13 total).
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -17,31 +17,23 @@ import {
   GameSide,
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
-  type IGameConfig,
   type IGameEvent,
   type IGameUnit,
-  MovementType,
   RangeBracket,
   WeaponCategory,
 } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay';
-import {
-  advancePhase,
-  createGameSession,
-  declareAttack,
-  declareMovement,
-  type DiceRoller,
-  lockMovement,
-  resolveAllAttacks,
-  startGame,
-} from '@/utils/gameplay/gameSession';
+import { declareAttack, resolveAllAttacks } from '@/utils/gameplay/gameSession';
 
-const config: IGameConfig = {
-  mapRadius: 10,
-  turnLimit: 10,
-  victoryConditions: ['destruction'],
-  optionalRules: [],
-};
+import { mockDiceRoller } from './diceRoller.test-helpers';
+import {
+  marauder,
+  mediumLaser,
+  stationaryWeaponPhase,
+  wireConfig,
+} from './wireSession.test-helpers';
+
+const config = wireConfig();
 
 const units: IGameUnit[] = [
   {
@@ -67,15 +59,7 @@ const units: IGameUnit[] = [
       },
     ],
   },
-  {
-    id: 'marauder',
-    name: 'Marauder',
-    side: GameSide.Opponent,
-    unitRef: 'mad-3r',
-    pilotRef: 'pilot-2',
-    gunnery: 4,
-    piloting: 5,
-  },
+  marauder(),
 ];
 
 const hunchbackWeapons = [
@@ -89,101 +73,39 @@ const hunchbackWeapons = [
     shortRange: 3,
     mediumRange: 6,
     longRange: 9,
-    isCluster: false,
   },
-  {
-    weaponId: 'ml-1',
-    weaponName: 'Medium Laser',
-    damage: 5,
-    heat: 3,
-    category: WeaponCategory.ENERGY,
-    minRange: 0,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    isCluster: false,
-  },
-  {
-    weaponId: 'ml-2',
-    weaponName: 'Medium Laser',
-    damage: 5,
-    heat: 3,
-    category: WeaponCategory.ENERGY,
-    minRange: 0,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    isCluster: false,
-  },
+  mediumLaser('ml-1'),
+  mediumLaser('ml-2'),
 ];
 
-function mockDiceRoller(
-  rolls: Array<{ dice: [number, number]; total: number }>,
-): DiceRoller {
-  let i = 0;
-  return () => {
-    const r = rolls[i] ?? rolls[rolls.length - 1];
-    i++;
-    return {
-      dice: r.dice,
-      total: r.total,
-      isSnakeEyes: r.total === 2,
-      isBoxcars: r.total === 12,
-    };
-  };
+function setupAttackPhase() {
+  // Units 3 hexes apart: short range for the AC/20 and the lasers.
+  return stationaryWeaponPhase(config, units, [
+    [{ q: 0, r: 0 }, Facing.North],
+    [{ q: 0, r: -3 }, Facing.South],
+  ]);
 }
 
-function setupAttackPhase() {
-  let session = createGameSession(config, units);
-  session = startGame(session, GameSide.Player);
-  session = advancePhase(session); // movement
-
-  // Place units 3 hexes apart (short range for AC/20 and MLs)
-  session = declareMovement(
-    session,
+function declareHunchbackAttack() {
+  return declareAttack(
+    setupAttackPhase(),
     'hbk',
-    { q: 0, r: 0 },
-    { q: 0, r: 0 },
-    Facing.North,
-    MovementType.Stationary,
-    0,
-    0,
-  );
-  session = lockMovement(session, 'hbk');
-  session = declareMovement(
-    session,
     'marauder',
-    { q: 0, r: -3 },
-    { q: 0, r: -3 },
-    Facing.South,
-    MovementType.Stationary,
-    0,
-    0,
+    hunchbackWeapons,
+    4,
+    RangeBracket.Short,
   );
-  session = lockMovement(session, 'marauder');
-
-  session = advancePhase(session); // weapon attack
-  return session;
 }
 
 describe('wire-real-weapon-data — smoke test (Hunchback fixture)', () => {
   it('AttackDeclared payload carries real damage + heat + range for every weapon', () => {
-    let session = setupAttackPhase();
-    session = declareAttack(
-      session,
-      'hbk',
-      'marauder',
-      hunchbackWeapons,
-      4,
-      RangeBracket.Short,
-    );
+    const session = declareHunchbackAttack();
 
     const declared = session.events.find(
       (e: IGameEvent) => e.type === GameEventType.AttackDeclared,
     );
     const payload = declared!.payload as IAttackDeclaredPayload;
 
-    expect(payload.weaponAttacks).toBeDefined();
     expect(payload.weaponAttacks).toHaveLength(3);
 
     const byId = new Map(
@@ -198,15 +120,7 @@ describe('wire-real-weapon-data — smoke test (Hunchback fixture)', () => {
   });
 
   it('AttackResolved payloads carry real per-weapon damage + heat (not ?? 5 / ?? 3)', () => {
-    let session = setupAttackPhase();
-    session = declareAttack(
-      session,
-      'hbk',
-      'marauder',
-      hunchbackWeapons,
-      4,
-      RangeBracket.Short,
-    );
+    let session = declareHunchbackAttack();
 
     // Guarantee hits: roll 10 (beats TN 4) for all attack-rolls; arbitrary
     // dice for hit-location rolls (value doesn't matter for this assertion).

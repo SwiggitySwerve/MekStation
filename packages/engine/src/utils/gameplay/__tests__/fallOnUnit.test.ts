@@ -165,6 +165,38 @@ const hitsOn = (events: readonly IGameEvent[], id: string) =>
 const HIT = [4, 3, 3, 3, 3];
 const MISS = [3, 3];
 
+/** The simulator's push of the same battle, on the given board and dice. */
+function simulatePush(
+  session: IGameSession,
+  grid: IHexGrid,
+  script: Parameters<typeof dice>[0],
+) {
+  const roll = dice(script);
+  const events: IGameEvent[] = [...session.events];
+  const { units } = session.currentState;
+  const attackInput = {
+    attackerTonnage: 50,
+    pilotingSkill: 5,
+    componentDamage: units[PUSHER].componentDamage,
+    attackType: 'push' as const,
+  } as Parameters<typeof resolvePhysicalAttack>[0];
+  const { state } = applyPhysicalAttackResolution({
+    state: session.currentState,
+    events,
+    gameId: session.id,
+    unitId: PUSHER,
+    unit: units[PUSHER],
+    target: units[SHOVED],
+    attackType: 'push',
+    attackInput,
+    result: resolvePhysicalAttack(attackInput, roll),
+    d6Roller: roll,
+    grid: gridForForcedMovement(grid, units),
+    targetHasINarcPods: false,
+  });
+  return { state, added: events.slice(session.events.length) };
+}
+
 describe("a 'Mech shoved onto a unit two levels below", () => {
   it('hurts the unit below and pushes it out of the hex', () => {
     const { added, after } = push(battle(), 2, HIT);
@@ -271,31 +303,7 @@ describe("a 'Mech shoved onto a unit two levels below", () => {
   ])('%s in the simulator with the same dice', (_name, script) => {
     const session = battle();
     const played = push(session, 2, script);
-    const roll = dice(script);
-    const events: IGameEvent[] = [...session.events];
-    const { units } = session.currentState;
-    const attackInput = {
-      attackerTonnage: 50,
-      pilotingSkill: 5,
-      componentDamage: units[PUSHER].componentDamage,
-      attackType: 'push' as const,
-    } as Parameters<typeof resolvePhysicalAttack>[0];
-    const { state } = applyPhysicalAttackResolution({
-      state: session.currentState,
-      events,
-      gameId: session.id,
-      unitId: PUSHER,
-      unit: units[PUSHER],
-      target: units[SHOVED],
-      attackType: 'push',
-      attackInput,
-      result: resolvePhysicalAttack(attackInput, roll),
-      d6Roller: roll,
-      grid: gridForForcedMovement(board(2), units),
-      declaredTwoHandedZweihander: false,
-      targetHasINarcPods: false,
-    });
-    const added = events.slice(session.events.length);
+    const { state, added } = simulatePush(session, board(2), script);
     expect(resolved(added).fallsOnUnits).toEqual(
       resolved(played.added).fallsOnUnits,
     );
@@ -334,35 +342,7 @@ describe("'Mechs shoved into water", () => {
   });
 
   it('rolls the same in the simulator', () => {
-    const session = battle();
-    const { units } = session.currentState;
-    const events = [...session.events];
-    const roll = dice([]);
-    const attackInput = {
-      attackerTonnage: 50,
-      pilotingSkill: 5,
-      componentDamage: units[PUSHER].componentDamage,
-      attackType: 'push' as const,
-    } as Parameters<typeof resolvePhysicalAttack>[0];
-    applyPhysicalAttackResolution({
-      state: session.currentState,
-      events,
-      gameId: session.id,
-      unitId: PUSHER,
-      unit: units[PUSHER],
-      target: units[SHOVED],
-      attackType: 'push',
-      attackInput,
-      result: resolvePhysicalAttack(attackInput, roll),
-      d6Roller: roll,
-      grid: gridForForcedMovement(lake(), units),
-      declaredTwoHandedZweihander: false,
-      targetHasINarcPods: false,
-    });
-    expect(waterRolls(events.slice(session.events.length))).toEqual([
-      SHOVED,
-      BELOW,
-      PUSHER,
-    ]);
+    const { added } = simulatePush(battle(), lake(), []);
+    expect(waterRolls(added)).toEqual([SHOVED, BELOW, PUSHER]);
   });
 });

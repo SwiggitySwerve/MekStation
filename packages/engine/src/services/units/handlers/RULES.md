@@ -8,10 +8,11 @@ source was retained; it does not certify a legal construction or numerical parit
 
 Construction tonnage ranges belong to
 `packages/engine/src/services/construction/constructionConstants.ts`. Handler diagnostics and
-aerospace tonnage validation consume those definitions. VTOL minimum cruise MP,
-SmallCraft minimum safe thrust/SI, armor and personnel checks remain construction
-diagnostics. This change preserves these local rules without claiming that they
-match upstream validation, including the 30-ton VTOL and 100-ton SmallCraft limits.
+aerospace tonnage validation consume those definitions. Movement, SI, armor and
+personnel checks remain construction diagnostics, not loading refusals: VTOLs are
+judged by `validateVehicleSourceRules`, while `validateSmallCraftSourceLimits`
+refuses negative (not zero) safe thrust and SI below 1. These local rules are not
+claimed to match upstream validation.
 
 The scoped numeric source checks in `unitHandlerShared.ts` reject missing,
 malformed and nonfinite tonnage/movement and negative or fractional movement.

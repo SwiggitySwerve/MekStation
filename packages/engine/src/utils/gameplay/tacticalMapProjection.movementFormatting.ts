@@ -3,41 +3,14 @@ import type {
   IMovementRangeModeOption,
 } from '@/types/gameplay';
 
+import { movementRangeOptionFor } from '@/lib/battle-session/planning/movementRangeOptions';
+
 export function movementOptionsForProjection(
   movement: IMovementRangeHex | undefined,
 ): readonly IMovementRangeModeOption[] {
   if (!movement) return [];
   if (movement.movementModeOptions?.length) return movement.movementModeOptions;
-  return [
-    {
-      movementType: movement.movementType,
-      movementMode: movement.movementMode,
-      reachable: movement.reachable,
-      mpCost: movement.mpCost,
-      terrainCost: movement.terrainCost,
-      turningCost: movement.turningCost,
-      elevationDelta: movement.elevationDelta,
-      elevationCost: movement.elevationCost,
-      heatGenerated: movement.heatGenerated,
-      conversionStepCount: movement.conversionStepCount,
-      conversionMpCost: movement.conversionMpCost,
-      altitudeControlStepCount: movement.altitudeControlStepCount,
-      altitudeControlMpCost: movement.altitudeControlMpCost,
-      altitudeControlRequired: movement.altitudeControlRequired,
-      altitudeControlMode: movement.altitudeControlMode,
-      altitudeControlAltitude: movement.altitudeControlAltitude,
-      automaticLandingRequired: movement.automaticLandingRequired,
-      automaticLandingReason: movement.automaticLandingReason,
-      automaticLandingMode: movement.automaticLandingMode,
-      automaticLandingDistance: movement.automaticLandingDistance,
-      automaticLandingMinimumDistance: movement.automaticLandingMinimumDistance,
-      hullDownExitRequired: movement.hullDownExitRequired,
-      hullDownExitCost: movement.hullDownExitCost,
-      blockedReason: movement.blockedReason,
-      movementInvalidReason: movement.movementInvalidReason,
-      movementInvalidDetails: movement.movementInvalidDetails,
-    },
-  ];
+  return [movementRangeOptionFor(movement)];
 }
 
 export function movementHasReachableOption(

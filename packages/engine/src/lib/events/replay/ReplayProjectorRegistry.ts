@@ -21,10 +21,9 @@
  * dependency-boundary test sweeps this module like every other replay
  * runtime module).
  *
- * Production projector bindings (real reducers for the canonical 88) are NOT
- * claimed here. This kernel enforces the mechanics those bindings must satisfy,
- * including `assertReplayProjectorCompleteness` against the supported
- * discriminant set.
+ * Production projector bindings (real reducers) are NOT claimed here. This
+ * kernel enforces the mechanics those bindings must satisfy, including
+ * `assertReplayProjectorCompleteness` against the supported discriminant set.
  */
 
 import type { ICurrentReplayPayload } from './ReplaySchemaRegistry';

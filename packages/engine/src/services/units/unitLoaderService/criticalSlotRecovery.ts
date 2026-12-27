@@ -83,18 +83,18 @@ export function recoverCriticalSlotEntries(
           entry.equipmentId,
           sink.criticalSlots,
         );
-        return matching.length === sink.criticalSlots
-          ? [
-              {
-                ...sink,
-                instanceId: recoveredMountInstanceId(sink.equipmentId, [
-                  { location, slots: matching.map((cell) => cell.index) },
-                ]),
-                location,
-                slots: matching.map((cell) => cell.index),
-              },
-            ]
-          : [];
+        if (matching.length !== sink.criticalSlots) return [];
+        const indices = matching.map((cell) => cell.index);
+        return [
+          {
+            ...sink,
+            instanceId: recoveredMountInstanceId(sink.equipmentId, [
+              { location, slots: indices },
+            ]),
+            location,
+            slots: indices,
+          },
+        ];
       }
       const definition = entry.definition;
       if (!definition || definition.criticalSlots <= 0) return [];
@@ -150,11 +150,10 @@ export function recoverCriticalSlotEntries(
     // definition, or the existing variable owner (targeting computer).
     case 'case':
     case 'electronics': {
-      const row = entry.equipmentId
-        ? criticalSlotEquipmentRows.get(entry.equipmentId)
-        : undefined;
-      if (!row || !entry.equipmentId || !entry.definition || entry.represented)
+      if (!entry.equipmentId || !entry.definition || entry.represented)
         return [];
+      const row = criticalSlotEquipmentRows.get(entry.equipmentId);
+      if (!row) return [];
       const reserved = new Set(reservedSlots.get(location));
       for (const cell of input.locationEntries)
         if (cell.represented) reserved.add(cell.slot);

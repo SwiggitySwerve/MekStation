@@ -59,12 +59,6 @@ const FAILED_EQUIPMENT_PROFILE_BY_UNIT_TYPE: Readonly<
   [UnitType.BATTLE_ARMOR]: 'ba',
 };
 
-function resolveFailedEquipmentProfile(
-  unitType: UnitType,
-): FailedEquipmentProfile | undefined {
-  return FAILED_EQUIPMENT_PROFILE_BY_UNIT_TYPE[unitType];
-}
-
 export const FailedEquipmentValidation: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-016',
   name: 'Failed Equipment Validation',
@@ -77,13 +71,13 @@ export const FailedEquipmentValidation: IUnitValidationRuleDefinition = {
   canValidate(context: IUnitValidationContext): boolean {
     return (
       context.unit.failedEquipment !== undefined &&
-      resolveFailedEquipmentProfile(context.unit.unitType) !== undefined
+      FAILED_EQUIPMENT_PROFILE_BY_UNIT_TYPE[context.unit.unitType] !== undefined
     );
   },
 
   validate(context: IUnitValidationContext): IUnitValidationRuleResult {
     const { unit } = context;
-    const profile = resolveFailedEquipmentProfile(unit.unitType);
+    const profile = FAILED_EQUIPMENT_PROFILE_BY_UNIT_TYPE[unit.unitType];
     if (!profile || !unit.failedEquipment) {
       return createRuleResult(this);
     }

@@ -165,7 +165,6 @@ export function insufficientMpRangeHex({
 export function allowedPathCostFor(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementMode: MovementTravelMode,
   pathBudget: number,
   maxPathCost: number,
 ): number {
@@ -208,7 +207,6 @@ export function overBudgetRangeHex({
   const allowedPathCost = allowedPathCostFor(
     grid,
     path,
-    movementMode,
     pathBudget,
     maxPathCost,
   );

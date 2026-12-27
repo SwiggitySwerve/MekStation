@@ -12,6 +12,7 @@ import { FiringArc } from '@/types/gameplay';
 import { gunsWithMountsBelow, mountsBelow } from '../underwaterGuns';
 import { bombsOf, POD_TYPES, POD_ITEMS, type PodType } from './bombs';
 import { weaponsWhereItIs } from './flightRanges';
+import { aeroState } from './flightStatus';
 
 type PodWeapon = Pick<
   IWeapon,
@@ -74,9 +75,6 @@ const hasOneShot = (type: PodType): boolean => type !== 'tagPod';
 
 type PodCarrier = Pick<IUnitGameState, 'id' | 'ammoState' | 'combatState'>;
 
-const loadOf = (unit: Pick<IUnitGameState, 'combatState'>) =>
-  unit.combatState?.kind === 'aero' ? unit.combatState.state.bombs : undefined;
-
 const binsOf = (
   unit: Pick<IUnitGameState, 'ammoState'>,
   type: PodType,
@@ -87,7 +85,7 @@ const binsOf = (
 
 /** The rounds of the pods it was just loaded with, one in each. */
 export function withPodRounds<T extends PodCarrier>(unit: T): T {
-  const load = loadOf(unit);
+  const load = aeroState(unit)?.bombs;
   const rounds = POD_TYPES.filter(hasOneShot).flatMap((type) =>
     Array.from({ length: bombsOf(load, type) }, (_, index) => {
       const id = weaponId(unit.id, type, index);
@@ -142,7 +140,7 @@ export function withoutSpentPods<T extends PodCarrier>(unit: T): T {
 
 /** The weapons on its bomb points; one that has fired stays, empty. */
 export function podWeapons(unit: PodCarrier | undefined): readonly IWeapon[] {
-  const load = unit && loadOf(unit);
+  const load = unit && aeroState(unit)?.bombs;
   if (!load) return [];
   return POD_TYPES.flatMap((type) => {
     const count = hasOneShot(type)

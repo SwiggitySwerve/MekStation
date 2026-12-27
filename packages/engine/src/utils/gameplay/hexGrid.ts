@@ -121,67 +121,6 @@ export function placeUnit(
 }
 
 /**
- * Remove a unit from a hex (immutable - returns new grid).
- */
-export function removeUnit(grid: IHexGrid, coord: IHexCoordinate): IHexGrid {
-  const key = coordToKey(coord);
-  const existingHex = grid.hexes.get(key);
-
-  if (!existingHex) {
-    throw new Error(`Hex at ${key} does not exist in grid`);
-  }
-
-  const newHexes = new Map(grid.hexes);
-  newHexes.set(key, { ...existingHex, occupantId: null });
-
-  return {
-    ...grid,
-    hexes: newHexes,
-  };
-}
-
-/**
- * Move a unit from one hex to another (immutable - returns new grid).
- */
-export function moveUnit(
-  grid: IHexGrid,
-  from: IHexCoordinate,
-  to: IHexCoordinate,
-): IHexGrid {
-  const fromKey = coordToKey(from);
-  const toKey = coordToKey(to);
-
-  const fromHex = grid.hexes.get(fromKey);
-  const toHex = grid.hexes.get(toKey);
-
-  if (!fromHex) {
-    throw new Error(`Source hex at ${fromKey} does not exist`);
-  }
-
-  if (!toHex) {
-    throw new Error(`Destination hex at ${toKey} does not exist`);
-  }
-
-  if (fromHex.occupantId === null) {
-    throw new Error(`Source hex at ${fromKey} is empty`);
-  }
-
-  if (toHex.occupantId !== null) {
-    throw new Error(`Destination hex at ${toKey} is already occupied`);
-  }
-
-  const unitId = fromHex.occupantId;
-  const newHexes = new Map(grid.hexes);
-  newHexes.set(fromKey, { ...fromHex, occupantId: null });
-  newHexes.set(toKey, { ...toHex, occupantId: unitId });
-
-  return {
-    ...grid,
-    hexes: newHexes,
-  };
-}
-
-/**
  * Update a hex's terrain (immutable - returns new grid).
  */
 export function setTerrain(

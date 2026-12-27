@@ -128,10 +128,7 @@ export interface ISPADefinition {
   readonly missingSystem?: SPAMissingSystem;
 }
 
-/**
- * Alias entry: legacy id (from System A or System B) → canonical id.
- * Used by the loader so old consumers keep working during the migration.
- */
+/** Alias entry: maps an old saved id to the current one. */
 export interface ISPAIdAlias {
   readonly legacyId: string;
   readonly canonicalId: string;

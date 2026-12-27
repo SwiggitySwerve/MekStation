@@ -1,8 +1,3 @@
-/**
- * Compendium Adapter
- * Converts compendium unit data to IUnitGameState for the game engine.
- */
-
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
@@ -32,7 +27,7 @@ import { criticalSlotsFromFullUnit } from '@/simulation/runner/UnitHydrationEqui
 import { hydrateInitiativeEquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationInitiative';
 import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import { hydrateDNICockpitModFromFullUnit } from '@/simulation/runner/UnitHydrationNeuralInterface';
-import { GameSide, LockState } from '@/types/gameplay/GameSessionInterfaces';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { getMechCrewRoles } from '@/types/pilot/MechCrewType';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
@@ -42,6 +37,7 @@ import {
   parseUnitReference,
 } from '@/types/unit/UnitIndex';
 import { withAddedGunRounds } from '@/utils/construction/infantry/addedGunRounds';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { mekCrewType } from '@/utils/gameplay/crewFatigue';
 import { sharePending } from '@/utils/loadTogether';
@@ -52,7 +48,10 @@ import type {
   IAdaptUnitOptions,
 } from '../types';
 
-import { tryAdaptAerospaceUnit } from './CompendiumAdapter.aerospace';
+import {
+  OPENING_PILOT_STATE,
+  tryAdaptAerospaceUnit,
+} from './CompendiumAdapter.aerospace';
 import { airDoom, airSeal } from './CompendiumAdapter.air';
 import {
   applyInitialDamageToArmor,
@@ -103,36 +102,8 @@ function adaptedUnitOptionalState(
   initiativeEquipment: IAdaptedUnit['initiativeEquipment'],
   c3Equipment: IAdaptedUnit['c3Equipment'],
 ): Partial<IAdaptedUnit> {
-  const {
-    landMP,
-    landedMP,
-    hardenedLegArmor,
-    movementMode,
-    movementHeatProfile,
-    movementTerrainProfile,
-    turnsAreFree,
-    pavementRoadBonusProfile,
-    unitHeight,
-    unitHeightProfile,
-    waterCapability,
-    standUpCapability,
-    infantryTraits,
-  } = movement;
-
   return {
-    ...(landMP !== undefined ? { landMP } : {}),
-    ...(landedMP !== undefined ? { landedMP } : {}),
-    ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
-    ...(movementMode ? { movementMode } : {}),
-    ...(movementHeatProfile ? { movementHeatProfile } : {}),
-    ...(movementTerrainProfile ? { movementTerrainProfile } : {}),
-    ...(turnsAreFree ? { turnsAreFree } : {}),
-    ...(pavementRoadBonusProfile ? { pavementRoadBonusProfile } : {}),
-    ...(unitHeight !== undefined ? { unitHeight } : {}),
-    ...(unitHeightProfile ? { unitHeightProfile } : {}),
-    ...(waterCapability ? { waterCapability } : {}),
-    ...(standUpCapability ? { standUpCapability } : {}),
-    ...(infantryTraits ? { infantryTraits } : {}),
+    ...toMovementCapability(movement),
     ...(gyroType ? { gyroType } : {}),
     ...(initiativeEquipment ? { initiativeEquipment } : {}),
     ...(c3Equipment && c3Equipment.length > 0 ? { c3Equipment } : {}),
@@ -303,12 +274,7 @@ function adaptConstruction(
     ammo,
     ammoState,
     ammoConstruction,
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    hasRetreated: false,
-    hasEjected: false,
-    lockState: LockState.Pending,
+    ...OPENING_PILOT_STATE,
     tonnage,
     weapons: battleWeapons(chassisIdentity ? mekWeaponKeys(weapons) : weapons),
     walkMP: movement.walkMP,
@@ -377,12 +343,7 @@ function adaptSmallUnit(
     ammo: ammoFromWeapons(weapons, ammoState),
     ammoState,
     ammoConstruction: ammoConstructionFromState(ammoState, weapons),
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    hasRetreated: false,
-    hasEjected: false,
-    lockState: LockState.Pending,
+    ...OPENING_PILOT_STATE,
     weapons: battleWeapons(weapons),
     walkMP: movement.walkMP,
     runMP: movement.runMP,

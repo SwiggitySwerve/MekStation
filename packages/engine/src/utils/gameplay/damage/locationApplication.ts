@@ -3,7 +3,6 @@ import {
   type CombatLocationValues,
   getFrontCombatLocation,
   getTransferCombatLocation,
-  isRearCombatLocation,
 } from '@/types/gameplay';
 
 import type {
@@ -28,7 +27,6 @@ interface DamageLocationContext {
   readonly location: CombatLocation;
   readonly structureKey: CombatLocation;
   readonly rearArmorLocation: RearArmorLocation | null;
-  readonly isRear: boolean;
 }
 
 interface DamageWorkingState {
@@ -48,7 +46,6 @@ interface ArmorDamageApplication {
 interface StructureDamageApplication {
   readonly workingState: DamageWorkingState;
   readonly structureDamage: number;
-  readonly remainingDamage: number;
   readonly destroyed: boolean;
   readonly transferredDamage: number;
   /** Set when the piloting roll counts something else than the points lost. */
@@ -74,7 +71,7 @@ export function applyDamageToLocation(
   const cowlDamage =
     location === 'head' ? Math.min(state.cowlArmor ?? 0, damage) : 0;
   const armorApplication = applyArmorDamage(
-    createWorkingState(state),
+    state,
     context,
     getCurrentArmor(state, context),
     damage - cowlDamage,
@@ -213,27 +210,16 @@ function createDestroyedLocationResult(
 function createDamageLocationContext(
   location: CombatLocation,
 ): DamageLocationContext {
-  const isRear = isRearCombatLocation(location);
-
   return {
     location,
-    structureKey: isRear ? getFrontCombatLocation(location) : location,
+    structureKey: getFrontCombatLocation(location),
     rearArmorLocation: getRearArmorLocation(location),
-    isRear,
   };
 }
 
-function createWorkingState(state: IUnitDamageState): DamageWorkingState {
-  return {
-    armor: { ...state.armor },
-    rearArmor: { ...state.rearArmor },
-    structure: { ...state.structure },
-    destroyedLocations: state.destroyedLocations,
-  };
-}
-
+/** Armor on the struck side of the location; 0 where the unit lists none. */
 function getCurrentArmor(
-  state: IUnitDamageState,
+  state: Pick<DamageWorkingState, 'armor' | 'rearArmor'>,
   context: DamageLocationContext,
 ): number {
   if (context.rearArmorLocation) {
@@ -241,6 +227,18 @@ function getCurrentArmor(
   }
 
   return state.armor[context.location] ?? 0;
+}
+
+/** Armor left after a hit; undefined, not 0, where the unit lists none. */
+function getArmorRemaining(
+  workingState: DamageWorkingState,
+  context: DamageLocationContext,
+): number {
+  if (context.rearArmorLocation) {
+    return workingState.rearArmor[context.rearArmorLocation];
+  }
+
+  return workingState.armor[context.location] as number;
 }
 
 function applyArmorDamage(
@@ -308,7 +306,6 @@ function applyStructureDamage(
     return {
       workingState,
       structureDamage: 0,
-      remainingDamage,
       destroyed: false,
       transferredDamage: 0,
     };
@@ -317,10 +314,6 @@ function applyStructureDamage(
   const structureDamage = Math.min(
     currentStructure,
     structureLoss(type, remainingDamage),
-  );
-  const damageAfterStructure = Math.max(
-    0,
-    remainingDamage - structureReach(type, currentStructure),
   );
   const damagedState: DamageWorkingState = {
     ...workingState,
@@ -334,18 +327,20 @@ function applyStructureDamage(
     return {
       workingState: damagedState,
       structureDamage,
-      remainingDamage: damageAfterStructure,
       destroyed: false,
       transferredDamage: 0,
       ...(type && { structurePhaseDamage: remainingDamage }),
     };
   }
 
+  const damageAfterStructure = Math.max(
+    0,
+    remainingDamage - structureReach(type, currentStructure),
+  );
   return {
     workingState: withDestroyedLocation(damagedState, context.location),
     structureDamage,
     ...(type && { structurePhaseDamage: structureDamage }),
-    remainingDamage: damageAfterStructure,
     destroyed: true,
     transferredDamage: getTransferredDamage(
       context.location,
@@ -365,15 +360,4 @@ function createUpdatedDamageState(
     structure: workingState.structure,
     destroyedLocations: workingState.destroyedLocations,
   };
-}
-
-function getArmorRemaining(
-  workingState: DamageWorkingState,
-  context: DamageLocationContext,
-): number {
-  if (context.rearArmorLocation) {
-    return workingState.rearArmor[context.rearArmorLocation];
-  }
-
-  return workingState.armor[context.location] as number;
 }

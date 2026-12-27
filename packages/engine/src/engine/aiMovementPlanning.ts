@@ -282,6 +282,7 @@ export function declaredAIMovementPath(
   proposal: IAIMovementProposal,
   validation: IPlannedMovement,
 ): readonly IHexCoordinate[] {
+  if (validation.path) return validation.path;
   const input = plannedProposal(proposal);
   const { grid, unit, moveEvent } = input;
   const committedContext = resolveAIProposalCommittedContext(
@@ -293,27 +294,24 @@ export function declaredAIMovementPath(
     { unit, movementType: moveEvent.payload.movementType },
     committedContext,
   );
-  return (
-    validation.path ??
-    buildMovementEventPath({
-      grid,
-      capability: effectiveCapability,
-      from: unit.position,
-      to: moveEvent.payload.to,
-      movementType: moveEvent.payload.movementType,
-      maxCost: Math.max(
-        0,
-        Math.min(
-          validation.mpCost,
-          maxMovementCostForCapability(
-            effectiveCapability,
-            moveEvent.payload.movementType,
-          ),
-        ) - reservedCost,
-      ),
-      movementContext: proposalCostContext(input, effectiveCapability),
-    })
-  );
+  return buildMovementEventPath({
+    grid,
+    capability: effectiveCapability,
+    from: unit.position,
+    to: moveEvent.payload.to,
+    movementType: moveEvent.payload.movementType,
+    maxCost: Math.max(
+      0,
+      Math.min(
+        validation.mpCost,
+        maxMovementCostForCapability(
+          effectiveCapability,
+          moveEvent.payload.movementType,
+        ),
+      ) - reservedCost,
+    ),
+    movementContext: proposalCostContext(input, effectiveCapability),
+  });
 }
 
 /**

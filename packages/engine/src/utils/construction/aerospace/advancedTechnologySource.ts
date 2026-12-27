@@ -40,10 +40,7 @@ import {
   type IUnitTechnologyIdentity,
   type SimpleRulesOrdinal,
 } from '../unitTechnology';
-import {
-  hasOriginalBuildYear,
-  resolveValidationYears,
-} from '../validationYear';
+import { resolveValidationYears } from '../validationYear';
 import {
   resolveLargeAerospaceArmorFact,
   TA_NONE_STRUCTURE,
@@ -56,9 +53,20 @@ import {
   getAerospaceVerifierFamily,
   isAerospaceSourcePrimitive,
   isFighterAerospaceFamily,
-  isFixedWingSupportSource,
   resolveAerospaceChassisFamily,
 } from './sourceFamily';
+
+const JUMPSHIP_LOCATIONS: readonly string[] = [
+  'Nose',
+  'Left Front Side',
+  'Right Front Side',
+  'Aft Left Side',
+  'Aft Right Side',
+  'Aft',
+  'Hull',
+  'Front Right Side',
+  'Front Left Side',
+];
 
 /** Exact per-loader location order (including legacy BLK location names). */
 const LOADER_EQUIPMENT_LOCATIONS: Readonly<
@@ -66,17 +74,7 @@ const LOADER_EQUIPMENT_LOCATIONS: Readonly<
 > = {
   smallCraft: ['Nose', 'Left Side', 'Right Side', 'Aft', 'Hull'],
   dropShip: ['Nose', 'Left Side', 'Right Side', 'Aft', 'Hull'],
-  jumpShip: [
-    'Nose',
-    'Left Front Side',
-    'Right Front Side',
-    'Aft Left Side',
-    'Aft Right Side',
-    'Aft',
-    'Hull',
-    'Front Right Side',
-    'Front Left Side',
-  ],
+  jumpShip: JUMPSHIP_LOCATIONS,
   warShip: [
     'Nose',
     'Left Front Side',
@@ -92,17 +90,7 @@ const LOADER_EQUIPMENT_LOCATIONS: Readonly<
     'Right Broadside',
     'Left Broadside',
   ],
-  spaceStation: [
-    'Nose',
-    'Left Front Side',
-    'Right Front Side',
-    'Aft Left Side',
-    'Aft Right Side',
-    'Aft',
-    'Hull',
-    'Front Right Side',
-    'Front Left Side',
-  ],
+  spaceStation: JUMPSHIP_LOCATIONS,
 };
 
 export interface IExtractedMountLine {
@@ -149,7 +137,6 @@ export type AdvancedAerospaceInputExtraction =
 function resolveAdvancedAerospaceFamily(
   unitType: string,
 ): AdvancedAerospaceTechFamily | undefined {
-  if (isFixedWingSupportSource(unitType)) return undefined;
   const family = resolveAerospaceChassisFamily(unitType);
   if (!family || isFighterAerospaceFamily(family)) {
     return undefined;
@@ -352,9 +339,7 @@ export function extractAdvancedAerospaceTechInputs(
     originalBuildYear,
     options?.validationYear,
   );
-  const usedOriginalBuildYear =
-    hasOriginalBuildYear(source.year, originalBuildYear) &&
-    validationYears.length > 1;
+  const usedOriginalBuildYear = validationYears.length > 1;
 
   const armorTypeField = readBlkInteger(
     source.rawTags,

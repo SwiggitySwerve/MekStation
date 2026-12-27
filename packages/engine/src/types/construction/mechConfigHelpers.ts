@@ -12,63 +12,7 @@ import {
   TRIPOD_LOCATIONS,
 } from '@/utils/mech/mechLocationRegistry';
 
-import { LOCATION_SLOT_COUNTS } from './CriticalSlotAllocation';
-import {
-  MechLocation,
-  MechConfiguration,
-  ActuatorType,
-  type IActuatorSlot,
-  type ILocationDefinition,
-} from './MechConfigTypes';
-
-type ActuatorSpec = readonly [
-  type: ActuatorType,
-  slotIndex: number,
-  required: boolean,
-  removable: boolean,
-];
-
-function createActuator([
-  type,
-  slotIndex,
-  required,
-  removable,
-]: ActuatorSpec): IActuatorSlot {
-  return {
-    type,
-    slotIndex,
-    required,
-    removable,
-  };
-}
-
-const ARM_ACTUATOR_SPECS: readonly ActuatorSpec[] = [
-  [ActuatorType.SHOULDER, 0, true, false],
-  [ActuatorType.UPPER_ARM, 1, true, false],
-  [ActuatorType.LOWER_ARM, 2, false, true],
-  [ActuatorType.HAND, 3, false, true],
-];
-
-const LEG_ACTUATOR_SPECS: readonly ActuatorSpec[] = [
-  [ActuatorType.HIP, 0, true, false],
-  [ActuatorType.UPPER_LEG, 1, true, false],
-  [ActuatorType.LOWER_LEG, 2, true, false],
-  [ActuatorType.FOOT, 3, true, false],
-];
-
-/**
- * Standard arm actuators (biped/tripod/LAM)
- */
-export const ARM_ACTUATORS: readonly IActuatorSlot[] = [
-  ...ARM_ACTUATOR_SPECS.map(createActuator),
-];
-
-/**
- * Standard leg actuators (all configurations)
- */
-export const LEG_ACTUATORS: readonly IActuatorSlot[] = [
-  ...LEG_ACTUATOR_SPECS.map(createActuator),
-];
+import { MechLocation, MechConfiguration } from './MechConfigTypes';
 
 export {
   BIPED_LOCATIONS,
@@ -83,10 +27,6 @@ export function isValidLocationForConfig(
 ): boolean {
   const validLocations = getLocationsForConfiguration(config);
   return validLocations.includes(location);
-}
-
-export function getLocationDisplayName(location: MechLocation): string {
-  return location;
 }
 
 /**
@@ -121,13 +61,6 @@ export function getLocationAbbreviation(location: MechLocation): string {
   return LOCATION_ABBREVIATION_MAP[location] || location;
 }
 
-export function getLocationSlotCount(
-  location: MechLocation,
-  _config: MechConfiguration,
-): number {
-  return LOCATION_SLOT_COUNTS[location] ?? 0;
-}
-
 export function isLegLocation(location: MechLocation): boolean {
   return [
     MechLocation.LEFT_LEG,
@@ -150,34 +83,4 @@ export function hasRearArmor(location: MechLocation): boolean {
     MechLocation.LEFT_TORSO,
     MechLocation.RIGHT_TORSO,
   ].includes(location);
-}
-
-/**
- * Helper to create a location definition.
- * Used by all 5 configuration definitions.
- */
-export function createLocationDef(
-  id: MechLocation,
-  displayName: string,
-  abbreviation: string,
-  criticalSlots: number,
-  options: {
-    hasRearArmor?: boolean;
-    isLimb?: boolean;
-    actuators?: readonly IActuatorSlot[];
-    transfersTo?: MechLocation;
-    maxArmorMultiplier?: number;
-  } = {},
-): ILocationDefinition {
-  return {
-    id,
-    displayName,
-    abbreviation,
-    criticalSlots,
-    hasRearArmor: options.hasRearArmor ?? false,
-    isLimb: options.isLimb ?? false,
-    actuators: options.actuators ?? [],
-    transfersTo: options.transfersTo,
-    maxArmorMultiplier: options.maxArmorMultiplier ?? 2,
-  };
 }

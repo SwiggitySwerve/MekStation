@@ -1,13 +1,10 @@
 /**
  * Combat movement, locks, and facing baseline schema pack.
  *
- * Strict concrete v1 payload schemas for the six movement discriminants
- * the frozen schema-pack-inventory row assigns to this pack:
- * `MovementDeclared`, `MovementInvalid`, `MovementLocked`,
- * `RuntimeMovementStateChanged`, `MovementEnhancementActivated`,
- * `FacingChanged` — registered at baseline v1 with no transitions, keyed
- * by the RUNTIME `GameEventType` values. Ranged `AttackLocked` stays
- * owned by task 6 (inventory ownership).
+ * Strict concrete v1 payload schemas for the `CombatMovementEventType` events,
+ * registered at baseline v1 with no transitions, keyed by the RUNTIME
+ * `GameEventType` values. Ranged `AttackLocked` stays owned by task 6
+ * (inventory ownership).
  *
  * Legacy movement compatibility is EXPLICIT in the baseline rather than
  * reconstructed from current movement rules: the decomposition fields
@@ -15,8 +12,6 @@
  * `netDisplacement`, `steps`) are all optional exactly as the payload
  * interface declares for pre-enrichment event streams, and the
  * `IMovementStep` union is mirrored as a `kind`-discriminated union.
- *
- * Not wired to production replay until the task-11 composition proof.
  */
 
 import { z } from 'zod';

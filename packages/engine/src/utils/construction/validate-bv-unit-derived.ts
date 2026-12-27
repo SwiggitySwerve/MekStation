@@ -30,8 +30,7 @@ export function mapArmorType(s: string): string {
   if (u.includes('COMMERCIAL')) return 'commercial';
   if (u.includes('HARDENED')) return 'hardened';
   if (u.includes('REACTIVE')) return 'reactive';
-  if (u.includes('REFLECTIVE') || u.includes('LASERREFLECTIVE'))
-    return 'reflective';
+  if (u.includes('REFLECTIVE')) return 'reflective';
   if (u.includes('BALLISTICREINFORCED')) return 'ballistic-reinforced';
   if (u.includes('FERROLAMELLOR')) return 'ferro-lamellor';
   if (u.includes('STEALTH')) return 'stealth';
@@ -60,7 +59,7 @@ export function mapStructureType(s: string): string {
 export function mapGyroType(s: string): string {
   const u = s.toUpperCase().replace(/[_\s-]+/g, '');
   if (u.includes('SUPERHEAVY')) return 'superheavy';
-  if (u.includes('HEAVYDUTY') || u.includes('HEAVY')) return 'heavy-duty';
+  if (u.includes('HEAVY')) return 'heavy-duty';
   if (u.includes('XL')) return 'xl';
   if (u.includes('COMPACT')) return 'compact';
   return 'standard';
@@ -71,9 +70,8 @@ export function mapCockpitType(s: string): CockpitType {
   if (u.includes('SMALL') && u.includes('COMMAND'))
     return 'small-command-console';
   if (u.includes('SMALL')) return 'small';
-  if (u.includes('TORSOMOUNTED') || u.includes('TORSO')) return 'torso-mounted';
-  if (u.includes('COMMANDCONSOLE') || u.includes('COMMAND'))
-    return 'command-console';
+  if (u.includes('TORSO')) return 'torso-mounted';
+  if (u.includes('COMMAND')) return 'command-console';
   if (u.includes('INTERFACE')) return 'interface';
   if (u === 'VRRP' || u === 'VIRTUALREALITYPILOTINGPOD') return 'vrrp';
   if (u.includes('DRONE')) return 'drone-operating-system';
@@ -109,18 +107,15 @@ export function calcTotalStructure(
       : isTripod
         ? t.arm * 2 + t.leg * 3
         : t.arm * 2 + t.leg * 2;
-  const t = STRUCTURE_POINTS_TABLE[ton];
+  let t = STRUCTURE_POINTS_TABLE[ton];
   if (!t) {
     const k = Object.keys(STRUCTURE_POINTS_TABLE)
       .map(Number)
       .sort((a, b) => a - b)
       .filter((x) => x <= ton)
       .pop();
-    if (k) {
-      const t2 = STRUCTURE_POINTS_TABLE[k]!;
-      return t2.head + t2.centerTorso + t2.sideTorso * 2 + limbIS(t2);
-    }
-    return 0;
+    if (!k) return 0;
+    t = STRUCTURE_POINTS_TABLE[k]!;
   }
   return t.head + t.centerTorso + t.sideTorso * 2 + limbIS(t);
 }

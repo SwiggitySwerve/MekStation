@@ -1,22 +1,6 @@
 /**
- * Firing Arc Calculation — attack-path entry point.
- *
- * This module is the CANONICAL entry point for the attack-resolution path.
- * Callers that are resolving an attack (to-hit, hit location, arc on event
- * payloads) SHALL import `calculateFiringArc` from here and SHALL NOT call
- * `determineArc` from `./firingArcs` directly.
- *
- * Layering (do not merge these two files — they are layered, not duplicates):
- *   - `firingArc.ts`  (this file, singular): attack-path API.
- *     Handles same-hex + torso-twist shortcuts, returns a `FiringArc`.
- *   - `firingArcs.ts` (plural): low-level geometry + arc utilities
- *     (`determineArc`, `angleOffFacing`, `canFireFromArc`, ...).
- *
- * Arc-boundary convention (decided + documented in `determineArc` — repeated
- * here for callers): front arc wins at the front/side boundary (±60°); rear
- * arc wins at the rear/side boundary (±120°). This is deterministic — the
- * same `(attackerPos, targetPos, targetFacing)` triple always returns the
- * same `FiringArc`. See `firingArcs.ts: determineArc` for the boundary math.
+ * Arcs for the attack path: `calculateFiringArc` is a layer over the geometry
+ * in `firingArcs.ts`, where `determineArc` sets the arc boundaries.
  */
 
 import type { IHexCoordinate, Facing, FiringArc } from '@/types/gameplay';
@@ -36,14 +20,8 @@ export function calculateFiringArc(
   targetPos: IHexCoordinate,
   targetFacing: Facing,
 ): FiringArc {
-  const targetAsUnit = {
-    unitId: '_target',
-    coord: targetPos,
-    facing: targetFacing,
-    prone: false,
-  };
-
-  return determineArc(targetAsUnit, attackerPos).arc;
+  return determineArc({ coord: targetPos, facing: targetFacing }, attackerPos)
+    .arc;
 }
 
 // Torso Twist Support

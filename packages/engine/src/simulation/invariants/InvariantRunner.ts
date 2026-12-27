@@ -5,7 +5,7 @@
 
 import type { IGameState } from '@/types/gameplay';
 
-import type { IInvariant, IViolation, ViolationSeverity } from './types';
+import type { IInvariant, IViolation } from './types';
 
 export class InvariantRunner {
   private invariants: IInvariant[] = [];
@@ -23,12 +23,5 @@ export class InvariantRunner {
     }
 
     return violations;
-  }
-
-  filterBySeverity(
-    violations: readonly IViolation[],
-    severity: ViolationSeverity,
-  ): readonly IViolation[] {
-    return violations.filter((v) => v.severity === severity);
   }
 }

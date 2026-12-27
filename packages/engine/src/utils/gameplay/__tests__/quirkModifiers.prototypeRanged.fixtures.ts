@@ -32,40 +32,58 @@ import {
   startGame,
 } from '../gameSessionCore';
 import { baseGameUnit } from '../gameState/__tests__/initialization.combatState.fixtures';
+import { d6Stream } from './d6Stream.test-helpers';
 
-// Project actual source metadata into the canonical service's public contract.
-export const sourcePrototypeQuirks = hydrateUnitQuirksFromFullUnit({
-  id: icarus.id,
-  chassis: icarus.chassis,
-  variant: icarus.model,
-  tonnage: icarus.tonnage,
-  techBase: icarus.techBase,
-  era: icarus.era,
-  unitType: icarus.unitType,
-  quirks: icarus.quirks,
-} satisfies IFullUnit);
-export const prototypeWeapon: IWeaponAttack = {
-  weaponId: 'medium-laser',
-  weaponName: 'Medium Laser',
+/** A catalog unit file in the canonical service's public contract. */
+export function catalogQuirkSource(
+  unit: Pick<
+    IFullUnit,
+    'id' | 'chassis' | 'tonnage' | 'techBase' | 'era' | 'unitType'
+  > & { readonly model: string; readonly quirks: readonly string[] },
+): IFullUnit {
+  return {
+    id: unit.id,
+    chassis: unit.chassis,
+    variant: unit.model,
+    tonnage: unit.tonnage,
+    techBase: unit.techBase,
+    era: unit.era,
+    unitType: unit.unitType,
+    quirks: [...unit.quirks],
+  };
+}
+
+export const sourcePrototypeQuirks = hydrateUnitQuirksFromFullUnit(
+  catalogQuirkSource(icarus),
+);
+const MEDIUM_LASER_STATS = {
   damage: 5,
   heat: 3,
-  category: WeaponCategory.ENERGY,
   minRange: 0,
   shortRange: 3,
   mediumRange: 6,
   longRange: 9,
-  isCluster: false,
+};
+export const prototypeWeapon: IWeaponAttack = {
+  weaponId: 'medium-laser',
+  weaponName: 'Medium Laser',
+  ...MEDIUM_LASER_STATS,
+  category: WeaponCategory.ENERGY,
 };
 
+export function heatSinkSlots(): NonNullable<
+  CriticalSlotManifest['center_torso']
+> {
+  return [0, 1, 2].map((slotIndex) => ({
+    slotIndex,
+    componentType: 'heat_sink',
+    componentName: 'Heat Sink',
+    destroyed: false,
+  }));
+}
+
 export function prototypeManifest(): CriticalSlotManifest {
-  return {
-    center_torso: [0, 1, 2].map((slotIndex) => ({
-      slotIndex,
-      componentType: 'heat_sink',
-      componentName: 'Heat Sink',
-      destroyed: false,
-    })),
-  };
+  return { center_torso: heatSinkSlots() };
 }
 
 export function prototypeSession(
@@ -123,9 +141,9 @@ export function prototypeSession(
   );
 }
 
-function scriptedD6(values: readonly number[]): () => number {
-  let index = 0;
-  return () => values[index++] ?? 1;
+/** The critical roll, then the dice that pick the slots. */
+function criticalDice(roll: number): number[] {
+  return [Math.floor(roll / 2), Math.ceil(roll / 2), 1, 1, 1, 2, 1, 3];
 }
 
 export function sessionPrototypeHit(
@@ -139,16 +157,7 @@ export function sessionPrototypeHit(
   );
   if (!declared) throw new Error('Expected AttackDeclared');
   const payload = declared.payload as IAttackDeclaredPayload;
-  const values = scriptedD6([
-    Math.floor(roll / 2),
-    Math.ceil(roll / 2),
-    1,
-    1,
-    1,
-    2,
-    1,
-    3,
-  ]);
+  const values = d6Stream(criticalDice(roll));
   let first = true;
   const diceRoller: DiceRoller = () => {
     const dice = first ? (tac ? [1, 1] : [3, 4]) : [values(), 1];
@@ -191,12 +200,7 @@ export function runnerPrototypeHit(
   const weapon: IWeapon = {
     id: 'medium-laser',
     name: 'Medium Laser',
-    damage: 5,
-    heat: 3,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    minRange: 0,
+    ...MEDIUM_LASER_STATS,
     ammoPerTon: -1,
     destroyed: false,
   };
@@ -213,17 +217,7 @@ export function runnerPrototypeHit(
     toHitNumber: 6,
     firingArc: FiringArc.Front,
     partialCover: false,
-    d6Roller: scriptedD6([
-      ...(tac ? [1, 1] : [3, 4]),
-      Math.floor(roll / 2),
-      Math.ceil(roll / 2),
-      1,
-      1,
-      1,
-      2,
-      1,
-      3,
-    ]),
+    d6Roller: d6Stream([...(tac ? [1, 1] : [3, 4]), ...criticalDice(roll)]),
     getOrSeedManifest: () => manifest,
     manifestsByUnit: new Map([['target', manifest]]),
   });

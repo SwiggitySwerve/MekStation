@@ -9,7 +9,7 @@ import {
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
 } from '@/types/gameplay';
-import { entryAt, itemAt } from '@/utils/indexed';
+import { entryAt } from '@/utils/indexed';
 
 import type { DiceRoller } from './diceTypes';
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
@@ -43,6 +43,7 @@ import {
   selectedINarcPodForBrushOff,
   weaponPhase,
 } from './gameSessionPhysicalSupport';
+import { createD6Roller } from './gameSessionPSRResolution';
 import { appendDisplacementMines } from './minefields/sessionMines';
 import { gridWithGroundedDropShips } from './movement/occupancy';
 import {
@@ -113,10 +114,7 @@ export function resolvePhysicalAttackDeclaration(options: {
 
   const targetState = targetStateOrReason;
   const targetContext = contextByAttacker.get(payload.targetId);
-  const d6Roller = () => {
-    const roll = diceRoller();
-    return itemAt(roll.dice, 0);
-  };
+  const d6Roller = createD6Roller(diceRoller);
   const built = buildPhysicalAttackInput({
     session: currentSession,
     attackerId: payload.attackerId,
@@ -340,7 +338,7 @@ export function appendChainWhipHoldChecks(
   diceRoller: DiceRoller,
   grid?: IHexGrid,
 ): IGameSession {
-  const d6Roller = () => itemAt(diceRoller().dice, 0);
+  const d6Roller = createD6Roller(diceRoller);
   return chainWhipGripsToCheck(session.currentState).reduce(
     (current, holder) => {
       const targetId = entryAt(

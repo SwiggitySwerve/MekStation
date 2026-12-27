@@ -1,62 +1,17 @@
 /**
- * Combat state, context, cluster, and battle-armor event types.
+ * Combat state and battle-armor squad types.
  */
 
 import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
-import type { MechLocation } from '../construction/CriticalSlotAllocation';
 import type { TurretType } from '../unit/VehicleInterfaces';
 import type { IToHitModifierDetail } from './CombatAttackTypes';
 import type { AimedLocation } from './CombatLocationTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { IUnitGameState } from './GameSessionStateTypes';
-import type {
-  FiringArc,
-  RangeBracket,
-  MovementType,
-} from './HexGridInterfaces';
+import type { RangeBracket, MovementType } from './HexGridInterfaces';
 import type { ITerrainFeature } from './TerrainTypes';
 import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
-
-export type PilotMatchTerminalState =
-  | 'unhurt'
-  | 'wounded'
-  | 'unconscious'
-  | 'kia'
-  | 'ejected';
-
-/**
- * Per-match per-pilot summary record. One entry per pilot active in
- * the match, regardless of side. Conservation invariant:
- * the count of summaries grouped by
- * `matchTerminalState` MUST sum to the total pilot roster size, and
- * `count('kia')` MUST equal the count of `UnitDestroyed` events with
- * `cause: 'pilot_death'` OR `cause: 'head_destroyed'` (per side).
- */
-export interface IPilotMatchSummary {
-  /** Stable pilot identifier (synthetic or vault). */
-  readonly pilotId: string;
-  /** Unit the pilot was assigned to during the match. */
-  readonly unitId: string;
-  /** Side label — `'player'`, `'opfor'`, or any custom side identifier. */
-  readonly sideId: string;
-  /** Closed enum — see `PilotMatchTerminalState`. */
-  readonly matchTerminalState: PilotMatchTerminalState;
-  /** Cumulative wound count at match end (0-6, capped). */
-  readonly finalWoundCount: number;
-  /** True if the pilot was conscious at match end. */
-  readonly wasConscious: boolean;
-}
-
-/**
- * Cluster hit table row.
- */
-export interface IClusterHitRow {
-  /** 2d6 roll value */
-  readonly roll: number;
-  /** Hits by cluster size (2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20) */
-  readonly hits: Record<number, number>;
-}
 
 /**
  * Actuator damage state for an arm.
@@ -240,32 +195,13 @@ export interface ITargetState extends IRangedUnitIdentity {
   readonly terrainFeatures?: readonly ITerrainFeature[];
 }
 
-/**
- * Full combat context for attack resolution.
- */
-export interface ICombatContext {
-  /** Attacker state */
-  readonly attacker: IAttackerState;
-  /** Target state */
-  readonly target: ITargetState;
-  /** Range to target */
-  readonly range: number;
-  /** Firing arc */
-  readonly arc: FiringArc;
-  /** Environmental modifiers */
-  readonly environmental: readonly IToHitModifierDetail[];
-}
-
 // Re-export IToHitModifier for convenience
 export type { IToHitModifier };
 
 export {
   getFrontCombatLocation,
   getTransferCombatLocation,
-  getTransferLocation,
-  isLimbLocation,
   isRearCombatLocation,
-  isTorsoLocation,
 } from './CombatLocationHelpers';
 
 /**
@@ -308,61 +244,3 @@ export interface IBASquadCombatState {
   /** True when stealth armor was activated this turn. */
   stealthActiveThisTurn: boolean;
 }
-
-/**
- * Discriminated union of all BA-specific combat events emitted by the
- * battle-armor combat pipeline.
- *
- * The `squadId` / `attackerId` / `hostId` fields are unit IDs that can be
- * correlated with `IGameUnit.id` in the session state.
- */
-export type BACombatEvent =
-  /** Emitted when a BA squad successfully attaches to a host mech via swarm. */
-  | { kind: 'BASwarmAttached'; attackerId: string; hostId: string }
-  /** Emitted when a BA squad detaches from a host mech. */
-  | {
-      kind: 'BASwarmDetached';
-      attackerId: string;
-      hostId: string;
-      reason: 'BrushedOff' | 'DroppedProne' | 'SquadDestroyed';
-    }
-  /** Emitted each turn the squad fires squad-mounted weapons while swarming. */
-  | {
-      kind: 'BASwarmDamageApplied';
-      attackerId: string;
-      hostId: string;
-      totalDamage: number;
-      perWeapon: { weaponId: string; damage: number }[];
-    }
-  /** Emitted when a BA squad resolves a leg attack. */
-  | {
-      kind: 'BALegAttackResolved';
-      attackerId: string;
-      targetId: string;
-      hitLocation: MechLocation;
-      damage: number;
-      critModifier: number;
-    }
-  /** Emitted when a BA squad resolves a vibroclaw melee attack. */
-  | {
-      kind: 'BAVibroclawAttackResolved';
-      attackerId: string;
-      targetId: string;
-      damage: number;
-      missileHits: number;
-      vibroClawCount: number;
-    }
-  /** Emitted when a trooper's armorRemaining reaches 0. */
-  | {
-      kind: 'BATrooperKilled';
-      squadId: string;
-      trooperIndex: number;
-      hostId?: string;
-    }
-  /** Emitted when a mech attempts to brush off an attached swarmer. */
-  | {
-      kind: 'BABrushOffAttempted';
-      hostId: string;
-      targetSwarmerId: string;
-      outcome: 'hit' | 'miss';
-    };

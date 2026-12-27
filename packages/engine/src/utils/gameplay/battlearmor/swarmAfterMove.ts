@@ -18,17 +18,16 @@ import {
 import type { D6Roller } from '../diceTypes';
 
 import { skillsInBattle } from '../crewSeats';
-import { createPSRResolvedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
 import { isBurning } from '../hexFire';
 import { depthUnderSurface } from '../movement/fallDrop';
 import { effectiveSessionGrid, terrainFeaturesAt } from '../sessionTerrain';
 import { appendImplantReactions } from '../suicideImplants';
-import { pilotingTargetFor, unitFallEvents } from '../unitFall';
+import { unitFallEvents } from '../unitFall';
 import { getUnitOperability } from '../unitOperability';
 import { swarmHostId } from './swarm';
 import { appendSwarmEnd, drownSwarmer } from './swarmDislodge';
-import { resolveJumpShakeOff } from './swarmSession';
+import { appendSwarmedCheck, resolveJumpShakeOff } from './swarmSession';
 import { DROP_ON_SWARM_REASON } from './swarmShakeOff';
 
 interface IAfterMove {
@@ -73,39 +72,18 @@ function dropOnSwarmer<Log extends ICombatLog>(
     additionalModifier: 0,
     triggerSource: squadId,
   };
-  const targetNumber = pilotingTargetFor(
-    unit,
-    piloting,
-    check,
-    log.config.optionalRules,
-    { grid: effectiveSessionGrid(log, grid) },
-  );
-  const roll = d6Roller() + d6Roller();
-  const passed = roll >= targetNumber;
-  const { turn, phase } = log.currentState;
-  const rolled = appendEvent(
-    log,
-    createPSRResolvedEvent({
-      gameId: log.id,
-      sequence: log.events.length,
-      turn,
-      phase,
-      unitId: unit.id,
-      targetNumber,
-      roll,
-      modifiers: targetNumber - piloting,
-      passed,
-      reason: check.reason,
-    }),
-  );
-  if (!passed) return rolled;
-  return unitFallEvents(rolled, {
+  const rolled = appendSwarmedCheck(log, unit, piloting, check, {
+    d6Roller,
+    grid: effectiveSessionGrid(log, grid),
+  });
+  if (!rolled.passed) return rolled.log;
+  return unitFallEvents(rolled.log, {
     unitId: unit.id,
-    pilotingTarget: targetNumber,
+    pilotingTarget: rolled.targetNumber,
     d6Roller,
     grid,
     reason: check.reason,
-  }).reduce<Log>(appendEvent, rolled);
+  }).reduce<Log>(appendEvent, rolled.log);
 }
 
 /**

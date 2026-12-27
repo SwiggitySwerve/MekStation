@@ -1,13 +1,6 @@
 /**
- * Shared terrain movement-cost utility.
- *
- * `getTerrainMovementCost` and `getPrimaryTerrainFeature` were originally
- * defined inside `src/components/gameplay/HexMapDisplay/renderHelpers.ts` — a
- * rendering module the simulation layer (`src/simulation/`) is forbidden to
- * import. This module is the simulation-accessible home for both functions:
- * pure, dependency-light, importing nothing from the rendering layer. The
- * rendering module re-exports from here so existing rendering call sites are
- * unchanged.
+ * Shared terrain movement-cost rules: the primary terrain feature of a hex and
+ * the MP cost to enter it, free of rendering imports.
  */
 
 import type { IHex, IHexTerrain, MovementTravelMode } from '@/types/gameplay';
@@ -17,11 +10,6 @@ import { TerrainType } from '@/types/gameplay';
 import { TERRAIN_PROPERTIES } from '@/types/gameplay/TerrainTypes';
 import { foliageLevel } from '@/utils/gameplay/foliage';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
-
-/** Set of valid `TerrainType` string values, used to narrow a raw `IHex.terrain`. */
-const TERRAIN_TYPE_VALUES: ReadonlySet<string> = new Set<string>(
-  Object.values(TerrainType),
-);
 
 function getPrimaryTerrainFeatureFromFeatures(
   features: readonly { type: TerrainType; level: number }[],
@@ -98,47 +86,33 @@ export function getTerrainFeatureMovementCostModifier(
 }
 
 /**
- * Movement-point cost to enter a hex given its terrain features.
- *
- * Open ground (no features) costs `1`; the primary terrain feature adds its
- * level-aware walk modifier on top of the base `1` (e.g. heavy woods adds `2`,
- * total `3`). Used as the edge weight for the AI terrain-cost pathfinder — a
- * documented primary-feature simplification of the rules engine's full
- * per-feature sum.
+ * Movement-point cost to enter a hex whose primary feature this is: open ground
+ * costs 1 and the feature adds its level-aware walk modifier (heavy woods makes
+ * 3). A simplification of the rules engine's full per-feature sum, used as the
+ * edge weight of the AI terrain-cost pathfinder.
  */
-export function getTerrainMovementCost(
-  terrain: IHexTerrain | undefined,
+function primaryFeatureMovementCost(
+  feature: { type: TerrainType; level: number } | null,
 ): number {
-  const feature = getPrimaryTerrainFeature(terrain);
   if (!feature) return 1;
   return 1 + getTerrainFeatureMovementCostModifier(feature, 'walk');
 }
 
+/** Cost to enter a hex given its terrain features. */
+export function getTerrainMovementCost(
+  terrain: IHexTerrain | undefined,
+): number {
+  return primaryFeatureMovementCost(getPrimaryTerrainFeature(terrain));
+}
+
 /**
- * Movement-point cost to enter a grid hex, derived from its `IHex.terrain`
- * string tag.
- *
- * The `IHexGrid` the simulation layer threads around stores each hex's
- * terrain as a free-form `string` (`IHex.terrain`), not the richer
- * `IHexTerrain` feature list. This adapter narrows that string to a known
- * `TerrainType` and returns the same per-hex cost `getTerrainMovementCost`
- * would yield for a hex carrying that single feature. An unrecognised or
- * absent terrain tag — including the all-`clear` grid the simulation runner
- * builds — yields `1`, matching open ground, so this never throws and never
- * over-reports cost.
- *
- * This is the function the AI terrain-cost pathfinder consults; it keeps the
- * pathfinder's edge weight identical to what `getTerrainMovementCost` would
- * produce for the equivalent `IHexTerrain`.
+ * Cost to enter a grid hex, derived from its `IHex.terrain` string tag. An
+ * absent or unrecognised tag costs 1, like open ground.
  */
 export function getHexMovementCostFromTerrainTag(
   hex: IHex | undefined,
 ): number {
-  if (!hex) {
-    return 1;
-  }
-  const feature = getPrimaryTerrainFeatureFromTerrainTag(hex.terrain);
-  if (!feature || !TERRAIN_TYPE_VALUES.has(feature.type)) return 1;
-
-  return 1 + getTerrainFeatureMovementCostModifier(feature, 'walk');
+  return primaryFeatureMovementCost(
+    getPrimaryTerrainFeatureFromTerrainTag(hex?.terrain),
+  );
 }

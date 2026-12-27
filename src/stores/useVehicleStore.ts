@@ -1,11 +1,4 @@
 import { createContext, useContext } from 'react';
-/**
- * Vehicle Store Factory
- *
- * Creates isolated Zustand stores for individual vehicles.
- * Each vehicle has its own store instance with independent persistence.
- * Parallels useUnitStore.ts but for vehicles.
- */
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -128,8 +121,7 @@ export function createVehicleStore(
         setEngineType: (type) =>
           set({
             engineType: type,
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            ...modificationPatch(),
           }),
 
         setEngineRating: (rating) =>
@@ -174,8 +166,7 @@ export function createVehicleStore(
         setArmorTonnage: (tonnage) =>
           set({
             armorTonnage: Math.max(0, tonnage),
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            ...modificationPatch(),
           }),
 
         setLocationArmor: (location, points) =>
@@ -192,15 +183,13 @@ export function createVehicleStore(
         setStructureType: (structureType: VehicleStructureType) =>
           set({
             structureType,
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            ...modificationPatch(),
           }),
 
         setPassengerSlots: (passengerSlots: number) =>
           set({
             passengerSlots: Math.max(0, passengerSlots),
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            ...modificationPatch(),
           }),
 
         setExtraCrewSeats: (seats: number) =>
@@ -209,8 +198,7 @@ export function createVehicleStore(
               maxExtraCrewSeats(state),
               Math.max(0, Math.trunc(seats) || 0),
             ),
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            ...modificationPatch(),
           })),
 
         setTransporters: (transporters) =>
@@ -266,36 +254,31 @@ export function createVehicleStore(
         setEnvironmentalSealing: (value) =>
           set({
             hasEnvironmentalSealing: value,
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            ...modificationPatch(),
           }),
 
         setFlotationHull: (value) =>
           set({
             hasFlotationHull: value,
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            ...modificationPatch(),
           }),
 
         setAmphibious: (value) =>
           set({
             isAmphibious: value,
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            ...modificationPatch(),
           }),
 
         setTrailerHitch: (value) =>
           set({
             hasTrailerHitch: value,
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            ...modificationPatch(),
           }),
 
         setIsTrailer: (value) =>
           set({
             isTrailer: value,
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            ...modificationPatch(),
           }),
 
         // =================================================================
@@ -403,16 +386,7 @@ export const VehicleStoreContext = createContext<StoreApi<VehicleStore> | null>(
  * const setMotionType = useVehicleStore((s) => s.setMotionType);
  */
 export function useVehicleStore<T>(selector: (state: VehicleStore) => T): T {
-  const store = useContext(VehicleStoreContext);
-
-  if (!store) {
-    throw new Error(
-      'useVehicleStore must be used within a VehicleStoreProvider. ' +
-        'Wrap your component tree with <VehicleStoreProvider>.',
-    );
-  }
-
-  return useStore(store, selector);
+  return useStore(useVehicleStoreApi(), selector);
 }
 
 /**

@@ -34,6 +34,7 @@ import {
   calculateLOS,
   type ILOSCalculationOptions,
   type ILOSResult,
+  createOffMapBlockedLosResult,
 } from './lineOfSight';
 import { isMultiMissileLauncher } from './mmlRounds';
 import { getObliqueAttackerBonus, hasSPA } from './spaModifiers';
@@ -116,8 +117,6 @@ export interface IIndirectFireRequest {
   readonly attackerEntityId: string;
   /** Attacker team ID */
   readonly attackerTeamId: string;
-  /** Attacker position */
-  readonly attackerPosition: IHexCoordinate;
   /** Target position */
   readonly targetPosition: IHexCoordinate;
   /** Weapon ID (used to check if LRM) */
@@ -317,15 +316,7 @@ export function spotterHasLOS(
   grid: IHexGrid,
   losOptions?: ILOSCalculationOptions,
 ): ILOSResult {
-  if (spotter.isOffMap === true) {
-    return {
-      hasLOS: false,
-      interveningHexes: [],
-      interveningTerrainEffects: [],
-      minimumWaterDepth: 0,
-      damageableCoverProviders: [],
-    };
-  }
+  if (spotter.isOffMap === true) return createOffMapBlockedLosResult();
   return calculateLOS(
     spotter.position,
     targetPosition,
@@ -638,10 +629,8 @@ export function resolveIndirectFire(
       ? 0
       : calculateSpotterMovementPenalty(spotter);
 
-    // Audit C-5: there is NO spotter-gunnery term for LRM-family indirect
-    // fire. The (gunnery-4)/2 modifier the pre-fix code applied here comes
-    // from ArtilleryWeaponIndirectFireHandler.java — an artillery-only rule
-    // the original comment mis-cited. The LRM indirect to-hit composition is
+    // LRM indirect fire has no spotter gunnery term (that one is artillery only,
+    // ArtilleryWeaponIndirectFireHandler.java). The to-hit composition is
     // MegaMek ComputeToHit.java L1512-1545: +1 base, spotter movement
     // modifier (Compute.getSpotterMovementModifier, Compute.java L2702-2726),
     // and +1 when the spotter is attacking this turn (L1540-1544).
@@ -738,12 +727,8 @@ export function resolveIndirectFireWithSemiGuided(
 ): IIndirectFireResult {
   // First resolve basic indirect fire
   const baseResult = resolveIndirectFire(request);
-  const semiGuidedResult = semiGuidedContext
-    ? resolveSemiGuidedLRM(semiGuidedContext)
-    : undefined;
   const tagActive =
-    semiGuidedResult?.isSemiGuided === true &&
-    semiGuidedResult.tagActive === true;
+    semiGuidedContext !== undefined && resolveSemiGuidedLRM(semiGuidedContext);
 
   if (
     tagActive &&

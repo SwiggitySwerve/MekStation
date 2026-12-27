@@ -14,10 +14,8 @@ import {
   restoreSvgImageMock,
 } from '@/services/printing/svgRecordSheetRenderer/__tests__/canvas.test-helpers';
 import { bindCapital } from '@/services/printing/svgRecordSheetRenderer/capital/bindings';
-import {
-  capitalInventory,
-  renderCapitalSheetPages,
-} from '@/services/printing/svgRecordSheetRenderer/capitalRenderer';
+import { capitalInventory } from '@/services/printing/svgRecordSheetRenderer/capital/inventory';
+import { renderCapitalSheetPages } from '@/services/printing/svgRecordSheetRenderer/capitalRenderer';
 import { UnitContract } from '@/types/contracts';
 import { PaperSize } from '@/types/printing';
 import { downloadBlob } from '@/utils/downloadTextFile';
@@ -265,7 +263,6 @@ describe('capital page export integration', () => {
     });
     await service.exportPDF(data, {
       paperSize: PaperSize.LETTER,
-      includePilotData: false,
     });
     expect(canvas.ctx.drawImage).toHaveBeenCalledTimes(2);
     expect(written).toEqual(

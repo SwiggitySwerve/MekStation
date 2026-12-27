@@ -2,7 +2,11 @@
  * The price of a large craft's transport bays, from common/bays/*.java and
  * the bay loop of common/cost/DropShipCostCalculator.java:57-72 (48fcb2f64).
  */
+import { infantryBayTons } from '@/utils/construction/vehicle/supportTransport';
+
 import type { ILargeCraftUnit } from './largeCraftUnit';
+
+import { QUARTERS } from './vehicleBays';
 
 type BayPrice = (size: number, arts: boolean) => number;
 
@@ -87,15 +91,6 @@ export function transporters(
   });
 }
 
-/** Tons a platoon by its movement (common/bays/BayType.java infantry rows). */
-const FOOT_TONS = 5;
-const PLATOON_TONS: Readonly<Record<string, number>> = {
-  foot: FOOT_TONS,
-  jump: 6,
-  motorized: 7,
-  mechanized: 8,
-};
-
 /**
  * A small craft pays 15000 a ton of troop bay; large craft do not
  * (InfantryBay.java:183, BattleArmorBay.java:194). An infantry bay's size is in
@@ -110,7 +105,7 @@ function troopBayCost({
 }: ITransporter): number | undefined {
   const tons =
     kind === 'infantrybay'
-      ? size * (PLATOON_TONS[platoon] ?? FOOT_TONS)
+      ? infantryBayTons(size, platoon)
       : kind === 'battlearmorbay'
         ? // The flags are a bit map: 1 ComStar, 2 Clan (BLKFile.java:110-112).
           size * 2 * (flags & 2 ? 5 : flags & 1 ? 6 : 4)
@@ -160,20 +155,10 @@ export function docks(unit: ILargeCraftUnit, forDrive = false): number {
   );
 }
 
-/**
- * Price a berth and tons a berth (common/bays/*QuartersCargoBay.java). Only a
- * small craft pays for quarters (common/cost/CostCalculator.java:193-222).
- */
-const QUARTERS: Readonly<Record<string, readonly [number, number]>> = {
-  crewquarters: [15_000, 7],
-  steeragequarters: [5_000, 5],
-  '2ndclassquarters': [15_000, 7],
-  '1stclassquarters': [30_000, 10],
-};
-
+/** Only a small craft pays for quarters (common/cost/CostCalculator.java:193-222). */
 export function quartersCost(unit: ILargeCraftUnit): number {
   return transporters(unit).reduce((sum, { kind, size }) => {
-    const [rate, tons] = QUARTERS[kind] ?? [0, 1];
+    const [tons, rate] = QUARTERS[kind] ?? [1, 0];
     return sum + rate * Math.floor(size / tons);
   }, 0);
 }

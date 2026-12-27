@@ -95,7 +95,7 @@ export function createScenarioActions(
           const opponentForce = quickGameOpponentForce(scenario.opFor);
           const generatedGame = { ...game, scenario, opponentForce };
           return hasReadyQuickGameForces(generatedGame)
-            ? { game: generatedGame, isDirty: true }
+            ? { game: generatedGame }
             : { error: QUICK_GAME_FORCE_READINESS_ERROR };
         },
         'Failed to generate scenario',
@@ -121,7 +121,7 @@ export function createScenarioActions(
             opponentForce: quickGameOpponentForce(opFor),
           };
           return hasReadyQuickGameForces(redrawn)
-            ? { game: redrawn, isDirty: true }
+            ? { game: redrawn }
             : { error: QUICK_GAME_FORCE_READINESS_ERROR };
         },
         'Failed to draw another opponent',
@@ -190,7 +190,6 @@ export function createBattleActions(
             turn: session.currentState.turn,
           },
           isLoading: false,
-          isDirty: true,
         });
       } catch (error) {
         if (signal.aborted) return;
@@ -257,7 +256,6 @@ export function createBattleActions(
             },
           },
           isLoading: false,
-          isDirty: true,
         });
       } catch (error) {
         set({
@@ -316,7 +314,6 @@ export function createBattleActions(
             },
           },
           isLoading: false,
-          isDirty: true,
         });
       } catch (error) {
         set({

@@ -48,7 +48,6 @@ const weapon: IWeaponAttack = {
   shortRange: 20,
   mediumRange: 30,
   longRange: 40,
-  isCluster: false,
 };
 const status: IWeaponStatus = {
   id: weapon.weaponId,

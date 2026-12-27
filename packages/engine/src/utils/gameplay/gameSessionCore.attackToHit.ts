@@ -49,7 +49,6 @@ import { applySemiGuidedTag } from './toHit/semiGuidedTagModifiers';
 import { sessionCombatState } from './unitRosterTypes';
 
 function buildSemiGuidedTagContext(
-  context: IDeclareAttackContext,
   participants: IAttackParticipants,
   primaryWeapon: IWeaponAttack | undefined,
   indirectFireResolution: IIndirectFireResolution | undefined,
@@ -75,6 +74,7 @@ function buildBaseToHit(
   context: IDeclareAttackContext,
   participants: IAttackParticipants,
   indirectFireResolution: IIndirectFireResolution | undefined,
+  semiGuidedTagContext: ReturnType<typeof buildSemiGuidedTagContext>,
 ) {
   const primaryWeapon = context.weapons[0];
   const flightModifier = flightAttackModifier(
@@ -198,12 +198,7 @@ function buildBaseToHit(
       range: context.range,
       minRange: volleyMinimumRange,
       weaponId: primaryWeapon?.weaponId,
-      semiGuidedTagContext: buildSemiGuidedTagContext(
-        context,
-        participants,
-        primaryWeapon,
-        indirectFireResolution,
-      ),
+      semiGuidedTagContext,
     },
     {
       attackerEntityId: context.attackerId,
@@ -309,10 +304,16 @@ function buildAttackToHit(
   participants: IAttackParticipants,
 ): IDeclaredAttackToHit {
   const { indirectFireResolution } = context;
+  const tagContext = buildSemiGuidedTagContext(
+    participants,
+    context.weapons[0],
+    indirectFireResolution,
+  );
   const toHitCalc = buildBaseToHit(
     context,
     participants,
     indirectFireResolution,
+    tagContext,
   );
   const modifiers: IToHitModifier[] = toHitCalc.modifiers.map((modifier) => ({
     name: modifier.name,
@@ -323,12 +324,7 @@ function buildAttackToHit(
   addTerrainModifiers(modifiers, context, participants);
   modifiers.push(...indirectFireModifiers(indirectFireResolution));
   const marked: readonly IToHitModifier[] = applySemiGuidedTag(
-    buildSemiGuidedTagContext(
-      context,
-      participants,
-      context.weapons[0],
-      indirectFireResolution,
-    ),
+    tagContext,
     modifiers,
   );
   return {

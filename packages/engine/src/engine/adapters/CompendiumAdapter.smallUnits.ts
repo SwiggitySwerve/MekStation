@@ -12,7 +12,7 @@ import type { ITransportMass } from '@/types/gameplay/GameSessionStateTypes';
 import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
-import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
+import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { getEraForYear } from '@/types/temporal/Era';
@@ -123,15 +123,12 @@ const MECHANIZED_MOTION: ReadonlySet<string> = new Set([
 
 /** Whether the unit is a conventional infantry platoon. */
 export function isInfantryDefinition(unit: IFullUnit): boolean {
-  const types: readonly string[] = UNIT_DEFINITION_FAMILIES.infantry.unitTypes;
-  return types.includes(unit.unitType);
+  return getFamilyForUnitType(unit.unitType) === 'infantry';
 }
 
 /** Whether the unit is a battle armor squad. */
 export function isBattleArmorDefinition(unit: IFullUnit): boolean {
-  const types: readonly string[] =
-    UNIT_DEFINITION_FAMILIES.battlearmor.unitTypes;
-  return types.includes(unit.unitType);
+  return getFamilyForUnitType(unit.unitType) === 'battlearmor';
 }
 
 /**

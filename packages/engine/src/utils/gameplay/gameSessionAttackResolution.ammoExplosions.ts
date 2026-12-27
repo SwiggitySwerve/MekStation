@@ -1,7 +1,6 @@
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
-  type CombatLocation,
   GamePhase,
   type IAmmoSlotState,
   type IGameSession,
@@ -29,11 +28,9 @@ import { ejectionEvents, hasAutomaticSeat } from './ejection';
 import {
   createAmmoConsumedEvent,
   createAmmoExplosionEvent,
-  createDamageAppliedEvent,
-  createLocationDestroyedEvent,
   createPilotHitEvent,
-  createTransferDamageEvent,
 } from './gameEvents';
+import { appendLocationDamageEvents } from './gameSessionAttackResolution.locationEvents';
 import { appendNeuralFeedbackEvents } from './gameSessionAttackResolution.neuralFeedback';
 import {
   appendUnitDestroyedEvent,
@@ -88,20 +85,6 @@ function criticalExplosionBin(
   );
 }
 
-/** The arm that newly went with this destroyed side torso. */
-export function cascadedArmFor(
-  location: string,
-  newlyDestroyed: readonly string[],
-): 'left_arm' | 'right_arm' | undefined {
-  if (location === 'left_torso' && newlyDestroyed.includes('left_arm')) {
-    return 'left_arm';
-  }
-  if (location === 'right_torso' && newlyDestroyed.includes('right_arm')) {
-    return 'right_arm';
-  }
-  return undefined;
-}
-
 function appendExplosionDamageCascade<Log extends ICombatLog>(
   session: Log,
   unitId: string,
@@ -127,87 +110,16 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
       phase,
     ),
   });
-  const preDestroyedSet = new Set<CombatLocation>(
-    unit.destroyedLocations as readonly CombatLocation[],
-  );
-  const newlyDestroyed = damageResult.state.destroyedLocations.filter(
-    (loc) => !preDestroyedSet.has(loc),
-  );
-
-  let currentSession = session;
-  const turn = currentSession.currentState.turn;
-  const { locationDamages } = damageResult.result;
-  for (const locationDamage of locationDamages) {
-    currentSession = appendEvent(
-      currentSession,
-      createDamageAppliedEvent({
-        gameId: currentSession.id,
-        sequence: currentSession.events.length,
-        turn,
-        phase,
-        unitId,
-        location: locationDamage.location,
-        damage: locationDamage.damage,
-        ...explosionPhaseDamageField(locationDamage),
-        armorRemaining: locationDamage.armorRemaining,
-        structureRemaining: locationDamage.structureRemaining,
-        locationDestroyed: locationDamage.destroyed,
-      }),
-    );
-
-    if (locationDamage.destroyed) {
-      const cascadedArm = cascadedArmFor(
-        locationDamage.location,
-        newlyDestroyed,
-      );
-      currentSession = appendEvent(
-        currentSession,
-        createLocationDestroyedEvent({
-          gameId: currentSession.id,
-          sequence: currentSession.events.length,
-          turn,
-          phase,
-          unitId,
-          location: locationDamage.location,
-          cascadedTo: cascadedArm,
-          viaTransfer: locationDamage !== locationDamages[0],
-        }),
-      );
-      if (cascadedArm) {
-        currentSession = appendEvent(
-          currentSession,
-          createLocationDestroyedEvent({
-            gameId: currentSession.id,
-            sequence: currentSession.events.length,
-            turn,
-            phase,
-            unitId,
-            location: cascadedArm,
-            viaTransfer: false,
-          }),
-        );
-      }
-    }
-
-    if (
-      locationDamage.transferredDamage > 0 &&
-      locationDamage.transferLocation
-    ) {
-      currentSession = appendEvent(
-        currentSession,
-        createTransferDamageEvent({
-          gameId: currentSession.id,
-          sequence: currentSession.events.length,
-          turn,
-          phase,
-          unitId,
-          fromLocation: locationDamage.location,
-          toLocation: locationDamage.transferLocation,
-          damage: locationDamage.transferredDamage,
-        }),
-      );
-    }
-  }
+  const turn = session.currentState.turn;
+  let currentSession = appendLocationDamageEvents({
+    session,
+    damageResult,
+    previousDestroyedLocations: unit.destroyedLocations,
+    turn,
+    unitId,
+    phase,
+    extraFields: explosionPhaseDamageField,
+  });
 
   // The surviving structure's criticals, and any further ammunition they hit.
   const criticalEvents = damageResult.criticalEvents ?? [];
@@ -287,14 +199,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
       'ammo_explosion',
       consciousnessCheck.consciousnessCheckRequired,
       consciousnessPassed,
-      {
-        knockedOutRoles: consciousnessCheck.knockedOutRoles,
-        pilotExtraHits: consciousnessCheck.pilotExtraHits,
-        edgeReroll: consciousnessCheck.edgeReroll,
-        edgeSuperseded: consciousnessCheck.edgeSuperseded,
-        edgeTrigger: consciousnessCheck.edgeTrigger,
-        edgePointsRemaining: consciousnessCheck.edgePointsRemaining,
-      },
+      consciousnessCheck,
     ),
   );
 
@@ -304,10 +209,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
   };
 }
 
-/**
- * One ammunition bin explodes, whether a critical hit or heat set it off:
- * the explosion, its damage and criticals, then the pilot's hits.
- */
+/** One ammunition bin explodes: by a critical hit, by heat, or while dumped. */
 export function appendAmmoBinExplosionEvents<Log extends ICombatLog>(input: {
   readonly session: Log;
   readonly unitId: string;

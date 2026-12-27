@@ -1,8 +1,3 @@
-/**
- * Streak Weapons
- * Streak missile detection and what a missed lock spends.
- */
-
 import { weaponTypeText } from '../weaponTypeText';
 
 /**

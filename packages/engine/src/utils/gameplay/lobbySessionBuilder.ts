@@ -17,7 +17,6 @@ import {
   type ILoadout,
   type ISelectedPilot,
   type ISelectedUnit,
-  type LobbySide,
 } from '@/types/gameplay/GameLobbyInterfaces';
 
 import { createGameSession, startGame } from './gameSessionCore';
@@ -36,11 +35,9 @@ interface ILobbyGameData {
 
 /**
  * Pure lobby → game-data mapping (validation, side/owner assignment, unit
- * conversion) with no session creation. Split out per
- * `extend-combat-seed-to-all-session-producers` so the engine's
- * `buildSeededGameSessionFromLobbyState` can combat-seed the units between
- * build and create — this module cannot import the engine (cycle), so the
- * seeding wrapper lives engine-side and composes this builder.
+ * conversion) with no session creation. This module cannot import the engine
+ * (cycle), so combat seeding happens there, in
+ * `buildSeededGameSessionFromLobbyState`.
  */
 export function buildLobbyGameData(
   lobby: ILobbyState,
@@ -64,14 +61,9 @@ export function buildLobbyGameData(
   const guestGameSide =
     hostSide === 'player' ? GameSide.Opponent : GameSide.Player;
 
-  const hostUnits = toGameUnits(
-    getLoadoutForSide(lobby, 'host'),
-    'host',
-    hostGameSide,
-  );
+  const hostUnits = toGameUnits(getLoadoutForSide(lobby, 'host'), hostGameSide);
   const guestUnits = toGameUnits(
     getLoadoutForSide(lobby, 'guest'),
-    'guest',
     guestGameSide,
   );
 
@@ -121,13 +113,9 @@ export function buildGameSessionFromLobbyState(
   return startGame(session, GameSide.Player);
 }
 
-function toGameUnits(
-  loadout: ILoadout,
-  lobbySide: LobbySide,
-  gameSide: GameSide,
-): IGameUnit[] {
+function toGameUnits(loadout: ILoadout, gameSide: GameSide): IGameUnit[] {
   return loadout.units.map((unit, index) =>
-    toGameUnit(unit, findPilot(loadout, unit), lobbySide, gameSide, index),
+    toGameUnit(unit, findPilot(loadout, unit), gameSide, index),
   );
 }
 
@@ -144,7 +132,6 @@ function findPilot(loadout: ILoadout, unit: ISelectedUnit): ISelectedPilot {
 function toGameUnit(
   unit: ISelectedUnit,
   pilot: ISelectedPilot,
-  lobbySide: LobbySide,
   side: GameSide,
   index: number,
 ): IGameUnit {

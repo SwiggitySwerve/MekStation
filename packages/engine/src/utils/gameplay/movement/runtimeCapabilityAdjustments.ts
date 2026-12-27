@@ -19,62 +19,23 @@ export function runtimeCapabilityHasChanges(
   capability: IMovementCapability,
   adjustments: IRuntimeMovementCapabilityAdjustments,
 ): boolean {
-  return [
-    runtimeHeightChanged(capability, adjustments.runtimeHeight),
-    runtimeMovementModeChanged(capability, adjustments.runtimeMovementMode),
-    runtimeMovementPointsChanged(capability, adjustments.runtimeMovementPoints),
-    runtimeJumpMPChanged(capability, adjustments.runtimeJumpMP),
-    runtimeMovementHeatProfileChanged(
-      capability,
-      adjustments.runtimeMovementHeatProfile,
-    ),
-  ].some(Boolean);
-}
-
-function runtimeHeightChanged(
-  capability: IMovementCapability,
-  runtimeHeight: number | undefined,
-): boolean {
-  return runtimeHeight !== undefined && runtimeHeight !== capability.unitHeight;
-}
-
-function runtimeMovementModeChanged(
-  capability: IMovementCapability,
-  runtimeMovementMode: MovementMotiveMode | undefined,
-): boolean {
+  const {
+    runtimeHeight,
+    runtimeMovementMode,
+    runtimeMovementPoints,
+    runtimeJumpMP,
+    runtimeMovementHeatProfile,
+  } = adjustments;
   return (
-    runtimeMovementMode !== undefined &&
-    runtimeMovementMode !== capability.movementMode
-  );
-}
-
-function runtimeMovementPointsChanged(
-  capability: IMovementCapability,
-  runtimeMovementPoints:
-    | Pick<IMovementCapability, 'walkMP' | 'runMP'>
-    | undefined,
-): boolean {
-  return (
-    runtimeMovementPoints !== undefined &&
-    (runtimeMovementPoints.walkMP !== capability.walkMP ||
-      runtimeMovementPoints.runMP !== capability.runMP)
-  );
-}
-
-function runtimeJumpMPChanged(
-  capability: IMovementCapability,
-  runtimeJumpMP: number | undefined,
-): boolean {
-  return runtimeJumpMP !== undefined && runtimeJumpMP !== capability.jumpMP;
-}
-
-function runtimeMovementHeatProfileChanged(
-  capability: IMovementCapability,
-  runtimeMovementHeatProfile: IMovementCapability['movementHeatProfile'],
-): boolean {
-  return (
-    runtimeMovementHeatProfile !== undefined &&
-    runtimeMovementHeatProfile !== capability.movementHeatProfile
+    (runtimeHeight !== undefined && runtimeHeight !== capability.unitHeight) ||
+    (runtimeMovementMode !== undefined &&
+      runtimeMovementMode !== capability.movementMode) ||
+    (runtimeMovementPoints !== undefined &&
+      (runtimeMovementPoints.walkMP !== capability.walkMP ||
+        runtimeMovementPoints.runMP !== capability.runMP)) ||
+    (runtimeJumpMP !== undefined && runtimeJumpMP !== capability.jumpMP) ||
+    (runtimeMovementHeatProfile !== undefined &&
+      runtimeMovementHeatProfile !== capability.movementHeatProfile)
   );
 }
 

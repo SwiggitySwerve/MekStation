@@ -325,8 +325,6 @@ function buildGrappleFields(
     grappleSide: context.grappleSide,
     attackerGrappledTargetId:
       context.attackerGrappledTargetId ?? attackerState.grappledUnitId,
-    targetGrappledTargetId:
-      context.targetGrappledTargetId ?? targetState?.grappledUnitId,
     attackerIsGrappleAttacker:
       context.attackerIsGrappleAttacker ?? attackerState.isGrappleAttacker,
     targetIsGrappleAttacker:

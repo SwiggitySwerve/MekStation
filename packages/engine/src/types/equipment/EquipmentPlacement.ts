@@ -1,7 +1,7 @@
 /**
  * Equipment Placement Rules
  *
- * Defines location restrictions and placement rules for equipment.
+ * Defines location restrictions and split allocation for equipment.
  */
 
 import { MechLocation } from '../construction/CriticalSlotAllocation';
@@ -17,110 +17,33 @@ export enum LocationRestriction {
 }
 
 /**
- * Equipment placement rule
- */
-export interface EquipmentPlacementRule {
-  readonly equipmentId: string;
-  readonly restriction: LocationRestriction;
-  readonly mustBeContiguous: boolean;
-  readonly canSplit: boolean;
-  readonly maxPerLocation: number;
-  readonly requiredLocations?: MechLocation[];
-  readonly forbiddenLocations?: MechLocation[];
-}
-
-/**
- * Standard placement rules
+ * The equipment ids that only some locations may hold.
  *
  * Mek location rules follow MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
  * `TestMek.isValidMekLocation` (TestMek.java:1658-1810). It has no location
  * rule for ECM suites, so Guardian ECM has no entry here.
  */
-export const PLACEMENT_RULES: readonly EquipmentPlacementRule[] = [
-  // C3 Master can't be in head
-  {
-    equipmentId: 'c3-master',
-    restriction: LocationRestriction.NOT_HEAD,
-    mustBeContiguous: true,
-    canSplit: false,
-    maxPerLocation: 1,
-  },
-  // Beagle must be in torso
-  {
-    equipmentId: 'beagle-probe',
-    restriction: LocationRestriction.TORSO_ONLY,
-    mustBeContiguous: true,
-    canSplit: false,
-    maxPerLocation: 1,
-  },
-  // IS CASE and CASE-P: any torso location, centre torso included
-  // (TestMek.java:1752-1760, IS_CASE / IS_CASE_P, `mek.locationIsTorso`).
-  // CASE II (IS and Clan) and Clan CASE are deliberately unrestricted, as in Java.
-  {
-    equipmentId: 'case',
-    restriction: LocationRestriction.TORSO_ONLY,
-    mustBeContiguous: false,
-    canSplit: false,
-    maxPerLocation: 1,
-  },
-  {
-    equipmentId: 'case-p-prototype',
-    restriction: LocationRestriction.TORSO_ONLY,
-    mustBeContiguous: false,
-    canSplit: false,
-    maxPerLocation: 1,
-  },
-  // Jump Jets - can only go in torsos and legs
-  {
-    equipmentId: 'jump-jet-light',
-    restriction: LocationRestriction.TORSO_OR_LEG,
-    mustBeContiguous: false,
-    canSplit: false,
-    maxPerLocation: 6,
-  },
-  {
-    equipmentId: 'jump-jet-medium',
-    restriction: LocationRestriction.TORSO_OR_LEG,
-    mustBeContiguous: false,
-    canSplit: false,
-    maxPerLocation: 6,
-  },
-  {
-    equipmentId: 'jump-jet-heavy',
-    restriction: LocationRestriction.TORSO_OR_LEG,
-    mustBeContiguous: false,
-    canSplit: false,
-    maxPerLocation: 6,
-  },
-  {
-    equipmentId: 'improved-jump-jet-light',
-    restriction: LocationRestriction.TORSO_OR_LEG,
-    mustBeContiguous: false,
-    canSplit: false,
-    maxPerLocation: 3, // 2 slots each
-  },
-  {
-    equipmentId: 'improved-jump-jet-medium',
-    restriction: LocationRestriction.TORSO_OR_LEG,
-    mustBeContiguous: false,
-    canSplit: false,
-    maxPerLocation: 3,
-  },
-  {
-    equipmentId: 'improved-jump-jet-heavy',
-    restriction: LocationRestriction.TORSO_OR_LEG,
-    mustBeContiguous: false,
-    canSplit: false,
-    maxPerLocation: 3,
-  },
-  {
-    equipmentId: 'prototype-improved-jump-jet',
-    restriction: LocationRestriction.TORSO_OR_LEG,
-    mustBeContiguous: false,
-    canSplit: false,
-    maxPerLocation: 6,
-  },
-] as const;
+const LOCATION_RESTRICTIONS: ReadonlyMap<string, LocationRestriction> = new Map(
+  [
+    // C3 Master can't be in head
+    ['c3-master', LocationRestriction.NOT_HEAD],
+    // Beagle must be in torso
+    ['beagle-probe', LocationRestriction.TORSO_ONLY],
+    // IS CASE and CASE-P: any torso location, centre torso included
+    // (TestMek.java:1752-1760, IS_CASE / IS_CASE_P, `mek.locationIsTorso`).
+    // CASE II (IS and Clan) and Clan CASE are deliberately unrestricted, as in Java.
+    ['case', LocationRestriction.TORSO_ONLY],
+    ['case-p-prototype', LocationRestriction.TORSO_ONLY],
+    // Jump Jets - can only go in torsos and legs
+    ['jump-jet-light', LocationRestriction.TORSO_OR_LEG],
+    ['jump-jet-medium', LocationRestriction.TORSO_OR_LEG],
+    ['jump-jet-heavy', LocationRestriction.TORSO_OR_LEG],
+    ['improved-jump-jet-light', LocationRestriction.TORSO_OR_LEG],
+    ['improved-jump-jet-medium', LocationRestriction.TORSO_OR_LEG],
+    ['improved-jump-jet-heavy', LocationRestriction.TORSO_OR_LEG],
+    ['prototype-improved-jump-jet', LocationRestriction.TORSO_OR_LEG],
+  ],
+);
 
 const TORSO_LOCATION_VALUES = [
   MechLocation.CENTER_TORSO,
@@ -151,88 +74,25 @@ const LOCATION_RESTRICTION_CHECKS: Readonly<
 };
 
 /**
- * Get placement rule for equipment
- */
-export function getPlacementRule(
-  equipmentId: string,
-): EquipmentPlacementRule | undefined {
-  return PLACEMENT_RULES.find((r) => r.equipmentId === equipmentId);
-}
-
-/**
  * Check if location is valid for equipment
  */
 export function isValidLocationForEquipment(
   equipmentId: string,
   location: MechLocation,
 ): boolean {
-  const rule = getPlacementRule(equipmentId);
-
-  // Check forbiddenLocations first
-  if (rule?.forbiddenLocations?.includes(location)) {
-    return false;
-  }
-
   return LOCATION_RESTRICTION_CHECKS[
-    rule?.restriction ?? LocationRestriction.NONE
+    LOCATION_RESTRICTIONS.get(equipmentId) ?? LocationRestriction.NONE
   ](location);
 }
 
-/**
- * Split equipment rules
- * Some equipment can be split across locations (like XL engine)
- */
-export interface SplitEquipmentRule {
-  readonly equipmentId: string;
-  readonly totalSlots: number;
-  readonly canSplitAcross: MechLocation[];
-  readonly minimumSlotsPerLocation: number;
-  readonly maximumLocations: number;
-}
+const SPLIT_EQUIPMENT_IDS = new Set([
+  'endo-steel-is',
+  'endo-steel-clan',
+  'ferro-fibrous-is',
+  'ferro-fibrous-clan',
+]);
 
-/**
- * Standard split equipment rules
- */
-const SPLIT_EQUIPMENT_RULES: readonly SplitEquipmentRule[] = [
-  // Endo Steel (IS) - 14 slots, can go anywhere
-  {
-    equipmentId: 'endo-steel-is',
-    totalSlots: 14,
-    canSplitAcross: Object.values(MechLocation) as MechLocation[],
-    minimumSlotsPerLocation: 1,
-    maximumLocations: 8,
-  },
-  // Endo Steel (Clan) - 7 slots
-  {
-    equipmentId: 'endo-steel-clan',
-    totalSlots: 7,
-    canSplitAcross: Object.values(MechLocation) as MechLocation[],
-    minimumSlotsPerLocation: 1,
-    maximumLocations: 7,
-  },
-  // Ferro-Fibrous (IS) - 14 slots
-  {
-    equipmentId: 'ferro-fibrous-is',
-    totalSlots: 14,
-    canSplitAcross: Object.values(MechLocation) as MechLocation[],
-    minimumSlotsPerLocation: 1,
-    maximumLocations: 8,
-  },
-  // Ferro-Fibrous (Clan) - 7 slots
-  {
-    equipmentId: 'ferro-fibrous-clan',
-    totalSlots: 7,
-    canSplitAcross: Object.values(MechLocation) as MechLocation[],
-    minimumSlotsPerLocation: 1,
-    maximumLocations: 7,
-  },
-] as const;
-
-/**
- * Get split equipment rule
- */
-export function getSplitEquipmentRule(
-  equipmentId: string,
-): SplitEquipmentRule | undefined {
-  return SPLIT_EQUIPMENT_RULES.find((r) => r.equipmentId === equipmentId);
+/** Whether the equipment is allocated slot by slot across locations. */
+export function isSplitEquipment(equipmentId: string): boolean {
+  return SPLIT_EQUIPMENT_IDS.has(equipmentId);
 }

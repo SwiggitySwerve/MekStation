@@ -29,55 +29,38 @@ export function isAutocannonCriticalComponent(
   return isAutocannon(payload.weaponId ?? '', payload.componentName);
 }
 
-export function artemisFcsKindForComponent(
-  componentName: string,
+/** The fire control system a lowercased, alphanumeric-only name stands for. */
+export function artemisFcsKindFromNormalizedId(
+  normalized: string,
 ): IArtemisFcsKind | undefined {
-  const normalized = normalizeEquipmentText(componentName);
   if (normalized.includes('ammo') || normalized.includes('capable')) {
     return undefined;
   }
-
-  if (normalized.includes('prototypeartemisiv')) {
+  if (/prototypeartemisiv|artemisivproto|protoartemisiv/.test(normalized)) {
     return 'prototype_artemis_iv';
   }
-  if (
-    normalized.includes('artemisivproto') ||
-    normalized.includes('protoartemisiv')
-  ) {
-    return 'prototype_artemis_iv';
-  }
-  if (normalized.includes('apollo')) {
-    return 'apollo';
-  }
-  if (normalized.includes('artemisv')) {
-    return 'artemis_v';
-  }
-  if (normalized.includes('artemisiv')) {
-    return 'artemis_iv';
-  }
+  if (normalized.includes('apollo')) return 'apollo';
+  if (normalized.includes('artemisv')) return 'artemis_v';
+  return normalized.includes('artemisiv') ? 'artemis_iv' : undefined;
+}
 
-  return undefined;
+export function artemisFcsKindForComponent(
+  componentName: string,
+): IArtemisFcsKind | undefined {
+  return artemisFcsKindFromNormalizedId(normalizeEquipmentText(componentName));
 }
 
 export function isSuperCooledMyomerCriticalComponent(
   componentName: string,
 ): boolean {
   const normalized = normalizeEquipmentText(componentName);
-  return (
-    normalized === 'scm' ||
-    normalized === 'supercooledmyomer' ||
-    normalized.includes('supercooledmyomer')
-  );
+  return normalized === 'scm' || normalized.includes('supercooledmyomer');
 }
 
 export function isEmergencyCoolantSystemCriticalComponent(
   componentName: string,
 ): boolean {
-  const normalized = normalizeEquipmentText(componentName);
-  return (
-    normalized === 'emergencycoolantsystem' ||
-    normalized.includes('emergencycoolant')
-  );
+  return normalizeEquipmentText(componentName).includes('emergencycoolant');
 }
 
 export function isHarJelCriticalComponent(

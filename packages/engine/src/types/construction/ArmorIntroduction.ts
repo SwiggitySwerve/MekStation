@@ -47,8 +47,6 @@ export interface JavaSideProgression {
 export interface JavaArmorTechProgression {
   readonly code: number;
   readonly name: string;
-  readonly internalName: string;
-  readonly isClanVariant: boolean;
   readonly techBase: JavaArmorTechBase;
   readonly staticTechLevel: RulesLevel;
   readonly is?: JavaSideProgression;
@@ -154,8 +152,7 @@ const BAR_5_6 = p(ES, ES, ES);
 const BAR_7 = p(ap(2250), ap(2300), 2305);
 const BAR_8_10 = p(ap(2420), 2430, 2435);
 
-// Compact spec: [code, name, techBase, staticTL, isProg?, clanProg?, internalNameOverride?]
-// Default internalName is `${techBase === 'CLAN' ? 'Clan' : 'IS'} ${name}`.
+// Compact spec: [code, name, techBase, staticTL, isProg?, clanProg?]
 type Spec = readonly [
   number,
   string,
@@ -163,7 +160,6 @@ type Spec = readonly [
   RulesLevel,
   JavaSideProgression | null,
   JavaSideProgression | null,
-  string?,
 ];
 
 const ALL_SAME = null; // When techBase === 'ALL' and clanProg is null, clan mirrors isProg.
@@ -175,15 +171,7 @@ const ALL_SAME = null; // When techBase === 'ALL' and clanProg is null, clan mir
  */
 const SPECS: readonly Spec[] = [
   // :355-382 Standard
-  [
-    0,
-    'Standard',
-    'ALL',
-    I,
-    p(ap(2460), 2470, 2470),
-    ALL_SAME,
-    'Standard Armor',
-  ],
+  [0, 'Standard', 'ALL', I, p(ap(2460), 2470, 2470), ALL_SAME],
   // :384-453 Ferro-Fibrous (IS & Clan)
   [1, 'Ferro-Fibrous', 'ALL', S, p(2557, 2571, 3055), p(2557, 2571, ap(2820))],
   [1, 'Ferro-Fibrous', 'CLAN', S, null, p(ap(2820), ap(2825), 2830)],
@@ -198,24 +186,8 @@ const SPECS: readonly Spec[] = [
   [20, 'Heavy Ferro-Aluminum', 'IS', S, p(ap(3056), 3069, 3070), null],
   [27, 'Prototype Ferro-Aluminum', 'IS', S, p(ap(2557)), null],
   // :669-742 Commercial, Industrial, Heavy Industrial
-  [
-    10,
-    'Commercial',
-    'ALL',
-    S,
-    p(ap(2290), ap(2300), 2310),
-    ALL_SAME,
-    'Commercial',
-  ],
-  [
-    14,
-    'Industrial',
-    'ALL',
-    S,
-    p(ap(2430), ap(2439), ap(2439)),
-    ALL_SAME,
-    'Industrial Armor',
-  ],
+  [10, 'Commercial', 'ALL', S, p(ap(2290), ap(2300), 2310), ALL_SAME],
+  [14, 'Industrial', 'ALL', S, p(ap(2430), ap(2439), ap(2439)), ALL_SAME],
   [15, 'Heavy Industrial', 'ALL', S, p(2460, ap(2470), 2470), ALL_SAME],
   // :789-951 Reactive, Reflective, Hardened
   [2, 'Reactive', 'IS', A, p(3063, ap(3081)), null],
@@ -242,15 +214,15 @@ const SPECS: readonly Spec[] = [
     null,
   ],
   // :1837-2063 Support Vehicle BAR 2..10
-  [43, 'BAR 2 Armor', 'ALL', S, BAR_2_4, ALL_SAME, 'BAR 2 Armor'],
-  [44, 'BAR 3 Armor', 'ALL', S, BAR_2_4, ALL_SAME, 'BAR 3 Armor'],
-  [45, 'BAR 4 Armor', 'ALL', S, BAR_2_4, ALL_SAME, 'BAR 4 Armor'],
-  [46, 'BAR 5 Armor', 'ALL', S, BAR_5_6, ALL_SAME, 'BAR 5 Armor'],
-  [47, 'BAR 6 Armor', 'ALL', S, BAR_5_6, ALL_SAME, 'BAR 6 Armor'],
-  [48, 'BAR 7 Armor', 'ALL', S, BAR_7, ALL_SAME, 'BAR 7 Armor'],
-  [49, 'BAR 8 Armor', 'ALL', S, BAR_8_10, ALL_SAME, 'BAR 8 Armor'],
-  [50, 'BAR 9 Armor', 'ALL', S, BAR_8_10, ALL_SAME, 'BAR 9 Armor'],
-  [51, 'BAR 10 Armor', 'ALL', S, BAR_8_10, ALL_SAME, 'BAR 10 Armor'],
+  [43, 'BAR 2 Armor', 'ALL', S, BAR_2_4, ALL_SAME],
+  [44, 'BAR 3 Armor', 'ALL', S, BAR_2_4, ALL_SAME],
+  [45, 'BAR 4 Armor', 'ALL', S, BAR_2_4, ALL_SAME],
+  [46, 'BAR 5 Armor', 'ALL', S, BAR_5_6, ALL_SAME],
+  [47, 'BAR 6 Armor', 'ALL', S, BAR_5_6, ALL_SAME],
+  [48, 'BAR 7 Armor', 'ALL', S, BAR_7, ALL_SAME],
+  [49, 'BAR 8 Armor', 'ALL', S, BAR_8_10, ALL_SAME],
+  [50, 'BAR 9 Armor', 'ALL', S, BAR_8_10, ALL_SAME],
+  [51, 'BAR 10 Armor', 'ALL', S, BAR_8_10, ALL_SAME],
   // :1170-1374 Large Craft / Aerospace armors
   [41, 'Standard Aerospace', 'IS', S, p(ap(2460), 2470, 2470), null],
   [41, 'Standard Aerospace', 'CLAN', S, null, p(null, null, 2470)],
@@ -262,15 +234,7 @@ const SPECS: readonly Spec[] = [
   [12, 'Lamellor Ferro-Carbide', 'CLAN', A, null, p(ap(2600), 2615)],
   [40, 'Primitive Aerospace', 'IS', S, p(ES, ap(2300), ap(2315)), null],
   // :1376-1419 ProtoMek armors (42 uses ProtoMek.java:345-355 TA_STANDARD_PROTOMEK)
-  [
-    42,
-    'Standard ProtoMech',
-    'CLAN',
-    S,
-    null,
-    p(ap(3055), 3059, 3060),
-    'Standard ProtoMech',
-  ],
+  [42, 'Standard ProtoMech', 'CLAN', S, null, p(ap(3055), 3059, 3060)],
   [18, 'Electric Discharge ProtoMech', 'CLAN', E, null, p(ap(3071))],
   // :1421-1835 Battle Armor armors (17 IS+Clan variants; :1544 adds Clan alias on 34)
   [
@@ -312,29 +276,18 @@ const SPECS: readonly Spec[] = [
     A,
     p(PS, 3075, ap(3080)),
     ALL_SAME,
-    'Patchwork',
   ],
 ];
 
 // Mirrors ArmorType.addArmorType (ArmorType.java:202-209)
 const ARMOR_LOOKUP_IS = new Map<number, JavaArmorTechProgression>();
 const ARMOR_LOOKUP_CLAN = new Map<number, JavaArmorTechProgression>();
-for (const [
-  code,
-  name,
-  techBase,
-  staticTechLevel,
-  isP,
-  clanP,
-  internal,
-] of SPECS) {
+for (const [code, name, techBase, staticTechLevel, isP, clanP] of SPECS) {
   const is = isP ?? undefined;
   const clan = clanP ?? (techBase === 'ALL' ? is : undefined);
   const entry: JavaArmorTechProgression = {
     code,
     name,
-    internalName: internal ?? `${techBase === 'CLAN' ? 'Clan' : 'IS'} ${name}`,
-    isClanVariant: techBase === 'CLAN',
     techBase,
     staticTechLevel,
     ...(is ? { is } : {}),

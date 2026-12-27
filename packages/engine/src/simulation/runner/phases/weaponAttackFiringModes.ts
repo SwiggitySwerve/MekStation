@@ -8,7 +8,6 @@ import {
   platoonAmmunition,
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
-import { missSpendsAmmoAndHeat } from '@/utils/gameplay/clusterWeapons';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { entryAt } from '@/utils/indexed';
 
@@ -127,11 +126,4 @@ export function markWeaponFiredForHeat(
       },
     },
   };
-}
-
-export function shouldSpendAmmoAndHeatOnMiss(
-  weapon: IWeapon,
-  mode?: string,
-): boolean {
-  return missSpendsAmmoAndHeat(weapon.id, weapon.name, mode);
 }

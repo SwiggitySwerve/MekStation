@@ -37,13 +37,13 @@ import { coreRollIn, resolvePilotConsciousnessCheck } from './damage/pilot';
 import { infernoTriples, isInfernoShot } from './damage/targetHeat';
 import { roll2d6 } from './diceTypes';
 import {
-  createAttackResolvedEvent,
   createCriticalHitResolvedEvent,
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
   createPilotHitEvent,
   createTransferDamageEvent,
 } from './gameEvents';
+import { reportHit as emitAttackResolved } from './nativeAttackHitReport';
 import {
   applyProtoCriticalHits,
   PROTO_CRITICAL_SLOTS,
@@ -444,34 +444,6 @@ function resolutionContext(
 function rollLocation(input: BurningProtoMech, state: IProtoMechCombatState) {
   const { dice } = input.diceRoller();
   return determineProtoHitLocationFromRoll([dice[0] ?? 0, dice[1] ?? 0], state);
-}
-
-function emitAttackResolved(
-  input: INativeAttackHit,
-  output: INativeHitEventWriter,
-  location: ProtoLocation | undefined,
-  damage: number,
-  targetHeat?: number,
-): void {
-  output.emit(
-    createAttackResolvedEvent({
-      gameId: output.gameId,
-      sequence: output.nextSequence,
-      turn: output.turn,
-      attackerId: input.attackerId,
-      targetId: input.targetId,
-      weaponId: input.weaponId,
-      roll: input.attackRollTotal,
-      toHitNumber: input.toHitNumber,
-      hit: true,
-      location,
-      damage,
-      targetHeat,
-      heat: input.weaponData.heat,
-      attackerArc: input.attackDirection,
-      ammoBinId: input.ammoBinId ?? null,
-    }),
-  );
 }
 
 /**

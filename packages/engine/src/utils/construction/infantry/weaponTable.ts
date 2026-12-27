@@ -125,7 +125,6 @@ const EDITOR_WEAPONS: readonly EditorWeapon[] = [
     special: ['missile', 'indirect'],
     secondaryRatio: 4,
   },
-  // --- Heavy support weapons (Mechanized / Motorized only) ---
   {
     id: 'inf-mg',
     name: 'Machine Gun',

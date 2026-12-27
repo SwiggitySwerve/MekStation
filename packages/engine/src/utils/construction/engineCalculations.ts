@@ -179,8 +179,6 @@ export function calculateEngineWeight(
 /**
  * Calculate engine rating from tonnage and walk MP
  *
- * Rating = tonnage × walkMP
- *
  * @param tonnage - Unit tonnage
  * @param walkMP - Desired walk MP
  * @returns Engine rating
@@ -263,18 +261,7 @@ export function getEngineCTSlots(
   return getEngineDefinition(engineType)?.ctSlots ?? 6;
 }
 
-/**
- * Calculate number of integral (free) heat sinks
- *
- * count = floor(rating / 25)
- *
- * Per BattleTech TechManual, there is no cap on integral heat sinks.
- * A 400-rating engine provides 16 integral heat sinks (400/25).
- *
- * @param rating - Engine rating
- * @param engineType - Type of engine
- * @returns Number of integral heat sinks
- */
+/** Integral heat sinks, which take no critical slots: rating / 25, no cap (TechManual). */
 export function calculateIntegralHeatSinks(
   rating: number,
   engineType: EngineType,

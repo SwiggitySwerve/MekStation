@@ -24,20 +24,12 @@ import type { IInspectorProjection } from '@/types/gameplay/TacticalInspectorInt
 import type { OpponentIntelTier } from '@/types/gameplay/TacticalShellInterfaces';
 
 /**
- * Assert that `projection` does not contain any exact fields that the
- * `tier` is supposed to redact.
- *
- * Throws a descriptive `Error` in non-production builds; silently returns in
- * production so guard bugs cannot surface as runtime crashes for end users.
- *
- * @param projection  The projection returned by `useUnitInspectorProjection`.
- * @param tier        The active `OpponentIntelTier` that produced the projection.
+ * Throws if `projection` holds what `tier` redacts. No-op in production.
  */
 export function assertNoLeakedSecrets(
   projection: IInspectorProjection,
   tier: OpponentIntelTier,
 ): void {
-  // No-op in production — data-level logic is the primary gate.
   if (process.env.NODE_ENV === 'production') return;
 
   // Friendly projections are always allowed full exact state — no guard needed.
@@ -52,7 +44,6 @@ export function assertNoLeakedSecrets(
           `Expected 'redacted'. Exact state has leaked through the intel policy gate.`,
       );
     }
-    // Redacted projection is correct — nothing more to check.
     return;
   }
 
@@ -94,7 +85,6 @@ export function assertNoLeakedSecrets(
     return;
   }
 
-  // 'gm' MUST produce a 'gm' projection (never 'target' or 'friendly').
   if (tier === 'gm') {
     if (projection.kind !== 'gm') {
       throw new Error(

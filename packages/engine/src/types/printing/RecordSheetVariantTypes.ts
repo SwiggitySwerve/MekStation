@@ -75,9 +75,6 @@ export interface IVehicleRecordSheetData {
 }
 
 /**
- * Aerospace armor per standard 4-arc layout.
- */
-/**
  * Armor arc labels. Fighters print wings; small craft print sides, per
  * SmallCraft.java LOCATION_NAMES. Derived from the shared label owner, so the
  * strings live in one place.

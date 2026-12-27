@@ -206,26 +206,3 @@ export interface IBattleMech
   readonly isValid: boolean;
   readonly validationErrors: readonly string[];
 }
-
-/**
- * BattleMech builder interface for construction
- */
-export interface IBattleMechBuilder {
-  setMetadata(metadata: Partial<IUnitMetadata>): IBattleMechBuilder;
-  setTonnage(tonnage: number): IBattleMechBuilder;
-  setConfiguration(config: MechConfiguration): IBattleMechBuilder;
-  setEngine(type: EngineType, rating: number): IBattleMechBuilder;
-  setGyro(type: GyroType): IBattleMechBuilder;
-  setCockpit(type: CockpitType): IBattleMechBuilder;
-  setStructure(type: InternalStructureType): IBattleMechBuilder;
-  setArmor(
-    type: ArmorTypeEnum,
-    allocation: IArmorAllocation,
-  ): IBattleMechBuilder;
-  setHeatSinks(type: HeatSinkType, count: number): IBattleMechBuilder;
-  setMovement(walk: number, jump?: number): IBattleMechBuilder;
-  addEquipment(equipmentId: string, location: MechLocation): IBattleMechBuilder;
-  removeEquipment(mountedId: string): IBattleMechBuilder;
-  build(): IBattleMech;
-  validate(): { isValid: boolean; errors: string[] };
-}

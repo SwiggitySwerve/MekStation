@@ -410,9 +410,6 @@ export function lockMovement(
   return appendEvent(session, event);
 }
 
-// Firing arc is intentionally NOT a parameter here. It's computed at
-// resolve time from current attacker/target positions so facing changes
-// between declaration and resolution don't corrupt hit-location selection.
 export function lockAttack(
   session: IGameSession,
   unitId: string,

@@ -104,10 +104,7 @@ export function getProtoMechBuildGuidance(
   state: ProtoMechGuidanceInput,
 ): IFamilyBuildIssue[] {
   const quad = state.chassisType === ProtoChassis.QUAD;
-  const placements = state.equipment.map((mount) => ({
-    equipmentId: mount.equipmentId,
-    location: mount.location,
-  }));
+  const placements = state.equipment;
   const armorType = protoArmorTypeCode(state.armorType);
   const weight = computeProtoWeightBreakdown({
     weightPerUnit: state.tonnage,
@@ -126,7 +123,7 @@ export function getProtoMechBuildGuidance(
   );
   return [
     ...errors(
-      validateProtoTonnage(state).findings.map((f) => f.message),
+      validateProtoTonnage(state),
       'VAL-PROTO-TONNAGE',
       ValidationCategory.CONSTRUCTION,
       PROTO_FIELDS.tonnage,
@@ -141,12 +138,11 @@ export function getProtoMechBuildGuidance(
     ),
     ...errors(
       validateProtoMP({
-        tonnage: state.tonnage,
         walkMP: state.walkMP,
         jumpMP: state.jumpMP,
         chassisType: state.chassisType,
         equipmentPlacements: placements,
-      }).findings.map((f) => f.message),
+      }),
       'VAL-PROTO-MP',
       ValidationCategory.MOVEMENT,
       PROTO_FIELDS.movement,

@@ -118,7 +118,7 @@ export function getEnhancementEquipment(
   return ENHANCEMENT_FALLBACKS[id];
 }
 
-/** The calculator's figures for an enhancement; undefined for any other type. */
+/** The calculator's figures for an enhancement. */
 function enhancementProperties(
   enhancementType: MovementEnhancementType,
   tonnage: number,
@@ -148,8 +148,6 @@ function enhancementProperties(
         tonnage,
         techBase,
       });
-    default:
-      return undefined;
   }
 }
 
@@ -185,7 +183,6 @@ export function calculateEnhancementSlots(
   enhancementType: MovementEnhancementType,
   tonnage: number,
   techBase: TechBase,
-  _engineWeight: number,
 ): number {
   if (enhancementType === MovementEnhancementType.SUPERCHARGER) return 1;
   const slots =
@@ -213,12 +210,7 @@ export function createEnhancementEquipmentList(
     techBase,
     engineWeight,
   );
-  const slots = calculateEnhancementSlots(
-    enhancementType,
-    tonnage,
-    techBase,
-    engineWeight,
-  );
+  const slots = calculateEnhancementSlots(enhancementType, tonnage, techBase);
 
   const category =
     equip.category === MiscEquipmentCategory.MYOMER

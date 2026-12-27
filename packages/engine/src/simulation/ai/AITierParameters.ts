@@ -132,9 +132,8 @@ export interface IAITierObjectiveParameters {
  *     `scoreMove` (applied to jump moves only). `0` disables it.
  *   - `ecmAvoidanceWeight`: scales the penalty for a destination inside a
  *     hostile ECM bubble. `0` disables ECM avoidance.
- *   - `ecmCoverageWeight`: scales the bonus for an ECM/probe carrier whose
- *     destination covers lancemates or counters an enemy ECM source. `0`
- *     disables ECM-coverage rewards.
+ *   - `ecmCoverageWeight`: scales the bonus an ECM carrier gets for each
+ *     lancemate its destination covers. `0` disables ECM-coverage rewards.
  *   - `visionWeight`: scales the scouting and LOS-break bonuses from
  *     `AIVisionAdvisor`. `0` disables vision awareness.
  */

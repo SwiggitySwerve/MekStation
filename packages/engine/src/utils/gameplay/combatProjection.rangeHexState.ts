@@ -161,6 +161,9 @@ interface IAttackerShotState {
 }
 
 interface IShotState {
+  readonly attacker: IUnitGameState | undefined;
+  readonly target: IUnitGameState | undefined;
+  readonly firedTargetIds: readonly string[] | undefined;
   readonly blockedReason: string | undefined;
 }
 
@@ -182,11 +185,9 @@ export function deriveShotState(
   firedTargetIds: readonly string[] | undefined,
   shooter = attackerShotState(attacker),
 ): IShotState {
-  if (shooter.attackerBlockedReason !== undefined || !target) {
-    return { blockedReason: shooter.attackerBlockedReason };
-  }
-  return {
-    blockedReason:
+  let blockedReason = shooter.attackerBlockedReason;
+  if (blockedReason === undefined && target) {
+    blockedReason =
       (attacker && chainWhipTargetBlockedReason(attacker, target.id)) ??
       nativeDamageTargetBlockedReason(target) ??
       (attacker && flightAttackBlockedReason(attacker, target)) ??
@@ -197,8 +198,9 @@ export function deriveShotState(
           firedTargetIds,
           attacker && primaryTargetLimit(attacker),
         ),
-      ),
-  };
+      );
+  }
+  return { attacker, target, firedTargetIds, blockedReason };
 }
 
 interface IWeaponRuleContext {
@@ -211,15 +213,32 @@ interface IWeaponRuleContext {
   readonly shot?: IShotState;
 }
 
-export function createWeaponRuleBlocker({
+/** Share only the shot for this hex, including both units' flight positions. */
+function shotFor({
+  shot,
   attackerUnit,
   projectedTargetUnit,
-  directLos,
-  attackerIsRepresentedVehicle,
   firedTargetIds,
-  proneFire,
-  shot = deriveShotState(attackerUnit, projectedTargetUnit, firedTargetIds),
-}: IWeaponRuleContext): (weapon: IWeaponStatus) => string | undefined {
+}: IWeaponRuleContext): IShotState {
+  return shot &&
+    shot.attacker === attackerUnit &&
+    shot.target === projectedTargetUnit &&
+    shot.firedTargetIds === firedTargetIds
+    ? shot
+    : deriveShotState(attackerUnit, projectedTargetUnit, firedTargetIds);
+}
+
+export function createWeaponRuleBlocker(
+  context: IWeaponRuleContext,
+): (weapon: IWeaponStatus) => string | undefined {
+  const {
+    attackerUnit,
+    projectedTargetUnit,
+    directLos,
+    attackerIsRepresentedVehicle,
+    proneFire,
+  } = context;
+  const shot = shotFor(context);
   return (weapon) =>
     shot.blockedReason ??
     volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
@@ -238,28 +257,30 @@ export function createWeaponRuleBlocker({
     );
 }
 
-export function deriveWeaponEnvironmentInvalidState({
-  grid,
-  attackerPosition,
-  targetPosition,
-  targetContacts,
-  weapons,
-  attackerUnit,
-  projectedTargetUnit,
-  directLos,
-  attackerIsRepresentedVehicle,
-  firedTargetIds,
-  proneFire,
-  shot = deriveShotState(attackerUnit, projectedTargetUnit, firedTargetIds),
-}: IWeaponRuleContext & {
-  readonly grid: IHexGrid;
-  readonly attackerPosition: IHexCoordinate;
-  readonly targetPosition: IHexCoordinate;
-  readonly targetContacts: readonly TargetContact[];
-  readonly weapons: readonly IWeaponStatus[];
-}): IAttackInvalidState | undefined {
+export function deriveWeaponEnvironmentInvalidState(
+  context: IWeaponRuleContext & {
+    readonly grid: IHexGrid;
+    readonly attackerPosition: IHexCoordinate;
+    readonly targetPosition: IHexCoordinate;
+    readonly targetContacts: readonly TargetContact[];
+    readonly weapons: readonly IWeaponStatus[];
+  },
+): IAttackInvalidState | undefined {
+  const shot = shotFor(context);
   if (shot.blockedReason)
     return { reason: 'InvalidTarget', details: shot.blockedReason };
+  const {
+    grid,
+    attackerPosition,
+    targetPosition,
+    targetContacts,
+    weapons,
+    attackerUnit,
+    projectedTargetUnit,
+    directLos,
+    attackerIsRepresentedVehicle,
+    proneFire,
+  } = context;
   return (
     waterAttackInvalidState({
       attackerUnit,

@@ -1,7 +1,3 @@
-/**
- * Vehicle combat event factories.
- */
-
 import {
   GameEventType,
   type GamePhase,
@@ -14,80 +10,64 @@ import {
   type IVTOLCrashCheckPayload,
 } from '@/types/gameplay';
 
-import type { IGameplayEventContext } from './eventContext';
+import type {
+  GameplayEventContextArgs,
+  IGameplayEventContext,
+} from './eventContext';
 
 import { createEventBase } from './base';
+import { createStatusCheckEvent } from './statusChecksCommon';
 
 /**
  * Emitted when a vehicle hit triggers a motive-damage roll. The severity
  * and mpPenalty match the 2d6 motive-damage table (TW p.193).
  */
-interface ICreateMotiveDamagedEventInput extends IGameplayEventContext {
-  readonly severity: IMotiveDamagedPayload['severity'];
-  readonly mpPenalty: number;
-  readonly rolls?: readonly number[];
+type ICreateMotiveDamagedEventInput = IGameplayEventContext &
+  IMotiveDamagedPayload;
+
+type MotiveDamagedEventArgs = [
+  ...GameplayEventContextArgs,
+  severity: IMotiveDamagedPayload['severity'],
+  mpPenalty: number,
+  rolls?: readonly number[],
+];
+
+function normalizeMotiveDamagedEventInput(
+  args: [ICreateMotiveDamagedEventInput] | MotiveDamagedEventArgs,
+): ICreateMotiveDamagedEventInput {
+  if (args.length === 1) return args[0];
+
+  const [gameId, sequence, turn, phase, unitId, severity, mpPenalty, rolls] =
+    args;
+  return {
+    gameId,
+    sequence,
+    turn,
+    phase,
+    unitId,
+    severity,
+    mpPenalty,
+    rolls,
+  };
 }
 
 export function createMotiveDamagedEvent(
-  input: ICreateMotiveDamagedEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        severity: IMotiveDamagedPayload['severity'],
-        mpPenalty: number,
-        rolls?: readonly number[],
-      ]
+  ...args: [ICreateMotiveDamagedEventInput] | MotiveDamagedEventArgs
 ): IGameEvent {
-  const [sequence, turn, phase, unitId, severity, mpPenalty, rolls] =
-    legacy as [
-      number,
-      number,
-      GamePhase,
-      string,
-      IMotiveDamagedPayload['severity'],
-      number,
-      readonly number[] | undefined,
-    ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          phase,
-          unitId,
-          severity,
-          mpPenalty,
-          rolls,
-        };
+  const eventInput = normalizeMotiveDamagedEventInput(args);
   const payload: IMotiveDamagedPayload = {
     unitId: eventInput.unitId,
     severity: eventInput.severity,
     mpPenalty: eventInput.mpPenalty,
     rolls: eventInput.rolls,
   };
-  return {
-    ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
-      GameEventType.MotiveDamaged,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
-    ),
+  return createStatusCheckEvent(
+    GameEventType.MotiveDamaged,
+    eventInput,
     payload,
-  };
+  );
 }
 
-/**
- * Emitted after motive damage mutates a vehicle's effective MP — useful
- * for pathfinder invalidation and UI gauges.
- */
 export function createMotivePenaltyAppliedEvent(
   gameId: string,
   sequence: number,
@@ -146,9 +126,6 @@ export function createVehicleImmobilizedEvent(
   };
 }
 
-/**
- * Emitted when a vehicle turret is locked (primary or secondary).
- */
 export function createTurretLockedEvent(
   gameId: string,
   sequence: number,

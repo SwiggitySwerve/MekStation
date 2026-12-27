@@ -6,7 +6,6 @@ import type {
 import type { ILOSResult } from '@/utils/gameplay/lineOfSight';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
-export { terrainFeaturesAt as targetTerrainFeatures } from '@/utils/gameplay/sessionTerrain';
 import {
   calculateInterveningTerrainModifier,
   calculateTargetTerrainModifierFromHex,

@@ -5,10 +5,6 @@
  * (`config/reference-policy/derivation.json` `goalPins.megamek`):
  * - `megamek/src/megamek/common/units/EntityWeightClass.java:49-54`
  *   (`WEIGHT_LIGHT = 1` .. `WEIGHT_SUPER_HEAVY = 5`)
- * - `megamek/src/megamek/common/units/EntityWeightClass.java:106`
- *   (`protoWeightLimits = { 0, 3, 5, 7, 9, 10 }`)
- * - `megamek/src/megamek/common/units/EntityWeightClass.java:178-184,397-402`
- *   (`<=3 Light`, `<=5 Medium`, `<=7 Heavy`, `<=9 Assault`, `>9 WEIGHT_SUPER_HEAVY`)
  * - `megamek/src/megamek/common/units/ProtoMek.java:416`
  *   (`getWeightClass() == EntityWeightClass.WEIGHT_SUPER_HEAVY` -> `TA_ULTRA`)
  * - `megamek/src/megamek/common/verifier/TestProtoMek.java:60-71`
@@ -18,9 +14,6 @@
  * (`config/reference-policy/derivation.json` `goalPins.megameklab`):
  * - `megameklab/src/megameklab/ui/protoMek/PMChassisView.java:205-207`
  *   (`isUltraHeavy(): getTonnage() > TestProtoMek.MAX_STD_TONNAGE`)
- *
- * The catalog converter calls it too. 86-unit catalog parity test:
- * `packages/engine/src/utils/construction/protomech/__tests__/weightClass.parity.test.tsx`.
  */
 
 import { WeightClass } from '@/types/enums/WeightClass';
@@ -41,7 +34,6 @@ export interface ProtoWeightClassBand {
   readonly maxTonnage: number;
   readonly protoWeightClass: ProtoWeightClass;
   readonly unitWeightClass: WeightClass;
-  readonly catalogToken: string;
 }
 
 /**
@@ -58,25 +50,21 @@ const PROTO_WEIGHT_CLASS_LIMITS: readonly ProtoWeightClassBand[] =
       maxTonnage: 3,
       protoWeightClass: ProtoWeightClass.LIGHT,
       unitWeightClass: WeightClass.LIGHT,
-      catalogToken: 'LIGHT',
     },
     {
       maxTonnage: 5,
       protoWeightClass: ProtoWeightClass.MEDIUM,
       unitWeightClass: WeightClass.MEDIUM,
-      catalogToken: 'MEDIUM',
     },
     {
       maxTonnage: 7,
       protoWeightClass: ProtoWeightClass.HEAVY,
       unitWeightClass: WeightClass.HEAVY,
-      catalogToken: 'HEAVY',
     },
     {
       maxTonnage: PROTO_MAX_STANDARD_TONNAGE,
       protoWeightClass: ProtoWeightClass.ASSAULT,
       unitWeightClass: WeightClass.ASSAULT,
-      catalogToken: 'ASSAULT',
     },
   ]);
 
@@ -84,20 +72,7 @@ const PROTO_ULTRAHEAVY_WEIGHT_CLASS_BAND: ProtoWeightClassBand = Object.freeze({
   maxTonnage: PROTO_MAX_TONNAGE,
   protoWeightClass: ProtoWeightClass.ULTRAHEAVY,
   unitWeightClass: WeightClass.SUPERHEAVY,
-  catalogToken: 'ULTRAHEAVY',
 });
-
-const ALL_PROTO_WEIGHT_CLASS_BANDS: readonly ProtoWeightClassBand[] = [
-  ...PROTO_WEIGHT_CLASS_LIMITS,
-  PROTO_ULTRAHEAVY_WEIGHT_CLASS_BAND,
-];
-
-const BAND_BY_PROTO_WEIGHT_CLASS: ReadonlyMap<
-  ProtoWeightClass,
-  ProtoWeightClassBand
-> = new Map(
-  ALL_PROTO_WEIGHT_CLASS_BANDS.map((band) => [band.protoWeightClass, band]),
-);
 
 function getProtoWeightClassBand(tonnage: number): ProtoWeightClassBand {
   for (const band of PROTO_WEIGHT_CLASS_LIMITS) {
@@ -130,11 +105,5 @@ export function getProtoUnitWeightClass(tonnage: number): WeightClass {
 export function toProtoCatalogWeightClassToken(
   weightClass: ProtoWeightClass,
 ): string {
-  const band = BAND_BY_PROTO_WEIGHT_CLASS.get(weightClass);
-  if (!band) {
-    throw new Error(
-      `No ProtoMech catalog token for weightClass: ${String(weightClass)}`,
-    );
-  }
-  return band.catalogToken;
+  return weightClass.toUpperCase();
 }

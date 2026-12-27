@@ -5,12 +5,14 @@ import type { ValidationResult } from '../validate-bv-types';
 import { projectMechAmmoBVPools } from '../battleValueAmmo';
 import { mechBVLocationCode } from '../validate-bv-normalizers';
 
+type MechBreakdown = NonNullable<ValidationResult['breakdown']>;
+
 /** Per-mount weapon values keyed like the Java trace's weapon.<n>.<loc>.<name>;
  * the index is MekStation's processing order, not MegaMek's equipment number.
  * A split mount reports its first location, as Java does.
  */
 function weaponMountTerms(
-  mounts: NonNullable<ValidationResult['breakdown']>['weaponMountBV'],
+  mounts: MechBreakdown['weaponMountBV'],
 ): Record<string, number> {
   const terms: Record<string, number> = {};
   (mounts ?? []).forEach(({ name, location, bv }, index) => {
@@ -23,21 +25,15 @@ function weaponMountTerms(
 }
 
 /** Native ammo pools keyed like the Java trace's ammo.available / ammo.cap. */
-function ammoPoolTerms(
-  pools: NonNullable<ValidationResult['breakdown']>['ammoPools'],
-  sourceWeapons?: NonNullable<
-    ValidationResult['breakdown']
-  >['ammoCapProjectionWeapons'],
-  sourceBins?: NonNullable<
-    ValidationResult['breakdown']
-  >['ammoAvailableProjectionBins'],
-  diagnosticPools?: NonNullable<
-    ValidationResult['breakdown']
-  >['ammoDiagnosticPools'],
-): Record<string, number> {
+function ammoPoolTerms(b: MechBreakdown): Record<string, number> {
   const terms: Record<string, number> = {};
   const { available, cap } =
-    diagnosticPools ?? projectMechAmmoBVPools(pools, sourceWeapons, sourceBins);
+    b.ammoDiagnosticPools ??
+    projectMechAmmoBVPools(
+      b.ammoPools,
+      b.ammoCapProjectionWeapons,
+      b.ammoAvailableProjectionBins,
+    );
   for (const [key, bv] of Object.entries(available))
     terms[`ammo.available.${key}`] = bv;
   for (const [key, bv] of Object.entries(cap ?? {}))
@@ -48,9 +44,10 @@ function ammoPoolTerms(
 /** Read-only native-stage names; rules remain in the existing Mech BV owner.
  * HarJel belongs to armor; gyro to structure; armored components to equipment.
  */
-export function mechBVTerms(
-  b: NonNullable<ValidationResult['breakdown']>,
-): Omit<NonNullable<ValidationResult['breakdown']>, 'explosivePenalty'> & {
+export function mechBVTerms(b: MechBreakdown): Omit<
+  MechBreakdown,
+  'explosivePenalty'
+> & {
   explosivePenalty: number | undefined;
   defensiveEquipmentBV: number;
   offensiveEquipmentBV: number;
@@ -61,12 +58,7 @@ export function mechBVTerms(
   return {
     ...b,
     ...weaponMountTerms(b.weaponMountBV),
-    ...ammoPoolTerms(
-      b.ammoPools,
-      b.ammoCapProjectionWeapons,
-      b.ammoAvailableProjectionBins,
-      b.ammoDiagnosticPools,
-    ),
+    ...ammoPoolTerms(b),
     armorBV: b.armorBV + b.harjelBonus,
     structureBV: b.structureBV + b.gyroBV,
     defensiveEquipmentBV: b.defEquipBV + b.armoredComponentBV,

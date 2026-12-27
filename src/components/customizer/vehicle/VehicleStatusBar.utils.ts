@@ -92,9 +92,6 @@ export function formatVehicleWeightHint(
     return base;
   }
   const verifierText = formatTons(verifierRounded);
-  if (verifierText === '—') {
-    return base;
-  }
   const verifierOverweight =
     !assessment.overweight &&
     Number.isFinite(assessment.limit) &&

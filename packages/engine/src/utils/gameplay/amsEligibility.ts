@@ -11,7 +11,6 @@
  * - `Game.java:1453-1456,1620-1641`
  */
 
-import type {} from '@/types/construction/UnitLocation';
 import type {
   FiringArc,
   IAmmoSlotState,
@@ -160,6 +159,69 @@ export function hasAMSAmmoAvailable(
   return findAvailableAmmoBin(targetAmmoState, ammoWeaponType) !== null;
 }
 
+interface IReactiveAMSMountReadiness {
+  readonly targetState?: IUnitGameState;
+  readonly legalityOptions: {
+    readonly roster?: readonly ILiveWeaponCandidate[];
+  };
+  readonly usableAmmo: Record<string, IAmmoSlotState> | undefined;
+  readonly incomingAttackArc?: FiringArc;
+  readonly unavailableAMSWeaponIds?: readonly string[];
+  readonly optionalRules?: readonly string[];
+  readonly events?: readonly IGameEvent[];
+  readonly turn?: number;
+}
+
+/**
+ * Whether one mount can engage: an anti-missile system that may still fire,
+ * with a shot left this turn, ammunition, and the arc when one is given. The
+ * defender's own state is the caller's to check.
+ */
+export function isReactiveAMSMountReady(
+  mount: IReactiveAMSMountCandidate,
+  input: IReactiveAMSMountReadiness,
+): boolean {
+  const weaponId = mount.weaponId ?? mount.id ?? '';
+  const weaponName = mount.weaponName ?? mount.name ?? '';
+  const { targetState, events, turn } = input;
+  if (!isAMSMount(weaponId, weaponName)) {
+    return false;
+  }
+  if (!getLiveWeaponLegality(mount, targetState, input.legalityOptions).legal) {
+    return false;
+  }
+  const priorUsesThisTurn = countPriorAMSUsesThisTurn({
+    weaponId,
+    weaponsFiredThisTurn: targetState?.weaponsFiredThisTurn,
+    unavailableWeaponIds: input.unavailableAMSWeaponIds,
+    events,
+    turn,
+    defenderId: targetState?.id,
+  });
+  if (
+    !hasAMSRemainingShotBudget({
+      mount,
+      optionalRules: input.optionalRules,
+      priorUsesThisTurn,
+    })
+  ) {
+    return false;
+  }
+  if (
+    input.incomingAttackArc !== undefined &&
+    !weaponMountCoversTargetArc(mount, input.incomingAttackArc)
+  ) {
+    return false;
+  }
+
+  return hasAMSAmmoAvailable(
+    weaponId,
+    weaponName,
+    input.usableAmmo,
+    mount.ammoWeaponType,
+  );
+}
+
 /**
  * Pure reactive AMS selection filter shared by simulation interception and any
  * future UI/AI selector. Callers with an explicit selection id must NOT fall
@@ -198,50 +260,19 @@ export function getEligibleReactiveAMSMounts<
     return [];
   }
 
-  const usableAmmo = usableBins(
-    targetAmmoState ?? targetState?.ammoState,
+  const readiness: IReactiveAMSMountReadiness = {
     targetState,
-  );
-  const legalityOptions = { roster: roster?.length ? roster : mounts };
+    legalityOptions: { roster: roster?.length ? roster : mounts },
+    usableAmmo: usableBins(
+      targetAmmoState ?? targetState?.ammoState,
+      targetState,
+    ),
+    incomingAttackArc,
+    unavailableAMSWeaponIds,
+    optionalRules,
+    events,
+    turn,
+  };
 
-  return mounts.filter((mount) => {
-    const weaponId = mount.weaponId ?? mount.id ?? '';
-    const weaponName = mount.weaponName ?? mount.name ?? '';
-    if (!isAMSMount(weaponId, weaponName)) {
-      return false;
-    }
-    if (!getLiveWeaponLegality(mount, targetState, legalityOptions).legal) {
-      return false;
-    }
-    const priorUsesThisTurn = countPriorAMSUsesThisTurn({
-      weaponId,
-      weaponsFiredThisTurn: targetState?.weaponsFiredThisTurn,
-      unavailableWeaponIds: unavailableAMSWeaponIds,
-      events,
-      turn,
-      defenderId: targetState?.id,
-    });
-    if (
-      !hasAMSRemainingShotBudget({
-        mount,
-        optionalRules,
-        priorUsesThisTurn,
-      })
-    ) {
-      return false;
-    }
-    if (
-      incomingAttackArc !== undefined &&
-      !weaponMountCoversTargetArc(mount, incomingAttackArc)
-    ) {
-      return false;
-    }
-
-    return hasAMSAmmoAvailable(
-      weaponId,
-      weaponName,
-      usableAmmo,
-      mount.ammoWeaponType,
-    );
-  });
+  return mounts.filter((mount) => isReactiveAMSMountReady(mount, readiness));
 }

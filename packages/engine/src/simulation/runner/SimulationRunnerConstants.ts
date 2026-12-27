@@ -2,11 +2,7 @@ import type { IComponentDamageState } from '@/types/gameplay';
 
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
-// Engine ceiling for any single battle. Earlier this was 10, which capped
-// `swarm` runner output at 10 turns regardless of `simConfig.turnLimit` and
-// produced "always Incomplete" results for real catalog 2v2+ encounters.
-// 100 leaves comfortable headroom for resolved fights while keeping the
-// default-AI state-cycle anomaly detector firing for stuck battles.
+// The most turns any battle may run.
 export const MAX_TURNS = 100;
 export const DEFAULT_TONNAGE = 65;
 export const DEFAULT_PILOTING = 5;

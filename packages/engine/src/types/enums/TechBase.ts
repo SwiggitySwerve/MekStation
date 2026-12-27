@@ -46,9 +46,6 @@ export function parseTechBase(value: string | undefined): TechBase {
   switch (normalized) {
     case 'CLAN':
       return TechBase.CLAN;
-    case 'INNER_SPHERE':
-    case 'IS':
-    case 'INNERSPHERE':
     default:
       // Components default to IS when source is ambiguous or mixed
       return TechBase.INNER_SPHERE;

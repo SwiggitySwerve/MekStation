@@ -31,17 +31,14 @@ export function createC3MasterSlaveNetwork(
   const masters = members.filter((m) => m.role === 'master');
   const slaves = members.filter((m) => m.role === 'slave');
 
-  // Must have exactly 1 master
   if (masters.length !== 1) {
     return null;
   }
 
-  // All non-master units must be slaves
   if (masters.length + slaves.length !== members.length) {
     return null;
   }
 
-  // All units must be on the same team
   const teamId = itemAt(members, 0).teamId;
   if (!members.every((m) => m.teamId === teamId)) {
     return null;

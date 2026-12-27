@@ -1,11 +1,7 @@
 /** The difference between two views, and a view with a difference applied. */
 import type { FogViewChange } from '@/types/gameplay/FogView';
 
-type JsonRecord = Readonly<Record<string, unknown>>;
-
-function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import { isRecord } from './shownEvents.rule';
 
 /** Changes that turn `before` into `after`. Lists are replaced whole. */
 export function viewChanges(

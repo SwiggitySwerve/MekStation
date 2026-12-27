@@ -16,6 +16,7 @@ import {
   type IPSRModifierCalculationInput,
   type IPSRResolutionOptions,
 } from './modifierResolution';
+import { getPSRTrigger } from './psrTrigger';
 import { type IPSRResult, type IPSRBatchResult, PSRTrigger } from './types';
 
 interface IPSRResolveInput extends IPSRModifierCalculationInput {
@@ -31,8 +32,12 @@ interface IPSRBatchResolveInput extends IPSRResolutionOptions {
   readonly diceRoller?: D6Roller;
 }
 
+export function psrModifierTotal(result: IPSRResult): number {
+  return result.modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
+}
+
 function isStuckFailurePSR(psr: IPendingPSR): boolean {
-  return (psr.reasonCode ?? psr.triggerSource) === PSRTrigger.SwampBogDown;
+  return getPSRTrigger(psr) === PSRTrigger.SwampBogDown;
 }
 
 /**

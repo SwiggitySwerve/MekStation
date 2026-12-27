@@ -168,8 +168,8 @@ function buildWeaponSheet(
   raw: InfantryWeaponInput | undefined,
   id: string | undefined,
   fallbackName: string,
+  catalog = findWeapon(raw, id),
 ): IInfantryWeaponSheet {
-  const catalog = findWeapon(raw, id);
   if (catalog instanceof UnresolvedInfantryWeaponError) {
     const { reference } = catalog;
     return {
@@ -232,34 +232,35 @@ function resolveInfantryDamage(
 function buildSecondaryWeapons(
   unit: IInfantryUnitConfig,
 ): readonly IInfantrySecondaryWeaponSheet[] {
+  const sheet = (
+    raw: InfantryWeaponInput | undefined,
+    id: string | undefined,
+    ratio: number | undefined,
+    count: number | undefined,
+  ) => {
+    const found = findWeapon(raw, id);
+    return {
+      ...buildWeaponSheet(raw, id, 'Secondary', found),
+      perTrooperRatio: ratio ?? editorOf(found)?.secondaryRatio ?? 4,
+      count,
+    };
+  };
+
   if (unit.secondaryWeapons && unit.secondaryWeapons.length > 0) {
-    return unit.secondaryWeapons.map((raw) => {
-      const weapon = buildWeaponSheet(raw, raw.id ?? raw.weaponId, 'Secondary');
-      const catalog = findWeapon(raw, raw.id ?? raw.weaponId);
-      return {
-        ...weapon,
-        perTrooperRatio:
-          raw.perTrooperRatio ?? editorOf(catalog)?.secondaryRatio ?? 4,
-        count: raw.count,
-      };
-    });
+    return unit.secondaryWeapons.map((raw) =>
+      sheet(raw, raw.id ?? raw.weaponId, raw.perTrooperRatio, raw.count),
+    );
   }
 
   if (!unit.secondaryWeapon && !unit.secondaryWeaponId) return [];
 
-  const weapon = buildWeaponSheet(
-    unit.secondaryWeapon,
-    unit.secondaryWeaponId,
-    'Secondary',
-  );
-  const catalog = findWeapon(unit.secondaryWeapon, unit.secondaryWeaponId);
-
   return [
-    {
-      ...weapon,
-      perTrooperRatio: editorOf(catalog)?.secondaryRatio ?? 4,
-      count: unit.secondaryWeaponCount,
-    },
+    sheet(
+      unit.secondaryWeapon,
+      unit.secondaryWeaponId,
+      undefined,
+      unit.secondaryWeaponCount,
+    ),
   ];
 }
 

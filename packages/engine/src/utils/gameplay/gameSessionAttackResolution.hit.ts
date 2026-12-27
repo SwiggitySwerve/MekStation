@@ -271,20 +271,23 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
         }),
       )
     : 0;
-  const selectedAMSResult = resolveSelectedAMSCluster({
+  const missileShot = {
     range: distance,
     clusterModifier,
     streakLockBroken,
-    session: currentSession,
-    payload: input.payload,
     weaponId: input.weaponId,
     weaponName: input.weaponName,
     damage: weaponDamage,
+    diceRoller: input.diceRoller,
+  };
+  const selectedAMSResult = resolveSelectedAMSCluster({
+    ...missileShot,
+    session: currentSession,
+    payload: input.payload,
     attackerId: input.attackerId,
     targetId: input.targetId,
     incomingArc: input.firingArc,
     targetRoster: input.targetRoster,
-    diceRoller: input.diceRoller,
   });
 
   if (selectedAMSResult) {
@@ -294,15 +297,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       damage: selectedAMSResult.damage,
     };
   } else {
-    const clusterDamage = resolveMissileClusterDamage({
-      range: distance,
-      clusterModifier,
-      streakLockBroken,
-      weaponId: input.weaponId,
-      weaponName: input.weaponName,
-      damage: weaponDamage,
-      diceRoller: input.diceRoller,
-    });
+    const clusterDamage = resolveMissileClusterDamage(missileShot);
     if (clusterDamage !== undefined) {
       resolvedWeaponData = { ...input.weaponData, damage: clusterDamage };
     }
@@ -577,15 +572,9 @@ function applyHitGroup(
 
   const { hitLocationResult, absorbedByPartialCover } =
     resolveBattleMechHitLocation({
+      ...input,
       session: currentSession,
-      payload: input.payload,
-      targetId: input.targetId,
       weaponData: resolvedWeaponData,
-      firingArc: input.firingArc,
-      targetState: input.targetState,
-      turn: input.turn,
-      diceRoller: input.diceRoller,
-      criticalD6Roller: input.criticalD6Roller,
     });
   const edgePayload = buildAttackResolvedEdgePayload(hitLocationResult);
   if (absorbedByPartialCover) {
@@ -746,7 +735,6 @@ function applyHitGroup(
   });
   currentSession = emitDamagePsrEvents({
     session: criticals.session,
-    damageResult,
     preAttackDamageThisPhase,
     turn: input.turn,
     targetId: input.targetId,

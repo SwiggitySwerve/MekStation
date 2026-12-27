@@ -3,23 +3,19 @@
  * ability and the Environmental Specialist's relief (MegaMek 48fcb2f64
  * Entity.java:8988-9062, PlanetaryConditions.java:353-410).
  */
-import type {
-  IEnvironmentalConditions,
-  IGameUnit,
-  IPSRResolvedPayload,
-} from '@/types/gameplay';
+import type { IEnvironmentalConditions, IGameUnit } from '@/types/gameplay';
 
-import { resolveRunnerPSRs } from '@/simulation/runner/phases/psrEdgeRerolls';
+import { resolveRunnerPSRs } from '@/simulation/runner/phases/postCombatPsr';
 import { createRunnerOpening } from '@/simulation/runner/SimulationRunnerOpening';
 import {
   createInitialState,
   synthesizeGameUnits,
 } from '@/simulation/runner/SimulationRunnerState';
-import { GameEventType } from '@/types/gameplay';
 import { createDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
 
 import { catalogBattle } from './catalogBattle';
+import { damagePsrTarget } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
@@ -55,19 +51,7 @@ function damageTarget(
   conditions: IEnvironmentalConditions | undefined,
   targetPilot: Partial<IGameUnit> = {},
 ): number {
-  const { attacker, fire, session, nextWeaponPhase } = battle(
-    conditions,
-    targetPilot,
-  );
-  const cannon = attacker.weapons.find((w) => /AC\/20/i.test(w.name));
-  if (!cannon) throw new Error('No AC/20');
-  fire([cannon.id], [6, 6, 3, 3]);
-  // The roll is made in the End phase.
-  nextWeaponPhase();
-  const { events } = session.getSession();
-  const check = events.find((event) => event.type === GameEventType.PSRResolved)
-    ?.payload as IPSRResolvedPayload;
-  return check.targetNumber as number;
+  return damagePsrTarget(battle(conditions, targetPilot)) as number;
 }
 
 describe('weather on a piloting roll', () => {

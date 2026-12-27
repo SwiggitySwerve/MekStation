@@ -16,7 +16,7 @@ import {
 } from '@/types/gameplay';
 
 import { hasIntactHeatDissipatingArmor } from './damage/targetHeat';
-import { isBurning } from './hexFire';
+import { burnsSinceEarlier, isBurning } from './hexFire';
 import { terrainFeaturesAt } from './sessionTerrain';
 
 /** Heat of leaving one burning hex. */
@@ -87,8 +87,7 @@ export function fireCrossingHeat(
   const perHex = LEAVING_FIRE / (hasIntactHeatDissipatingArmor(unit) ? 2 : 1);
   // A hex a shot lit this turn did not burn yet when the unit moved.
   const burnedThen = (hex: IHexCoordinate) =>
-    burnsAt(board)(hex) &&
-    !terrainFeaturesAt(board, hex).some(({ justLit }) => justLit);
+    burnsSinceEarlier(terrainFeaturesAt(board, hex));
   return movesOf(turnEvents, unit.id).reduce(
     (total, { path, jumped }) =>
       total +

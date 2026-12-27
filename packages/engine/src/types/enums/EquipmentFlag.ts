@@ -1,59 +1,9 @@
 /**
  * Equipment Flag Enumeration
  *
- * Flags that define equipment properties, behaviors, and unit type compatibility.
+ * Flags that define equipment properties and behaviors.
  * Based on MegaMek's MiscTypeFlag and WeaponTypeFlag systems.
- *
- * @see E:\Projects\megamek\megamek\src\megamek\common\equipment\enums\MiscTypeFlag.java
- * @see E:\Projects\megamek\megamek\src\megamek\common\equipment\WeaponTypeFlag.java
  */
-
-/**
- * Unit type compatibility flags
- *
- * These flags determine which unit types can mount a piece of equipment.
- * Equipment can have multiple unit type flags (e.g., MASC works on mechs AND vehicles).
- */
-enum UnitTypeEquipmentFlag {
-  /** Equipment mountable on BattleMechs and IndustrialMechs */
-  MechEquipment = 'MECH_EQUIPMENT',
-
-  /** Equipment mountable on Combat Vehicles (tanks, etc.) */
-  VehicleEquipment = 'VEHICLE_EQUIPMENT',
-
-  /** Equipment mountable on VTOLs specifically */
-  VtolEquipment = 'VTOL_EQUIPMENT',
-
-  /** Equipment mountable on Aerospace Fighters */
-  FighterEquipment = 'FIGHTER_EQUIPMENT',
-
-  /** Equipment mountable on Support Vehicles */
-  SupportVehicleEquipment = 'SUPPORT_VEHICLE_EQUIPMENT',
-
-  /** Equipment mountable on Battle Armor */
-  BattleArmorEquipment = 'BA_EQUIPMENT',
-
-  /** Equipment mountable on conventional Infantry */
-  InfantryEquipment = 'INF_EQUIPMENT',
-
-  /** Equipment mountable on ProtoMechs */
-  ProtomechEquipment = 'PROTO_EQUIPMENT',
-
-  /** Equipment mountable on Small Craft */
-  SmallCraftEquipment = 'SC_EQUIPMENT',
-
-  /** Equipment mountable on DropShips */
-  DropshipEquipment = 'DS_EQUIPMENT',
-
-  /** Equipment mountable on JumpShips */
-  JumpshipEquipment = 'JS_EQUIPMENT',
-
-  /** Equipment mountable on WarShips */
-  WarshipEquipment = 'WS_EQUIPMENT',
-
-  /** Equipment mountable on Space Stations */
-  SpaceStationEquipment = 'SS_EQUIPMENT',
-}
 
 /**
  * Equipment behavior flags
@@ -214,9 +164,5 @@ export enum EquipmentBehaviorFlag {
   Prototype = 'PROTOTYPE',
 }
 
-/**
- * Combined equipment flag type
- *
- * Equipment can have both unit type flags and behavior flags.
- */
-export type EquipmentFlag = UnitTypeEquipmentFlag | EquipmentBehaviorFlag;
+/** A flag on a piece of equipment. */
+export type EquipmentFlag = EquipmentBehaviorFlag;

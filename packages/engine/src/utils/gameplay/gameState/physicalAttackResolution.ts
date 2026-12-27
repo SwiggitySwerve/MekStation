@@ -8,6 +8,7 @@ import { removeEquivalentINarcPod } from '@/utils/gameplay/specialWeaponMechanic
 import { applyChainWhipGrapple, releasedGrappleState } from '../attackLinks';
 import { releaseSwarm } from '../battlearmor/swarmState';
 import { hexNeighbor } from '../hexMath';
+import { unitsAfterDisplacements } from '../movement/occupancy';
 import { applyClubResolution } from './improvisedClubs';
 
 function facingToward(
@@ -48,7 +49,7 @@ export function applyPhysicalAttackResolved(
     );
   }
 
-  units = applyPhysicalDisplacements(units, payload);
+  units = unitsAfterDisplacements(units, payload.displacements ?? []);
 
   if (payload.hit && payload.attackType === 'break-grapple') {
     units = applyBreakGrappleResolution(units, payload);
@@ -170,29 +171,6 @@ export function applyGrappleResolution(
       facing: ((attacker.facing + 3) % 6) as typeof target.facing,
     },
   };
-}
-
-function applyPhysicalDisplacements(
-  units: IGameState['units'],
-  payload: IPhysicalAttackResolvedPayload,
-): IGameState['units'] {
-  return (payload.displacements ?? []).reduce<IGameState['units']>(
-    (updatedUnits, displacement) => {
-      const displacedUnit = updatedUnits[displacement.unitId];
-      if (!displacedUnit) {
-        return updatedUnits;
-      }
-
-      return {
-        ...updatedUnits,
-        [displacement.unitId]: {
-          ...displacedUnit,
-          position: displacement.to,
-        },
-      };
-    },
-    units,
-  );
 }
 
 /** Releases both units; one that the break moved turns to face the other. */

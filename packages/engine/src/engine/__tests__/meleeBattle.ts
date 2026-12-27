@@ -6,6 +6,7 @@ import type {
   IPhysicalAttackResolvedPayload,
   IPSRTriggeredPayload,
 } from '@/types/gameplay';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type {
   PhysicalAttackLimb,
   PhysicalAttackType,
@@ -20,6 +21,7 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 import { chooseAIPhysicalAttack } from '../aiPhysicalAttack';
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattleSetting } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 import { recordEvent } from './recordEvent';
 import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 import { hasMoved } from './unitCircumstances';
@@ -77,11 +79,32 @@ export function computerAttacks({ session, attacker }: MeleeBattle) {
     botPlayer,
     events,
     gameId: live.id,
-    random: new SeededRandom(1),
     d6Roller: () => 6,
     grid,
   });
   return { choice: choice?.payload, simulated: declared(events), events };
+}
+
+/** The simulator's turn for the attacker on `dice`, then 3s. */
+export function simulate(
+  { session }: MeleeBattle,
+  dice: readonly number[],
+  manifestsByUnit?: Map<string, CriticalSlotManifest>,
+) {
+  const live = session.getSession();
+  const events: IGameEvent[] = [];
+  let next = 0;
+  runPhysicalAttackForUnit({
+    currentState: live.currentState,
+    unitId: 'attacker',
+    botPlayer: new BotPlayer(new SeededRandom(1)),
+    events,
+    gameId: live.id,
+    d6Roller: () => dice[next++] ?? 3,
+    grid: createRecoveredGridFromSession(live),
+    manifestsByUnit,
+  });
+  return events;
 }
 
 /** Adjacent, neither having moved, the target's activation passed. */
@@ -113,20 +136,18 @@ export function strike(
   load(dice.flatMap((die) => [die, 3]));
   session.advancePhase();
   const events = session.getSession().events.slice(from);
-  const payloads = <T>(type: GameEventType) =>
-    events
-      .filter((event: IGameEvent) => event.type === type)
-      .map((event) => event.payload as T);
   return {
     events,
-    declared: payloads<IPhysicalAttackDeclaredPayload>(
+    declared: of<IPhysicalAttackDeclaredPayload>(
+      events,
       GameEventType.PhysicalAttackDeclared,
     )[0],
-    resolved: payloads<IPhysicalAttackResolvedPayload>(
+    resolved: of<IPhysicalAttackResolvedPayload>(
+      events,
       GameEventType.PhysicalAttackResolved,
     )[0],
-    damage: payloads<IDamageAppliedPayload>(GameEventType.DamageApplied),
-    psrs: payloads<IPSRTriggeredPayload>(GameEventType.PSRTriggered),
+    damage: of<IDamageAppliedPayload>(events, GameEventType.DamageApplied),
+    psrs: of<IPSRTriggeredPayload>(events, GameEventType.PSRTriggered),
   };
 }
 

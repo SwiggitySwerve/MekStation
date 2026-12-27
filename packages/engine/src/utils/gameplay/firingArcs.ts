@@ -1,8 +1,3 @@
-/**
- * Firing Arc Calculations
- * Determine firing arcs based on unit facing and target position.
- */
-
 import {
   type Facing,
   type IHexCoordinate,
@@ -13,20 +8,7 @@ import {
 
 import { facingToAngle, hexAngle, hexEquals } from './hexMath';
 
-// Arc Constants
-
-/**
- * Arc boundaries in degrees, relative to facing.
- * Front arc: -60 to +60 (120 degrees centered on facing)
- * Right side: +60 to +120 (60 degrees)
- * Left side: -60 to -120 (60 degrees)
- * Rear arc: strict interior behind the rear/side boundaries
- */
-const ARC_HALF_WIDTHS = {
-  front: 60,
-};
-
-// Arc Determination
+const FRONT_ARC_HALF_WIDTH = 60;
 
 /** Degrees from the facing to `target`, clockwise, from -180 to 180. */
 export function angleOffFacing(
@@ -61,21 +43,11 @@ function offFacing(bearing: number, facing: Facing): number {
  * (60/300 degrees), side arcs own the rear/side boundaries (120/240
  * degrees), and rear is the strict interior between those boundaries.
  *
- * The function is pure and deterministic: the same `(attacker, target)` pair
- * always returns the same `FiringArc`. A property-based sweep test (see
- * `__tests__/firingArc.test.ts`) verifies that rotating an attacker around a
- * target returns exactly one arc per position with no ambiguity.
- *
- * Same-hex case: any attacker/target sharing a hex resolves to `Front` with
- * `angle: 0`. Upstream (`gameSessionAttackResolution.ts`) rejects the attack
- * with `AttackInvalid { SameHex }` before calling.
- *
- * @param attacker Attacker's position with facing
- * @param target Target's coordinate
- * @returns The firing arc the target is in
+ * The function is pure and deterministic. A shared hex resolves to `Front`
+ * with `angle: 0`; whether that shot is legal is checked separately.
  */
 export function determineArc(
-  attacker: IUnitPosition,
+  attacker: Pick<IUnitPosition, 'coord' | 'facing'> & Partial<IUnitPosition>,
   target: IHexCoordinate,
 ): IArcResult {
   if (hexEquals(attacker.coord, target)) {
@@ -90,7 +62,7 @@ export function determineArc(
   const absRelative = Math.abs(relativeAngle);
 
   let arc: FiringArc;
-  if (absRelative <= ARC_HALF_WIDTHS.front) {
+  if (absRelative <= FRONT_ARC_HALF_WIDTH) {
     arc = FiringArc.Front;
   } else if (relativeAngle > 0 && relativeAngle <= 120) {
     arc = FiringArc.Right;
@@ -122,15 +94,6 @@ export function firingArcProjectionLabel(
   }
 }
 
-// Weapon Arc Validation
-
-/**
- * Check if a weapon can fire at a target based on its mounting arc.
- *
- * @param weaponArc The arc the weapon is mounted in
- * @param targetArc The arc the target is in
- * @returns Whether the weapon can fire at the target
- */
 export function canFireFromArc(
   weaponArc: FiringArc,
   targetArc: FiringArc,

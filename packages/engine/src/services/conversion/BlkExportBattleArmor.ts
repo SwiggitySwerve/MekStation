@@ -51,62 +51,68 @@ import {
   formatBAChassisType,
   formatBAWeightClass,
 } from './BlkExportServiceCore.formatters';
-import { tag } from './BlkExportServiceCore.writers';
+import { tag, writeEquipmentBlocks } from './BlkExportServiceCore.writers';
 
 export type ExportableBattleArmorUnit = BattleArmorState | IBattleArmor;
 
+/** `motion_type` of each squad motion; MegaMek rejects "Foot". */
+export const BA_BLK_MOTION_TYPES: ReadonlyMap<SquadMotionType, string> =
+  new Map([
+    [SquadMotionType.FOOT, 'Leg'],
+    [SquadMotionType.JUMP, 'Jump'],
+    [SquadMotionType.VTOL, 'VTOL'],
+    [SquadMotionType.UMU, 'UMU'],
+  ]);
+
 /**
- * Resolve Clan vs IS chassis side for Battle Armor (`BattleArmor.java:79-91,338-340`).
- * Refuses Mixed Tech BA with unknown chassis side instead of guessing Point vs Squad.
+ * Clan vs IS chassis side (`BattleArmor.java:79-91,338-340`); undefined when a
+ * Mixed Tech suit records neither.
  */
+export function battleArmorClanChassisSide(
+  unit:
+    | IBattleArmor
+    | Pick<
+        BattleArmorState,
+        'techBase' | 'techBaseMode' | 'chassisTechBase' | 'librarySource'
+      >,
+): boolean | undefined {
+  const techBaseMode = 'techBaseMode' in unit ? unit.techBaseMode : undefined;
+  if (techBaseMode !== TechBaseMode.MIXED)
+    return unit.techBase === TechBase.CLAN;
+  const chassisTechBase =
+    'chassisTechBase' in unit ? unit.chassisTechBase : undefined;
+  if (chassisTechBase !== undefined) return chassisTechBase === TechBase.CLAN;
+  const libraryClanChassis =
+    'librarySource' in unit ? unit.librarySource?.clanChassis : undefined;
+  return typeof libraryClanChassis === 'boolean'
+    ? libraryClanChassis
+    : undefined;
+}
+
+/** Refuses an unknown Mixed Tech side instead of guessing Point vs Squad. */
 function resolveBattleArmorClanChassis(
   unit: ExportableBattleArmorUnit,
   errors: string[],
 ): boolean {
-  const techBaseMode = 'techBaseMode' in unit ? unit.techBaseMode : undefined;
-  const chassisTechBase =
-    'chassisTechBase' in unit ? unit.chassisTechBase : undefined;
-  const libraryClanChassis =
-    'librarySource' in unit ? unit.librarySource?.clanChassis : undefined;
-
-  if (techBaseMode === TechBaseMode.MIXED) {
-    if (chassisTechBase !== undefined) {
-      return chassisTechBase === TechBase.CLAN;
-    }
-    if (typeof libraryClanChassis === 'boolean') {
-      return libraryClanChassis;
-    }
-    errors.push(
-      'Mixed Tech Battle Armor requires an explicit chassis side (Inner Sphere or Clan) to choose <Squad Equipment> vs <Point Equipment>',
-    );
-    return false;
-  }
-  return unit.techBase === TechBase.CLAN;
+  const side = battleArmorClanChassisSide(unit);
+  if (side !== undefined) return side;
+  errors.push(
+    'Mixed Tech Battle Armor requires an explicit chassis side (Inner Sphere or Clan) to choose <Squad Equipment> vs <Point Equipment>',
+  );
+  return false;
 }
 
-/**
- * Format Battle Armor motion_type per MegaMek `EntityMovementMode.parseFromString`
- * (`EntityMovementMode.java:256-305`): Foot -> Leg (MegaMek rejects "Foot").
- */
+/** Format motion_type per `EntityMovementMode.java:256-305`. */
 function resolveBattleArmorMotionType(
   motionType: SquadMotionType,
   errors: string[],
 ): string {
-  switch (motionType) {
-    case SquadMotionType.FOOT:
-      return 'Leg';
-    case SquadMotionType.JUMP:
-      return 'Jump';
-    case SquadMotionType.VTOL:
-      return 'VTOL';
-    case SquadMotionType.UMU:
-      return 'UMU';
-    default:
-      errors.push(
-        `Unsupported Battle Armor motion_type for BLK export: ${motionType}`,
-      );
-      return 'Leg';
-  }
+  const motion = BA_BLK_MOTION_TYPES.get(motionType);
+  if (motion !== undefined) return motion;
+  errors.push(
+    `Unsupported Battle Armor motion_type for BLK export: ${motionType}`,
+  );
+  return 'Leg';
 }
 
 /**
@@ -220,6 +226,29 @@ export function partitionBattleArmorBlocks(
   return { blockOrder, blocks, slotless };
 }
 
+/**
+ * Add to the squad block what a suit has only as settings: the manipulators no
+ * arm mounts, then a missing mechanical jump booster. Returns those
+ * manipulators.
+ */
+export function addImpliedBattleArmorLines(
+  unit: Parameters<typeof unmountedManipulators>[0] &
+    Parameters<typeof shouldSynthesizeMechanicalJumpBooster>[0],
+  blocks: Record<string, string[]>,
+  squadBlock: string,
+): ReturnType<typeof unmountedManipulators> {
+  const manipulators = unmountedManipulators(
+    unit,
+    (blocks[squadBlock] ?? []).map((line) => ({ equipmentId: line })),
+  );
+  for (const { line } of manipulators) (blocks[squadBlock] ??= []).push(line);
+  if (shouldSynthesizeMechanicalJumpBooster(unit))
+    (blocks[squadBlock] ??= []).push(
+      `${BA_MECHANICAL_JUMP_BOOSTER_INTERNAL_NAME}:Body`,
+    );
+  return manipulators;
+}
+
 export function exportBattleArmorUnit(
   unit: ExportableBattleArmorUnit,
 ): IBlkExportResult {
@@ -247,18 +276,7 @@ export function exportBattleArmorUnit(
       unit.squadSize,
       errors,
     );
-    const squadBlock = blockOrder[0];
-    for (const { line } of unmountedManipulators(
-      unit,
-      (blocks[squadBlock] ?? []).map((line) => ({ equipmentId: line })),
-    ))
-      (blocks[squadBlock] ??= []).push(line);
-    if (shouldSynthesizeMechanicalJumpBooster(unit)) {
-      if (!blocks[squadBlock]) blocks[squadBlock] = [];
-      blocks[squadBlock].push(
-        `${BA_MECHANICAL_JUMP_BOOSTER_INTERNAL_NAME}:Body`,
-      );
-    }
+    addImpliedBattleArmorLines(unit, blocks, blockOrder[0]);
 
     const isModified = 'isModified' in unit ? unit.isModified : false;
     const librarySource =
@@ -337,11 +355,7 @@ export function exportBattleArmorUnit(
         lines.push(tag('clan_exo_without_harjel', 'true'));
       }
     }
-    if (
-      unit.chassisType === BattleArmorChassisType.QUAD &&
-      resolvedTurretSize !== undefined &&
-      resolvedTurretSize > 0
-    ) {
+    if (resolvedTurretSize !== undefined && resolvedTurretSize > 0) {
       const prefix = resolvedModularTurret ? 'Modular:' : 'Standard:';
       lines.push(tag('turret', `${prefix}${resolvedTurretSize}`));
     }
@@ -359,13 +373,7 @@ export function exportBattleArmorUnit(
     lines.push(tag('armor', unit.armorPerTrooper.toString()));
     lines.push('');
 
-    for (const block of blockOrder) {
-      const items = blocks[block];
-      if (items && items.length > 0) {
-        lines.push(tag(`${block} Equipment`, items.join('\n')));
-        lines.push('');
-      }
-    }
+    writeEquipmentBlocks(lines, blockOrder, blocks);
 
     const exportedSlotless =
       deduplicateBattleArmorSlotlessMotiveLines(slotless);

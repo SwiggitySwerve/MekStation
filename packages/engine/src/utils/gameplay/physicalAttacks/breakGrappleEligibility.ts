@@ -163,6 +163,33 @@ export function getBreakGrappleWeightClassModifier(
   return targetWeightClass - attackerWeightClass;
 }
 
+/** Penalty for each destroyed arm actuator, in the order players see them. */
+const ARM_ACTUATOR_PENALTIES = [
+  ['leftShoulderWorking', 2, 'LeftShoulderActuatorDestroyed', 'Left shoulder'],
+  ['leftUpperArmWorking', 2, 'LeftUpperArmActuatorDestroyed', 'Left upper arm'],
+  ['leftLowerArmWorking', 2, 'LeftLowerArmActuatorDestroyed', 'Left lower arm'],
+  ['leftHandWorking', 1, 'LeftHandActuatorDestroyed', 'Left hand'],
+  [
+    'rightShoulderWorking',
+    2,
+    'RightShoulderActuatorDestroyed',
+    'Right shoulder',
+  ],
+  [
+    'rightUpperArmWorking',
+    2,
+    'RightUpperArmActuatorDestroyed',
+    'Right upper arm',
+  ],
+  [
+    'rightLowerArmWorking',
+    2,
+    'RightLowerArmActuatorDestroyed',
+    'Right lower arm',
+  ],
+  ['rightHandWorking', 1, 'RightHandActuatorDestroyed', 'Right hand'],
+] as const;
+
 export function getBreakGrappleAttackToHitModifiers(
   input: IBreakGrappleAttackModifierInput = {},
 ): IBreakGrappleAttackToHitModifierResult {
@@ -178,77 +205,12 @@ export function getBreakGrappleAttackToHitModifiers(
   const modifiers: IBreakGrappleAttackModifier[] = [];
 
   if (input.attackerIsMek) {
-    if (input.leftShoulderWorking === false) {
-      modifiers.push(
-        modifier(
-          2,
-          'LeftShoulderActuatorDestroyed',
-          'Left shoulder actuator destroyed',
-        ),
-      );
-    }
-    if (input.leftUpperArmWorking === false) {
-      modifiers.push(
-        modifier(
-          2,
-          'LeftUpperArmActuatorDestroyed',
-          'Left upper arm actuator destroyed',
-        ),
-      );
-    }
-    if (input.leftLowerArmWorking === false) {
-      modifiers.push(
-        modifier(
-          2,
-          'LeftLowerArmActuatorDestroyed',
-          'Left lower arm actuator destroyed',
-        ),
-      );
-    }
-    if (input.leftHandWorking === false) {
-      modifiers.push(
-        modifier(
-          1,
-          'LeftHandActuatorDestroyed',
-          'Left hand actuator destroyed',
-        ),
-      );
-    }
-    if (input.rightShoulderWorking === false) {
-      modifiers.push(
-        modifier(
-          2,
-          'RightShoulderActuatorDestroyed',
-          'Right shoulder actuator destroyed',
-        ),
-      );
-    }
-    if (input.rightUpperArmWorking === false) {
-      modifiers.push(
-        modifier(
-          2,
-          'RightUpperArmActuatorDestroyed',
-          'Right upper arm actuator destroyed',
-        ),
-      );
-    }
-    if (input.rightLowerArmWorking === false) {
-      modifiers.push(
-        modifier(
-          2,
-          'RightLowerArmActuatorDestroyed',
-          'Right lower arm actuator destroyed',
-        ),
-      );
-    }
-    if (input.rightHandWorking === false) {
-      modifiers.push(
-        modifier(
-          1,
-          'RightHandActuatorDestroyed',
-          'Right hand actuator destroyed',
-        ),
-      );
+    for (const [working, value, reasonCode, part] of ARM_ACTUATOR_PENALTIES) {
+      if (input[working] === false) {
+        modifiers.push(
+          modifier(value, reasonCode, `${part} actuator destroyed`),
+        );
+      }
     }
     if (input.bothArmAesFunctional) {
       modifiers.push(modifier(-1, 'ArmAES', 'AES modifier'));

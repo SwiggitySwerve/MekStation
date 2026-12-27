@@ -178,14 +178,6 @@ export interface IUpdateForceRequest {
 }
 
 /**
- * Force with resolved hierarchy (children populated).
- */
-export interface IForceWithHierarchy extends IForce {
-  /** Resolved child forces */
-  readonly children: readonly IForceWithHierarchy[];
-}
-
-/**
  * Flattened force for list views.
  */
 export interface IForceSummary {

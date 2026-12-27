@@ -26,6 +26,7 @@ import { DATE_NONE, isIntroducedByValidationYear } from '../validationYear';
 import {
   DROPSHIP_COLLAR_NO_BOOM,
   resolveLargeAerospaceChassisFact,
+  selectMinRulesLevel,
   TA_ARMORED_COMPONENT,
   TA_DROPSHIP_COLLAR,
   TA_MIXED_TECH,
@@ -54,38 +55,22 @@ function createCompositeAccumulator(
 ): ICompositeAccumulator {
   // CompositeTechLevel.java:93: always queries chassis side `clan` even on mixed units.
   const earliest = isClan ? chassisFact.introClan : chassisFact.introIS;
-  const rawMin = isMixedTech
-    ? chassisFact.minRulesLevelAny
-    : isClan
-      ? chassisFact.minRulesLevelClan
-      : chassisFact.minRulesLevelIS;
+  const rawMin = selectMinRulesLevel(chassisFact, isClan, isMixedTech);
   // All 5 large aerospace chassis TAs have staticTechLevel >= STANDARD (1).
-  const minRulesLevel: SimpleRulesOrdinal =
-    rawMin === 4 ? 4 : (Math.max(1, rawMin) as SimpleRulesOrdinal);
+  const minRulesLevel: SimpleRulesOrdinal = rawMin === 0 ? 1 : rawMin;
   return { earliest, minRulesLevel };
 }
 
 function foldSystemCompositeComponent(
   acc: ICompositeAccumulator,
-  component: Pick<
-    ISystemTechComponentFact,
-    | 'introIS'
-    | 'introClan'
-    | 'minRulesLevelIS'
-    | 'minRulesLevelClan'
-    | 'minRulesLevelAny'
-  >,
+  component: ISystemTechComponentFact,
   isClan: boolean,
   isMixedTech: boolean,
 ): void {
   const intro = isClan ? component.introClan : component.introIS;
   if (intro > acc.earliest) acc.earliest = intro;
   // Bare TechAdvancement objects have side-specific getCommonDate(boolean) (TechAdvancement.java:605-607).
-  const compMin = isMixedTech
-    ? component.minRulesLevelAny
-    : isClan
-      ? component.minRulesLevelClan
-      : component.minRulesLevelIS;
+  const compMin = selectMinRulesLevel(component, isClan, isMixedTech);
   if (compMin === 4) return;
   if (acc.minRulesLevel < 4 && compMin > acc.minRulesLevel) {
     acc.minRulesLevel = compMin;
@@ -103,9 +88,8 @@ function foldEquipmentCompositeComponent(
   if (intro > acc.earliest) acc.earliest = intro;
   // EquipmentType.java:1653-1675 overrides 2-arg proto/prod(clan, faction) (side-specific),
   // but does NOT override 1-arg getCommonDate(clan) -> universe-wide (ITechnology.java:97-99).
-  const effectiveMin = isMixedTech
-    ? fact.minRulesLevelAny
-    : fact.minRulesLevelAny <= 1
+  const effectiveMin =
+    isMixedTech || fact.minRulesLevelAny <= 1
       ? fact.minRulesLevelAny
       : intro === DATE_NONE
         ? 4
@@ -198,39 +182,19 @@ export function evaluateAdvancedAerospaceTechnology(
     inp.isClan,
     inp.isMixedTech,
   );
-  foldSystemCompositeComponent(
-    composite,
-    TA_PLACEHOLDER_ENGINE,
-    inp.isClan,
-    inp.isMixedTech,
-  );
-  foldSystemCompositeComponent(
-    composite,
-    inp.armor.compositeFact,
-    inp.isClan,
-    inp.isMixedTech,
-  );
-  if (inp.isMixedTech) {
+  const addSystem = (component: ISystemTechComponentFact) =>
     foldSystemCompositeComponent(
       composite,
-      TA_MIXED_TECH,
+      component,
       inp.isClan,
       inp.isMixedTech,
     );
-  }
-  foldSystemCompositeComponent(
-    composite,
-    inp.structureFact,
-    inp.isClan,
-    inp.isMixedTech,
-  );
+  addSystem(TA_PLACEHOLDER_ENGINE);
+  addSystem(inp.armor.compositeFact);
+  if (inp.isMixedTech) addSystem(TA_MIXED_TECH);
+  addSystem(inp.structureFact);
   if (inp.family === 'dropShip' && inp.collarType !== DROPSHIP_COLLAR_NO_BOOM) {
-    foldSystemCompositeComponent(
-      composite,
-      TA_DROPSHIP_COLLAR,
-      inp.isClan,
-      inp.isMixedTech,
-    );
+    addSystem(TA_DROPSHIP_COLLAR);
   }
   for (const { fact } of resolvedMounts) {
     if (fact.ignoredForTechLevel) continue;
@@ -240,14 +204,7 @@ export function evaluateAdvancedAerospaceTechnology(
       inp.isClan,
       inp.isMixedTech,
     );
-    if (fact.isArmored) {
-      foldSystemCompositeComponent(
-        composite,
-        TA_ARMORED_COMPONENT,
-        inp.isClan,
-        inp.isMixedTech,
-      );
-    }
+    if (fact.isArmored) addSystem(TA_ARMORED_COMPONENT);
   }
 
   const caveats: string[] = [];
@@ -298,6 +255,17 @@ export function evaluateAdvancedAerospaceTechnology(
     caveats,
   };
 
+  const coverageWith = <S extends 'indeterminate' | 'bypassed-confirmed'>(
+    fastPathStatus: S,
+  ) => ({
+    totalMountCount: inp.mounts.length,
+    resolvedMountCount: resolvedMounts.length,
+    failedEquipmentCount,
+    unavailableMounts,
+    fastPathStatus,
+    remainingNeed: EQUIPMENT_FACT_REMAINING_NEED,
+  });
+
   if (!hasUnavailableMounts && knownFastPathCondition) {
     return {
       status: 'valid',
@@ -314,14 +282,7 @@ export function evaluateAdvancedAerospaceTechnology(
       fastPathBypassed: 'indeterminate',
       violations: [],
       errors: [],
-      coverage: {
-        totalMountCount: inp.mounts.length,
-        resolvedMountCount: resolvedMounts.length,
-        failedEquipmentCount,
-        unavailableMounts,
-        fastPathStatus: 'indeterminate',
-        remainingNeed: EQUIPMENT_FACT_REMAINING_NEED,
-      },
+      coverage: coverageWith('indeterminate'),
     };
   }
 
@@ -339,31 +300,16 @@ export function evaluateAdvancedAerospaceTechnology(
       fastPathBypassed: true,
       violations,
       errors,
-      coverage: {
-        totalMountCount: inp.mounts.length,
-        resolvedMountCount: resolvedMounts.length,
-        failedEquipmentCount,
-        unavailableMounts,
-        fastPathStatus: 'bypassed-confirmed',
-        remainingNeed: EQUIPMENT_FACT_REMAINING_NEED,
-      },
+      coverage: coverageWith('bypassed-confirmed'),
     };
   }
-  return violations.length > 0
-    ? {
-        status: 'invalid',
-        ...baseFields,
-        fastPathBypassed: true,
-        violations,
-        errors,
-      }
-    : {
-        status: 'valid',
-        ...baseFields,
-        fastPathBypassed: true,
-        violations: [],
-        errors: [],
-      };
+  return {
+    status: violations.length > 0 ? 'invalid' : 'valid',
+    ...baseFields,
+    fastPathBypassed: true,
+    violations,
+    errors,
+  };
 }
 
 /**

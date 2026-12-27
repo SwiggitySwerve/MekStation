@@ -19,7 +19,6 @@ import {
   type IBattleArmor,
   type IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
-import { plural } from '@/utils/formatting/plural';
 
 import type { BAMountContext } from './sourceEquipmentMass';
 
@@ -178,12 +177,6 @@ export function validateBattleArmorSourceCriticals(
     const res = resolveBattleArmorCriticalMount(parsedLine, context);
     if (res.ok) resolvedMounts.push(res.mount);
     else unresolved.push(res.reason);
-  }
-
-  if (unresolved.length > 0) {
-    headerGaps.push(
-      `Unresolved critical-slot metadata for ${plural(unresolved.length, 'equipment line')}`,
-    );
   }
 
   return evaluateBattleArmorCriticalsCore({
@@ -408,12 +401,6 @@ export function validateBattleArmorUnitCriticals(
     squadSize,
     context,
   );
-
-  if (unresolved.length > 0) {
-    gaps.push(
-      `Unresolved critical-slot metadata for ${plural(unresolved.length, 'equipment line')}`,
-    );
-  }
 
   return evaluateBattleArmorCriticalsCore({
     squadSize,

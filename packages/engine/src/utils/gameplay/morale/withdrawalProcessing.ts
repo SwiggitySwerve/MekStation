@@ -1,22 +1,6 @@
 /**
- * Combat morale + withdrawal session processing.
- *
- * Engine-facing helpers that thread the three new event types onto a
- * live `IGameSession`:
- *
- *   - `applyMoralePass` — emits the `MoraleShifted` events the combat
- *     log implies but has not yet recorded.
- *   - `applyForcedWithdrawalCheck` — the end-of-phase Forced Withdrawal
- *     check; emits `WithdrawalDeclared` + `ForcedWithdrawalTriggered`
- *     for every eligible unit when the scenario rule is on.
- *   - `applyWithdrawalEdgeExits` — emits `UnitRetreated` for any
- *     withdrawing OR retreating unit that has reached its target edge.
- *     This generalizes the previously bot-only edge check.
- *   - `declarePlayerWithdrawal` — the player-facing withdrawal action.
- *
- * Each function is pure with respect to the session: it returns the
- * next `IGameSession`. They reuse the existing `appendEvent` +
- * `hasReachedEdge` machinery — no parallel retreat code path.
+ * Combat morale and withdrawal processing on a live `IGameSession`: each step
+ * returns the next session.
  */
 
 import type { GameSide, IGameSession, IUnitGameState } from '@/types/gameplay';
@@ -62,6 +46,27 @@ export function applyMoralePass<Log extends ICombatLog>(session: Log): Log {
     updated = appendEvent(updated, event);
   }
   return updated;
+}
+
+function appendWithdrawalDeclared<Log extends ICombatLog>(
+  session: Log,
+  unitId: string,
+  edge: 'north' | 'south' | 'east' | 'west',
+  declaredBy: 'forced' | 'player',
+): Log {
+  const { turn, phase } = session.currentState;
+  return appendEvent(
+    session,
+    createWithdrawalDeclaredEvent(
+      session.id,
+      session.events.length,
+      turn,
+      phase,
+      unitId,
+      edge,
+      declaredBy,
+    ),
+  );
 }
 
 /**
@@ -114,18 +119,7 @@ export function applyForcedWithdrawalCheck<Log extends ICombatLog>(
         reason,
       ),
     );
-    updated = appendEvent(
-      updated,
-      createWithdrawalDeclaredEvent(
-        updated.id,
-        updated.events.length,
-        turn,
-        phase,
-        unitId,
-        edge,
-        'forced',
-      ),
-    );
+    updated = appendWithdrawalDeclared(updated, unitId, edge, 'forced');
   }
   return updated;
 }
@@ -226,19 +220,7 @@ export function applyMissionExits<Log extends ICombatLog>(session: Log): Log {
       !hasReachedEdge(unit.position, edge, updated.config.mapRadius)
     )
       continue;
-    const { turn, phase } = updated.currentState;
-    updated = appendEvent(
-      updated,
-      createWithdrawalDeclaredEvent(
-        updated.id,
-        updated.events.length,
-        turn,
-        phase,
-        unitId,
-        edge,
-        'player',
-      ),
-    );
+    updated = appendWithdrawalDeclared(updated, unitId, edge, 'player');
   }
   return applyWithdrawalEdgeExits(updated);
 }
@@ -300,17 +282,5 @@ export function declarePlayerWithdrawal(
   if (!getUnitOperability(unit).onField) return session;
   if (unit.isWithdrawing || unit.isRetreating) return session;
 
-  const { turn, phase } = session.currentState;
-  return appendEvent(
-    session,
-    createWithdrawalDeclaredEvent(
-      session.id,
-      session.events.length,
-      turn,
-      phase,
-      unitId,
-      edge,
-      'player',
-    ),
-  );
+  return appendWithdrawalDeclared(session, unitId, edge, 'player');
 }

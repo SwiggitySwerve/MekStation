@@ -70,13 +70,7 @@ export function calculateUnitBV(source: unknown): number {
   const unitData = source as UnitData;
   if (!Array.isArray(unitData.equipment))
     throw new Error('Missing required BV fact: equipment');
-  for (const field of [
-    'engine',
-    'armor',
-    'heatSinks',
-    'movement',
-    'equipment',
-  ] as const) {
+  for (const field of ['engine', 'armor', 'heatSinks', 'movement'] as const) {
     if (!unitData[field]) throw new Error(`Missing required BV fact: ${field}`);
   }
   for (const [field, value] of Object.entries({

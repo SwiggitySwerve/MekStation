@@ -23,7 +23,6 @@ import type { WeaponRostersByUnit } from '@/utils/gameplay/gameSessionAttackReso
 import {
   GamePhase,
   type GameSide,
-  LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { resolveAirExposure } from '@/utils/gameplay/airExposure';
@@ -40,6 +39,7 @@ import {
   rollInitiative,
   type IPhysicalAttackContext,
 } from '@/utils/gameplay/gameSession';
+import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRolls';
 import {
   canAdvancePhase,
@@ -100,11 +100,7 @@ export interface IInteractiveSessionPhaseContext {
   readonly isGameOver: () => boolean;
 }
 
-/**
- * Lock every unit still in `Free`/`Declared` so the phase rolls over
- * with a fully-locked board. Shared by the Movement and WeaponAttack
- * branches, which differ only in the lock function they apply.
- */
+/** Unsequenced turns: lock every unit whose activation is incomplete. */
 function lockStragglers(
   session: IGameSession,
   lock: (session: IGameSession, unitId: string) => IGameSession,
@@ -112,11 +108,7 @@ function lockStragglers(
   let next = session;
   for (const unitId of Object.keys(next.currentState.units)) {
     const u = entryAt(next.currentState.units, unitId);
-    if (
-      u.lockState !== LockState.Locked &&
-      u.lockState !== LockState.Revealed &&
-      u.lockState !== LockState.Resolved
-    ) {
+    if (!isActivationComplete(u)) {
       next = lock(next, unitId);
     }
   }

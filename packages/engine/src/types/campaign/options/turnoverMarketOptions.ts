@@ -2,12 +2,11 @@ import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
-import { defaults, OptionGroupId } from './campaignOptionMeta';
+import { defaults } from './campaignOptionMeta';
 
 export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   useFatigue: {
     key: 'useFatigue',
-    group: OptionGroupId.Personnel,
     label: 'Fatigue',
     description:
       'People tire in battle and recover each Monday, faster between contracts. Tired people are more likely to leave.',
@@ -16,7 +15,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   fatigueRate: {
     key: 'fatigueRate',
-    group: OptionGroupId.Personnel,
     label: 'Fatigue Per Battle',
     description:
       'Points of fatigue for each battle, and again for each new wound. From 5 points someone is tired.',
@@ -28,7 +26,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   fatigueLeaveThreshold: {
     key: 'fatigueLeaveThreshold',
-    group: OptionGroupId.Personnel,
     label: 'Automatic Leave Threshold',
     description:
       'Someone this tired goes on leave and returns once recovered. 0 turns it off.',
@@ -40,7 +37,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   fatigueUndeploymentThreshold: {
     key: 'fatigueUndeploymentThreshold',
-    group: OptionGroupId.Personnel,
     label: 'Automatic Stand-Down Threshold',
     description:
       'On Mondays, a force with at least half its units crewed by someone this tired is offered no new battle that week. 0 turns it off.',
@@ -52,7 +48,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   fieldKitchenCapacity: {
     key: 'fieldKitchenCapacity',
-    group: OptionGroupId.Personnel,
     label: 'Field Kitchen Capacity',
     description:
       'People one field kitchen feeds. On contract and planetside, everyone recovers 1 more point a week when the kitchens feed them all.',
@@ -64,7 +59,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   fieldKitchenIgnoreNonCombatants: {
     key: 'fieldKitchenIgnoreNonCombatants',
-    group: OptionGroupId.Personnel,
     label: 'Kitchens Ignore Non-Combatants',
     description: 'Support staff do not count against field kitchen capacity.',
     type: 'boolean',
@@ -72,7 +66,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useTurnover: {
     key: 'useTurnover',
-    group: OptionGroupId.Turnover,
     label: 'Turnover',
     description: 'Personnel can retire or desert.',
     type: 'boolean',
@@ -80,7 +73,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   turnoverFixedTargetNumber: {
     key: 'turnoverFixedTargetNumber',
-    group: OptionGroupId.Turnover,
     label: 'Turnover Target Number',
     description:
       'The number a check starts from. Higher means more people leave.',
@@ -92,7 +84,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   turnoverCheckFrequency: {
     key: 'turnoverCheckFrequency',
-    group: OptionGroupId.Turnover,
     label: 'Turnover Checks',
     description: 'How often personnel are checked.',
     type: 'enum',
@@ -101,7 +92,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   turnoverCommanderImmune: {
     key: 'turnoverCommanderImmune',
-    group: OptionGroupId.Turnover,
     label: 'Commander Never Leaves',
     description:
       'The commander you name on the Personnel page is never checked for turnover. Without a named commander this changes nothing.',
@@ -110,7 +100,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   turnoverPayoutMultiplier: {
     key: 'turnoverPayoutMultiplier',
-    group: OptionGroupId.Turnover,
     label: 'Retirement Payout',
     description:
       'Monthly salaries paid to someone who leaves at 50 or later, or for a permanent injury.',
@@ -122,7 +111,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useHRStrain: {
     key: 'useHRStrain',
-    group: OptionGroupId.Turnover,
     label: 'Office Staff Needed',
     description:
       'More people leave when there are too few administrators. A Regular one looks after 30 people.',
@@ -131,7 +119,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useFactionModifiers: {
     key: 'useFactionModifiers',
-    group: OptionGroupId.Turnover,
     label: 'Faction Reasons',
     description:
       'Where people come from, a war with their faction, and life in a pirate band change how many leave.',
@@ -140,7 +127,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useRecentPromotionModifier: {
     key: 'useRecentPromotionModifier',
-    group: OptionGroupId.Turnover,
     label: 'Recent Promotion',
     description:
       'In the six months after a promotion a person is less likely to leave.',
@@ -149,7 +135,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   trackFactionStanding: {
     key: 'trackFactionStanding',
-    group: OptionGroupId.FactionStanding,
     label: 'Faction Standing',
     description:
       'Contract results raise or lower regard with factions, which changes the pay and terms they offer.',
@@ -158,7 +143,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   regardChangeMultiplier: {
     key: 'regardChangeMultiplier',
-    group: OptionGroupId.FactionStanding,
     label: 'Standing Change Rate',
     description: 'How fast regard changes. 1 is normal.',
     type: 'number',
@@ -169,7 +153,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   standingClosesSystems: {
     key: 'standingClosesSystems',
-    group: OptionGroupId.FactionStanding,
     label: 'Standing Closes Systems',
     description:
       'Journeys go around the systems of a faction that outlawed the company or is at war with its own. A contract can still be reached.',
@@ -178,7 +161,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   standingCommandCircuit: {
     key: 'standingCommandCircuit',
-    group: OptionGroupId.FactionStanding,
     label: 'Standing Command Circuits',
     description:
       'An employer that thinks highly of the company lends a command circuit until the contract starts, so JumpShips recharge much faster.',
@@ -187,7 +169,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   autoAwardConfig: {
     key: 'autoAwardConfig',
-    group: OptionGroupId.Advanced,
     label: 'Auto-Award Configuration',
     description: 'Auto-award system configuration (complex object)',
     type: 'string',
@@ -195,7 +176,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   unitMarketMethod: {
     key: 'unitMarketMethod',
-    group: OptionGroupId.Markets,
     label: 'Unit Market',
     description:
       "'Mechs and vehicles are offered for sale on the first of each month.",
@@ -205,7 +185,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   personnelMarketStyle: {
     key: 'personnelMarketStyle',
-    group: OptionGroupId.Markets,
     label: 'Hiring Market',
     description: 'Recruits are offered for hire.',
     type: 'enum',
@@ -214,7 +193,6 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   contractMarketMethod: {
     key: 'contractMarketMethod',
-    group: OptionGroupId.Markets,
     label: 'Contract Market',
     description: 'New contracts are offered each month.',
     type: 'enum',

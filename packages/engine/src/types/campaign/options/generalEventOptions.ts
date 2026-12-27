@@ -1,11 +1,10 @@
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
-import { defaults, OptionGroupId } from './campaignOptionMeta';
+import { defaults } from './campaignOptionMeta';
 
 export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   dateFormat: {
     key: 'dateFormat',
-    group: OptionGroupId.General,
     label: 'Date Format',
     description: 'Date format for display',
     type: 'string',
@@ -13,7 +12,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useFactionRules: {
     key: 'useFactionRules',
-    group: OptionGroupId.General,
     label: 'Use Faction Rules',
     description: 'Whether to use faction-specific rules',
     type: 'boolean',
@@ -21,7 +19,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   techLevel: {
     key: 'techLevel',
-    group: OptionGroupId.General,
     label: 'Highest Technology Level',
     description: 'Parts above this level cannot be ordered.',
     type: 'number',
@@ -32,7 +29,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   partLimitsCount: {
     key: 'partLimitsCount',
-    group: OptionGroupId.General,
     label: 'Part Limits Count',
     description: 'Set by the app; see withPartLimits.',
     type: 'boolean',
@@ -40,7 +36,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useAcquisitionSystem: {
     key: 'useAcquisitionSystem',
-    group: OptionGroupId.General,
     label: 'Search For Ordered Parts',
     description:
       'Finding an ordered part takes a roll. Off means it ships the next day.',
@@ -49,7 +44,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   planetAffectsParts: {
     key: 'planetAffectsParts',
-    group: OptionGroupId.General,
     label: 'Planet Affects Finding Parts',
     description:
       'The technology and output of the planet change the chance of finding a part.',
@@ -58,7 +52,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   acquisitionTransitUnit: {
     key: 'acquisitionTransitUnit',
-    group: OptionGroupId.General,
     label: 'Delivery Time',
     description: 'What delivery times are counted in.',
     type: 'enum',
@@ -67,7 +60,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   clanPartsPenalty: {
     key: 'clanPartsPenalty',
-    group: OptionGroupId.General,
     label: 'Clan Parts Penalty',
     description:
       'Clan parts are harder to find on a planet that no Clan holds.',
@@ -76,7 +68,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   restockParts: {
     key: 'restockParts',
-    group: OptionGroupId.General,
     label: 'Restock Stores',
     description:
       'Every Monday, order the parts repairs need and top up spares to the stock levels.',
@@ -86,7 +77,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   // Not on the Options page: only older saves are read by it.
   restockLevelPercent: {
     key: 'restockLevelPercent',
-    group: OptionGroupId.General,
     label: 'Restock Level (%)',
     description:
       'Spare armor and ammunition to keep, as a share of what the units carry.',
@@ -98,7 +88,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   limitByYear: {
     key: 'limitByYear',
-    group: OptionGroupId.General,
     label: 'Limit Parts By Year',
     description: 'Parts nobody makes yet cannot be ordered.',
     type: 'boolean',
@@ -106,7 +95,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   allowClanEquipment: {
     key: 'allowClanEquipment',
-    group: OptionGroupId.General,
     label: 'Allow Clan Equipment',
     description: 'Clan parts can be ordered.',
     type: 'boolean',
@@ -114,7 +102,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useRandomEvents: {
     key: 'useRandomEvents',
-    group: OptionGroupId.Events,
     label: 'Calendar Events',
     description: 'The day report tells of holidays and moments in history.',
     type: 'boolean',
@@ -122,7 +109,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   usePrisonerEvents: {
     key: 'usePrisonerEvents',
-    group: OptionGroupId.Events,
     label: 'Prisoners Of War',
     description:
       'Winning a contract battle can take enemy pilots prisoner, with ransom offers and prisoner events.',
@@ -131,7 +117,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useLifeEvents: {
     key: 'useLifeEvents',
-    group: OptionGroupId.Events,
     label: 'Holidays',
     description: "New Year's Day, Commander's Day and the like are celebrated.",
     type: 'boolean',
@@ -139,7 +124,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useContractEvents: {
     key: 'useContractEvents',
-    group: OptionGroupId.Events,
     label: 'Monthly Contract Events',
     description:
       'Each month a contract can bring an extra battle, a change in enemy morale, or a bonus or cut in pay.',
@@ -148,7 +132,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   simulateGrayMonday: {
     key: 'simulateGrayMonday',
-    group: OptionGroupId.Events,
     label: 'Gray Monday',
     description:
       'In August 3132 the banks fail, and the company loses 99% of its money.',
@@ -157,7 +140,6 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   enableDayReportNotifications: {
     key: 'enableDayReportNotifications',
-    group: OptionGroupId.General,
     label: 'Day Report',
     description: 'Show a report after each day.',
     type: 'boolean',

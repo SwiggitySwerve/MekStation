@@ -286,10 +286,7 @@ export class EquipmentRegistry {
    * Normalize a name for lookup
    */
   private normalizeName(name: string): string {
-    return name
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '')
-      .trim();
+    return name.toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
   /**

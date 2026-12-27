@@ -110,7 +110,6 @@ export function abandonsUnit(
     raw !== undefined &&
     unit !== undefined &&
     canUnitAct(unit) &&
-    !unit.shutdown &&
     unit.pilotConscious &&
     unit.combatState === undefined &&
     (unit.isRetreating || unit.isWithdrawing) === true &&

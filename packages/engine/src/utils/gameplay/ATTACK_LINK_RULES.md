@@ -64,5 +64,3 @@ chain whip, that they set free acts from the next phase on.
 - DFA/push/displacement declaration flags have initialization/pass-through
   writers but no in-play lifecycle writer. Cleanup clears represented relationships
   without implementing those declarations.
-- The standalone runner never starts a swarm. A swarmed host that jumps there
-  drops the squad with no shake-off roll or damage.

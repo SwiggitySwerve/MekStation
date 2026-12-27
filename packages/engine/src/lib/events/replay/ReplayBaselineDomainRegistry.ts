@@ -3,11 +3,7 @@
  *
  * Composes the campaign pack and all nine combat packs into one
  * baseline registration set and proves it exactly covers every
- * canonical replay discriminant: the eight `CampaignEventType` members
- * plus the 90 `GameEventType` members (80 frozen + `PhysicalAttackLocked`
- * per the 2026-08-21 schema-pack-inventory amendment, and
- * `UnitControlChanged` for shared battles and `GmCorrectionApplied` for
- * game master corrections).
+ * canonical replay discriminant of `CampaignEventType` and `GameEventType`.
  *
  * Completeness is guarded twice:
  *
@@ -22,10 +18,6 @@
  *   throws `ReplayBaselineCompletenessError` naming every missing,
  *   extra, or duplicated discriminant, so a registry built from a
  *   partial composition can never be handed to replay silently.
- *
- * Not wired to production replay: composition here only proves
- * exhaustiveness; production integration stays disabled until the
- * checkpoint/quarantine tasks land.
  */
 
 import type { CampaignEventType } from '@/types/campaign/CampaignSync';

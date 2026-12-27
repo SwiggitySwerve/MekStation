@@ -196,19 +196,13 @@ function applyAttackResolvedEdgeSpend(
   state: IGameState,
   payload: IAttackResolvedPayload,
 ): IGameState {
-  const target = state.units[payload.targetId];
-  if (payload.edgePointsRemaining === undefined || !target) return state;
+  const { edgePointsRemaining, targetId } = payload;
+  if (edgePointsRemaining === undefined) return state;
 
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [payload.targetId]: {
-        ...target,
-        edgePointsRemaining: payload.edgePointsRemaining,
-      },
-    },
-  };
+  return updateUnitState(state, targetId, (target) => ({
+    ...target,
+    edgePointsRemaining,
+  }));
 }
 
 function applyAttackResolved(

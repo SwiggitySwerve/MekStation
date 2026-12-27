@@ -237,10 +237,7 @@ const NOT_SESSIONS: Readonly<Record<string, readonly string[]>> = {
   'src/stores/useQuickGameStore.actions.ts#createBattleActions': [
     '...completeQuickGame()',
   ],
-  'src/stores/useQuickGameStore.ts#<module>': [
-    '...game',
-    '...completeQuickGame()',
-  ],
+  'src/stores/useQuickGameStore.ts#<module>': ['...completeQuickGame()'],
   'src/utils/gameplay/aerospace/criticalHits.ts#resolveAerospaceCriticalHit': [
     '...rolled',
   ],

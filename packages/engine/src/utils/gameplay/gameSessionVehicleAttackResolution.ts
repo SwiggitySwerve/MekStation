@@ -44,6 +44,7 @@ import {
   explodeDumpingVehicleAmmo,
   resolveVehicleCriticalIfTriggered,
   resolveVehicleCriticalRoll,
+  NO_HIT_LOCATION,
 } from './gameSessionVehicleCriticalResolution';
 import { computeEffectiveMP } from './motiveDamage';
 import {
@@ -425,14 +426,7 @@ export function emitVehicleStructureDamage(
     {
       params,
       definition: params.roster?.find((unit) => unit.id === params.targetId),
-      hitLocation: {
-        dice: [0, 0],
-        roll: 0,
-        direction: 'front',
-        location: 'front',
-        isTAC: false,
-        motiveModifier: 0,
-      },
+      hitLocation: NO_HIT_LOCATION,
       damage: params.weaponData.damage,
       physical: true,
       structureOnly: true,

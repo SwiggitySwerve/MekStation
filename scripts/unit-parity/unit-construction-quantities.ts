@@ -25,10 +25,8 @@ import {
 } from '../../packages/engine/src/services/units/unitLoaderService';
 import { getUnitTypeRegistry } from '../../packages/engine/src/services/units/UnitTypeRegistry';
 import { getTotalAllocatedArmor } from '../../packages/engine/src/types/construction/ArmorAllocation';
-import {
-  getLocationSlotCount,
-  getLocationsForConfig,
-} from '../../packages/engine/src/types/construction/mechConfigHelpers';
+import { LOCATION_SLOT_COUNTS } from '../../packages/engine/src/types/construction/CriticalSlotAllocation';
+import { getLocationsForConfig } from '../../packages/engine/src/types/construction/mechConfigHelpers';
 import { isProtoMech } from '../../packages/engine/src/types/unit/PersonnelInterfaces';
 import {
   isSupportVehicle,
@@ -55,6 +53,7 @@ import {
   JavaReference,
   sourceKey,
   type IComputedRow,
+  PARITY_REL_LIMIT,
 } from './unit-bv-parity';
 import {
   compareSettings,
@@ -71,7 +70,6 @@ import {
   compareVerifierNumber,
   type LocalWeightFact,
   WEIGHT_ABS_TOLERANCE,
-  WEIGHT_REL_LIMIT,
   WEIGHT_REL_TOLERANCE,
 } from './unit-construction-weights';
 
@@ -188,7 +186,7 @@ const noCounts = (): ICounts => ({
   nonfiniteLocal: 0,
   failedLocal: 0,
 });
-const COUNT_FIELD: Record<string, keyof ICounts> = {
+const COUNT_FIELD: Record<QuantityStatus, keyof ICounts> = {
   exact: 'exact',
   within1Pct: 'within1Pct',
   different: 'different',
@@ -417,12 +415,9 @@ export function buildQuantityReport(
             maxAbsDelta: 0,
             maxRelPct: 0,
           });
-          const field = COUNT_FIELD[entry.status];
-          if (field) {
-            bucket[field]++;
-            if (['exact', 'within1Pct', 'different'].includes(entry.status))
-              bucket.compared++;
-          }
+          bucket[COUNT_FIELD[entry.status]]++;
+          if (['exact', 'within1Pct', 'different'].includes(entry.status))
+            bucket.compared++;
           if (entry.delta !== null)
             bucket.maxAbsDelta = Math.max(
               bucket.maxAbsDelta,
@@ -491,7 +486,7 @@ export function buildQuantityReport(
     tolerance: {
       absolute: WEIGHT_ABS_TOLERANCE,
       relative: WEIGHT_REL_TOLERANCE,
-      relativeLimit: WEIGHT_REL_LIMIT,
+      relativeLimit: PARITY_REL_LIMIT,
       rule: 'compare raw verifier quantities using the absolute/relative tolerance, requiring exact agreement or strictly less than 1% of the reference',
     },
     settingKeys: SETTING_KEYS,
@@ -563,8 +558,7 @@ function captureMechQuantities(
         state.configuration,
       ),
       criticalSlots: getLocationsForConfig(state.configuration).reduce(
-        (sum, location) =>
-          sum + getLocationSlotCount(location, state.configuration),
+        (sum, location) => sum + LOCATION_SLOT_COUNTS[location],
         0,
       ),
     };

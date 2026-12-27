@@ -8,8 +8,7 @@ damage, ranges and, for editor weapons only, the editor divisor and secondary
 ratio. The record sheet and the BV adapter both call it. Catalog infantry
 weapons are the equipment-catalog entries allowed only on infantry that carry
 damage or a range; their damage and ranges are generated from pinned MegaMek
-48fcb2f64 (`EquipmentFacts.java`). Curated rows with damage 0 and every range
-0 are placeholders and do not resolve. An unresolvable reference throws
+48fcb2f64 (`EquipmentFacts.java`). An unresolvable reference throws
 `UnresolvedInfantryWeaponError`: BV and the BV dispatcher carry it to their
 callers, the editor shows BV unavailable with its message, and the record
 sheet marks the weapon (named, no numbers, damage row `-`) instead of failing.
@@ -121,11 +120,9 @@ Authority: MegaMek 48fcb2f64 `InfantryBVCalculator.java:233-240` and
 
 The catalog converter and editor share `armorKitDefinitions.json`. Resolve
 aliases to the native kit, its flags and registry divisor before applying
-augmentations or beast effects. The generic editor preset and a named native
-kit can have different divisors. A native Ablative, Standard kit has divisor
-1.0. The editor's generic presets use the local defaults in
-`packages/engine/src/unit-editor/infantryStatePatches.ts`: 1.5 for Ablative, 2 for
-Clan and 1 for every other preset.
+augmentations or beast effects. An editor preset maps to its native kit and
+reads that registry divisor, or 1 without a mapping; a native Ablative,
+Standard kit has divisor 1.0.
 
 `legacyInfantryUpgrade.ts` reconciles documents missing mounted installations
 with their library source. Restore omitted facts once. Respect explicit

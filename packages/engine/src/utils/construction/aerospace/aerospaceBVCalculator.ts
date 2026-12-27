@@ -34,7 +34,6 @@ import {
   isAerospaceOffensiveMisc,
   isAerospaceAmmo,
   calculateAerospaceFinalBV,
-  getAerospacePilotMultiplier,
   sumWeaponBV,
 } from './aerospaceBVCalculations';
 import {
@@ -279,12 +278,8 @@ export function calculateAerospaceOffensiveBV(input: IAerospaceBVInput): {
 /**
  * Compute the complete aerospace BV breakdown for a unit.
  *
- * Dispatch order:
- *  1. Defensive BV (armor + SI + def equip − explosive) × type modifier × defensiveFactor
- *  2. Offensive BV ((arc pool + fuselage + ammo + off equip) × speedFactor)
- *  3. Neutral compatibility sub-type multiplier (1.0)
- *  4. Pilot skill multiplier (shared 9×9 gunnery×piloting table)
- *  5. Round final BV to nearest integer
+ * `calculateAerospaceFinalBV` owns the order of the summary modifiers, base
+ * rounding, pilot multiplier and final rounding.
  *
  * Pilot skill defaults to 4/5 (baseline 1.0) when no skill is supplied.
  */
@@ -297,11 +292,6 @@ export function calculateAerospaceBV(
   // Every subtype: MegaMek's AeroBVCalculator.processSummarize and
   // BVCalculator.processSummarize contain no generic conventional reduction.
   const subTypeMultiplier = 1;
-  const pilotMultiplier = getAerospacePilotMultiplier(
-    input.pilotGunnery,
-    input.pilotPiloting,
-  );
-
   // AeroBVCalculator.java:162-180; BVCalculator.java:1253,167.
   // Preserve shared base-before-crew rounding and expose actual summary facts.
   const drone = hasBVDroneOS(input.equipment.map((item) => item.id));
@@ -342,7 +332,7 @@ export function calculateAerospaceBV(
       offensive: offensive.offensive,
 
       subTypeMultiplier,
-      pilotMultiplier,
+      pilotMultiplier: summary.pilotMultiplier,
       final,
     },
     summary,

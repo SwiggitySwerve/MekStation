@@ -11,7 +11,7 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { FiringArc, GameEventType } from '@/types/gameplay';
+import { GameEventType } from '@/types/gameplay';
 
 import { levelsOf, mayBeStruck } from './artillery/blastDamage';
 import { phaseStartTerrain, standingBuildingOf } from './buildingShelter';
@@ -27,6 +27,7 @@ import { createTerrainChangedEvent } from './gameEvents/status';
 import { appendEvent } from './gameSessionEvents';
 import { coordToKey, hexDistance, hexEquals, hexLine } from './hexMath';
 import { computeHexTargetTerrainChange } from './hexTarget';
+import { isSmallUnit } from './infantry/identity';
 import { fallWaterDepth } from './movement/fallDrop';
 import { splitPhysicalDamageIntoClusters } from './physicalAttacks';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -136,21 +137,18 @@ function explode<Log extends ICombatLog>(
       shotsFired: 0,
     },
   });
-  const reached = Array.from(board.hexes.values(), ({ coord }) => coord).filter(
-    (hex) => damageAt(hex) > 0,
-  );
-  for (const hex of reached)
-    next = damageStructure(
-      next,
-      { hex, damage: damageAt(hex), attackerId },
-      dice,
-    );
-  for (const hex of reached) {
+  const reached = Array.from(board.hexes.values(), ({ coord }) => ({
+    hex: coord,
+    damage: damageAt(coord),
+  })).filter(({ damage }) => damage > 0);
+  for (const blow of reached)
+    next = damageStructure(next, { ...blow, attackerId }, dice);
+  for (const { hex, damage } of reached) {
     const change = computeHexTargetTerrainChange({
       grid: effectiveSessionGrid(next, grid) ?? board,
       hex,
       kind: 'woods',
-      damage: damageAt(hex),
+      damage,
       attackerId,
     });
     if (change)
@@ -176,20 +174,16 @@ function explode<Log extends ICombatLog>(
     )
       continue;
     const here = hexEquals(center, position);
-    const kind = unit.combatState?.kind;
     next = struckInGroupsEvents(
       next,
       {
         targetId: id,
         sourceId: attackerId,
         from: center,
-        groups:
-          kind === 'squad' || kind === 'platoon'
-            ? [damage]
-            : splitPhysicalDamageIntoClusters(damage),
-        arc: here
-          ? FiringArc.Front
-          : calculateFiringArc(center, position, unit.facing),
+        groups: isSmallUnit(unit)
+          ? [damage]
+          : splitPhysicalDamageIntoClusters(damage),
+        arc: calculateFiringArc(center, position, unit.facing),
         fromFront: here,
         table: 'normal',
         areaEffect: 'terrain',

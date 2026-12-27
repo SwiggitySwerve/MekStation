@@ -4,14 +4,15 @@ import type {
   CriticalSlotManifest,
   IComponentDamageState,
   ICriticalHitApplicationResult,
+  ICriticalHitDeterminationResult,
   ICriticalResolutionResult,
   ICriticalRollOptions,
   ICriticalSlotEntry,
 } from './types';
 
-import { PILOT_DEATH_WOUND_THRESHOLD } from '../damage/constants';
 import { criticalRollModifier } from './criticalRollModifier';
 import { applyCriticalHitEffect } from './effects';
+import { fatalHeadWoundEvents } from './engineEffects';
 import {
   applyCriticalResultToState,
   createResolutionResult,
@@ -54,11 +55,7 @@ interface ICriticalHitsResolutionInput {
   readonly edgeOptions: ICriticalRollOptions;
 }
 
-interface ICriticalHitDetermination {
-  readonly critCount: number;
-  readonly limbBlownOff: boolean;
-  readonly headDestroyed: boolean;
-}
+type ICriticalHitDetermination = Omit<ICriticalHitDeterminationResult, 'roll'>;
 
 export function resolveCriticalHits(
   ...args: ResolveCriticalHitsArgs
@@ -84,7 +81,7 @@ export function resolveCriticalHits(
     resolveSelectedCriticalHits(
       { ...input, location },
       state,
-      determination.critCount,
+      determination.criticalHits,
     );
   return createResolutionResult(state, {
     locationBlownOff: false,
@@ -164,7 +161,7 @@ function determineCriticalHits(
 ): ICriticalHitDetermination {
   if (input.forceCrits !== undefined) {
     return {
-      critCount: input.forceCrits,
+      criticalHits: input.forceCrits,
       limbBlownOff: false,
       headDestroyed: false,
     };
@@ -175,13 +172,12 @@ function determineCriticalHits(
     struckLocation = input.location,
     target,
   } = input.edgeOptions;
-  const determination = rollCriticalHits(
+  return rollCriticalHits(
     input.location,
     input.diceRoller,
     criticalHitModifier + criticalRollModifier(target, struckLocation),
     target.hasIndustrialStructure,
   );
-  return { ...determination, critCount: determination.criticalHits };
 }
 
 function resolveBlownOffLocation(
@@ -200,13 +196,9 @@ function resolveBlownOffLocation(
       input.unitId,
       input.location,
       state.currentDamage,
-      {
-        goneWithLimb: true,
-        // The rules about a gun's first critical do not save one that is gone.
-        ...(slot.componentType === 'actuator' && {
-          optionalRules: input.edgeOptions.optionalRules,
-        }),
-      },
+      // No optional rules: those about a gun's first critical do not save one
+      // that is gone.
+      { goneWithLimb: true },
     );
     applyCriticalResultToState(state, result);
   }
@@ -221,25 +213,7 @@ function resolveDestroyedHead(
   input: ICriticalHitsResolutionInput,
   state: ICriticalResolutionState,
 ): ICriticalResolutionResult {
-  state.allEvents.push(
-    {
-      type: 'pilot_hit',
-      payload: {
-        unitId: input.unitId,
-        wounds: PILOT_DEATH_WOUND_THRESHOLD,
-        totalWounds: PILOT_DEATH_WOUND_THRESHOLD,
-        source: 'head_hit',
-        consciousnessCheckRequired: false,
-      },
-    },
-    {
-      type: 'unit_destroyed',
-      payload: {
-        unitId: input.unitId,
-        cause: 'pilot_death',
-      },
-    },
-  );
+  state.allEvents.push(...fatalHeadWoundEvents(input.unitId));
   state.currentManifest = markLocationSlotsDestroyed(
     state.currentManifest,
     input.location,

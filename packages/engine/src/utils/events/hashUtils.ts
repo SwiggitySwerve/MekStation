@@ -5,8 +5,6 @@
 
 import { sha256 as sha256Pure } from 'js-sha256';
 
-import type { IBaseEvent } from '@/types/events';
-
 // Deterministic JSON Serialization
 
 /**
@@ -68,25 +66,6 @@ export function sha256Pieces(): {
     update: (piece) => void hash.update(piece),
     hex: () => hash.hex(),
   };
-}
-
-// Event Hashing
-
-/**
- * Hash a single event.
- */
-export function hashEvent(event: IBaseEvent): string {
-  const canonical = toCanonicalJson({
-    id: event.id,
-    sequence: event.sequence,
-    timestamp: event.timestamp,
-    category: event.category,
-    type: event.type,
-    payload: event.payload,
-    context: event.context,
-    causedBy: event.causedBy,
-  });
-  return sha256Sync(canonical);
 }
 
 // State Hashing

@@ -114,10 +114,9 @@ export function canGrapplePhysical(
     attackerIsAirborneVTOLorWIGE:
       input.attackerIsAirborne || input.attackerIsAirborneVTOLOrWiGE,
     commonImpossibleReasonCode:
-      input.commonPhysicalImpossibleReasonCode ??
-      (input.attackerGrappledTargetId !== undefined
+      input.attackerGrappledTargetId !== undefined
         ? 'LockedInGrapple'
-        : undefined),
+        : undefined,
     targetIsFriendly: input.targetIsFriendly,
     attackerIsBipedMek,
     attackerIsProtoMek,
@@ -179,10 +178,9 @@ export function canBreakGrapplePhysical(
     attackerIsAirborneVTOLorWIGE:
       input.attackerIsAirborne || input.attackerIsAirborneVTOLOrWiGE,
     commonImpossibleReasonCode:
-      input.commonPhysicalImpossibleReasonCode ??
-      (input.attackerGrappledTargetId !== undefined
+      input.attackerGrappledTargetId !== undefined
         ? 'LockedInGrapple'
-        : undefined),
+        : undefined,
     attackerChainWhipGrappled: input.attackerChainWhipGrappled,
     attackerIsMek,
     attackerIsProtoMek,

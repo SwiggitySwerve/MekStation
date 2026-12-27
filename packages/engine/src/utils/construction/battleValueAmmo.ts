@@ -117,7 +117,6 @@ const WEAPON_KEY_ALIASES: readonly (readonly [RegExp, string])[] = [
   [/^(?:is)?improved-?heavy-?gauss-?rifle$/, 'improved-heavy-gauss-rifle'],
   [/^improvedheavygauss$/, 'improved-heavy-gauss-rifle'],
   [/^(?:is)?ap-?gauss-?rifle$/, 'ap-gauss-rifle'],
-  [/^apgaussrifle$/, 'ap-gauss-rifle'],
   [/^(?:is)?silver-?bullet-?gauss-?rifle$/, 'silver-bullet-gauss-rifle'],
   [/^silver-?bullet-?gauss$/, 'silver-bullet-gauss-rifle'],
   [/^impgauss(?:ammo)?$/, 'improved-gauss-rifle'],

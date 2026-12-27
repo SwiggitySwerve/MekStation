@@ -82,12 +82,9 @@ export type CommittedMovementValidationResult =
       readonly heatGenerated: number;
       readonly path: readonly IHexCoordinate[];
       /**
-       * Audit 2026-06-09 B-4: present when the legacy `validateMovement`
-       * pass rejected a destination the canonical reachability projection
-       * accepts (e.g. turning MP, which the projection does not model). The
-       * commit stays projection-authoritative; this diagnostic keeps the
-       * validator split observable instead of silently resolving to the
-       * more permissive side.
+       * Present when `validateMovement` refuses a destination the projection
+       * accepts. The commit stays projection-authoritative; this diagnostic
+       * keeps that split visible.
        */
       readonly validatorDisagreement?: string;
       /** How the accepted move is to be recorded (see `mixedMove.ts`). */
@@ -268,12 +265,9 @@ export function validateCommittedMovement(
   });
 
   if (!validation.valid) {
-    // Audit 2026-06-09 B-4: the projection is the canonical movement
-    // authority, so a projection-accepted destination still commits — but
-    // the validator split must surface as a returned diagnostic instead of
-    // silently resolving to the more permissive side. Known remaining
-    // divergence: validateMovement charges turning MP for facing changes,
-    // which the projection does not model.
+    // The projection is the canonical movement authority, so a destination it
+    // accepts still commits; the validator's refusal is returned as a
+    // diagnostic.
     return resolveValidatorRejection({
       input,
       from,
@@ -415,10 +409,9 @@ function resolveAcceptedCommittedPath(input: {
 
   const projectionPath = projection?.reachable ? projection.path : undefined;
   const plannedPath =
-    validation.valid && validation.path !== undefined
+    validation.path !== undefined
       ? validation.path
-      : validation.valid &&
-          lateralShiftQualifies &&
+      : lateralShiftQualifies &&
           projectionPath !== undefined &&
           projectionPath.length !== 2
         ? [from, originalInput.to]

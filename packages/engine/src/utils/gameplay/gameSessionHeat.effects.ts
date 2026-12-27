@@ -39,7 +39,6 @@ import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { createShutdownPSR } from './pilotingSkillRolls/environmentFactories';
 import { lifeSupportHeat } from './quirkModifiers';
 import {
-  canAttemptHeatStartup,
   canRollHeatStartup,
   getHeatShutdownCheck,
   getHeatStartupShutdownAction,
@@ -57,10 +56,6 @@ function appendStartupAttemptIfEligible(
     session.currentState.units,
     context.unitId,
   );
-  if (!canAttemptHeatStartup(stateAfterDissipation, finalHeat)) {
-    return session;
-  }
-
   const startupTN = heatStartupNumber(
     stateAfterDissipation,
     getShutdownTN(
@@ -126,36 +121,22 @@ function appendShutdownCheckEvents(
 ): IGameSession {
   const unit = entryAt(session.currentState.units, context.unitId);
   const check = getHeatShutdownCheck(unit, finalHeat);
-  if (check !== 'roll') {
-    const shutdownSession = appendEvent(
-      session,
-      createShutdownCheckEvent({
-        gameId: session.id,
-        sequence: session.events.length,
-        turn: context.turn,
-        phase: GamePhase.Heat,
-        unitId: context.unitId,
-        heatLevel: finalHeat,
-        targetNumber: Infinity,
-        roll: 0,
-        shutdownOccurred: true,
-      }),
+  // Without a roll the unit shuts down.
+  let targetNumber = Infinity;
+  let roll = 0;
+  let shutdownOccurred = true;
+  if (check === 'roll') {
+    targetNumber = getShutdownTN(
+      finalHeat,
+      context.hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
     );
-    return check === 'automatic'
-      ? appendReactorShutdownPsr(shutdownSession, context)
-      : shutdownSession;
+    if (targetNumber <= 0) {
+      return session;
+    }
+    roll = context.diceRoller().total;
+    shutdownOccurred = roll < targetNumber;
   }
 
-  const shutdownTN = getShutdownTN(
-    finalHeat,
-    context.hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
-  );
-  if (shutdownTN <= 0) {
-    return session;
-  }
-
-  const shutdownRoll = context.diceRoller();
-  const shutdownAvoided = shutdownRoll.total >= shutdownTN;
   const checkedSession = appendEvent(
     session,
     createShutdownCheckEvent({
@@ -165,15 +146,16 @@ function appendShutdownCheckEvents(
       phase: GamePhase.Heat,
       unitId: context.unitId,
       heatLevel: finalHeat,
-      targetNumber: shutdownTN,
-      roll: shutdownRoll.total,
-      shutdownOccurred: !shutdownAvoided,
+      targetNumber,
+      roll,
+      shutdownOccurred,
     }),
   );
 
-  return shutdownAvoided
-    ? checkedSession
-    : appendReactorShutdownPsr(checkedSession, context);
+  // A shutdown of an inactive crew asks for no piloting roll.
+  return shutdownOccurred && check !== 'crew-inactive'
+    ? appendReactorShutdownPsr(checkedSession, context)
+    : checkedSession;
 }
 
 function appendHeatAmmoExplosionIfTriggered(
@@ -286,15 +268,6 @@ function appendPilotHeatDamageIfNeeded(
     currentUnitState.pilotConscious &&
     (consciousnessCheck.conscious ?? true) &&
     totalWounds < PILOT_DEATH_WOUND_THRESHOLD;
-  const edgeOutcome = {
-    edgePointsRemaining: consciousnessCheck.edgePointsRemaining,
-    edgeTrigger: consciousnessCheck.edgeTrigger,
-    edgeSuperseded: consciousnessCheck.edgeSuperseded,
-    knockedOutRoles: consciousnessCheck.knockedOutRoles,
-    pilotExtraHits: consciousnessCheck.pilotExtraHits,
-    edgeReroll: consciousnessCheck.edgeReroll,
-  };
-
   return appendEvent(
     session,
     createPilotHitEvent(
@@ -308,7 +281,7 @@ function appendPilotHeatDamageIfNeeded(
       'heat',
       currentUnitState.pilotConscious && options.coreRoll !== 'owed',
       consciousnessPassed,
-      edgeOutcome,
+      consciousnessCheck,
     ),
   );
 }
@@ -325,14 +298,9 @@ export function resolveHeatForUnit(
     turnEvents,
   );
 
-  const finalHeat = entryAt(
-    currentSession.currentState.units,
-    context.unitId,
-  ).heat;
-  const action = getHeatStartupShutdownAction(
-    entryAt(currentSession.currentState.units, context.unitId),
-    finalHeat,
-  );
+  const heated = entryAt(currentSession.currentState.units, context.unitId);
+  const finalHeat = heated.heat;
+  const action = getHeatStartupShutdownAction(heated, finalHeat);
   if (action === 'startup') {
     currentSession = appendStartupAttemptIfEligible(
       currentSession,

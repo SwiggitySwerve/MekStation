@@ -29,6 +29,7 @@ import {
   mapVehicleDestructionCause,
 } from './gameSessionVehicleAttackResolution';
 import {
+  NO_HIT_LOCATION,
   resolveVehicleCriticalIfTriggered,
   resolveVehicleCriticalRoll,
 } from './gameSessionVehicleCriticalResolution';
@@ -142,13 +143,7 @@ function hurtVehicle(
     const first = resolveVehicleCriticalIfTriggered({
       ...roll,
       targetState: unit,
-      hitLocation: {
-        dice: [0, 0],
-        roll: 0,
-        direction: 'front',
-        location: 'front',
-        isTAC: false,
-      },
+      hitLocation: NO_HIT_LOCATION,
       damageResult: {
         state: struck.state,
         locationDamages: [struck.result],

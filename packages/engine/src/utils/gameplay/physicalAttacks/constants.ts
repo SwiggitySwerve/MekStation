@@ -20,9 +20,6 @@ export const DFA_MISS_FALL_ROLL = 4;
 export const DFA_MISS_FALL_HEIGHT = 2;
 // Base damage of every hand weapon:
 // packages/engine/src/types/equipment/physicalWeaponFormulas.json.
-export const LANCE_TO_HIT_MODIFIER = 1;
-export const FLAIL_TO_HIT_MODIFIER = 0;
-export const WRECKING_BALL_TO_HIT_MODIFIER = 1;
 
 // Charge + DFA damage splits into 5-point clusters
 // before hit-location resolution. Damage under 5 is a single cluster.
@@ -34,13 +31,16 @@ export const CLAW_PUNCH_TO_HIT_MODIFIER = 1;
 export const UPPER_LEG_KICK_MODIFIER = 2;
 export const LOWER_LEG_KICK_MODIFIER = 2;
 export const FOOT_KICK_MODIFIER = 1;
-export const HATCHET_TO_HIT_MODIFIER = -1;
-export const SWORD_TO_HIT_MODIFIER = -2;
-export const MACE_TO_HIT_MODIFIER = 1;
-export const RETRACTABLE_BLADE_TO_HIT_MODIFIER = -2;
 export const DFA_MISS_PSR_MODIFIER = 4;
 // ClubAttackAction.java:228-262.
-export const TOOL_TO_HIT_MODIFIERS = {
+export const WEAPON_TO_HIT_MODIFIERS = {
+  hatchet: -1,
+  sword: -2,
+  mace: 1,
+  lance: 1,
+  'retractable-blade': -2,
+  flail: 0,
+  'wrecking-ball': 1,
   backhoe: 1,
   chainsaw: 0,
   'dual-saw': 0,

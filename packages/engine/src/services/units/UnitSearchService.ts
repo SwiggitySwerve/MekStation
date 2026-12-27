@@ -259,8 +259,6 @@ export class UnitSearchService {
 
   /**
    * Return the complete canonical and custom unit index after initialization.
-   * The map is populated incrementally while initialization runs, so callers
-   * must not observe it until the full merged index is ready.
    */
   getAllUnits = (family?: UnitFamily | 'all'): readonly IUnitIndexEntry[] => {
     assertValidFamilyFilter(family);

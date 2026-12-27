@@ -160,13 +160,12 @@ export function normalizeVehicleConfiguration(
       requestedMotion,
     );
   const unitType =
-    definition.unitType === 'SupportVehicle'
+    definition.unitType === 'SupportVehicle' ||
+    definition.unitType === 'Support Vehicle'
       ? UnitType.SUPPORT_VEHICLE
-      : definition.unitType === 'Support Vehicle'
-        ? UnitType.SUPPORT_VEHICLE
-        : definition.unitType === 'VTOL'
-          ? UnitType.VTOL
-          : UnitType.VEHICLE;
+      : definition.unitType === 'VTOL'
+        ? UnitType.VTOL
+        : UnitType.VEHICLE;
   const engine = definition.engine;
   const armor = definition.armor;
   if (!engine || !armor?.byLocation)
@@ -405,7 +404,6 @@ export function mapToVehicleState(input: unknown): VehicleState {
   // Crew is derived from the design by the one owner, never read from the source.
   return withDerivedVehicleCrew({
     ...state,
-    ...mapUnitTechBaseIdentity('vehicles', definition),
     equipment: state.equipment.map((item) => ({
       ...item,
       linkedAmmoId: configuration.equipment.some(

@@ -20,19 +20,9 @@ import {
 import { entryAt } from '@/utils/indexed';
 
 export function formatMotionType(motionType: GroundMotionType): string {
-  const map: Record<GroundMotionType, string> = {
-    [GroundMotionType.TRACKED]: 'Tracked',
-    [GroundMotionType.WHEELED]: 'Wheeled',
-    [GroundMotionType.HOVER]: 'Hover',
-    [GroundMotionType.VTOL]: 'VTOL',
-    [GroundMotionType.WIGE]: 'WiGE',
-    [GroundMotionType.NAVAL]: 'Naval',
-    [GroundMotionType.HYDROFOIL]: 'Hydrofoil',
-    [GroundMotionType.SUBMARINE]: 'Submarine',
-    [GroundMotionType.RAIL]: 'Rail',
-    [GroundMotionType.MAGLEV]: 'Maglev',
-  };
-  return map[motionType] || 'Tracked';
+  return Object.values(GroundMotionType).includes(motionType)
+    ? motionType
+    : GroundMotionType.TRACKED;
 }
 
 export function formatBAChassisType(
@@ -74,14 +64,8 @@ export function formatArmorTechCode(techBase: TechBase): string {
 export function formatAerospaceArmor(
   allocation: Record<string, number>,
 ): string {
-  const locations: Readonly<Record<string, AerospaceLocation>> = {
-    NOSE: AerospaceLocation.NOSE,
-    LEFT_WING: AerospaceLocation.LEFT_WING,
-    RIGHT_WING: AerospaceLocation.RIGHT_WING,
-    AFT: AerospaceLocation.AFT,
-  };
   return armorOrder.fighter
-    .map((arc) => allocation[entryAt(locations, arc)] || 0)
+    .map((arc) => allocation[entryAt(AerospaceLocation, arc)] || 0)
     .join('\n');
 }
 

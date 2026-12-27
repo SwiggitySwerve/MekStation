@@ -56,7 +56,8 @@ The shared selections include `lamType`: pinned MegaMek `48fcb2f64`
 rounded up (Shadow Hawk SHD-X1/X2 require 9 t conversion and 55 t total).
 `getLAMConversionWeight` is the arithmetic owner.
 
-Campaign refit does not consume these construction selections.
+Campaign refit reads these selections through `useWeightValidation` and only
+saves an order for a design that passes; campaign part limits are separate.
 
 ## Introductory tech level legality
 

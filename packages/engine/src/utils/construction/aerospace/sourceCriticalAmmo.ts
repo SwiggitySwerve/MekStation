@@ -179,10 +179,7 @@ function resolveAeroAmmoMunitions(
   const entry = resolveAmmoCatalogRecord(mount);
   const javaMunitions = parseRegistrySpecialValue(entry, 'Java munitions:');
   if (javaMunitions) {
-    const parsed = javaMunitions
-      .split(/[,\s]+/)
-      .map((token) => token.trim())
-      .filter(Boolean);
+    const parsed = javaMunitions.split(/[,\s]+/).filter(Boolean);
     if (parsed.length > 0) return new Set(parsed);
   }
 

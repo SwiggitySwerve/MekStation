@@ -91,10 +91,7 @@ function isActiveTokenTarget(
     return params.activeTargetId !== null && unitId === params.activeTargetId;
   }
   if (params.currentState.phase === GamePhase.PhysicalAttack) {
-    return (
-      params.activePhysicalTargetId !== null &&
-      unitId === params.activePhysicalTargetId
-    );
+    return unitId === params.activePhysicalTargetId;
   }
   return false;
 }

@@ -1,10 +1,13 @@
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
-import { calculateGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
+import {
+  calculateGameOutcome,
+  gameOutcomeReasonToGameEndedReason,
+  gameOutcomeWinnerToGameEndedWinner,
+} from '@/lib/battle-session/GameOutcomeCalculator';
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import {
-  type GameSide,
   GameStatus,
   type IGameConfig,
   type IGameSession,
@@ -36,17 +39,11 @@ export function finalizeSessionOutcome(
       startedAt: input.startedAt,
       endedAt: new Date().toISOString(),
     });
-    const reason: 'destruction' | 'concede' | 'turn_limit' | 'objective' =
-      result.reason === 'concede'
-        ? 'concede'
-        : result.reason === 'turn_limit'
-          ? 'turn_limit'
-          : result.reason === 'objective'
-            ? 'objective'
-            : 'destruction';
-    const winner: GameSide | 'draw' =
-      result.winner === 'draw' ? 'draw' : (result.winner as GameSide);
-    session = endGame(session, winner, reason);
+    session = endGame(
+      session,
+      gameOutcomeWinnerToGameEndedWinner(result.winner),
+      gameOutcomeReasonToGameEndedReason(result.reason),
+    );
   }
 
   if (session.currentState.status !== GameStatus.Completed) {

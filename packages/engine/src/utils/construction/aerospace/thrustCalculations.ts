@@ -1,7 +1,6 @@
 /**
  * Aerospace Thrust Calculations
  *
- * Derives Safe Thrust and Max Thrust from engine rating and tonnage.
  * Max thrust is ceil(safeThrust × 1.5), the upward-rounded run MP of pinned
  * MegaMek.
  *

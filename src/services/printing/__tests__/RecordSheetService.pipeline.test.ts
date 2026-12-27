@@ -4,11 +4,6 @@
  * popup reservation, cleanup, and lossless PDF pages.
  */
 
-import type { IAerospaceRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
-import type { IBattleArmorRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
-import type { IInfantryRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
-import type { IProtoMechRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
-import type { IVehicleRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
 import type { IRecordSheetData } from '@/types/printing';
 
 import { writeImagePdf, type IPixelPage } from '@/services/printing/imagePdf';
@@ -21,6 +16,15 @@ import {
 import { PaperSize, PAPER_DIMENSIONS } from '@/types/printing';
 import { downloadBlob } from '@/utils/downloadTextFile';
 
+import {
+  aerospaceUnit,
+  battleArmorUnit,
+  infantryUnit,
+  mechUnit,
+  protoMechUnit,
+  vehicleUnit,
+} from './fixtures/recordSheetUnits';
+
 jest.mock('@/services/printing/imagePdf', () => ({
   writeImagePdf: jest.fn(),
 }));
@@ -30,157 +34,6 @@ const LETTER_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 612 792" width="612" height="792"></svg>';
 const A4_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 842" width="595" height="842"></svg>';
-
-const commonUnit = {
-  id: 'fixture',
-  name: 'Fixture Unit',
-  chassis: 'Fixture',
-  model: 'FX-1',
-  tonnage: 50,
-  techBase: 'Inner Sphere',
-  rulesLevel: 'Standard',
-  era: '3025',
-  battleValue: 1000,
-  cost: 2500000,
-};
-
-const mechUnit = {
-  ...commonUnit,
-  name: 'Atlas AS7-D',
-  chassis: 'Atlas',
-  model: 'AS7-D',
-  tonnage: 100,
-  configuration: 'Biped',
-  engine: { type: 'Fusion', rating: 300 },
-  gyro: { type: 'Standard' },
-  structure: { type: 'Standard' },
-  armor: {
-    type: 'Standard',
-    allocation: {
-      head: 9,
-      centerTorso: 32,
-      centerTorsoRear: 14,
-      leftTorso: 32,
-      leftTorsoRear: 10,
-      rightTorso: 32,
-      rightTorsoRear: 10,
-      leftArm: 34,
-      rightArm: 34,
-      leftLeg: 41,
-      rightLeg: 41,
-    },
-  },
-  heatSinks: { type: 'Single', count: 20 },
-  movement: { walkMP: 3, runMP: 5, jumpMP: 0 },
-  equipment: [],
-  battleValue: 1897,
-  cost: 9626000,
-};
-
-const vehicleUnit = {
-  ...commonUnit,
-  type: 'vehicle',
-  chassis: 'Vedette',
-  model: 'Medium Tank',
-  motionType: 'Tracked',
-  turretConfig: 'Single',
-  cruiseMP: 4,
-  flankMP: 6,
-  armorType: 'Standard',
-  armorAllocation: {
-    Front: { current: 40, maximum: 40 },
-    'Left Side': { current: 30, maximum: 30 },
-    'Right Side': { current: 30, maximum: 30 },
-    Rear: { current: 24, maximum: 24 },
-    Turret: { current: 36, maximum: 36 },
-  },
-  crew: [
-    { role: 'driver', gunnery: 5, piloting: 4 },
-    { role: 'gunner', gunnery: 4, piloting: 5 },
-    { role: 'commander', gunnery: 4, piloting: 4 },
-  ],
-  equipment: [],
-} satisfies IVehicleRecordSheetUnitInput;
-
-const aerospaceUnit = {
-  ...commonUnit,
-  type: 'aerospace',
-  chassis: 'Shilone',
-  model: 'SL-17',
-  structuralIntegrity: 8,
-  fuelPoints: 400,
-  safeThrust: 6,
-  maxThrust: 9,
-  heatSinks: { type: 'Double', count: 10 },
-  armorType: 'Ferro-Aluminum',
-  armorArcs: {
-    Nose: { current: 30, maximum: 30 },
-    'Left Wing': { current: 24, maximum: 24 },
-    'Right Wing': { current: 24, maximum: 24 },
-    Aft: { current: 18, maximum: 18 },
-  },
-  equipment: [],
-} satisfies IAerospaceRecordSheetUnitInput;
-
-const battleArmorUnit = {
-  ...commonUnit,
-  type: 'battlearmor',
-  chassis: 'Elemental',
-  model: 'Point',
-  squadSize: 5,
-  troopers: Array.from({ length: 5 }, (_, index) => ({
-    index: index + 1,
-    armorPips: 10,
-    maximumArmorPips: 10,
-    modularWeapon: 'Small Laser',
-    apWeapon: 'SMG',
-    gunnery: 4,
-    antiMech: 5,
-  })),
-  manipulators: { left: 'Battle Claw', right: 'Manipulator' },
-  walkMP: 1,
-  jumpMP: 3,
-  umuMP: 0,
-  vtolMP: 0,
-} satisfies IBattleArmorRecordSheetUnitInput;
-
-const infantryUnit = {
-  ...commonUnit,
-  type: 'infantry',
-  chassis: 'Rifle Platoon',
-  model: 'Marine Jump',
-  platoonComposition: { squads: 7, troopersPerSquad: 4 },
-  infantryMotive: 'Jump',
-  armorKit: 'Flak',
-  primaryWeaponId: 'inf-rifle',
-  secondaryWeaponId: 'inf-srm2',
-  secondaryWeaponCount: 7,
-  hasAntiMechTraining: true,
-  gunnery: 4,
-  antiMech: 5,
-} satisfies IInfantryRecordSheetUnitInput;
-
-const protoMechUnit = {
-  ...commonUnit,
-  type: 'protomech',
-  chassis: 'Roc',
-  model: 'Point',
-  pointSize: 5,
-  protos: Array.from({ length: 5 }, (_, index) => ({
-    index: index + 1,
-    armorByLocation: {
-      Head: { current: 6, maximum: 6 },
-      Torso: { current: 6, maximum: 6 },
-      'Left Arm': { current: 6, maximum: 6 },
-      'Right Arm': { current: 6, maximum: 6 },
-      Legs: { current: 6, maximum: 6 },
-      'Main Gun': { current: 6, maximum: 6 },
-    },
-  })),
-  walkMP: 5,
-  jumpMP: 0,
-  equipment: [],
-} satisfies IProtoMechRecordSheetUnitInput;
 
 function createPrintWindow(overrides?: {
   missingDocument?: boolean;
@@ -301,7 +154,6 @@ describe('RecordSheetService unified pipeline', () => {
 
     await service.exportPDF(data, {
       paperSize: PaperSize.LETTER,
-      includePilotData: false,
     });
 
     const letter = PAPER_DIMENSIONS[PaperSize.LETTER];

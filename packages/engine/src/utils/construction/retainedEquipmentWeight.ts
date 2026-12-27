@@ -123,15 +123,13 @@ function retainedMovementWeight(
   return weight;
 }
 
-export type RetainedEquipmentWeightBreakdown = RetainedSystemWeightBreakdown;
-
 export function getRetainedEquipmentWeightBreakdown(
   input: RetainedEquipmentWeightInput,
   jumpMP: number,
   jumpJetType: JumpJetType,
 ): {
   readonly retainedEquipmentWeight: number;
-  readonly terms: RetainedEquipmentWeightBreakdown;
+  readonly terms: RetainedSystemWeightBreakdown;
   readonly jets: { readonly count: number; readonly type: JumpJetType };
 } {
   const occupied = representedCriticalSlots(input.equipment);
@@ -144,7 +142,7 @@ export function getRetainedEquipmentWeightBreakdown(
   const systems = movementSystems(retained.sourceOnlySlots);
   const movementMisc = retainedMovementWeight(retained, systems);
   const systemTerms = getRetainedSystemWeightBreakdown(retained);
-  const terms: RetainedEquipmentWeightBreakdown = {
+  const terms: RetainedSystemWeightBreakdown = {
     miscEquipment: movementMisc + systemTerms.miscEquipment,
     ammo: systemTerms.ammo,
     powerAmplifiers: systemTerms.powerAmplifiers,

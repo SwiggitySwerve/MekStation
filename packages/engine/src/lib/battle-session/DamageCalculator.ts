@@ -38,17 +38,11 @@ export interface IDamageAssessment {
   readonly combatEffective: boolean;
 }
 
-/**
- * Damage thresholds for status determination.
- */
+/** Status thresholds, as fractions of weighted loss. */
 const DAMAGE_THRESHOLDS = {
-  /** Light damage threshold */
   DAMAGED: 0.25,
-  /** Heavy damage threshold */
   HEAVY_DAMAGE: 0.5,
-  /** Critical damage threshold */
   CRITICAL: 0.75,
-  /** Crippled threshold */
   CRIPPLED: 0.9,
 } as const;
 

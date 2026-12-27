@@ -6,16 +6,9 @@
 import { createHash } from 'node:crypto';
 
 import type { InteractiveSession } from '../../packages/engine/src/engine/GameEngine';
-import type {
-  IGameEvent,
-  IGameSession,
-} from '../../packages/engine/src/types/gameplay';
-import type {
-  ICombatRangeHex,
-  IWeaponStatus,
-} from '../../packages/engine/src/types/gameplay';
 import type { SessionFork } from './engine-harness.play';
 
+import { playersBattle } from '../../packages/engine/src/engine/playersBattle';
 import { unitStateToToken } from '../../packages/engine/src/lib/battle-session/unitStateToToken';
 import { gateReplaySurfaceHistory } from '../../packages/engine/src/lib/events/replay/ReplaySurfaceGate';
 import { SeededRandom } from '../../packages/engine/src/simulation/core';
@@ -24,7 +17,11 @@ import {
   GamePhase,
   GameSide,
   MovementType,
+  type ICombatRangeHex,
+  type IGameEvent,
+  type IGameSession,
   type IUnitGameState,
+  type IWeaponStatus,
 } from '../../packages/engine/src/types/gameplay';
 import { deriveCombatRangeHexes } from '../../packages/engine/src/utils/gameplay/combatProjection';
 import { hydrateGameSessionFromEvents } from '../../packages/engine/src/utils/gameplay/gameSession';
@@ -40,12 +37,13 @@ import {
   buildWeaponAttackTargetToHitState,
   calculateToHit,
 } from '../../packages/engine/src/utils/gameplay/toHit';
-import { setInteractiveSessionLogic } from '../../src/stores/useGameplayStore.session';
+import { deriveSupplementalDisplayData } from '../../src/stores/useGameplayStore.session';
 import {
   collectGarbage,
   countCalls,
   heapUsed,
   nowMs,
+  percentile,
   summarize,
   type ICallTarget,
   type IResultRow,
@@ -104,12 +102,6 @@ function take(into: ISampler, ms: number, events: number): void {
   into.events.push(events);
 }
 
-function median(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor((sorted.length - 1) / 2)];
-}
-
 /** Time one engine command; record its duration and how many events it appended. */
 function timeCommand(
   live: InteractiveSession,
@@ -155,12 +147,7 @@ function nearestEnemy(
 function displayWeapons(
   live: InteractiveSession,
 ): Record<string, readonly IWeaponStatus[]> {
-  let captured: Record<string, readonly IWeaponStatus[]> = {};
-  setInteractiveSessionLogic(live, (partial) => {
-    const next = partial as { unitWeapons?: typeof captured };
-    if (next.unitWeapons) captured = next.unitWeapons;
-  });
-  return captured;
+  return deriveSupplementalDisplayData(playersBattle(live), live).unitWeapons;
 }
 
 /** Whole-map combat projection for one attacker, as the map overlay builds it. */
@@ -231,11 +218,11 @@ function pushRow(
   if (s.samples.length === 0) return;
   const extra: Record<string, number | string | boolean> = { ...extraFixed };
   if (s.appends.length > 0) {
-    extra.appendsPerCommandP50 = median(s.appends);
+    extra.appendsPerCommandP50 = percentile(s.appends, 50);
     extra.appendsPerCommandMax = Math.max(...s.appends);
   }
   for (const [key, values] of Object.entries(s.extra)) {
-    extra[`${key}P50`] = median(values);
+    extra[`${key}P50`] = percentile(values, 50);
   }
   ctx.rows.push(
     summarize(
@@ -247,10 +234,7 @@ function pushRow(
         stateBytes: stateBytes(live.getSession()),
         // The median event count at sample time, not after the turns: the
         // linear reference of a ratio is the ratio of these counts.
-        eventCount:
-          s.events.length > 0
-            ? median(s.events)
-            : live.getSession().events.length,
+        eventCount: percentile(s.events, 50),
         extra,
       },
       s.samples,
@@ -783,14 +767,14 @@ export function measurePathMicro(
     for (const length of [5, 15, 30]) {
       const start = { q: -15, r: 0 };
       const end = { q: -15 + length, r: 0 };
-      for (let i = 0; i < WARMUP_RUNS; i++) findPath(grid, start, end);
+      for (let i = 0; i < WARMUP_RUNS; i++) findPath({ grid, start, end });
       const times: number[] = [];
       let pathLength = 0;
       collectGarbage();
       const heapBefore = heapUsed();
       for (let i = 0; i < samples; i++) {
         const started = nowMs();
-        pathLength = findPath(grid, start, end)?.length ?? 0;
+        pathLength = findPath({ grid, start, end })?.length ?? 0;
         times.push(nowMs() - started);
       }
       collectGarbage();

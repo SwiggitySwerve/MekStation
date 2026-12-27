@@ -1,14 +1,6 @@
 /**
- * Vibro-claw attack dispatch — legality, resolution, and standard-pipeline
- * damage application for the BA vibro-claw melee attack.
- *
- * Spec scenario: battle-armor-combat "Vibroclaw Attack". The combat
- * pipeline reaches `resolveVibroClawAttack` through this dispatch. It
- * appends one
- * `VibroClawAttackResolved` record event, then applies the MegaMek
- * claw-sized damage clusters through the standard damage pipeline — each
- * cluster rolls its own front-arc hit location and emits `DamageApplied`
- * events (never a side-channel).
+ * Vibro-claw attack dispatch. Spec scenario: battle-armor-combat "Vibroclaw
+ * Attack"; each claw-sized cluster rolls its own front-arc hit location.
  *
  * v1 target scope: mech-style targets (top-level armor/structure maps).
  * Per-type combat-state targets (vehicle / proto / squad / aero) are
@@ -19,10 +11,7 @@
  * physical to-hit gate is a recorded parity delta for a future change.
  */
 
-import type {
-  IGameSession,
-  IUnitGameState,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { type CombatLocation, FiringArc } from '@/types/gameplay';
@@ -65,12 +54,6 @@ interface IVibroClawDispatchInput {
   readonly d6Roller: D6Roller;
 }
 
-// Per-type combat-state kinds whose damage routes through their own
-// pipelines — out of v1 dispatch scope.
-const UNSUPPORTED_TARGET_KINDS = new Set<
-  NonNullable<IUnitGameState['combatState']>['kind']
->(['vehicle', 'proto', 'squad', 'aero', 'platoon']);
-
 /**
  * Validate, resolve, and apply one vibro-claw attack. Rejections return a
  * typed reason (the UI surfaces the adjacency reason per the spec's
@@ -99,10 +82,8 @@ export function dispatchVibroClawAttack(
     return { ok: false, reason: 'not-adjacent' };
   }
 
-  if (
-    target.combatState &&
-    UNSUPPORTED_TARGET_KINDS.has(target.combatState.kind)
-  ) {
+  // Every per-type combat state routes damage through its own pipeline.
+  if (target.combatState) {
     return { ok: false, reason: 'unsupported-target-type' };
   }
 

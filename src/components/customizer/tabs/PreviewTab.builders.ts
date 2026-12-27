@@ -10,12 +10,10 @@ import {
   buildEditableMechProjectionInput,
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
+import { LOCATION_SLOT_COUNTS } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
-import {
-  getLocationsForConfig,
-  getLocationSlotCount,
-} from '@/types/construction/mechConfigHelpers';
+import { getLocationsForConfig } from '@/types/construction/mechConfigHelpers';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
@@ -79,9 +77,9 @@ export function buildCriticalSlotsFromEquipment(
   const result: Record<string, CriticalSlot[]> = {};
 
   getLocationsForConfig(configuration).forEach((location) => {
-    const slots = new Array<CriticalSlot>(
-      getLocationSlotCount(location, configuration),
-    ).fill(null);
+    const slots = new Array<CriticalSlot>(LOCATION_SLOT_COUNTS[location]).fill(
+      null,
+    );
     getFixedSlotNames(
       location,
       engineType,

@@ -72,7 +72,7 @@ export const isBurning = (features: Features): boolean =>
   features.some((feature) => feature.type === TerrainType.Fire);
 
 /** A fire lit on an earlier turn; one lit this turn neither heats nor spreads. */
-const burnsSinceEarlier = (features: Features) =>
+export const burnsSinceEarlier = (features: Features): boolean =>
   features.some(
     (feature) => feature.type === TerrainType.Fire && !feature.justLit,
   );
@@ -176,7 +176,7 @@ const burnsWithoutFuel = (features: Features): boolean =>
   features.some(({ type, level }) => type === TerrainType.Fire && level > 1);
 
 /** One hex rewritten from `features`, as the event that records it. */
-function change(
+export function change(
   hex: IHex,
   features: Features,
   reason: ITerrainChangedPayload['reason'],
@@ -193,7 +193,7 @@ function change(
   };
 }
 
-function record<Log extends ICombatLog>(
+export function record<Log extends ICombatLog>(
   log: Log,
   payload: ITerrainChangedPayload,
 ): Log {

@@ -1,11 +1,6 @@
 /**
- * Batch Outcome & Result Types — Quick Resolve Monte Carlo
- *
- * Shapes consumed by:
- *   - `runBatch` in `QuickResolveService.ts` (producer)
- *   - `aggregateBatchOutcomes` (reducer)
- *   - `useQuickResolve` hook + downstream UI (Sub-Branch B's
- *     `QuickSimResultPanel` etc.)
+ * Batch outcome and result types for the quick-resolve Monte Carlo:
+ * `QuickResolveService` makes these and `aggregateBatchOutcomes` reads them.
  */
 
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';

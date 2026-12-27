@@ -151,9 +151,7 @@ export function resolveLiveWeaponLegalityRoster(
     const id = candidateWeaponId(entry);
     const name = candidateWeaponName(entry);
     return (
-      id.length > 0 &&
-      !explicitById.has(id) &&
-      (name === undefined || explicitNames.has(name))
+      !explicitById.has(id) && (name === undefined || explicitNames.has(name))
     );
   });
   if (!missingManifestSibling) {
@@ -164,10 +162,8 @@ export function resolveLiveWeaponLegalityRoster(
   const seenIds = new Set<string>();
   for (const manifestEntry of manifestRoster) {
     const id = candidateWeaponId(manifestEntry);
-    if (id.length > 0) seenIds.add(id);
-    merged.push(
-      id.length > 0 ? (explicitById.get(id) ?? manifestEntry) : manifestEntry,
-    );
+    seenIds.add(id);
+    merged.push(explicitById.get(id) ?? manifestEntry);
   }
   for (const entry of explicitRoster) {
     const id = candidateWeaponId(entry);

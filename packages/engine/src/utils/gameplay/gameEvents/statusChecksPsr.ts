@@ -1,15 +1,8 @@
-import type {
-  IFallDrop,
-  IPSRTriggerTarget,
-} from '@/types/gameplay/GameSessionStateTypes';
-
 import {
   GameEventType,
   type IGameEvent,
   type IPSRResolvedPayload,
-  type IPSRResolutionTarget,
   type IPSRTriggeredPayload,
-  type PSRTrigger,
 } from '@/types/gameplay';
 import {
   buildPsrResolvedPayload,
@@ -19,35 +12,10 @@ import {
 import * as statusCheckCommon from './statusChecksCommon';
 
 type ICreatePSRTriggeredEventInput =
-  statusCheckCommon.IStatusCheckEventContext &
-    IPSRTriggerTarget & {
-      readonly reason: string;
-      readonly additionalModifier: number;
-      readonly triggerSource: string;
-      readonly basePilotingSkill?: number;
-      readonly reasonCode?: PSRTrigger;
-      readonly fallDrop?: IFallDrop;
-      readonly terrainLevel?: number;
-      readonly actuatorLeg?: IPSRTriggeredPayload['actuatorLeg'];
-    };
+  statusCheckCommon.IStatusCheckEventContext & IPSRTriggeredPayload;
 
 type ICreatePSRResolvedEventInput = statusCheckCommon.IStatusCheckEventContext &
-  IPSRResolutionTarget & {
-    readonly roll: number;
-    readonly modifiers: number;
-    readonly passed: boolean;
-    readonly reason: string;
-    readonly reasonCode?: PSRTrigger;
-  } & Pick<
-    IPSRResolvedPayload,
-    | 'edgeReroll'
-    | 'edgeSuperseded'
-    | 'edgeTrigger'
-    | 'edgePointsRemaining'
-    | 'rolls'
-    | 'outOfControl'
-    | 'altitudeLost'
-  >;
+  IPSRResolvedPayload;
 
 export function createPSRTriggeredEvent(
   input: ICreatePSRTriggeredEventInput,

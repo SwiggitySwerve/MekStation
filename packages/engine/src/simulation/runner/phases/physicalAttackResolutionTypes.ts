@@ -39,7 +39,6 @@ interface PhysicalAttackResolutionBaseOptions {
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly effectiveLimb?: PhysicalAttackLimb;
-  readonly declaredTwoHandedZweihander: boolean;
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;
   readonly blockerStepOutDecision?: IPhysicalDominoStepOutDecisionPayload;
   readonly targetHasINarcPods: boolean;

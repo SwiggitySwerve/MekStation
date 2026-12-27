@@ -7,7 +7,6 @@
 import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
 
 import { COMBAT_PHYSICAL_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatPhysicalBaselineSchemaPack';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   GamePhase,
@@ -42,11 +41,9 @@ import {
   evaluateWeaponMountArc,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
-import { closeQuarters, type MeleeBattle } from './meleeBattle';
+import { duel as adjacentDuel, strike, type MeleeBattle } from './meleeBattle';
 import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
-import { hasMoved } from './unitCircumstances';
 
-const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** 40 tons, lance left, chain whip right, Triple Strength Myomer. */
 const NIGHT_STALKER = 'battlemechs/6-dark-age/standard/Night Stalker NSR-K7';
 
@@ -55,22 +52,10 @@ const PROTO = 'protomechs/Gorgon';
 /** Attack 6 + 6, location 5 + 5 = 10 (the left arm), grapple roll 6 + 6. */
 const ARM_HIT_AND_GRAPPLE = [6, 6, 5, 5, 6, 6];
 
-function duel(): MeleeBattle {
-  const battle = closeQuarters(NIGHT_STALKER, ATLAS);
-  for (const id of ['target', 'attacker']) {
-    hasMoved(battle.session, id, MovementType.Stationary, 0);
-  }
-  battle.session.completePhysicalAttack('target');
-  return battle;
-}
+const duel = () => adjacentDuel(NIGHT_STALKER);
 
-function whip({ session, load }: MeleeBattle, dice: readonly number[]) {
-  const from = session.getSession().events.length;
-  session.applyPhysicalAttack('attacker', 'target', 'chain-whip', 'rightArm');
-  // The battle takes the first face of each pair of dice.
-  load(dice.flatMap((die) => [die, 3]));
-  session.advancePhase();
-  return session.getSession().events.slice(from);
+function whip(battle: MeleeBattle, dice: readonly number[]) {
+  return strike(battle, 'chain-whip', dice, 'rightArm').events;
 }
 
 const strikes = (events: readonly IGameEvent[]) =>
@@ -318,10 +303,7 @@ describe('a chain whip that hits an arm', () => {
   // TWGameManager.java:14663-14680: a ProtoMech by either arm or its legs.
   it('grapples a ProtoMech by the limb it hits', () => {
     const lash = (location: readonly [number, number]) => {
-      const battle = closeQuarters(NIGHT_STALKER, PROTO);
-      for (const id of ['target', 'attacker'])
-        hasMoved(battle.session, id, MovementType.Stationary, 0);
-      battle.session.completePhysicalAttack('target');
+      const battle = adjacentDuel(NIGHT_STALKER, PROTO);
       const events = whip(battle, [6, 6, ...location, 6, 6]);
       const struck = events.find(
         ({ type, payload }) =>
@@ -369,7 +351,6 @@ describe('a chain whip that hits an arm', () => {
       } as unknown as IAIPlayer,
       events,
       gameId: live.id,
-      random: new SeededRandom(1),
       d6Roller: () => dice.shift() ?? 3,
     });
     expect(strikes(events)).toMatchObject([

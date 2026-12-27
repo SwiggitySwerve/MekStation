@@ -1,39 +1,10 @@
 /**
- * Tactical Command type contract — UI adapter layer over engine actions.
+ * Tactical command types: the UI adapter over engine actions. The action dock
+ * and the context menus dispatch through one command registry.
  *
- * An `ITacticalCommand` is a single, dispatchable unit of UI intent that:
- *
- *   1. Names a category (movement, facing, weapon attack, physical
- *      attack, heat/end, utility, GM/referee). The action dock groups
- *      commands by category; context menus filter by it.
- *   2. Declares which phases it applies to (Movement, WeaponAttack,
- *      PhysicalAttack, Heat, End). Phase mismatches make the command
- *      ABSENT from the registry — phase guards are NOT a `disabledReason`.
- *   3. Exposes an `availability(state)` predicate that returns either
- *      `{ available: true }` or `{ available: false, reason: string }`.
- *      Disabled-with-reason commands stay visible so players learn
- *      why they cannot act (per the spec's "Disabled is informative"
- *      Decision).
- *   4. Optionally builds a `preview` object — path, facing, to-hit,
- *      heat, ammo, damage envelope, etc. — that the map / inspector
- *      surface can render BEFORE the player commits.
- *   5. Commits via `commit(state)`. Confirmation gating (`requiresConfirmation`)
- *      and undo flagging (`undoable`) live on the command itself so the
- *      dock and the context menu share the same lifecycle rules.
- *
- * All command surfaces (action dock, token context menu, hex context
- * menu) dispatch through the SAME registry. Per the spec's "Context
- * Menus Mirror Command Registry" requirement, no parallel dispatch
- * paths exist.
- *
- * Three-unit-reference decoupling rule:
- *   - `activeUnit`     — whose turn it is → drives command availability
- *   - `selectedUnit`   — map highlight cursor (NOT a command driver)
- *   - `inspectedUnit`  — right-tray record sheet (NOT a command driver)
- *
- * The MegaMek PR #5540 / #5573 firing-arc regression happened because
- * the upstream merged these three into one reference. Commands here
- * bind to `activeUnit` only.
+ * Commands act on `activeUnit` only, never on the selected or inspected unit.
+ * A command of the wrong phase is left out; an unavailable one stays visible
+ * with its reason.
  */
 
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';

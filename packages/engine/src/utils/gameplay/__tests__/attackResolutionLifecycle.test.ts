@@ -176,7 +176,6 @@ function makeMediumLaser(
     shortRange: 3,
     mediumRange: 6,
     longRange: 9,
-    isCluster: false,
     ...(mode ? { mode } : {}),
   };
 }
@@ -192,7 +191,6 @@ function makeAc20(weaponId = 'ac20-1'): IWeaponAttack {
     shortRange: 3,
     mediumRange: 6,
     longRange: 9,
-    isCluster: false,
   };
 }
 
@@ -210,7 +208,6 @@ function makeLrm10(
     shortRange: 7,
     mediumRange: 14,
     longRange: 21,
-    isCluster: true,
     ...(mode ? { mode } : {}),
   };
 }

@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 /** The rules a newly signed contract gets. Never above the reader level. */
 export const CURRENT_LIFECYCLE_RULES_WRITER = 3;
-export const MAX_SUPPORTED_LIFECYCLE_RULES_VERSION = 3;
 
 /** Append-only: never attach a new rule to an already-written version. */
 export const CONTRACT_LIFECYCLE_RULES = Object.freeze({
@@ -30,7 +29,7 @@ export function getContractLifecyclePolicy(
 // ---------------------------------------------------------------------------
 // Reader floor (S1b). The reader level is what a build's PROCESSORS implement,
 // not what its validator can parse. Raise it only with the processors.
-// Invariant: WRITER <= READER <= MAX_SUPPORTED.
+// Invariant: WRITER <= READER.
 // ---------------------------------------------------------------------------
 
 /** Request header a client sends: the highest rules level its processors implement. */

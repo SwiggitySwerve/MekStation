@@ -4,17 +4,6 @@ import type { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
  * Represents a significant battle event that warrants player attention.
  * Key moments are categorized by tier (1-3) and type, with tier 1 being most significant.
  *
- * @example
- * const firstBlood: IKeyMoment = {
- *   id: 'km-001',
- *   type: 'first-blood',
- *   tier: 1,
- *   turn: 5,
- *   phase: 'weapon-attack',
- *   description: 'Alpha Lance destroyed first enemy unit',
- *   relatedUnitIds: ['unit-001', 'unit-002'],
- *   timestamp: Date.now()
- * };
  */
 export interface IKeyMoment {
   readonly id: string;

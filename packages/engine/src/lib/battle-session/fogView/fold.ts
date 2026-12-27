@@ -2,7 +2,6 @@ import type {
   IGameCreatedPayload,
   IGameEvent,
   IGameState,
-  IGameUnit,
   IUnitGameState,
 } from '@/types/gameplay';
 /**
@@ -218,12 +217,8 @@ export class FogViewFold {
     return buildVisibilityState(this.state, {
       grid: this.grid.at(opening, this.state),
       optionalRules: opening.config.optionalRules,
-      rosterUnits: this.roster(),
+      rosterUnits: opening.units ?? [],
     });
-  }
-
-  private roster(): readonly IGameUnit[] {
-    return this.opening?.units ?? [];
   }
 
   private source(opening: IGameCreatedPayload): IFogViewSource {
@@ -234,7 +229,7 @@ export class FogViewFold {
       session: {
         config,
         createdAt: this.createdAt,
-        units: this.roster(),
+        units: opening.units ?? [],
         currentState: this.state,
         events: this.log,
       },
@@ -245,7 +240,7 @@ export class FogViewFold {
   }
 
   private eventAudience(
-    { audience, contacts }: IFogViewSource,
+    { audience, contacts, opening }: IFogViewSource,
     before: ReadonlySet<string>,
   ): IFogEventAudience {
     const { units } = this.state;
@@ -255,7 +250,6 @@ export class FogViewFold {
     };
     const detail = (id: string): FogDetail | null =>
       owns(id) ? 'exact' : (contacts[id]?.detail ?? null);
-    const opening = this.opening;
     return {
       audience,
       sides: battleSides(units),
@@ -266,7 +260,7 @@ export class FogViewFold {
       seesHex: (id, hex) => {
         if (owns(id)) return true;
         const unit = units[id];
-        if (!unit || !opening) return false;
+        if (!unit) return false;
         const state = this.visibility(opening);
         // Watchers see a unit where every other side does.
         return battleSides(units)

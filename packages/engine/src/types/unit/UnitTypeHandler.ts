@@ -47,9 +47,6 @@ export type IUnitSerializeResult = ResultType<
   IUnitSerializeError
 >;
 
-/**
- * Result of validating a unit
- */
 export type UnitHandlerValidationOptions = Pick<
   IUnitValidationOptions,
   'validationYear'

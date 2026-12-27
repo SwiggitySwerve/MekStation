@@ -1,8 +1,3 @@
-/**
- * Weapon Utilities
- * Energy weapon detection and the ammunition a weapon can fire from.
- */
-
 import type { IUnitGameState, IWeaponAttack } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 

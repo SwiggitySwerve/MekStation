@@ -15,3 +15,9 @@ export type GameplayEventContextArgs = [
   phase: GamePhase,
   unitId: string,
 ];
+
+/** For events whose phase and actor the factory sets itself. */
+export type IFixedPhaseEventContext = Pick<
+  IGameplayEventContext,
+  'gameId' | 'sequence' | 'turn'
+>;

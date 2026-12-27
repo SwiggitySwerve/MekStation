@@ -185,8 +185,7 @@ export function syncBattleArmorMotionType(
   state: BattleArmorPropulsionStateSlice,
   createId: () => string,
 ): BattleArmorPropulsionPatch {
-  const currentSecondaryMP =
-    state.motionType === SquadMotionType.UMU ? state.umuMP : state.jumpMP;
+  const currentSecondaryMP = projectBattleArmorSecondaryMPForMass(state);
 
   if (motionType === SquadMotionType.FOOT) {
     return withSyncedMotivePatch(

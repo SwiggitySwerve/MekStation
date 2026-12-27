@@ -49,14 +49,13 @@ const WEAPONS: ReadonlyArray<
 > = [
   // ISBATubeArtillery.java:64-68.
   [SQUAD_TUBE, 'piece', 3, 2],
-  // The battery off the map is a Thumper (`artillerySupport.ts`).
-  [/^artillery support$/, 'piece', 15, 21],
   [/^long[ -]?tom[ -]cannon$/, 'cannon', 20, 0],
   [/^sniper[ -]cannon$/, 'cannon', 10, 0],
   [/^thumper[ -]cannon$/, 'cannon', 5, 0],
   [/^(primitive prototype )?long[ -]?tom( artillery)?$/, 'piece', 25, 30],
   [/^sniper( artillery)?$/, 'piece', 20, 18],
-  [/^thumper( artillery)?$/, 'piece', 15, 21],
+  // The battery off the map is a Thumper (`artillerySupport.ts`).
+  [/^(thumper( artillery)?|artillery support)$/, 'piece', 15, 21],
   // CLArrowIV.java:62, ISArrowIV.java:58.
   [/^(clan arrow iv.*|arrow iv.*\(clan\))$/, 'piece', 20, 9],
   [/^(prototype )?arrow iv( launcher| system| missile)?$/, 'piece', 20, 8],

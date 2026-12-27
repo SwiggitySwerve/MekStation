@@ -1,3 +1,5 @@
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { computeProtoEngineRating } from '@/utils/construction/protomech/movementCaps';
 import { isProtoQuadMeleeKey } from '@/utils/construction/protomech/systemEquipment';
 
 /**
@@ -38,14 +40,6 @@ const ARMOR_POINT_COST: Readonly<Record<string, number>> = {
   ELECTRIC_DISCHARGE: 1_250,
 };
 
-/** common/verifier/TestProtoMek.java:548-563. */
-function engineRating(walk: number, tons: number, efficient: boolean): number {
-  const rating = Math.trunc(
-    (Math.ceil(walk * 1.5) - (efficient ? 2 : 0)) * tons,
-  );
-  return rating > 40 ? Math.ceil(rating / 5) * 5 : rating;
-}
-
 /** What an item priced from the unit costs; undefined for any other item. */
 function variablePrice(
   { key }: IUnitMount,
@@ -78,7 +72,11 @@ export function calculateProtoMechCost(
   const { tonnage, isGlider, isQuad } = unit;
   const walk = unit.movement?.cruiseMP;
   if (walk === undefined) unpriced.add('engine');
-  const rating = engineRating(walk ?? 0, tonnage, !!(isGlider || isQuad));
+  const rating = computeProtoEngineRating(
+    tonnage,
+    walk ?? 0,
+    isGlider || isQuad ? ProtoChassis.QUAD : ProtoChassis.BIPED,
+  );
   const mounts = mountsOf(unit);
   const wing = mounts.some(({ key }) => key === 'protomechpartialwing');
   // Jump MP with the wing's bonus in a standard atmosphere (ProtoMek.java:470-491).

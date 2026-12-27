@@ -1,4 +1,4 @@
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IGameState, IUnitGameState } from '@/types/gameplay';
 
 import { Facing, GameSide, MovementType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -6,6 +6,12 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { flightAttackBlockedReason } from '../aerospace/flightAttack';
 import { createAerospaceCombatState } from '../aerospace/state';
 import { deriveCombatRangeHexes } from '../combatProjection.rangeHex';
+import {
+  attackerShotState,
+  createWeaponRuleBlocker,
+  deriveShotState,
+  deriveWeaponEnvironmentInvalidState,
+} from '../combatProjection.rangeHexState';
 import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
 import { createHexGrid } from '../hexGrid';
 import { sensorsDestroyedReason, SENSORS_DESTROYED } from '../sensorDamage';
@@ -32,6 +38,12 @@ jest.mock('../aerospace/flightAttack', () => {
     ...actual,
     flightAttackBlockedReason: jest.fn(actual.flightAttackBlockedReason),
   };
+});
+jest.mock('../combatProjection.rangeHexState', () => {
+  const actual = jest.requireActual<
+    typeof import('../combatProjection.rangeHexState')
+  >('../combatProjection.rangeHexState');
+  return { ...actual, deriveShotState: jest.fn(actual.deriveShotState) };
 });
 
 function scenario(overrides: Partial<IUnitGameState> = {}) {
@@ -62,6 +74,64 @@ function scenario(overrides: Partial<IUnitGameState> = {}) {
 
 beforeEach(() => jest.clearAllMocks());
 
+it('requires a shot checked against the current chain-whip target', () => {
+  const { combatState, grid, weapons } = scenario({
+    isChainWhipGrappled: true,
+    grappledUnitId: 'first',
+  });
+  const units: IGameState['units'] = combatState.units;
+  const shooter = units.shooter!;
+  const partner = units.first!;
+  const other = units.second!;
+  // @ts-expect-error An untyped caller can supply shooter checks alone.
+  const partial: Parameters<typeof createWeaponRuleBlocker>[0]['shot'] =
+    attackerShotState(shooter);
+  const allowed = deriveShotState(shooter, partner, undefined);
+  const differentShooter = deriveShotState(partner, other, undefined);
+  for (const shot of [partial, allowed, differentShooter]) {
+    const rules = {
+      attackerUnit: shooter,
+      projectedTargetUnit: other,
+      attackerIsRepresentedVehicle: false,
+      shot,
+    };
+    const reason = createWeaponRuleBlocker(rules)(weapons[0]!);
+    expect(reason).toMatch(/chain whip/);
+    expect(
+      deriveWeaponEnvironmentInvalidState({
+        ...rules,
+        grid,
+        weapons,
+        attackerPosition: shooter.position,
+        targetPosition: other.position,
+        targetContacts: [],
+      }),
+    ).toEqual({ reason: 'InvalidTarget', details: reason });
+  }
+});
+
+it('rechecks a stealth target when the firing history changes', () => {
+  const { combatState, weapons } = scenario();
+  const units: IGameState['units'] = combatState.units;
+  const target: IUnitGameState = {
+    ...units.second!,
+    hasStealthArmor: true,
+    destroyedLocations: [],
+    destroyedEquipment: [],
+    ecmSuites: [{ type: 'guardian', sourceEquipmentId: 'guardian-ecm' }],
+  };
+  const shot = deriveShotState(units.shooter, target, undefined);
+  expect(shot.blockedReason).toBeUndefined();
+  const blocker = createWeaponRuleBlocker({
+    attackerUnit: units.shooter,
+    projectedTargetUnit: target,
+    attackerIsRepresentedVehicle: false,
+    firedTargetIds: ['first'],
+    shot,
+  });
+  expect(blocker(weapons[0]!)).toMatch(/secondary target/);
+});
+
 it('checks sensors once for the whole map, including empty hexes', () => {
   const input = scenario();
   expect(deriveCombatRangeHexes({ ...input, hexes: [] })).toEqual([]);
@@ -70,6 +140,8 @@ it('checks sensors once for the whole map, including empty hexes', () => {
   expect(projection).toHaveLength(61);
   expect(projection.filter((hex) => hex.attackable)).toHaveLength(2);
   expect(sensorsDestroyedReason).toHaveBeenCalledTimes(1);
+  // One untargeted result and one check for each visible unit.
+  expect(deriveShotState).toHaveBeenCalledTimes(3);
 });
 
 it('shares the shot check within a hex using the flight position for each target', () => {
@@ -102,6 +174,7 @@ it('shares the shot check within a hex using the flight position for each target
   });
   const projected = deriveCombatRangeHexes({
     ...input,
+    firedTargetIds: ['first'],
     hexes: path.slice(1, 3),
   });
   expect(projected.map((hex) => hex.distance)).toEqual([1, 1]);

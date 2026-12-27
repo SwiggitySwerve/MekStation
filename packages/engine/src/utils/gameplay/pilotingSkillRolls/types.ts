@@ -5,13 +5,6 @@
 
 import type { IPendingPSR } from '@/types/gameplay/GameSessionInterfaces';
 
-// PR E (`structure-psr-reason-as-discriminated-code`): the `PSRTrigger`
-// enum was moved to `packages/engine/src/types/gameplay/PSRTriggerCodes.ts` so
-// `GameSessionInterfaces.ts` can reference it for the new
-// `IPSRTriggeredPayload.reasonCode` / `IPSRResolvedPayload.reasonCode` /
-// `IUnitFellPayload.reasonCode` fields without forming a cycle. Re-exported
-// here for backward-compat with existing callers (factories,
-// `resolution.ts`, tests) that import from `./types`.
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 
 export { PSRTrigger };

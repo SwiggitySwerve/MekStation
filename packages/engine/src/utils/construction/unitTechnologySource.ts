@@ -20,6 +20,7 @@ import {
 import {
   type BlkSourceLine,
   extractBlkSource,
+  isJavaBlank,
   readBlkIntBlock,
   trimBlkWhitespace,
 } from '@/services/conversion/BlkParserService.helpers';
@@ -62,13 +63,6 @@ function decodeUtf8Source(bytes: NativeSourceBytes): string {
   if (isUint8Array(bytes)) return UTF8_DECODER.decode(bytes);
   throw new UnitTechnologyDecodeError(
     'Invalid native source bytes: expected string or Uint8Array',
-  );
-}
-
-function isJavaBlank(text: string): boolean {
-  return (
-    /^[\t-\r\u001c-\u001f\p{Zs}\p{Zl}\p{Zp}]*$/u.test(text) &&
-    !/[\u00a0\u2007\u202f]/.test(text)
   );
 }
 

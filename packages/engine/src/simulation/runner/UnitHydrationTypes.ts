@@ -17,7 +17,6 @@ export interface ICatalogWeaponStats {
     readonly short: number;
     readonly medium: number;
     readonly long: number;
-    readonly extreme?: number;
   };
   readonly ammoPerTon?: number;
   readonly special?: readonly string[];

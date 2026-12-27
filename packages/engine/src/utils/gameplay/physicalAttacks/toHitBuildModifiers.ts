@@ -20,6 +20,7 @@ export function appendBuildModifiers(
   const { attackType } = input;
   const push = attackType === 'push';
   const charge = attackType === 'charge';
+  const limbOrWeapon = !push && !charge && attackType !== 'dfa';
   if (
     !push &&
     !charge &&
@@ -31,30 +32,23 @@ export function appendBuildModifiers(
       source: 'target-class',
     });
   }
-  if (
-    !push &&
-    !charge &&
-    attackType !== 'dfa' &&
-    input.attackerHasModularArmor
-  ) {
+  if (limbOrWeapon && input.attackerHasModularArmor) {
     modifiers.push({ name: 'Modular Armor', value: 1, source: 'other' });
   }
   if (
-    !push &&
-    !charge &&
-    attackType !== 'dfa' &&
+    limbOrWeapon &&
     input.targetIsLarge &&
     usesCoreLargeInMelee(input.optionalRules)
   ) {
     modifiers.push({ name: 'Large target', value: -1, source: 'target-class' });
   }
   // PhysicalAttackAction.java:230-232.
-  if (!push && !charge && attackType !== 'dfa' && input.attackerTripodPilot) {
+  if (limbOrWeapon && input.attackerTripodPilot) {
     modifiers.push({ name: 'Dedicated pilot', value: -1, source: 'other' });
   }
   // A large support vehicle is easier to strike
   // (PhysicalAttackAction.java:275-278).
-  if (!push && !charge && attackType !== 'dfa' && input.targetIsLargeSupport) {
+  if (limbOrWeapon && input.targetIsLargeSupport) {
     modifiers.push({
       name: 'Large Support target',
       value: -2,

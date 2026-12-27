@@ -3,7 +3,6 @@ import type { IEquipmentSlotAllocation } from '@/types/equipment/MountedEquipmen
  * Slot Validation Utilities
  *
  * Pure functions for building per-location critical slot data for validation.
- * Extracts slot calculation logic from useUnitValidation hook.
  */
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import type { ISlotsByLocation } from '@/types/validation/UnitValidationInterfaces';
@@ -35,14 +34,11 @@ export function buildSlotsByLocation(
 
   // Initialize all locations with 0 used and max from LOCATION_SLOT_COUNTS
   for (const location of locations) {
-    const maxSlots = LOCATION_SLOT_COUNTS[location] || 0;
-    if (maxSlots > 0) {
-      slotsByLocation[location] = {
-        used: 0,
-        max: maxSlots,
-        displayName: location,
-      };
-    }
+    slotsByLocation[location] = {
+      used: 0,
+      max: LOCATION_SLOT_COUNTS[location],
+      displayName: location,
+    };
   }
 
   // Two ammunition bins of a superheavy 'Mech can fill one slot between them.

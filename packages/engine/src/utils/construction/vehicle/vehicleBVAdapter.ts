@@ -501,9 +501,7 @@ export function toVehicleBVInputFromUnit(
   const { weapons, ammo, defensiveEquipment, offensiveEquipment } =
     partitionVehicleBVMounts(rawEquipment);
 
-  // Turret kind comes from `IVehicle.turret` — VTOLs use `chinTurret`,
-  // support vehicles have no turret. We map all of these to the BV-side
-  // `VehicleBVTurret` shape with a single helper.
+  // VTOLs carry their turret as `chinTurret`; other vehicles use `turret`.
   const primaryTurret = unit.turret;
   const chinTurret = unit.chinTurret;
   const secondary = unit.secondaryTurret;

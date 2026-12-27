@@ -77,14 +77,5 @@ const PHYSICAL_TO_HIT_RESOLVERS = {
 export function calculatePhysicalToHit(
   input: IPhysicalAttackInput,
 ): IPhysicalToHitResult {
-  return (
-    PHYSICAL_TO_HIT_RESOLVERS[input.attackType]?.(input) ?? {
-      baseToHit: Infinity,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: 'Unknown attack type',
-      restrictionReasonCode: 'UnsupportedAttackType',
-    }
-  );
+  return PHYSICAL_TO_HIT_RESOLVERS[input.attackType](input);
 }

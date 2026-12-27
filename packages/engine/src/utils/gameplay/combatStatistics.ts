@@ -350,10 +350,8 @@ export function projectDamageMatrix(
       unattributedTotal += damage;
     }
 
-    if (!matrix.has(sourceId)) {
-      matrix.set(sourceId, new Map());
-    }
-    const sourceMap = matrix.get(sourceId)!;
+    const sourceMap = matrix.get(sourceId) ?? new Map<string, number>();
+    matrix.set(sourceId, sourceMap);
     sourceMap.set(targetId, (sourceMap.get(targetId) ?? 0) + damage);
 
     totalDealt.set(sourceId, (totalDealt.get(sourceId) ?? 0) + damage);
@@ -361,12 +359,10 @@ export function projectDamageMatrix(
   }
 
   return {
-    matrix: new Map(
-      Array.from(matrix.entries()).map(([key, value]) => [key, new Map(value)]),
-    ),
-    totalDealt: new Map(totalDealt),
-    totalReceived: new Map(totalReceived),
-    inferredDealt: new Map(inferredDealt),
+    matrix,
+    totalDealt,
+    totalReceived,
+    inferredDealt,
     inferredTotal,
     unattributedTotal,
   };

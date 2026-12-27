@@ -46,12 +46,11 @@ export function airDoom(fullUnit: IFullUnit): IAirDoom {
  * vehicle without sealing lets the air in slowly.
  */
 export function airSeal(fullUnit: IFullUnit): Pick<IUnitGameState, 'airSeal'> {
-  const unit = fullUnit as Record<string, unknown>;
   if (isVehicleDefinition(fullUnit))
     return isAirtight(fullUnit) ? {} : { airSeal: 'none' };
   return isBattleArmorDefinition(fullUnit) &&
-    squadLoad(unit).clan &&
-    !(unit.isExoskeleton === true && unit.clanExoWithoutHarJel === true)
+    squadLoad(fullUnit).clan &&
+    !(fullUnit.isExoskeleton === true && fullUnit.clanExoWithoutHarJel === true)
     ? { airSeal: 'harjel' }
     : {};
 }
@@ -85,25 +84,24 @@ function platoonDoom(fullUnit: IFullUnit): IAirDoom {
 
 /** A submarine is built sealed; other designs mount the gear for it. */
 function isAirtight(fullUnit: IFullUnit): boolean {
-  const unit = fullUnit as Record<string, unknown>;
   return (
-    /submarine/i.test(stringField(unit, 'motionType', 'movementType') ?? '') ||
-    isSealed(unit)
+    /submarine/i.test(
+      stringField(fullUnit, 'motionType', 'movementType') ?? '',
+    ) || isSealed(fullUnit)
   );
 }
 
 /** The reason, or undefined for a unit that survives. */
 function vacuumDoom(fullUnit: IFullUnit): string | undefined {
-  const unit = fullUnit as Record<string, unknown>;
   if (/conventional fighter/i.test(fullUnit.unitType))
     return 'its engine needs air';
 
   const vehicle = isVehicleDefinition(fullUnit);
-  const motion = stringField(unit, 'motionType', 'movementType') ?? '';
+  const motion = stringField(fullUnit, 'motionType', 'movementType') ?? '';
   if (vehicle && /hover|vtol|wige/i.test(motion)) return NO_LIFT;
   const industrial = /industrial/i.test(
-    stringField(recordField(unit.structure), 'type') ?? '',
+    stringField(recordField(fullUnit.structure), 'type') ?? '',
   );
   if ((vehicle || industrial) && !isAirtight(fullUnit)) return NOT_SEALED;
-  return engineNeedsAir(unit) ? 'its engine needs air' : undefined;
+  return engineNeedsAir(fullUnit) ? 'its engine needs air' : undefined;
 }

@@ -14,7 +14,6 @@
 
 import type { IEquipmentItem } from '@/types/equipment';
 
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   EngineType,
   VehicleOnlyEngineType,
@@ -51,7 +50,6 @@ function makeValidationInput(
     turretStructureWeight: 1,
     secondaryTurretEquipmentWeight: 0,
     secondaryTurretStructureWeight: 0,
-    armorType: ArmorTypeEnum.STANDARD,
     armorAllocation: {},
     energyWeaponWeight: 0,
     powerAmpWeight: 0,

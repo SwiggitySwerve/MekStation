@@ -22,8 +22,6 @@
 import type { SPADesignationKind } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
-// Option shape
-
 /**
  * Single picker row. `value` is the canonical id stored on the pilot
  * record; `label` is what the user sees. The two diverge only when the
@@ -139,12 +137,7 @@ const UNIT_TYPES: readonly IDesignationOption[] = [
   { value: 'vehicle', label: 'Vehicle' },
 ];
 
-// Registry
-
-/**
- * Resolve the option set for a single designation kind. Pure — same
- * input always yields the same frozen list reference.
- */
+/** Resolve the option set for a single designation kind. */
 export function getOptionsForKind(
   kind: SPADesignationKind,
 ): IDesignationOptionSet {
@@ -177,10 +170,8 @@ export function getOptionsForKind(
 }
 
 /**
- * Resolve the option set for a given SPA. When the SPA doesn't require a
- * designation — or declares an unknown `designationType` — returns an
- * empty option set with `kind === null`, so the picker emits the
- * selection immediately without prompting.
+ * Resolve the option set for a given SPA; one that needs no designation or
+ * names no `designationType` gets `kind === null` and no options.
  */
 export function getDesignationOptions(
   spa: ISPADefinition,

@@ -6,6 +6,8 @@ import {
 } from '@/services/core/createSingleton';
 import { resolveMechOriginalBuildYear } from '@/utils/construction/validationYear';
 
+import type { IMTFParsedUnit } from './MTFParserService';
+
 import { exportedSlotText } from './exportedItemName';
 import {
   MTF_SLOTS_PER_LOCATION,
@@ -83,10 +85,8 @@ export class MTFExportService {
         lines.push(`clanname:${unit.clanName}`);
       }
 
-      const extendedUnit = unit as ISerializedUnit & {
-        source?: string;
-        lamType?: string;
-      };
+      const extendedUnit = unit as ISerializedUnit &
+        Pick<IMTFParsedUnit, 'source' | 'lamType'>;
 
       if (extendedUnit.mulId) {
         lines.push(`mul id:${extendedUnit.mulId}`);
@@ -133,9 +133,8 @@ export class MTFExportService {
       lines.push(
         `engine:${unit.engine.rating} ${mixedEngineName(unit, engineType ?? '')}`,
       );
-      lines.push(
-        ...formatStructureLines(unit, getLocationOrder(unit.configuration)),
-      );
+      const locationOrder = getLocationOrder(unit.configuration);
+      lines.push(...formatStructureLines(unit, locationOrder));
       lines.push('myomer:Standard');
       if (extendedUnit.lamType) lines.push(`lam:${extendedUnit.lamType}`);
       // Mek.java:5312-5319 writes cockpit and gyro together, or neither.
@@ -199,7 +198,6 @@ export class MTFExportService {
         ...item,
         location: normalizeLocation(item.location),
       }));
-      const locationOrder = getLocationOrder(unit.configuration);
       for (const location of locationOrder) {
         lines.push(`${getLocationDisplayName(location)}:`);
         const slots = slotsByLocation.get(location) ?? [];

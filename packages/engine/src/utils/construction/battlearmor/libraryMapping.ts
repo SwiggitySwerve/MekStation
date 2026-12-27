@@ -65,7 +65,15 @@ const STEALTH_ARMOR_TYPES: readonly BAArmorType[] = [
  * Derive special armor booleans from typed BA armor.
  * Pinned MegaMek 48fcb2f64: BattleArmor.java:1289-1304, 1604-1638.
  */
-function armorFlagsForTypedArmor(baArmorType: BAArmorType) {
+export function armorFlagsForTypedArmor(
+  baArmorType: BAArmorType,
+): Pick<
+  BattleArmorArmorSyncPatch,
+  | 'hasStealthSystem'
+  | 'stealthType'
+  | 'hasMimeticArmor'
+  | 'hasFireResistantArmor'
+> {
   const hasStealthSystem = baArmorType.startsWith('Stealth');
   return {
     hasStealthSystem,
@@ -75,7 +83,10 @@ function armorFlagsForTypedArmor(baArmorType: BAArmorType) {
   };
 }
 
-function tryResolveArmorCode(armorType: number): BAArmorType | undefined {
+/** The typed armor of a numeric armor code, undefined for an unknown one. */
+export function tryResolveArmorCode(
+  armorType: number,
+): BAArmorType | undefined {
   try {
     return mapBattleArmorContractArmor(battleArmorContractArmorType(armorType))
       .baArmorType;

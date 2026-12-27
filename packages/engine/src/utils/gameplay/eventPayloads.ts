@@ -1,7 +1,4 @@
-/**
- * Type-Safe Event Payload Extractors
- * Utility functions for extracting typed payloads from game events.
- */
+/** These readers check the event type only and trust its payload. */
 
 import {
   type IGameEvent,
@@ -13,11 +10,6 @@ import {
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
-// Payload Extractors
-
-/**
- * Extract GameCreated payload.
- */
 export function getGameCreatedPayload(
   event: IGameEvent,
 ): IGameCreatedPayload | null {
@@ -25,9 +17,6 @@ export function getGameCreatedPayload(
   return event.payload as IGameCreatedPayload;
 }
 
-/**
- * Extract GameEnded payload.
- */
 export function getGameEndedPayload(
   event: IGameEvent,
 ): IGameEndedPayload | null {
@@ -35,9 +24,6 @@ export function getGameEndedPayload(
   return event.payload as IGameEndedPayload;
 }
 
-/**
- * Extract AttackResolved payload.
- */
 export function getAttackResolvedPayload(
   event: IGameEvent,
 ): IAttackResolvedPayload | null {
@@ -45,9 +31,6 @@ export function getAttackResolvedPayload(
   return event.payload as IAttackResolvedPayload;
 }
 
-/**
- * Extract DamageApplied payload.
- */
 export function getDamageAppliedPayload(
   event: IGameEvent,
 ): IDamageAppliedPayload | null {
@@ -55,9 +38,6 @@ export function getDamageAppliedPayload(
   return event.payload as IDamageAppliedPayload;
 }
 
-/**
- * Extract UnitDestroyed payload.
- */
 export function getUnitDestroyedPayload(
   event: IGameEvent,
 ): IUnitDestroyedPayload | null {

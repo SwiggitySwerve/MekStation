@@ -46,7 +46,6 @@ jest.mock('@/utils/gameplay/movement/pathfinding', () => {
 });
 
 import {
-  AXIAL_DIRECTION_DELTAS,
   type Facing,
   GameEventType,
   GamePhase,
@@ -57,14 +56,13 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
-  type IHex,
   type IHexCoordinate,
-  type IHexGrid,
   type IMovementCapability,
   type IMovementDeclaredPayload,
   type IPSRTriggeredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { createDiceRoll } from '@/utils/gameplay/diceTypes';
 import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '@/utils/gameplay/environmentalModifiers';
 import {
   createRuntimeMovementStateChangedEvent,
@@ -89,6 +87,11 @@ import { buildMovementEventPath } from '@/utils/gameplay/movement/eventPath';
 import { decomposeMovementSteps } from '@/utils/gameplay/movement/eventPathDecomposition';
 import { findPath } from '@/utils/gameplay/movement/pathfinding';
 
+import {
+  makeGrid,
+  step as stepInDirection,
+} from './gameSessionMovementForecast.test-helpers';
+
 const WATER_1 = JSON.stringify([{ type: TerrainType.Water, level: 1 }]);
 const WATER_2 = JSON.stringify([{ type: TerrainType.Water, level: 2 }]);
 
@@ -98,30 +101,6 @@ const decomposeMock = decomposeMovementSteps as jest.MockedFunction<
 const buildMovementEventPathMock =
   buildMovementEventPath as jest.MockedFunction<typeof buildMovementEventPath>;
 const findPathMock = findPath as jest.MockedFunction<typeof findPath>;
-
-function makeGrid(terrain: Readonly<Record<string, string>> = {}): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -8; q <= 8; q++) {
-    for (let r = -8; r <= 8; r++) {
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: terrain[key] ?? TerrainType.Clear,
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius: 8 }, hexes };
-}
-
-function stepInDirection(
-  origin: IHexCoordinate,
-  direction: Facing,
-): IHexCoordinate {
-  const delta = AXIAL_DIRECTION_DELTAS[direction];
-  return { q: origin.q + delta.q, r: origin.r + delta.r };
-}
 
 function lateralRightOf(
   origin: IHexCoordinate,
@@ -191,14 +170,7 @@ function makeProne(session: IGameSession, unitId: string): IGameSession {
   );
 }
 
-function fixed2d6(total: number) {
-  return () => ({
-    dice: total >= 7 ? ([6, total - 6] as const) : ([1, total - 1] as const),
-    total,
-    isSnakeEyes: total === 2,
-    isBoxcars: total === 12,
-  });
-}
+const boxcars = () => createDiceRoll(6, 6);
 
 function psrRecords(events: readonly IGameEvent[]) {
   return events
@@ -213,6 +185,57 @@ function psrRecords(events: readonly IGameEvent[]) {
     });
 }
 
+/** 5 MP Walk one hex lateral-right into `target`: the only PSR is EnteringWater. */
+function expectWaterWalkKeepsEnteringWater(
+  session: IGameSession,
+  grid: ReturnType<typeof makeGrid>,
+  target: IHexCoordinate,
+  capability: IMovementCapability,
+  validation: { readonly optionalRules?: readonly string[] } = {},
+): void {
+  const unit = session.currentState.units.m1;
+  const { position: from, facing } = unit;
+  const preCommit = validateCommittedMovement({
+    grid,
+    unit,
+    to: target,
+    facing,
+    movementType: MovementType.Walk,
+    capability,
+    path: [from, target],
+    ...validation,
+  });
+  expect(preCommit).toMatchObject({ valid: true, mpCost: 5 });
+
+  const declared = declareMovement(
+    session,
+    'm1',
+    from,
+    target,
+    facing,
+    MovementType.Walk,
+    5,
+    1,
+    [from, target],
+  );
+  const beforeTerrain = declared.events.length;
+  const afterTerrain = appendInteractiveMovementTerrainEffects(declared, {
+    grid,
+    unitId: 'm1',
+    fromFacing: facing,
+    capability,
+    d6Roller: () => 1,
+  });
+
+  expect(psrRecords(afterTerrain.events.slice(beforeTerrain))).toEqual([
+    {
+      reasonCode: PSRTrigger.EnteringWater,
+      additionalModifier: 0,
+      triggerSource: 'movement-step:1',
+    },
+  ]);
+}
+
 beforeEach(() => {
   decomposeMock.mockClear();
   buildMovementEventPathMock.mockClear();
@@ -221,7 +244,7 @@ beforeEach(() => {
 
 describe('gameSessionMovementTerrain preserves movement facts during decomposition and PSR planning', () => {
   it('T1: preserves optionalRules (playtest2) so Depth-2 water walk is not misclassified as lateral and keeps EnteringWater PSR', () => {
-    let session = sessionAtMovement({ optionalRules: ['playtest2'] });
+    const session = sessionAtMovement({ optionalRules: ['playtest2'] });
     const unit = session.currentState.units.m1;
     const from = unit.position;
     const facing = unit.facing;
@@ -231,45 +254,9 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
 
     // Pre-commit charges 1 (turn) + 3 (playtest2 depth-2 water) + 1 (turn) = 5 MP.
     // Without optionalRules, standard depth-2 water lateral cost is 4 + 1 = 5 MP -> false lateral!
-    const preCommit = validateCommittedMovement({
-      grid,
-      unit,
-      to: target,
-      facing,
-      movementType: MovementType.Walk,
-      capability,
-      path: [from, target],
+    expectWaterWalkKeepsEnteringWater(session, grid, target, capability, {
       optionalRules: session.config.optionalRules,
     });
-    expect(preCommit).toMatchObject({ valid: true, mpCost: 5 });
-
-    session = declareMovement(
-      session,
-      'm1',
-      from,
-      target,
-      facing,
-      MovementType.Walk,
-      5,
-      1,
-      [from, target],
-    );
-    const beforeTerrain = session.events.length;
-    const afterTerrain = appendInteractiveMovementTerrainEffects(session, {
-      grid,
-      unitId: 'm1',
-      fromFacing: facing,
-      capability,
-      d6Roller: () => 1,
-    });
-
-    expect(psrRecords(afterTerrain.events.slice(beforeTerrain))).toEqual([
-      {
-        reasonCode: PSRTrigger.EnteringWater,
-        additionalModifier: 0,
-        triggerSource: 'movement-step:1',
-      },
-    ]);
   });
 
   it('T2: preserves pilotAbilities (tm_mountaineer) so rubble run is not misclassified as lateral and keeps both RunningDamagedGyro and EnteringRubble PSRs', () => {
@@ -342,7 +329,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
   });
 
   it('T3: preserves source capability waterCapability (frogmanSpecialist) so Depth-2 water walk keeps EnteringWater PSR', () => {
-    let session = sessionAtMovement();
+    const session = sessionAtMovement();
     const unit = session.currentState.units.m1;
     const from = unit.position;
     const facing = unit.facing;
@@ -356,44 +343,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
     };
 
     // Pre-commit charges 1 (turn) + 3 (frogman depth-2 water) + 1 (turn) = 5 MP.
-    const preCommit = validateCommittedMovement({
-      grid,
-      unit,
-      to: target,
-      facing,
-      movementType: MovementType.Walk,
-      capability,
-      path: [from, target],
-    });
-    expect(preCommit).toMatchObject({ valid: true, mpCost: 5 });
-
-    session = declareMovement(
-      session,
-      'm1',
-      from,
-      target,
-      facing,
-      MovementType.Walk,
-      5,
-      1,
-      [from, target],
-    );
-    const beforeTerrain = session.events.length;
-    const afterTerrain = appendInteractiveMovementTerrainEffects(session, {
-      grid,
-      unitId: 'm1',
-      fromFacing: facing,
-      capability,
-      d6Roller: () => 1,
-    });
-
-    expect(psrRecords(afterTerrain.events.slice(beforeTerrain))).toEqual([
-      {
-        reasonCode: PSRTrigger.EnteringWater,
-        additionalModifier: 0,
-        triggerSource: 'movement-step:1',
-      },
-    ]);
+    expectWaterWalkKeepsEnteringWater(session, grid, target, capability);
   });
 
   it('T4: resolves runtime movement capability for LAM AirMek (wige) so water crossing does not emit a spurious EnteringWater PSR', () => {
@@ -550,38 +500,47 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
       [coordToKey(target)]: TerrainType.Pavement,
     });
 
-    combinedStand = makeProne(combinedStand, 'm1');
-    combinedStand = attemptStandUp(
-      combinedStand,
-      'm1',
-      fixed2d6(12),
-      'normal',
-      rawQuadCapability,
-    );
-    combinedStand = declareMovement(
-      combinedStand,
-      'm1',
-      from,
-      target,
-      facing,
-      MovementType.Run,
-      3,
-      2,
-      [from, target],
-      { standUpAttempt: true, standUpSucceeded: true, standUpMode: 'normal' },
-    );
-    const combinedBefore = combinedStand.events.length;
-    const combinedAfter = appendInteractiveMovementTerrainEffects(
-      combinedStand,
-      {
+    const expectNoPsrForRun = (
+      session: IGameSession,
+      mpUsed: number,
+      options?: Parameters<typeof declareMovement>[9],
+    ): void => {
+      const declared = declareMovement(
+        session,
+        'm1',
+        from,
+        target,
+        facing,
+        MovementType.Run,
+        mpUsed,
+        2,
+        [from, target],
+        options,
+      );
+      const before = declared.events.length;
+      const after = appendInteractiveMovementTerrainEffects(declared, {
         grid: pavementGrid,
         unitId: 'm1',
         fromFacing: facing,
         capability: rawQuadCapability,
         d6Roller: () => 1,
-      },
+      });
+      expect(psrRecords(after.events.slice(before))).toEqual([]);
+    };
+
+    combinedStand = makeProne(combinedStand, 'm1');
+    combinedStand = attemptStandUp(
+      combinedStand,
+      'm1',
+      boxcars,
+      'normal',
+      rawQuadCapability,
     );
-    expect(psrRecords(combinedAfter.events.slice(combinedBefore))).toEqual([]);
+    expectNoPsrForRun(combinedStand, 3, {
+      standUpAttempt: true,
+      standUpSucceeded: true,
+      standUpMode: 'normal',
+    });
 
     // (b) Standalone UnitStood earlier in Movement phase (standUpAttempt omitted on MovementDeclared):
     let standaloneStand = sessionAtMovement({
@@ -591,95 +550,26 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
     standaloneStand = attemptStandUp(
       standaloneStand,
       'm1',
-      fixed2d6(12),
+      boxcars,
       'normal',
       rawQuadCapability,
     );
-    standaloneStand = declareMovement(
-      standaloneStand,
-      'm1',
-      from,
-      target,
-      facing,
-      MovementType.Run,
-      3,
-      2,
-      [from, target],
-    );
-    const standaloneBefore = standaloneStand.events.length;
-    const standaloneAfter = appendInteractiveMovementTerrainEffects(
-      standaloneStand,
-      {
-        grid: pavementGrid,
-        unitId: 'm1',
-        fromFacing: facing,
-        capability: rawQuadCapability,
-        d6Roller: () => 1,
-      },
-    );
-    expect(psrRecords(standaloneAfter.events.slice(standaloneBefore))).toEqual(
-      [],
-    );
+    expectNoPsrForRun(standaloneStand, 3);
 
     // (c) Hull-down exit + Quad lateral shift: 2 (hull-down exit) + 1 (quad shift) = 3 MP.
-    let hullDownExit = sessionAtMovement({
+    const hullDownExit = sessionAtMovement({
       unit: { abilities: ['maneuvering_ace'], isQuad: true },
     });
-    hullDownExit = declareMovement(
-      hullDownExit,
-      'm1',
-      from,
-      target,
-      facing,
-      MovementType.Run,
-      3,
-      2,
-      [from, target],
-      { hullDownExitAttempt: true },
-    );
-    const hullDownBefore = hullDownExit.events.length;
-    const hullDownAfter = appendInteractiveMovementTerrainEffects(
-      hullDownExit,
-      {
-        grid: pavementGrid,
-        unitId: 'm1',
-        fromFacing: facing,
-        capability: rawQuadCapability,
-        d6Roller: () => 1,
-      },
-    );
-    expect(psrRecords(hullDownAfter.events.slice(hullDownBefore))).toEqual([]);
+    expectNoPsrForRun(hullDownExit, 3, { hullDownExitAttempt: true });
 
     // (d) Standing Quad with conversion reserve: 1 (conversion) + 1 (quad shift) = 2 MP.
-    let conversionMove = sessionAtMovement({
+    const conversionMove = sessionAtMovement({
       unit: { abilities: ['maneuvering_ace'], isQuad: true },
     });
-    conversionMove = declareMovement(
-      conversionMove,
-      'm1',
-      from,
-      target,
-      facing,
-      MovementType.Run,
-      2,
-      2,
-      [from, target],
-      { conversionStepCount: 1, conversionMpCost: 1 },
-    );
-    const conversionBefore = conversionMove.events.length;
-    const conversionAfter = appendInteractiveMovementTerrainEffects(
-      conversionMove,
-      {
-        grid: pavementGrid,
-        unitId: 'm1',
-        fromFacing: facing,
-        capability: rawQuadCapability,
-        d6Roller: () => 1,
-      },
-    );
-    expect(psrRecords(conversionAfter.events.slice(conversionBefore))).toEqual(
-      [],
-    );
+    expectNoPsrForRun(conversionMove, 2, {
+      conversionStepCount: 1,
+      conversionMpCost: 1,
+    });
 
     // Negative control: non-MA Biped standing up and moving 1 hex NE into Rubble
     // pays 2 (stand) + 0 (free turn) + 2 (rubble) + 1 (final turn) = 5 MP.
@@ -690,7 +580,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
     bipedStand = attemptStandUp(
       bipedStand,
       'm1',
-      fixed2d6(12),
+      boxcars,
       'normal',
       rawQuadCapability,
     );
@@ -749,7 +639,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
     intactTripod = attemptStandUp(
       intactTripod,
       'm1',
-      fixed2d6(12),
+      boxcars,
       'normal',
       capability,
     );

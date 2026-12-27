@@ -1,9 +1,9 @@
 /**
- * Pinned Battle Armor BLK equipment line parsing, rounding, and DWP ammo linking.
+ * Pinned Battle Armor BLK equipment line parsing, contract qualifier conversion,
+ * and DWP ammo linking.
  *
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
  * - `BLKBattleArmorFile.java:213-254` (location tags, DWP/SSWM/APM/Shots/SIZE qualifiers)
- * - `RoundWeight.java:52,58,62-68,119-121` (`NEXT_KG` & `NEAREST_KG`)
  * - `MekFileParser.java:670-699`, `Entity.java:5400-5459`, `Mounted.java:1323-1333`
  */
 
@@ -360,7 +360,6 @@ export function resolveBattleArmorDwpAmmoLinks(
     if (!ammoLinkedBy.has(ammo)) {
       for (const weapon of weapons) {
         if (weapon.parsed.dwpMounted && poolsMatch(ammo, weapon)) {
-          weaponLinked.set(weapon, ammo);
           ammoLinkedBy.set(ammo, weapon);
           break;
         }
@@ -372,7 +371,6 @@ export function resolveBattleArmorDwpAmmoLinks(
     if (weapon.isOneShotWeapon || weapon.ammoPool === undefined) continue;
     for (const ammo of ammoList) {
       if (poolsMatch(ammo, weapon)) {
-        weaponLinked.set(weapon, ammo);
         ammoLinkedBy.set(ammo, weapon);
         break;
       }

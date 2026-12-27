@@ -43,7 +43,7 @@ const NO_MOVEMENT_HEAT_UNIT_TYPES = new Set([
   'spacestation',
 ]);
 
-const INFANTRY_MOTION_WITH_OWN_TERRAIN_RULES = new Set([
+const GROUND_VEHICLE_MOTIONS = [
   'tracked',
   'mechanizedtracked',
   'inftracked',
@@ -53,6 +53,10 @@ const INFANTRY_MOTION_WITH_OWN_TERRAIN_RULES = new Set([
   'hover',
   'mechanizedhover',
   'infhover',
+] as const;
+
+const INFANTRY_MOTION_WITH_OWN_TERRAIN_RULES = new Set([
+  ...GROUND_VEHICLE_MOTIONS,
   'vtol',
   'mechanizedvtol',
   'infvtol',
@@ -62,15 +66,7 @@ const INFANTRY_MOTION_WITH_OWN_TERRAIN_RULES = new Set([
 const TACOPS_INFANTRY_ROAD_BONUS_MOTIONS = new Set([
   'motorized',
   'infmotorized',
-  'tracked',
-  'mechanizedtracked',
-  'inftracked',
-  'wheeled',
-  'mechanizedwheeled',
-  'infwheeled',
-  'hover',
-  'mechanizedhover',
-  'infhover',
+  ...GROUND_VEHICLE_MOTIONS,
 ]);
 
 const TAC_OPS_ATTEMPTING_STAND_FIELDS = [

@@ -7,6 +7,7 @@
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
+import { REAR_ARMOR_FIELD_BY_LOCATION } from '@/services/units/unitLoaderService/componentMappers';
 import {
   getInternalStructureDefinition,
   InternalStructureType,
@@ -294,12 +295,6 @@ export function placedJetWeight(
   );
 }
 
-const REAR_ARMOR_KEYS: Partial<Record<MechLocation, string>> = {
-  [MechLocation.CENTER_TORSO]: 'centerTorsoRear',
-  [MechLocation.LEFT_TORSO]: 'leftTorsoRear',
-  [MechLocation.RIGHT_TORSO]: 'rightTorsoRear',
-};
-
 /** The armor with every location brought down to what its structure can hold;
  * a torso loses front and rear evenly, the larger side first
  * (BMStructureTab.java:1004-1052). */
@@ -311,7 +306,7 @@ export function fitArmorToStructure(
 ): IArmorAllocation {
   const fitted = { ...allocation };
   for (const location of getLocationsForConfig(configuration)) {
-    const rearKey = REAR_ARMOR_KEYS[location];
+    const rearKey = REAR_ARMOR_FIELD_BY_LOCATION[location];
     const front = fitted[location] ?? 0;
     const rear = rearKey ? (fitted[rearKey] ?? 0) : 0;
     const excess =

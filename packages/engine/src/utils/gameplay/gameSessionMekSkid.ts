@@ -7,12 +7,7 @@
  * (TWGameManager.java:5470-5472). One that changes back to its legs falls, but
  * is on its tracks until the move is over (MovePathHandler.java:1811-1853).
  */
-import type {
-  Facing,
-  IGameSession,
-  IHexCoordinate,
-  IMovementInterruptedPayload,
-} from '@/types/gameplay';
+import type { Facing, IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import type { MidMoveCheckHandler } from './gameSessionMidMoveChecks';
 
@@ -20,7 +15,6 @@ import { appendRoll } from './gameSessionMoveRoll';
 import { walkedTo } from './gameSessionMoveStop';
 import { slideKindOf } from './gameSessionSlideUnits';
 import { slideUnit } from './gameSessionVehicleSlide';
-import { hexNeighbor } from './hexMath';
 import { countedWhenSkidding } from './movement/kindReached';
 import {
   duringItsMove,
@@ -29,15 +23,13 @@ import {
   rollsOnDrives,
 } from './movement/quadVee';
 import { isRuntimeConversionInProgress } from './movement/runtimeConversionMode';
+import { directionFromAdjacent } from './physicalAttacks/displacementValidationCore';
 
 /** The way the unit was travelling when it entered the last hex walked. */
 function travelDirection(path: readonly IHexCoordinate[]): Facing | undefined {
   const [from, to] = path.slice(-2);
   if (!from || !to) return undefined;
-  return ([0, 1, 2, 3, 4, 5] as Facing[]).find((direction) => {
-    const next = hexNeighbor(from, direction);
-    return next.q === to.q && next.r === to.r;
-  });
+  return directionFromAdjacent(from, to);
 }
 
 /** A QuadVee on its drives that turned too sharply: it slides, upright. */
@@ -82,10 +74,7 @@ export function slidingAfter(fall: MidMoveCheckHandler): MidMoveCheckHandler {
       !isRuntimeConversionInProgress(duringItsMove(mover))
     )
       return slideOnDrives(session, check);
-    const fallen: {
-      readonly session: IGameSession;
-      readonly ended?: IMovementInterruptedPayload;
-    } = fall(session, check);
+    const fallen = fall(session, check);
     const { ended } = fallen;
     const { grid, d6Roller, declared } = check.move;
     const { unitId } = declared;

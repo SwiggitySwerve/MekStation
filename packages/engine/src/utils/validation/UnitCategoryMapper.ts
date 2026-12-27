@@ -122,38 +122,6 @@ export function isMechType(unitType: UnitType): boolean {
 }
 
 /**
- * Check if a unit type is aerospace
- */
-export function isAerospaceType(unitType: UnitType): boolean {
-  return isUnitTypeInCategory(unitType, UnitCategory.AEROSPACE);
-}
-
-/**
- * Check if a unit type is personnel (Infantry, BattleArmor)
- */
-export function isPersonnelType(unitType: UnitType): boolean {
-  return isUnitTypeInCategory(unitType, UnitCategory.PERSONNEL);
-}
-
-/**
- * Check if a unit type is a combat mech (BattleMech or OmniMech)
- */
-export function isCombatMech(unitType: UnitType): boolean {
-  return unitType === UnitType.BATTLEMECH || unitType === UnitType.OMNIMECH;
-}
-
-/**
- * Check if a unit type requires a gyro (all mechs except ProtoMech)
- */
-export function requiresGyro(unitType: UnitType): boolean {
-  return (
-    unitType === UnitType.BATTLEMECH ||
-    unitType === UnitType.OMNIMECH ||
-    unitType === UnitType.INDUSTRIALMECH
-  );
-}
-
-/**
  * Check if a unit type requires minimum heat sinks (BattleMech, OmniMech,
  * IndustrialMech)
  */
@@ -163,25 +131,6 @@ export function requiresMinimumHeatSinks(unitType: UnitType): boolean {
     unitType === UnitType.OMNIMECH ||
     unitType === UnitType.INDUSTRIALMECH
   );
-}
-
-/**
- * Get all unit categories
- */
-export function getAllCategories(): readonly UnitCategory[] {
-  return [
-    UnitCategory.MECH,
-    UnitCategory.VEHICLE,
-    UnitCategory.AEROSPACE,
-    UnitCategory.PERSONNEL,
-  ];
-}
-
-/**
- * Get all unit types
- */
-export function getAllUnitTypes(): readonly UnitType[] {
-  return Array.from(UNIT_TYPE_TO_CATEGORY.keys());
 }
 
 /**

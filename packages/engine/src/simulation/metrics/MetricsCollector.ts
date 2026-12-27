@@ -1,18 +1,12 @@
 /**
  * MetricsCollector - Records and aggregates simulation statistics
  *
- * `recordGame` parses the typed event log on each `ISimulationResult`
- * and populates the previously-stub fields (`playerUnitsStart`,
- * `playerUnitsEnd`, `opponentUnitsStart`, `opponentUnitsEnd`,
- * `totalDamageDealt`) plus the new combat-fidelity counters
- * (`criticalHitsLanded`, `componentDestroyedCount`, `ammoExplosions`,
- * `shutdowns`, `falls`, `pilotHits`).
+ * `recordGame` reads each result's typed event log and counts units at start
+ * and end per side, damage dealt, critical hits, destroyed components, ammo
+ * explosions, shutdowns, falls and pilot hits.
  *
- * Side resolution: events use the runner's `player-N` / `opponent-N`
- * unit-id prefix to attribute a unitId to a side. This avoids a
- * dependency on `ISimulationRunResult.participants` (which is only set
- * on the schemaVersion-2 batch path) so the legacy single-run path
- * keeps producing populated metrics without a schema bump.
+ * A unit's side comes from its `player-N` / `opponent-N` id prefix, because
+ * not every result carries `participants`.
  */
 
 import {

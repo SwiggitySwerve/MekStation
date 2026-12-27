@@ -10,16 +10,15 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { encodeBlkEngine } from '@/services/conversion/blkEngineIdentity';
-import {
-  ArmorTypeEnum,
-  JAVA_PATCHWORK_ARMOR_CODE,
-} from '@/types/construction/ArmorType';
+import { JAVA_PATCHWORK_ARMOR_CODE } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
+import armorOrder from '@/types/formats/blk-aerospace-armor.json';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { entryAt } from '@/utils/indexed';
 
 import type {
   AerospaceEditorMassGap,
@@ -54,6 +53,17 @@ interface SharedProjectionContext {
   readonly transporters: readonly string[];
   readonly rawTags: Record<string, string | string[]>;
   readonly gaps: AerospaceEditorMassGap[];
+}
+
+/** Mass, thrust, heat sink and fuel fields every family writes. */
+function projectMassAndPropulsion(state: AerospaceEditorMassState) {
+  return {
+    tonnage: state.tonnage,
+    safeThrust: state.safeThrust,
+    heatsinks: state.heatSinks,
+    sinkType: state.doubleHeatSinks ? 1 : 0,
+    fuel: state.fuelPoints,
+  };
 }
 
 function projectFwsDocument(
@@ -138,11 +148,7 @@ function projectFwsDocument(
     year: state.year,
     type: ctx.typeHeader,
     motionType: 'Aerodyne',
-    tonnage: state.tonnage,
-    safeThrust: state.safeThrust,
-    heatsinks: state.heatSinks,
-    sinkType: state.doubleHeatSinks ? 1 : 0,
-    fuel: state.fuelPoints,
+    ...projectMassAndPropulsion(state),
     engineType: engineCode,
     armorType,
     ...(validBarRating !== undefined ? { barRating: validBarRating } : {}),
@@ -212,11 +218,7 @@ function projectSmallCraftDocument(
       state.motionType === AerospaceMotionType.SPHEROID
         ? 'Spheroid'
         : 'Aerodyne',
-    tonnage: state.tonnage,
-    safeThrust: state.safeThrust,
-    heatsinks: state.heatSinks,
-    sinkType: state.doubleHeatSinks ? 1 : 0,
-    fuel: state.fuelPoints,
+    ...projectMassAndPropulsion(state),
     structuralIntegrity: state.structuralIntegrity,
     armorType: armorSpec.code,
     armor: ctx.armorArray,
@@ -270,7 +272,6 @@ function projectFighterDocument(
 
   if (
     armorType !== JAVA_PATCHWORK_ARMOR_CODE &&
-    state.armorType !== ArmorTypeEnum.PATCHWORK &&
     state.armorTonnage !== undefined
   ) {
     // TestAero.java:1105-1109 / TestEntity.java:584-586: uniform fighters charge
@@ -295,11 +296,7 @@ function projectFighterDocument(
     year: state.year,
     type: ctx.typeHeader,
     motionType: 'Aerodyne',
-    tonnage: state.tonnage,
-    safeThrust: state.safeThrust,
-    heatsinks: state.heatSinks,
-    sinkType: state.doubleHeatSinks ? 1 : 0,
-    fuel: state.fuelPoints,
+    ...projectMassAndPropulsion(state),
     engineType: engineCode,
     armorType,
     cockpitType: COCKPIT_CODE_BY_TYPE[state.cockpitType],
@@ -342,13 +339,9 @@ export function projectAerospaceEditorMassDocument(
         ? 'Clan Level 2'
         : 'IS Level 2';
 
-  // blk-aerospace-armor.json: [NOSE, RIGHT_WING, LEFT_WING, AFT]
-  const armorArray: readonly number[] = [
-    state.armorAllocation[AerospaceLocation.NOSE] ?? 0,
-    state.armorAllocation[AerospaceLocation.RIGHT_WING] ?? 0,
-    state.armorAllocation[AerospaceLocation.LEFT_WING] ?? 0,
-    state.armorAllocation[AerospaceLocation.AFT] ?? 0,
-  ];
+  const armorArray: readonly number[] = armorOrder.fighter.map(
+    (arc) => state.armorAllocation[entryAt(AerospaceLocation, arc)] ?? 0,
+  );
   const totalArmorPoints = armorArray.reduce((sum, pts) => sum + pts, 0);
 
   const transporters = resolveEditorTransporters(state, verifier, gaps);

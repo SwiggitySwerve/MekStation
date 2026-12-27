@@ -41,9 +41,8 @@ function toBase58(bytes: Uint8Array): string {
   }
 
   // Build the big-integer value, then divmod by 58 repeatedly.
-  // Use `BigInt(n)` (function form) instead of `0n` literals so this
-  // file compiles under the project's `target: es5` tsconfig — same
-  // pattern IdentityService uses for friend-code encoding.
+  // `BigInt(n)` rather than `0n` literals, which need a target newer than the
+  // project's es2017.
   let value = BigInt(0);
   const eight = BigInt(8);
   bytes.forEach((byte) => {

@@ -27,6 +27,7 @@ import {
   type IUnitValidationError,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
+import { MAX_ENGINE_RATING } from '@/utils/construction/mechWalkRange';
 
 import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 import { BattleMechAmmoTechLevel } from './BattleMechAmmoTechLevel';
@@ -42,9 +43,6 @@ import {
   BattleMechLegGear,
   BattleMechSuperheavyGyro,
 } from './BattleMechSpecialFrames';
-
-/** Engine rating max for BattleMechs per TechManual (higher than general limit) */
-const ENGINE_RATING_MAX_BATTLEMECH = 500;
 
 /**
  * VAL-BM-001: BattleMech Tonnage Range
@@ -115,17 +113,17 @@ export const BattleMechEngineRatingRange: IUnitValidationRuleDefinition = {
       return createRuleResult(this);
     }
 
-    if (rating < ENGINE_RATING_MIN || rating > ENGINE_RATING_MAX_BATTLEMECH) {
+    if (rating < ENGINE_RATING_MIN || rating > MAX_ENGINE_RATING) {
       addRuleDiagnostic(
         errors,
         this,
         UnitValidationSeverity.CRITICAL_ERROR,
-        `Engine rating must be between ${ENGINE_RATING_MIN} and ${ENGINE_RATING_MAX_BATTLEMECH} (current: ${rating})`,
+        `Engine rating must be between ${ENGINE_RATING_MIN} and ${MAX_ENGINE_RATING} (current: ${rating})`,
         {
           field: 'engineRating',
-          expected: `${ENGINE_RATING_MIN}-${ENGINE_RATING_MAX_BATTLEMECH}`,
+          expected: `${ENGINE_RATING_MIN}-${MAX_ENGINE_RATING}`,
           actual: String(rating),
-          suggestion: `Select an engine with rating between ${ENGINE_RATING_MIN} and ${ENGINE_RATING_MAX_BATTLEMECH}`,
+          suggestion: `Select an engine with rating between ${ENGINE_RATING_MIN} and ${MAX_ENGINE_RATING}`,
         },
       );
     } else if (rating % ENGINE_RATING_INCREMENT !== 0) {

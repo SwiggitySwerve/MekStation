@@ -6,11 +6,6 @@ import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import { readBlkArmorTechLevel } from '@/services/conversion/blkConstructionFields';
 import { readBlkProtoBooster } from '@/services/conversion/BlkProtoEquipment';
-/**
- * ProtoMech Unit Handler
- *
- * Handler for parsing, validating, and serializing ProtoMech units.
- */
 import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipmentEntry';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums';
@@ -404,10 +399,6 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
    * Adapts the legacy `IProtoMech` shape (used by this handler) onto the
    * canonical `IProtoMechUnit` shape consumed by
    * {@link calculateProtoMechBV}, then returns the `final` breakdown field.
-   *
-   * The legacy stub that combined armor × 15 + cruiseMP × 10 + jumpMP × 15
-   * is replaced: per the spec, the full BV 2.0 proto formula (defensive +
-   * offensive, chassis multiplier, pilot adjustment) now applies.
    */
   protected calculateTypeSpecificBV(unit: IProtoMech): number {
     return this.calculateBVBreakdown(unit).final;

@@ -124,9 +124,7 @@ export function popUpMinesAloneReason(
 ): string | undefined {
   const own = candidateWeaponId(weapon);
   const at = declaredWeaponIds.indexOf(own);
-  const before = (
-    at < 0 ? declaredWeaponIds : declaredWeaponIds.slice(0, at)
-  ).filter((id) => id !== own);
+  const before = at < 0 ? declaredWeaponIds : declaredWeaponIds.slice(0, at);
   if (before.length === 0) return undefined;
   const isLauncher = (mount: IWeaponIdentityCandidate) =>
     isPopUpMineLauncher(

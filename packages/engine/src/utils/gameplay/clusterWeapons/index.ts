@@ -1,8 +1,3 @@
-/**
- * Cluster Weapons Module
- * Barrel export for cluster weapon mechanics.
- */
-
 // Hit table and sizing
 export {
   CLUSTER_HIT_TABLE,

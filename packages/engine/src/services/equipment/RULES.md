@@ -81,13 +81,11 @@ their IDs. Rebuilding the source cache also rebuilds these exclusions.
 plus every excluded record whose ID nothing in it has. Without them a Claw or
 CASE II, which the picker offers, had no first year to check.
 
-`getBrowserEquipment(unitType)` owns family picker admission. An explicit list
-admits only its members; an empty list admits none. An absent list preserves
-legacy membership, including the exclusion of unpinned generic misc. Pinned
-Miscellaneous and Unknown records become browser candidates only for their
-listed types. The five converters and all lookup mappings, ammunition included,
-preserve the distinction between absent and empty. Loader searches keep their
-existing absent fallback: BattleMech, Vehicle and Aerospace.
+`getBrowserEquipment(unitType)` offers a lookup-only record only when it has a
+family list; `fitsFamily` (see `equipmentFamilyFit.ts` below) decides admission.
+An explicit list admits only its members, an empty one admits none, and the five
+converters and all lookup mappings, ammunition included, preserve the difference.
+Battle armor ammunition always needs a list.
 
 Mech, vehicle, aerospace and battle-armor pickers retain their existing treatment
 of unknown applicability. ProtoMech additionally keeps its existing pinned

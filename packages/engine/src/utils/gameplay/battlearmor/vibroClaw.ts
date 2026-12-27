@@ -25,6 +25,7 @@ import type {
 import { defaultD6Roller, type D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { lookupClusterHits } from '../clusterWeapons/hitTable';
+import { damageGroups } from '../infantry/platoonFire';
 import { getSurvivingTroopers } from './state';
 
 interface IResolveVibroClawParams {
@@ -43,14 +44,7 @@ export function splitVibroClawDamageIntoClusters(
   claws: number,
 ): readonly number[] {
   if (totalDamage <= 0 || claws <= 0) return [];
-  const clusters: number[] = [];
-  let remaining = totalDamage;
-  while (remaining > 0) {
-    const chunk = Math.min(claws, remaining);
-    clusters.push(chunk);
-    remaining -= chunk;
-  }
-  return clusters;
+  return damageGroups(totalDamage, claws);
 }
 
 /**

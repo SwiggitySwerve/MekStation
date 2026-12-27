@@ -92,10 +92,9 @@ function applyShieldedDamage(
 /**
  * Resolve a damage application.
  *
- * The optional `roller` parameter threads a deterministic `D6Roller`
- * through the dice path so unit/scenario tests can reproduce exact crit
- * sequences. When omitted, the function falls back to production random
- * behavior inside the lower-level roll helpers.
+ * The optional `roller` threads a deterministic `D6Roller` through the dice.
+ * Without one, no critical slot or spike breaking is rolled, while pilot checks
+ * still roll with their default random roller.
  */
 export function resolveDamage(
   state: IUnitDamageState,

@@ -14,10 +14,7 @@ import { fitSpreadItem } from '@/utils/construction/slotOperations/spreadAllocat
 import { targetingComputerBasis } from '@/utils/construction/targetingComputerMass';
 import { sizeByUnitTonnage } from '@/utils/construction/unitTonnageMount';
 import { TARGETING_COMPUTER_IDS } from '@/utils/equipment/equipmentConstants';
-import {
-  calculateTargetingComputerWeight,
-  calculateTargetingComputerSlots,
-} from '@/utils/equipment/equipmentListUtils';
+import { calculateTargetingComputerSize } from '@/utils/equipment/targetingComputerUtils';
 
 type CalculationContext = Pick<UnitState, 'tonnage' | 'equipment'> &
   Partial<Pick<UnitState, 'configuration'>>;
@@ -49,8 +46,7 @@ function sizeForUnit(
     const tonnage = targetingComputerBasis(state.equipment);
     return {
       ...mounted,
-      weight: calculateTargetingComputerWeight(tonnage, item.techBase),
-      criticalSlots: calculateTargetingComputerSlots(tonnage, item.techBase),
+      ...calculateTargetingComputerSize(tonnage, item.techBase),
     };
   }
   const properties = getEquipmentCalculatorService().calculateProperties(
@@ -83,14 +79,7 @@ export function recalculateTargetingComputers(
     TARGETING_COMPUTER_IDS.includes(item.equipmentId)
       ? {
           ...item,
-          weight: calculateTargetingComputerWeight(
-            directFireTonnage,
-            item.techBase,
-          ),
-          criticalSlots: calculateTargetingComputerSlots(
-            directFireTonnage,
-            item.techBase,
-          ),
+          ...calculateTargetingComputerSize(directFireTonnage, item.techBase),
         }
       : item,
   );

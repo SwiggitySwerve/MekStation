@@ -5,68 +5,55 @@ import {
   type IHeatPayload,
 } from '@/types/gameplay';
 
-import type { IGameplayEventContext } from './eventContext';
+import type {
+  GameplayEventContextArgs,
+  IGameplayEventContext,
+} from './eventContext';
 
 import { createEventBase } from './base';
+import { createStatusCheckEvent } from './statusChecksCommon';
 
-export interface ICreateHeatGeneratedEventInput extends IGameplayEventContext {
-  readonly amount: number;
-  readonly source: IHeatPayload['source'];
-  readonly newTotal: number;
+export interface ICreateHeatGeneratedEventInput
+  extends
+    IGameplayEventContext,
+    Pick<IHeatPayload, 'amount' | 'source' | 'newTotal'> {}
+
+type HeatGeneratedEventArgs = [
+  ...GameplayEventContextArgs,
+  amount: number,
+  source: IHeatPayload['source'],
+  newTotal: number,
+];
+
+function normalizeHeatGeneratedEventInput(
+  args: [ICreateHeatGeneratedEventInput] | HeatGeneratedEventArgs,
+): ICreateHeatGeneratedEventInput {
+  if (args.length === 1) return args[0];
+
+  const [gameId, sequence, turn, phase, unitId, amount, source, newTotal] =
+    args;
+  return {
+    gameId,
+    sequence,
+    turn,
+    phase,
+    unitId,
+    amount,
+    source,
+    newTotal,
+  };
 }
 
 export function createHeatGeneratedEvent(
-  input: ICreateHeatGeneratedEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        amount: number,
-        source: IHeatPayload['source'],
-        newTotal: number,
-      ]
+  ...args: [ICreateHeatGeneratedEventInput] | HeatGeneratedEventArgs
 ): IGameEvent {
-  const [sequence, turn, phase, unitId, amount, source, newTotal] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    number,
-    IHeatPayload['source'],
-    number,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          phase,
-          unitId,
-          amount,
-          source,
-          newTotal,
-        };
-  return {
-    ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
-      GameEventType.HeatGenerated,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
-    ),
-    payload: {
-      unitId: eventInput.unitId,
-      amount: eventInput.amount,
-      source: eventInput.source,
-      newTotal: eventInput.newTotal,
-    },
-  };
+  const eventInput = normalizeHeatGeneratedEventInput(args);
+  return createStatusCheckEvent(GameEventType.HeatGenerated, eventInput, {
+    unitId: eventInput.unitId,
+    amount: eventInput.amount,
+    source: eventInput.source,
+    newTotal: eventInput.newTotal,
+  });
 }
 
 export function createHeatDissipatedEvent(

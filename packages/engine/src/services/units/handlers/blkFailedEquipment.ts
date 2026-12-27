@@ -67,15 +67,7 @@ const CANONICAL_BLK_UNIT_TYPE: Readonly<Record<UnitType, string>> = {
 
 function dedupeNames(names: readonly string[]): readonly string[] {
   if (names.length <= 1) return names;
-  const seen = new Set<string>();
-  const unique: string[] = [];
-  for (const name of names) {
-    if (!seen.has(name)) {
-      seen.add(name);
-      unique.push(name);
-    }
-  }
-  return unique;
+  return [...new Set(names)];
 }
 
 /**
@@ -112,10 +104,7 @@ export function withNativeBlkFailedEquipment<T extends IBaseUnit>(
     return unit;
   }
   const evaluation = evaluateBlkFailedEquipment(document);
-  if (
-    !evaluation.verifierChecksFailedEquipment ||
-    evaluation.loaderFailedEquipment.length === 0
-  ) {
+  if (evaluation.loaderFailedEquipment.length === 0) {
     return unit;
   }
   const snapshot = Object.freeze([
@@ -158,10 +147,7 @@ export function blkFailedEquipmentErrors(
   const nativeSource = getNativeBlkDocument(unit);
   if (nativeSource) {
     const evaluation = evaluateBlkFailedEquipment(nativeSource);
-    if (
-      !evaluation.verifierChecksFailedEquipment ||
-      evaluation.profile === undefined
-    ) {
+    if (evaluation.profile === undefined) {
       return [];
     }
     const original = unit.parsedFailedEquipment;

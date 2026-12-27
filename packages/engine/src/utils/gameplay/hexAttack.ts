@@ -1,9 +1,9 @@
-import type { IWeapon } from '@/simulation/ai/types';
 /**
  * The order to shoot at a hex: what each weapon of a unit could do to it, and
  * the declaration. The battle screen's preview, the hosted intent and the
  * engine read this one check. Rules: hexTarget.RULES.md.
  */
+import type { IWeapon } from '@/simulation/ai/types';
 import type {
   ArtilleryRound,
   HexTargetKind,
@@ -139,6 +139,7 @@ import {
 } from './toHit';
 import { createBaseModifier } from './toHit/baseModifier';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
+import { getUnitOperability } from './unitOperability';
 import { frontTurretFacingOf } from './vehicleFiringArc';
 import {
   buildViewerVisibility,
@@ -296,16 +297,7 @@ export function cannotFireReason(
   if (session.currentState.phase !== GamePhase.WeaponAttack)
     return 'Not in the weapon attack phase';
   const unit = session.currentState.units[attackerId];
-  if (
-    !unit ||
-    unit.destroyed ||
-    unit.hasRetreated ||
-    unit.hasEjected ||
-    unit.shutdown ||
-    unit.cameOffHost ||
-    !unit.pilotConscious
-  )
-    return 'This unit cannot fire';
+  if (!unit || !getUnitOperability(unit).canAct) return 'This unit cannot fire';
   if (isActivationComplete(unit)) return 'This unit has already declared';
   if (unit.isEvading) return 'An evading unit cannot fire';
   const held =

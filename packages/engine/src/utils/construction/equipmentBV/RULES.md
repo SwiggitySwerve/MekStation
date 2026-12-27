@@ -191,11 +191,10 @@ are unresolved for BV. None of these earns parity credit. This describes the
 Compendium adapter's resolution only: the simulation runner's raw catalog lookup
 (`UnitHydrationCatalogLookup`) is a separate path that can resolve some of the
 same names the other way. No unit source uses these names.
-Editor-created LRM N (Clan) mounts fail BLK export because
-the native parser reads the suffix as a shot count; ordinary Clan LRM 5/10
-share that limitation. Source-file export preservation does not cover those
-editor-created mounts. Complete equipment/BV and production-flow parity are not
-claimed.
+BLK export writes a catalog-matched editor mount under its native name
+(`exportedItemName.ts`); an unmatched `(Clan)` LRM name still fails, the raw
+parser reading that suffix as a shot count. Complete equipment/BV and
+production-flow parity are not claimed.
 
 ## Ammunition matching boundary
 
@@ -475,9 +474,8 @@ and `scripts/equipment-catalog/infantry-clip-facts.mjs`. It does not regenerate
 The public lookup accepts the existing catalog owner's name and Java subtype;
 ambiguous aliases shared with non-infantry types are omitted. If the catalog
 has no record, the existing `normalizeEquipmentId` owner supplies a normalized
-identity for the independent native facts lookup. This admits Dune Buggy's
-verified wire-guided launcher clip without adding a catalog record or changing
-its existing weapon BV resolution. Identities absent from both owners stay unknown.
+identity for the independent native facts lookup. Identities absent from both
+owners stay unknown.
 
 Facts retain Java `instanceof InfantryWeapon`, ammo type/rack, native clip shots,
 intrinsic F_ONE_SHOT and native one-shot-ammo admission. The extractor calls

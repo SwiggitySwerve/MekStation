@@ -26,6 +26,7 @@ import {
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { GYRO_DEFINITIONS, GyroType } from '@/types/construction/GyroType';
 import {
+  getInternalStructureDefinition,
   INTERNAL_STRUCTURE_DEFINITIONS,
   InternalStructureType,
   mapSerializedStructureType,
@@ -41,7 +42,7 @@ import {
   GYRO_COST,
 } from './mechSystemCost';
 
-const slug = (text: string): string =>
+export const slug = (text: string): string =>
   text
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -94,9 +95,7 @@ export interface ISpareFrame {
 
 /** The name of a frame without its location, which goes in front. */
 function frameKind(frame: Omit<ISpareFrame, 'location'>): string | undefined {
-  const structure = INTERNAL_STRUCTURE_DEFINITIONS.find(
-    ({ type }) => type === frame.structure,
-  );
+  const structure = getInternalStructureDefinition(frame.structure);
   return (
     structure &&
     `Frame (${frame.tonnage} Tons, ${structure.name}${frame.tripleStrength ? ', Triple-Strength' : ''})`
