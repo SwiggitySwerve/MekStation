@@ -160,7 +160,14 @@ async function pictures(
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     if (name === 'declare-result') {
-      await expect(page.getByTestId('networked-gm-correction')).toBeInViewport({
+      // The single details list scrolls on a phone. Check that the host
+      // can reach the correction even while a proposal is open.
+      const correction = page.getByTestId('networked-gm-correction');
+      await correction.scrollIntoViewIfNeeded();
+      await correction
+        .getByRole('button', { name: 'Correct a Value' })
+        .click({ trial: true });
+      await expect(correction).toBeInViewport({
         ratio: 1,
       });
       // A phone keeps the camera tools inside the menu at the round bar.
@@ -579,6 +586,10 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
       'Order accepted. Reveal Unit (1 of 2)',
       { timeout: 30_000 },
     );
+    await master.page
+      .getByRole('button', { name: /Show \d+ unread message/ })
+      .click();
+    await expect(lastOrder).toBeVisible();
     await lastOrder.getByRole('button', { name: 'Dismiss notice' }).click();
     await expect(lastOrder).toContainText(
       'Reveal Unit failed. Retry in GM Tools if needed.',
@@ -613,6 +624,11 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
       },
     );
     await expect(notice).toContainText('Warhammer');
+    await guest.page
+      .getByRole('button', { name: /Show \d+ unread message/ })
+      .click();
+    await expect(guestOrder).toBeVisible();
+    await expect(notice).toBeVisible();
     for (const width of [390, 1440]) {
       await guest.page.setViewportSize({ width, height: 844 });
       const above = (await guestOrder.boundingBox())!;
@@ -740,12 +756,20 @@ test('a host who only watches corrects a value, and each side reads what it may 
   const both = (page: Page, name: string) => pictures(info, page, name);
   const form = master.page.getByTestId('networked-gm-correction');
   const status = form.getByTestId('gm-correction-status');
-  /** A new phase closes the panel. */
+  /** The host can leave the same topic open while the other seats move. */
   const openForm = async () => {
-    await master.page
-      .getByRole('button', { name: /Reveal or Correct/ })
-      .click();
-    await form.getByText('Correct a Value').click();
+    if (!(await form.isVisible())) {
+      await master.page
+        .getByRole('button', { name: /Reveal or Correct/ })
+        .click();
+    }
+    const edit = form.getByRole('button', {
+      name: 'Correct a Value',
+      exact: true,
+    });
+    if ((await edit.getAttribute('aria-expanded')) !== 'true')
+      await edit.click();
+    await expect(form.getByLabel('Correction', { exact: true })).toBeVisible();
   };
   const correctHeat = async (id: string, heat: number) => {
     await chooseBattleValue(form.getByLabel('Unit', { exact: true }), id);
@@ -765,7 +789,7 @@ test('a host who only watches corrects a value, and each side reads what it may 
     await launchHiddenDuel(request, master, alpha, bravo, identities);
 
     await openForm();
-    const kind = form.getByLabel('Correction');
+    const kind = form.getByLabel('Correction', { exact: true });
     await chooseBattleValue(kind, { label: 'Initiative' });
     await expect(form).toContainText('Every side is told this at once.');
     await chooseBattleValue(kind, { label: 'Heat or Ammo' });
@@ -861,7 +885,7 @@ test('a host who only watches goes back, and each side sees what it had seen the
   const dialog = master.page.getByRole('dialog', {
     name: 'Rewind This Battle?',
   });
-  const point = dialog.getByLabel('Go Back To');
+  const point = dialog.getByLabel('Go Back To', { exact: true });
   /** A new phase closes the panel. */
   const openRewind = async () => {
     await master.page
@@ -940,7 +964,7 @@ test('a host who only watches an open battle goes back, and everybody is told', 
   const dialog = master.page.getByRole('dialog', {
     name: 'Rewind This Battle?',
   });
-  const point = dialog.getByLabel('Go Back To');
+  const point = dialog.getByLabel('Go Back To', { exact: true });
   const confirm = dialog.getByTestId('gm-rewind-confirm');
   const back = master.page.getByRole('button', { name: 'Rewind Battle…' });
   /** A new phase closes the panel. */

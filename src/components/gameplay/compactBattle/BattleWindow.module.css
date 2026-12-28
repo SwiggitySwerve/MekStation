@@ -143,7 +143,6 @@
   background: transparent;
   border: 0;
   border-radius: 0;
-  border: 0;
 }
 .number input::-webkit-inner-spin-button,
 .number input::-webkit-outer-spin-button {
@@ -285,6 +284,9 @@
   flex: 1 1 10rem;
   overflow-wrap: anywhere;
 }
+.window [data-order-confirmation] [data-battle-action='danger'] {
+  box-shadow: inset 0 0 0 2px var(--tactical-danger);
+}
 .window [data-order-confirmation] strong {
   display: block;
   font-weight: 600;
@@ -308,6 +310,15 @@
 .window[data-pause-window] {
   max-height: min(calc(100% - 16px), max(144px, 28svh));
   width: min(22rem, calc(100% - 16px), 52svh);
+}
+/* A pause intercepts taps across the inert board. Only the question
+   paints glass, so the player can still see the map. */
+.window[data-pause-window]::before {
+  content: '';
+  position: absolute;
+  inset: -100vmax;
+  z-index: -1;
+  pointer-events: auto;
 }
 .window[data-pause-window] [data-order-confirmation] {
   scroll-margin-block: 8px;

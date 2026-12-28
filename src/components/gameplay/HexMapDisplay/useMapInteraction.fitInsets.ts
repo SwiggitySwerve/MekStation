@@ -140,6 +140,12 @@ function mapOrderPanel(root: Element) {
       return battle.hasAttribute('data-finished')
         ? battle.querySelector('[data-layout="edge"][data-map-label-inset]')
         : null;
+    case 'details':
+      return battle.hasAttribute('data-finished')
+        ? null
+        : battle.querySelector(
+            ':scope > [data-battle-panel="details"]:has([data-testid="networked-surface-side"])',
+          );
     case 'volley':
       return battle.hasAttribute('data-phone-battle')
         ? battle.querySelector(':scope > [data-battle-panel="volley"]')
@@ -214,8 +220,6 @@ export function measureFitFrame(
     const sheet = relativeFrame(panel, viewport);
     if (intersectsViewport(sheet, width, height)) insets.push(sheet);
   }
-  // A dock also moves the rotation buttons up. Keep their new positions
-  // even though the dock itself is already outside the map viewport.
   return { insets, refitDetails: !!panel };
 }
 

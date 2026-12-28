@@ -104,7 +104,7 @@ export function GameReplayScreen({
     recording?.source === 'upload'
       ? 'Loaded from file'
       : recording?.source === 'demo'
-        ? recording.name
+        ? 'Demo'
         : recording?.source === 'match'
           ? 'Loaded from match log'
           : null;
@@ -148,8 +148,7 @@ export function GameReplayScreen({
 
   if (loading) return <ReplayLoading />;
 
-  const controlsOnMap =
-    compact && replay.totalEvents > 0 && hexMapState.tokens.length > 0;
+  const controlsOnMap = replay.totalEvents > 0 && hexMapState.tokens.length > 0;
   const header = (
     <ReplayHeader
       gameId={gameId}
@@ -175,7 +174,7 @@ export function GameReplayScreen({
         <title>Game Replay - MekStation</title>
       </Head>
       <div
-        className="bg-surface-deep flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden pt-[env(safe-area-inset-top)]"
+        className="flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden pt-[env(safe-area-inset-top)]"
         data-testid="replay-page"
       >
         {!controlsOnMap && header}
@@ -186,8 +185,9 @@ export function GameReplayScreen({
             isRetrying={retrying}
           />
         )}
-        <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
           <ReplaySidebar
+            onMap={controlsOnMap}
             gameId={gameId}
             compact={compact}
             detailsOpen={detailsOpen}
@@ -206,7 +206,7 @@ export function GameReplayScreen({
             onTabChange={setActiveTab}
           />
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="bg-surface-base/30 flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
+            <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
               <ReplayVisualization
                 hexMapState={hexMapState}
                 overlay={

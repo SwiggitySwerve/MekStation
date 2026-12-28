@@ -6,8 +6,8 @@ import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRe
 import type { GameSide } from '@/types/gameplay';
 import type { ISideLearned } from '@/types/gameplay/FogRewind';
 
+import { BattleAction } from '@/components/gameplay/compactBattle/BattleWindow';
 import { sideName } from '@/components/gameplay/sideLook';
-import { Button } from '@/components/ui/Button';
 
 import { learnedLines, pointBeforeSecrets } from './gmRewindLearnedPhrasing';
 
@@ -63,13 +63,13 @@ export function GmRewindLearned({
         </p>
       )}
       {before.kind === 'point' && (
-        <Button
+        <BattleAction
+          icon="skip-back"
+          label="Go Back to Before These Orders"
           className="mt-2"
           data-testid="gm-rewind-before-secrets"
           onClick={() => onChoosePoint(before.revision)}
-        >
-          Go Back to Before These Orders
-        </Button>
+        />
       )}
     </div>
   );

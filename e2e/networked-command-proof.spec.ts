@@ -112,7 +112,7 @@ test.describe('Networked command browser proof', () => {
 
     await page.getByTestId('concede-button').click();
     await expect(confirmConcede).toBeVisible();
-    await expect(confirmConcede).toHaveText('Concede Match');
+    await expect(confirmConcede).toHaveAccessibleName('Concede Match');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const confirmation = page.getByRole('group', { name: 'Concede Match?' });
     await expectFullyInViewAndHittable(
@@ -121,7 +121,7 @@ test.describe('Networked command browser proof', () => {
     );
     await expectFullyInViewAndHittable(confirmConcede, 'concede confirm');
     await expectFullyInViewAndHittable(cancelConcede, 'concede cancel');
-    await expect(cancelConcede).toHaveText('Cancel');
+    await expect(cancelConcede).toHaveAccessibleName('Cancel');
     await expect(concedeEntries).toHaveCount(0);
     await expect(intentLog).toHaveText(intentLogBefore);
     await page.screenshot({

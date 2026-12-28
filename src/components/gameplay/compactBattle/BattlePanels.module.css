@@ -44,47 +44,22 @@
     max-height: min(50cqh, 100%);
   }
 }
-.battle:not([data-finished])
-  > .panel[data-battle-panel='details']:has(
-    [data-testid='networked-surface-side']
-  ) {
-  @container battle (width >= 960px) {
-    /* Beside the map. It shares the screen with a live battle, also while the
-       player reads a presence check or has yet to choose. */
-    grid-column: dock-start / board-start;
-    margin-inline: var(--panel-left) var(--edge);
-  }
-  /* Leave both columns of map tools clear on short landscape screens. */
-  @container battle (480px <= width < 960px) {
-    grid-column: between-start / between-end;
-    justify-self: center;
-  }
+/* Match information grows above the unit row. Let the map fill the
+   viewport even when extra host controls or a confirmation need scrolling. */
+.battle > .panel[data-battle-panel='details'] {
+  grid-column: between-start / between-end;
+  margin-inline-start: 4px;
+  max-height: min(100%, 28rem);
 }
-/* The host’s extra GM actions need a dock at the end of play. Keep the
-   shorter guest sheet floating so concession keeps the board in frame. */
-.battle[data-finished]
-  > .panel[data-battle-panel='details']:has(
-    [data-testid='networked-surface-side'] [data-viewer-role='host-gm']
-  ),
-.battle:not([data-finished])
-  > .panel[data-battle-panel='details']:has(
-    [data-testid='networked-surface-side']
-  ) {
-  @container battle (width < 480px) and (height >= 600px) {
-    /* The body anchors its scrolling cue in this box. */
-    position: relative;
-    grid-area: board-end / board-start / dock-end / board-end;
-    justify-self: stretch;
-    width: auto;
-    margin: 0 var(--panel-right) var(--panel-bottom) var(--panel-left);
-    /* Keep the map key and the two rows of orders below the camera. */
-    max-height: min(
-      58cqh,
-      calc(
-        100cqh - var(--panel-top) - 2 * var(--panel-bottom) - 7 *
-          var(--tool-step) - 8px
-      )
-    );
+.battle[data-phone-battle] > .panel[data-battle-panel='details'] {
+  grid-column: rail-start / rail-end;
+  margin-inline-start: 0;
+  width: min(17rem, 100%);
+  max-height: min(100%, 20cqmax, 48cqmin);
+}
+@container battle (width < 360px) or (height < 360px) {
+  .battle[data-phone-battle] > .panel[data-battle-panel='details'] {
+    width: min(14rem, 100%);
   }
 }
 .panel[data-battle-panel='unit'] {
@@ -140,10 +115,16 @@
   scrollbar-width: thin;
   scroll-padding: 6px;
 }
-@container battle (orientation: landscape) {
-  .panel[data-battle-panel='details'] > .body {
-    container: invitation / scroll-state;
-  }
+/* An answer replaces the general heading. Keep the question and both
+   actions together, including on short phones. */
+.panel[data-battle-panel='details']:has([data-order-confirmation]) > .header {
+  display: none;
+}
+.panel[data-battle-panel='details'] [data-order-confirmation] {
+  scroll-margin-block: 4px;
+}
+.panel[data-battle-panel='details'] > .body {
+  container: invitation / scroll-state;
 }
 @container battle (width < 480px) {
   .panel[data-battle-panel='details']
@@ -154,7 +135,7 @@
 }
 @container invitation scroll-state(scrollable: top) or scroll-state(scrollable: bottom) {
   .body::after {
-    content: 'More above ↑';
+    content: '↑';
     position: absolute;
     top: 0;
     right: 52px;
@@ -165,7 +146,7 @@
 }
 @container invitation scroll-state(scrollable: bottom) {
   .body::after {
-    content: 'More below ↓';
+    content: '↓';
   }
 }
 .orderBody [data-testid='tactical-action-dock'] {
@@ -208,20 +189,17 @@
   /* In the desktop melee and flight drawers, use the buttons' own mouse
    sizes. Keep the larger map controls and phone touch targets. */
   .battle:not([data-phone-battle])
-    .orderBody:has(
-      [data-testid='physical-attack-panel'],
-      [data-testid='flight-orders']
-    )
+    .orderBody:has([data-testid='physical-attack-panel'])
     button {
     min-height: revert-layer;
     min-width: revert-layer;
   }
 }
-/* In a wide drawer scroll the flight settings and loadout together.
-   Leave the flight summary and both rows of actions in normal flow. */
-.battle:not([data-phone-battle])
+/* Steering and optional ordnance scroll independently of the forecast
+   and actions, which stay visible while the pilot edits the draft. */
+.battle
   .panel[data-battle-panel='orders']:has(
-    .orderBody:not([hidden]) [data-flight-actions]
+    :where(.orderBody:not([hidden])) [data-flight-actions]
   ) {
   .body,
   .orderBody,
@@ -231,36 +209,64 @@
     flex-flow: column nowrap;
     flex: 0 1 auto;
     min-height: 0;
+    gap: 0;
+    padding: 0;
   }
-  [data-flight-options] {
+  [data-flight-options],
+  [data-flight-outcome] {
     display: flex;
     flex-direction: column;
-    gap: 8px;
     min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     scrollbar-width: thin;
-    border-bottom: 1px solid var(--tactical-border);
   }
-  [data-flight-options]:has(> :nth-child(2)) {
-    min-height: 9rem;
+  [data-flight-options] {
+    flex: 1 1 auto;
   }
-}
-/* Wrap the longest load names to the width of the stepper. At the
-   desktop drawer width the two turns then fit beside Turn After, and
-   the two flight choices line up with the two ways to land. */
-.battle:not([data-phone-battle]) .orderBody [data-flight-field] {
-  width: 9rem;
-  text-wrap: balance;
-}
-.battle:not([data-phone-battle]) .orderBody [data-flight-turns] button {
-  padding-inline: 8px;
-}
-.battle:not([data-phone-battle]) .orderBody :has(> [data-flight-field]) {
-  row-gap: 4px;
-}
-.battle:not([data-phone-battle]) .orderBody [data-flight-actions] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  [data-flight-outcome] {
+    flex: none;
+    max-height: 52px;
+    font-size: 12px;
+    line-height: 16px;
+    padding: 4px;
+    border-top: 1px solid var(--tactical-border);
+  }
+  [data-flight-actions] {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 0 4px 4px;
+  }
+  [data-flight-actions] button {
+    min-height: 44px;
+  }
+  [data-flight-settings],
+  [data-flight-load] > div {
+    gap: 0;
+  }
+  [data-flight-field] {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding-inline: 8px;
+  }
+  [data-flight-field] > span {
+    font-size: 14px;
+    color: inherit;
+  }
+  [data-flight-settings] > div:has([data-flight-turns]) {
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+  }
+  [data-flight-turns] {
+    margin-left: auto;
+  }
 }
 /* A long order, such as an ammunition dump, takes a second line. */
 .orderBody [data-testid='tactical-action-dock'] [data-command-id] {
@@ -378,36 +384,6 @@
   h3 {
   display: none;
 }
-/* Keep a preview or final order in view as the drawer changes size.
-   Proximity leaves the longer forecast and flight instructions scrollable. */
-.battle[data-phone-battle]
-  .panel[data-battle-panel='orders']
-  > .body:has([data-flight-actions]) {
-  scroll-snap-type: y proximity;
-}
-.battle[data-phone-battle] .body:has([data-flight-actions]) {
-  /* Two rows of 44px controls plus their gap fit in the 98px drawer. */
-  scroll-padding-block: 1px;
-}
-.battle[data-phone-battle]
-  .orderBody
-  [data-testid='physical-attack-preview']
-  > header {
-  scroll-snap-align: start;
-  scroll-margin-block-start: 4px;
-}
-.battle[data-phone-battle] .orderBody [data-flight-actions] {
-  scroll-snap-align: center;
-}
-.battle[data-phone-battle]
-  .orderBody
-  [data-flight-settings]
-  > [data-flight-field] {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
 @container battle (width < 360px) or (height < 360px) {
   .battle[data-phone-battle]
     .panel[data-battle-panel='orders']:not([data-gm-tools]) {
@@ -420,6 +396,63 @@
   }
   .battle[data-phone-battle] .orderBody [data-flight-settings] {
     row-gap: 2px;
+  }
+}
+
+/* At the shortest heights the two steering fields sit beside the four
+   actions. The captions share the middle of the steppers with the value. */
+@container battle (width < 370px) or (height < 720px) {
+  .battle[data-phone-battle]
+    .panel[data-battle-panel='orders']:has([data-flight-actions]) {
+    width: 232px;
+    max-height: min(100%, max(108px, 20cqmax));
+    [data-testid='flight-orders'] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 88px;
+      grid-template-rows: minmax(88px, 1fr) auto;
+      height: 100%;
+    }
+    [data-flight-options] {
+      grid-area: 1 / 1;
+      scrollbar-width: none;
+    }
+    [data-flight-actions] {
+      grid-area: 1 / 2;
+      grid-template-columns: repeat(2, 44px);
+      place-self: end;
+      gap: 0;
+      padding: 0;
+    }
+    [data-flight-outcome] {
+      grid-area: 2 / 1 / 3 / 3;
+      max-height: 20px;
+      padding: 0 4px;
+    }
+    [data-flight-settings] > [data-flight-field] {
+      position: relative;
+      justify-content: center;
+      padding: 0;
+    }
+    [data-flight-field] [data-battle-row] {
+      padding: 0;
+    }
+    [data-flight-settings] > [data-flight-field] > span {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      font-size: 12px;
+    }
+    [data-flight-settings] > [data-flight-field] input {
+      padding-top: 12px;
+    }
+    [data-flight-settings] > div:not([data-flight-field]) [data-flight-field],
+    [data-flight-load] [data-flight-field] {
+      flex-direction: column;
+      gap: 0;
+      padding: 0;
+    }
   }
 }
 

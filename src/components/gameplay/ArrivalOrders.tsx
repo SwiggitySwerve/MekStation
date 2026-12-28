@@ -13,12 +13,11 @@ import type {
   TacticalActionHandler,
 } from '@/types/gameplay';
 
-import { Button } from '@/components/ui/Button';
 import { GameSide } from '@/types/gameplay';
 import { arrivalHexes } from '@/utils/gameplay/arrivalHex';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 
-import { BattleMessage } from './compactBattle/BattleWindow';
+import { BattleAction, BattleMessage } from './compactBattle/BattleWindow';
 
 /** A unit still on its way that the player at this screen commands. */
 interface IArrivalOrder {
@@ -152,25 +151,22 @@ export function ArrivalOrders({
             </span>
             <span className="flex gap-2">
               {hex && (
-                <Button
-                  variant="ghost"
+                <BattleAction
+                  icon="close"
                   disabled={!open}
-                  aria-label={`Clear Hex for ${name}`}
+                  label={`Clear Hex for ${name}`}
                   onClick={() => clear(unitId)}
-                >
-                  Clear
-                </Button>
+                />
               )}
-              <Button
+              <BattleAction
+                icon="aim"
                 disabled={!open}
-                aria-label={`${hex ? 'Change' : 'Choose'} Hex for ${name}`}
+                label={`${hex ? 'Change' : 'Choose'} Hex for ${name}`}
                 onClick={() => {
                   onPick();
                   pick(unitId);
                 }}
-              >
-                {hex ? 'Change' : 'Choose Hex'}
-              </Button>
+              />
             </span>
           </li>
         ))}

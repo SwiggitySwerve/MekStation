@@ -353,7 +353,9 @@ describe('the page of a co-op mission with hidden information', () => {
     const open = buildMirrorSessionGated(RECORD.slice(0, 3));
     if (open.kind !== 'session') throw new Error(open.kind);
     showMission(open.session);
-    expect(screen.getByText('Correct a Value')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Correct a Value' }),
+    ).toBeInTheDocument();
   });
 
   it('warns the game master what the company will remember of a rewind', async () => {
@@ -390,14 +392,16 @@ describe('the page of a co-op mission with hidden information', () => {
       verifiedLocalSide: GameSide.Player,
       onPreviewRewind: jest.fn(),
     });
-    expect(screen.queryByText('Rewind Battle…')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rewind Battle…' })).toBeNull();
   });
 
   it('offers none of it to anybody who holds only a view', () => {
     showMission(mirror('watcher', 3), { onPreviewRewind: jest.fn() });
-    expect(screen.queryByText('Rewind Battle…')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rewind Battle…' })).toBeNull();
     expect(screen.queryByTestId('game-master-reveal')).toBeNull();
-    expect(screen.queryByText('Correct a Value')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Correct a Value' }),
+    ).toBeNull();
   });
 });
 

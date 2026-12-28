@@ -213,6 +213,9 @@ export function BattleTopControls({
         >
           {/* Round and phase head every battle; there is no page above them. */}
           <h1 className={styles.heading}>
+            {view.shellMode === 'spectator' && !view.serverBattle && (
+              <span className="sr-only">AI vs AI · Spectator Mode </span>
+            )}
             <button
               type="button"
               data-testid="compact-status"

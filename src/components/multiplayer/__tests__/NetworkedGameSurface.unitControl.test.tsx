@@ -651,7 +651,9 @@ describe('two players on one side of a hosted match', () => {
     expect(
       within(tools).getByRole('button', { name: 'Rewind Battle…' }),
     ).toBeVisible();
-    expect(within(tools).getByText('Correct a Value')).toBeVisible();
+    expect(
+      within(tools).getByRole('button', { name: 'Correct a Value' }),
+    ).toBeVisible();
     expect(tools).toAppearBefore(
       screen.getByTestId('tactical-lifecycle-state'),
     );

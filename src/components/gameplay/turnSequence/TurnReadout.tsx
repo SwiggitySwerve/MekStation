@@ -90,6 +90,13 @@ export function InitiativeDecision({
       {choosing && (
         <>
           <BattleAction
+            icon="skip-forward"
+            label="Let the enemy go first"
+            aria-describedby={describedBy}
+            disabled={busy}
+            onClick={() => onChoose(opposingSide(winner))}
+          />
+          <BattleAction
             icon="first"
             label="Go first"
             tone="primary"
@@ -97,15 +104,9 @@ export function InitiativeDecision({
             disabled={busy}
             onClick={() => onChoose(winner)}
           />
-          <BattleAction
-            icon="skip-forward"
-            label="Let the enemy go first"
-            aria-describedby={describedBy}
-            disabled={busy}
-            onClick={() => onChoose(opposingSide(winner))}
-          />
-          <p className="basis-full text-xs">
-            Alternate moves and attack declarations by unit.
+          <p className="basis-full text-sm">
+            Skip to let the enemy move first. Alternate moves and attack
+            declarations by unit.
           </p>
         </>
       )}

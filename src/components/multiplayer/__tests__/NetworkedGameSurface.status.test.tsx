@@ -198,11 +198,16 @@ it('leaves the switch in the log and keeps the live error visible', () => {
   expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
   expect(screen.getByRole('alert')).toHaveTextContent('wrong phase');
   fireEvent.click(screen.getByTestId('event-log-close'));
+  expect(screen.getByText(DEVICE_NOTICE)).not.toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent('wrong phase');
+  fireEvent.click(
+    screen.getByRole('button', { name: /Show 2 unread messages/ }),
+  );
   expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
 });
 
 it.each([false, true])(
-  'shows the device note on the board, also on pause (%s)',
+  'keeps device news in messages or directly on the pause screen (%s)',
   (paused) => {
     const session = movementSession();
     const note = createPlayerDeviceChangedEvent(session, 'Bea');
@@ -212,6 +217,12 @@ it.each([false, true])(
         events: [...session.events, note],
       }),
     );
+    if (!paused) {
+      expect(screen.getByText(DEVICE_NOTICE)).not.toBeVisible();
+      fireEvent.click(
+        screen.getByRole('button', { name: /Show 1 unread message/ }),
+      );
+    }
     const text = screen.getByText(DEVICE_NOTICE);
     expect(isVisuallyHidden(text)).toBe(false);
     expect(text.closest('[inert]')).toBeNull();

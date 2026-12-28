@@ -196,7 +196,7 @@ export const controlOverlaps = (page: Page): Promise<string[]> =>
     // The key looks again a tenth of a second after the board rests.
     await new Promise((resolve) => setTimeout(resolve, 300));
     const root = document.querySelector('[data-battle-root]')!;
-    // Match Details is a solid sheet: a tap never reaches what it covers.
+    // A tap in Match Details never reaches the map underneath.
     const sheet = root.querySelector('[data-battle-panel="details"]');
     const parts = [
       ...document.querySelectorAll<HTMLElement>(

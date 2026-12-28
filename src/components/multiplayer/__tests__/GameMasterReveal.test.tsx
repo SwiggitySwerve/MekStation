@@ -170,7 +170,7 @@ it('offers the watching host of an open battle its corrections', async () => {
 describe('the corrections of the game master in a hidden battle', () => {
   const openForm = async (): Promise<void> => {
     openPanel();
-    fireEvent.click(screen.getByText('Correct a Value'));
+    fireEvent.click(screen.getByRole('button', { name: 'Correct a Value' }));
     await screen.findByLabelText('Correction');
   };
   const pick = (label: string, value: string): void => {
@@ -266,6 +266,8 @@ describe('the corrections of the game master in a hidden battle', () => {
     rerender(board(OPENING, { spectator: false }).element);
     expect(screen.queryByLabelText('Correction')).not.toBeInTheDocument();
     rerender(board(OPENING, { playerId: 'somebody' }).element);
-    expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Correct a Value' }),
+    ).not.toBeInTheDocument();
   });
 });

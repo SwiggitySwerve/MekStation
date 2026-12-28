@@ -21,6 +21,7 @@ import { SaveReplayButton } from './SaveReplayButton';
 
 interface IReplayDetailsProps {
   readonly compact: boolean;
+  readonly onMap?: boolean;
   readonly detailsOpen: boolean;
   readonly onCloseDetails: () => void;
   readonly battleRules?: IReplayBattleRules;
@@ -51,6 +52,7 @@ interface ReplaySidebarProps {
 
 export function ReplaySidebar({
   compact,
+  onMap,
   detailsOpen,
   onCloseDetails,
   battleRules,
@@ -59,7 +61,14 @@ export function ReplaySidebar({
   const content = <ReplayDetails {...sidebar} battleRules={battleRules} />;
   if (!compact)
     return (
-      <BattleWindow at="playback" className="flex w-80 shrink-0 flex-col">
+      <BattleWindow
+        at="playback"
+        className={
+          onMap
+            ? 'absolute top-14 bottom-auto left-2 z-30 flex max-h-[calc(100%-9rem)] w-72 flex-col'
+            : 'flex w-80 shrink-0 flex-col'
+        }
+      >
         {content}
       </BattleWindow>
     );

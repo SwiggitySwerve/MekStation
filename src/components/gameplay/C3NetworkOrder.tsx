@@ -11,13 +11,14 @@ import type {
   TacticalActionHandler,
 } from '@/types/gameplay';
 
-import { Select } from '@/components/ui/Input';
 import { c3NetworkChoices } from '@/utils/gameplay/c3Network/order';
 import {
   c3CompanyHead,
   c3MasterOf,
   getUnitNetwork,
 } from '@/utils/gameplay/c3Network/state';
+
+import { BattleSelect } from './compactBattle/BattleFields';
 
 export function C3NetworkOrder({
   session,
@@ -32,6 +33,7 @@ export function C3NetworkOrder({
   readonly disabled: boolean;
   readonly onAction: TacticalActionHandler;
 }): React.ReactElement | null {
+  const hintId = React.useId();
   if (session.currentState.units[unitId]?.side !== playerSide) return null;
   const choices = c3NetworkChoices(session, unitId);
   if (choices.length === 0) return null;
@@ -71,9 +73,9 @@ export function C3NetworkOrder({
       : 'None';
   return (
     <div className="px-3 pt-3 pb-2" data-testid="c3-network-order">
-      <Select
+      <BattleSelect
         label="C3 Network"
-        description="Can be changed until your side moves."
+        aria-describedby={hintId}
         value=""
         disabled={disabled}
         options={[
@@ -97,6 +99,9 @@ export function C3NetworkOrder({
             onAction('choose-c3-network', { unitId, peerId: choice.peerId });
         }}
       />
+      <p className="text-xs" id={hintId}>
+        Can be changed until your side moves.
+      </p>
     </div>
   );
 }

@@ -9,7 +9,7 @@ export function Field({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="flex flex-col gap-0.5" data-flight-field>
+    <div className="flex flex-col gap-1" data-flight-field>
       <span aria-hidden="true" className="text-tactical-text-secondary text-xs">
         {caption}
       </span>

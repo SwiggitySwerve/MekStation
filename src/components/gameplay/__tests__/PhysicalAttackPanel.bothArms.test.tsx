@@ -72,6 +72,18 @@ it('forecasts a roll for each arm and the damage of both', () => {
       onClose={jest.fn()}
     />,
   );
+  expect(screen.getAllByTestId('physical-forecast-modifiers')).toHaveLength(2);
+  for (const modifiers of screen.getAllByTestId(
+    'physical-forecast-modifiers',
+  )) {
+    expect(modifiers).not.toBeVisible();
+  }
+  screen.getByText('Roll Details').click();
+  for (const modifiers of screen.getAllByTestId(
+    'physical-forecast-modifiers',
+  )) {
+    expect(modifiers).toBeVisible();
+  }
   expect(screen.getByText('Left Arm Target Number')).toBeVisible();
   expect(screen.getByText('Right Arm Target Number')).toBeVisible();
   expect(screen.getByTestId('physical-forecast-damage')).toHaveTextContent(

@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const BOARD =
-  /^src\/(?:components\/(?:gameplay\/(?:GameplayLayout|SpectatorView|battleDemo\/Demo(?:Board|Sheet)|compactBattle\/PlayableBattle)|multiplayer\/NetworkedGameSurface|audit\/replay\/GameReplayPage(?:\.\w+)?)|pages-modules\/gameplay\/GuidedBattle(?:Viewer|Page))\.tsx$/;
+  /^src\/(?:components\/(?:gameplay\/(?:GameplayLayout|SpectatorView|battleDemo\/Demo(?:Board|Sheet)|compactBattle\/PlayableBattle)|multiplayer\/NetworkedGameSurface|audit\/replay\/GameReplayPage(?:\.\w+)?)|pages-modules\/gameplay\/(?:GuidedBattle(?:Viewer|Page)|games\/GameReplayScreen)|pages-modules\/multiplayer\/LobbyMatchHeader)\.tsx$/;
 const PARTS = 'src/components/gameplay/compactBattle/';
 const APP =
-  /^(?:Card|Notice|Toast|ToastProvider|useToast|Tooltip|Disclosure|ActionMenu|(?:Confirm)?Dialog|Modal(?:Overlay)?|DialogTemplate)$/;
+  /^(?:Stepper|Select|Input|Checkbox|Button|Card|Notice|Toast|ToastProvider|useToast|Tooltip|Disclosure|ActionMenu|(?:Confirm)?Dialog|Modal(?:Overlay)?|DialogTemplate)$/;
 const BACKGROUND =
   /(?<![\w-])bg-(?!transparent\b|none\b|inherit\b|clip-|size-|position-)[\w\-/.[\]#%(),]+/g;
 const EFFECT =
@@ -55,7 +55,12 @@ export function openBattleWindowOwner(root, report) {
           (file === 'src/components/multiplayer/sharedScreen.tsx' &&
             token === 'bg-surface-deep') ||
           token.startsWith('bg-(--side-color)') ||
-          /^(?:bg-(?:tactical-(?!surface)|accent|current|success|warning|danger|heat-|damage-))/.test(
+          /^bg-tactical-text(?:-secondary)?\/(?:[1-9]|[12]\d|30|\[0\.03\])$/.test(
+            token,
+          ) ||
+          (file.endsWith('/TacticalTurnRail.tokens.ts') &&
+            token === 'bg-tactical-text-secondary') ||
+          /^(?:bg-(?:tactical-(?:primary|danger|warning|border|heat|damage|allied|opposing|success|accent)|accent|current|success|warning|danger|heat-|damage-))/.test(
             token,
           ),
       );
@@ -76,11 +81,25 @@ export function openBattleWindowOwner(root, report) {
         return true;
       if (file.endsWith('/SideMark.tsx') && paint.startsWith('sideInk(side)'))
         return true;
+      if (
+        file.endsWith('/BattleRoster.module.css') &&
+        paint === 'var(--tactical-text-secondary)'
+      )
+        return true;
+      if (
+        /^color-mix\(in srgb, var\(--tactical-text(?:-strong)?\) (?:[1-9]|[12]\d)%, transparent\)/.test(
+          paint,
+        )
+      )
+        return true;
       // Status marks, active orders and side colours encode battle data.
       return (
-        /^var\(--(?:tactical-(?!surface)|side-|heat-|damage-|edge-)/.test(
+        /^var\(--(?:tactical-(?:primary|danger|warning|border|heat|damage|allied|opposing|success|accent)|side-|heat-|damage-|edge-)/.test(
           paint,
-        ) || /^color-mix\([^\n]*(?:--tactical-(?!surface)|--side-)/.test(paint)
+        ) ||
+        /^color-mix\([^\n]*(?:--tactical-(?:primary|danger|warning|border|heat|damage|allied|opposing|success|accent)|--side-)/.test(
+          paint,
+        )
       );
     });
     check(STYLE, 'Independent window style', ([, value]) =>
@@ -129,9 +148,12 @@ export function openBattleWindowOwner(root, report) {
             if (
               (APP.test(path.posix.basename(name)) &&
                 !(
-                  name.endsWith('/ModalOverlay') &&
-                  imp.importedNames?.length === 1 &&
-                  imp.importedNames[0] === 'trapFocus'
+                  (name.endsWith('/Button') &&
+                    imp.importedNames?.length === 1 &&
+                    imp.importedNames[0] === 'buttonClasses') ||
+                  (name.endsWith('/ModalOverlay') &&
+                    imp.importedNames?.length === 1 &&
+                    imp.importedNames[0] === 'trapFocus')
                 )) ||
               imp.importedNames?.some((n) => APP.test(n))
             )

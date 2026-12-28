@@ -134,6 +134,7 @@ export function FoundNotice({
       {children}
       {contacts && news && (
         <BattleMessage
+          priority="waiting"
           data-testid="found-notice"
           onDismiss={() => setNews(undefined)}
         >

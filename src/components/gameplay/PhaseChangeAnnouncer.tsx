@@ -7,6 +7,7 @@ import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { GamePhase, GameSide } from '@/types/gameplay';
 
 import { useBattleSides } from './battleSidesContext';
+import { useBattleSurface } from './compactBattle/BattleSurface';
 import { BattleMessage } from './compactBattle/BattleWindow';
 import { getPhaseDisplayName } from './EventLogDisplay.helpers';
 import { relativeSideName } from './sideLook';
@@ -39,6 +40,7 @@ export function PhaseChangeAnnouncer({
 }: PhaseChangeAnnouncerProps): React.ReactElement {
   const reducedMotion = usePrefersReducedMotion();
   const sides = useBattleSides();
+  const panel = useBattleSurface()?.panel;
   // Unannounced phases keep the last key, so the next decision phase is news.
   const key = ANNOUNCED_PHASES.has(phase) ? `${turn}:${phase}` : null;
   const lastKeyRef = useRef(key);
@@ -94,7 +96,7 @@ export function PhaseChangeAnnouncer({
       data-testid="phase-change-announcer-region"
     >
       {stage !== null &&
-        (initiativeLine ? (
+        (initiativeLine && !panel ? (
           <BattleMessage
             priority="waiting"
             className={`pointer-events-none text-center text-xs ${
@@ -110,6 +112,7 @@ export function PhaseChangeAnnouncer({
         ) : (
           <span className="sr-only" {...attributes}>
             {description}
+            {initiativeLine && <> · {initiativeLine}</>}
           </span>
         ))}
     </div>

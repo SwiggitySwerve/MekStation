@@ -250,7 +250,9 @@ test('each player commands their own unit and the host can take over', async ({
     // The host corrects a teammate's 'Mech, and the opponent reads it too.
     const fix = dana.getByTestId('networked-gm-correction');
     await dana.setViewportSize({ width: 390, height: 844 });
-    await fix.getByText('Correct a Value').click();
+    await fix
+      .getByRole('button', { name: 'Correct a Value', exact: true })
+      .click();
     // The form comes into view and has the focus, without scrolling to it.
     await expect(fix.getByRole('group')).toBeFocused();
     await expect(fix.getByLabel('Armor', { exact: true })).toBeInViewport({
@@ -371,9 +373,11 @@ test('each player commands their own unit and the host can take over', async ({
       .getByRole('button', { name: 'Agree to Computer Control for Cal' })
       .click();
     await expect(wait).toHaveCount(0, { timeout: 20_000 });
-    await expect(bea.getByTestId('unit-control-notice')).toContainText(
-      'Cal is away. The computer now commands',
-    );
+    await expect(
+      bea
+        .getByTestId('unit-control-notice')
+        .filter({ hasText: 'Cal is away. The computer now commands' }),
+    ).toBeVisible();
 
     // Back on their page, Cal commands again from the next phase.
     await cal.goto(`/multiplayer/lobby/${room}`);
@@ -558,8 +562,12 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
     // The host turns each of the two around.
     await openBattleDetails(dana, 'Match Details');
     const fix = dana.getByTestId('networked-gm-correction');
-    await fix.getByText('Correct a Value').click();
-    await chooseBattleValue(fix.getByLabel('Correction'), { label: 'Attack' });
+    await fix
+      .getByRole('button', { name: 'Correct a Value', exact: true })
+      .click();
+    await chooseBattleValue(fix.getByLabel('Correction', { exact: true }), {
+      label: 'Attack',
+    });
     const attacks = fix.getByLabel('Attack', { exact: true });
     await attacks.click();
     const choices = fix.getByRole('group', { name: 'Attack choices' });
@@ -571,7 +579,7 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
     for (const made of ['Medium Laser', 'kick']) {
       await attacks.click();
       await choices.getByRole('button').filter({ hasText: made }).click();
-      const result = fix.getByLabel('Result');
+      const result = fix.getByLabel('Result', { exact: true });
       const hit = (await result.getAttribute('value')) === 'hit';
       await chooseBattleValue(result, hit ? 'miss' : 'hit');
       // Neither attack does 7, so the two rulings never cancel out.

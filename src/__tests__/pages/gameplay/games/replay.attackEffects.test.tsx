@@ -56,6 +56,7 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
   HexMapDisplay: (props: {
     mapId?: string;
     projectionMode?: string;
+    overlayChildren?: React.ReactNode;
     radius: number;
     tokens: readonly { unitId: string }[];
     events?: readonly { id: string }[];
@@ -66,6 +67,7 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
       data-map-id={props.mapId}
       data-token-count={props.tokens.length}
     >
+      {props.overlayChildren}
       <div
         data-testid="attack-effects-layer-mock"
         data-map-id={props.mapId}

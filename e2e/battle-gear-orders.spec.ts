@@ -1045,6 +1045,7 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
       await checkFlightActions();
       // Scroll through all the load choices without losing the summary
       // or either landing action, then return to the steering controls.
+      await flight.getByRole('button', { name: /^Ordnance/ }).click();
       const lastLoad = flight.getByRole('button', {
         name: 'Increase Light Air-to-Air Missiles',
       });
@@ -1057,7 +1058,13 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
       await flight
         .getByRole('button', { name: 'Increase Velocity' })
         .scrollIntoViewIfNeeded();
-    } else await expectClearBoard(page, 'Flight settings');
+    } else {
+      await expectClearBoard(page, 'Flight settings');
+      await checkFlightActions();
+      await expect(flight.getByTestId('flight-summary')).toBeInViewport({
+        ratio: 1,
+      });
+    }
     const stuka = page.locator(
       '[data-testid^="unit-token-"][aria-label*="Stuka"]',
     );
@@ -1138,7 +1145,7 @@ test('a Stuka strafes the enemy under its path @game', async ({
   for (const altitude of [4, 3]) {
     await lower.click();
     await expect(flight.getByTestId('flight-summary')).toContainText(
-      `altitude ${altitude}`,
+      `Alt ${altitude}`,
     );
   }
   await flight.getByRole('button', { name: 'Fly', exact: true }).click();
@@ -1179,6 +1186,7 @@ test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
   await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
   await openOrders(page);
   const flight = page.getByRole('group', { name: 'Flight Orders' });
+  await flight.getByRole('button', { name: /^Ordnance/ }).click();
   await flight.getByRole('button', { name: 'Increase HE Bombs' }).click();
   await flight.getByRole('button', { name: 'Increase Cluster Bombs' }).click();
   for (const type of ['Laser-Guided', 'Inferno', 'Thunder'])
@@ -1229,6 +1237,7 @@ test('a Stuka can fire the rocket pod it took aboard @game', async ({
   await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
   await openOrders(page);
   const flight = page.getByRole('group', { name: 'Flight Orders' });
+  await flight.getByRole('button', { name: /^Ordnance/ }).click();
   await flight
     .getByRole('button', { name: 'Increase Rocket Launcher Pods' })
     .click();

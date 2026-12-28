@@ -37,7 +37,10 @@ export function InlineOrderConfirmation({
   const description = id ? id + '-description' : fallback;
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    cancel.current?.focus();
+    cancel.current?.focus({ preventScroll: true });
+    cancel.current
+      ?.closest('[data-order-confirmation]')
+      ?.scrollIntoView?.({ block: 'nearest' });
   }, []);
 
   return (

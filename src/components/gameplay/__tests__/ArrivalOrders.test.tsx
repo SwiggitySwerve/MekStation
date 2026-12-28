@@ -110,7 +110,7 @@ beforeEach(() => jest.clearAllMocks());
 it('sends the own unit to the hex clicked on the map, and takes it back', () => {
   render(<Battle />);
   expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(
-    ['LocustTurn 3, middle of your edgeChoose Hex'],
+    ['LocustTurn 3, middle of your edge'],
   );
   expect(marked()).toBe(0);
 

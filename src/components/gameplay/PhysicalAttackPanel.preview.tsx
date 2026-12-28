@@ -66,6 +66,31 @@ const HIT_TABLE_LABELS: Record<PhysicalHitTable, string> = {
 };
 
 /** One roll: its number, its chance and what makes the number up. */
+function RollModifiers({
+  toHit,
+}: {
+  readonly toHit: IPhysicalToHitResult;
+}): React.ReactElement {
+  return (
+    <ul className="mt-1 ml-2 text-xs" data-testid="physical-forecast-modifiers">
+      <li className="flex justify-between">
+        <span>Base</span>
+        <span className="font-mono">{signed(toHit.baseToHit)}</span>
+      </li>
+      {toHit.modifiers.map((modifier, index) => (
+        <li
+          key={`mod-${index}`}
+          className="flex justify-between"
+          data-testid={`physical-forecast-modifier-${index}`}
+        >
+          <span>{modifier.name}</span>
+          <span className="font-mono">{signed(modifier.value)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TargetNumberSection({
   blow,
   toHit,
@@ -81,7 +106,10 @@ function TargetNumberSection({
     blow.pilotAbilities,
   );
   return (
-    <div className="py-1" data-testid="physical-forecast-tn-section">
+    <div
+      className="flex min-h-7 flex-col justify-center"
+      data-testid="physical-forecast-tn-section"
+    >
       <div className="flex items-center justify-between">
         <span className="font-normal">{title}</span>
         <div className="flex items-center gap-3">
@@ -89,30 +117,14 @@ function TargetNumberSection({
             <RollText text={`TN ${toHit.finalToHit}+`} />
           </span>
           <span className="sr-only">Hit chance</span>
-          <span className="font-semibold" data-testid="physical-forecast-prob">
+          <span
+            className="text-tactical-text-strong font-semibold"
+            data-testid="physical-forecast-prob"
+          >
             {probability}%
           </span>
         </div>
       </div>
-      <ul
-        className="mt-1 ml-2 text-xs"
-        data-testid="physical-forecast-modifiers"
-      >
-        <li className="flex justify-between">
-          <span>Base</span>
-          <span className="font-mono">{signed(toHit.baseToHit)}</span>
-        </li>
-        {toHit.modifiers.map((modifier, index) => (
-          <li
-            key={`mod-${index}`}
-            className="flex justify-between"
-            data-testid={`physical-forecast-modifier-${index}`}
-          >
-            <span>{modifier.name}</span>
-            <span className="font-mono">{signed(modifier.value)}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -159,7 +171,7 @@ export function PhysicalAttackPreview({
       id={PHYSICAL_ATTACK_PREVIEW_ID}
       ref={phone ? showPreview : undefined}
       tabIndex={phone ? -1 : undefined}
-      className="flex flex-col gap-1 px-2 text-sm"
+      className="flex flex-col px-2 text-sm"
       aria-label="Physical attack preview"
       data-testid="physical-attack-preview"
       onKeyDown={(event) => {
@@ -224,18 +236,13 @@ export function PhysicalAttackPreview({
               <div className="flex items-center justify-between">
                 <span className="font-normal">Expected Damage</span>
                 <span
-                  className="font-semibold"
+                  className="text-tactical-text-strong font-semibold"
                   data-testid="physical-forecast-damage"
                 >
                   {blows.map((each) => each.damage.targetDamage).join(' + ')}
                 </span>
               </div>
-              <p
-                className="mt-1 text-xs"
-                data-testid="physical-forecast-hit-table"
-              >
-                Damage location: {HIT_TABLE_LABELS[damage.hitTable]}
-              </p>
+
               {damage.damageOnSpikes !== undefined && (
                 <p className="text-xs" data-testid="physical-forecast-spikes">
                   On a location with spikes: {spikeDamageText(damage)} damage
@@ -251,6 +258,33 @@ export function PhysicalAttackPreview({
                 </p>
               )}
             </div>
+          )}
+          {(!needsNoRoll(attackInput.attackType, toHit.finalToHit) ||
+            !dealsNoDamage(attackInput.attackType)) && (
+            <details>
+              <summary className="min-h-11 cursor-pointer leading-[44px]">
+                Roll Details
+              </summary>
+              {!needsNoRoll(attackInput.attackType, toHit.finalToHit) &&
+                blows.map((each) => (
+                  <div key={each.blow.limb ?? 'body'}>
+                    {bothArms && (
+                      <strong>
+                        {each.blow.limb === 'leftArm' ? 'Left' : 'Right'} Arm
+                      </strong>
+                    )}
+                    <RollModifiers toHit={each.toHit} />
+                  </div>
+                ))}
+              {!dealsNoDamage(attackInput.attackType) && (
+                <p
+                  className="py-1 text-xs"
+                  data-testid="physical-forecast-hit-table"
+                >
+                  Damage location: {HIT_TABLE_LABELS[damage.hitTable]}
+                </p>
+              )}
+            </details>
           )}
         </>
       )}

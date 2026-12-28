@@ -835,7 +835,6 @@ function NetworkedBattle({
       onReconnect={onReconnect}
     />
   );
-  const choosingResult = !!state.customVictory && !completed && !spectator;
   return (
     <section
       data-testid="networked-game-surface"
@@ -897,13 +896,11 @@ function NetworkedBattle({
               data-testid="networked-surface-side"
               className={styles.matchDetails}
             >
-              {!paused && roomHeader}
+              {presenceCheck}
               {authority}
               {!shared && localSide && wonBy?.[localSide] && (
                 <ViewerSideLabel side={localSide} name={wonBy[localSide]} />
               )}
-              {presenceCheck}
-              {!choosingResult && guidance && <p>{guidance}</p>}
               {!completed && !spectator && (
                 <NetworkedActionBar
                   pickedUnitId={freeOrder?.unitId}
@@ -920,7 +917,8 @@ function NetworkedBattle({
               {missionHostControls}
               {revealPanel}
               {details}
-              {choosingResult && guidance && <p>{guidance}</p>}
+              {guidance && <p>{guidance}</p>}
+              {!paused && roomHeader}
               {quiet && showStatus && (
                 <div className={styles.quietStatus}>{lifecycle}</div>
               )}

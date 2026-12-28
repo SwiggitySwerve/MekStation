@@ -528,6 +528,7 @@ export function GameplayMapPanel({
       />
       {view3d.notice && (
         <BattleMessage
+          priority="refusal"
           data-testid="battle-view-3d-notice"
           data-battle-view-3d-status={view3d.status}
         >

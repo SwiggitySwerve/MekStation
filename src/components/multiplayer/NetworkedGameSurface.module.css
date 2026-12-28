@@ -25,7 +25,7 @@
 .matchDetails {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 .matchDetails [data-testid='network-command-authority-projection'] {
   justify-content: space-between;
@@ -67,7 +67,7 @@
   padding-top: 8px;
 }
 .gmTools [data-testid='networked-gm-rewind-controls'] {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   background: transparent;
   border: 0;
   padding: 0;
@@ -76,23 +76,14 @@
   width: 100%;
 }
 .gmTools [data-testid='networked-gm-correction'] {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   background: transparent;
   border-color: var(--tactical-border-strong);
   border-radius: 8px;
 }
-.gmTools [data-testid='networked-gm-correction'][open] {
+.gmTools [data-testid='networked-gm-correction']:has([aria-expanded='true']) {
   flex-basis: 100%;
-}
-.gmTools [data-testid='networked-gm-correction'] > summary {
-  min-height: 42px;
-  color: var(--tactical-text-strong);
-}
-@media (min-width: 768px) and (pointer: fine) {
-  .gmTools [data-testid='networked-gm-correction'] > summary {
-    min-height: 30px;
-  }
 }
 .quietStatus > div,
 .quietStatus [data-testid='tactical-lifecycle-state'] {

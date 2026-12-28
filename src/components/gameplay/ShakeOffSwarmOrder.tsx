@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { Button } from '@/components/ui/Button';
+import { BattleAction } from '@/components/gameplay/compactBattle/BattleWindow';
 import {
   SHAKE_OFF_SWARM_LABEL,
   type IShakeOffSwarmOffer,
@@ -22,14 +22,14 @@ export function ShakeOffSwarmOrder({
   if (!offer) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
+      <BattleAction
+        icon="shake-off"
+        label={SHAKE_OFF_SWARM_LABEL}
         type="button"
         disabled={disabled}
         onClick={onOrder}
         data-testid="shake-off-swarm-button"
-      >
-        {SHAKE_OFF_SWARM_LABEL}
-      </Button>
+      />
       <p className="text-text-theme-secondary text-xs">
         {`Needs a driving roll of ${offer.targetNumber}+. Moves at flank speed to the chosen hex, or stays put`}
         {offer.driveMp === undefined

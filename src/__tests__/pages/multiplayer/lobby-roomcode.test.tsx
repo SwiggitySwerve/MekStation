@@ -2018,7 +2018,7 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
       );
       expect(overlay).toHaveAccessibleName('Match Paused');
       expect(overlay).not.toHaveTextContent('Controls are disabled');
-      expect(overlay).toHaveTextContent(/no time limit.*nobody loses/);
+      expect(overlay).toHaveTextContent(/No time limit.*nobody loses/);
       const reopen = within(door).getByRole('button', {
         name: 'Let Friends Back In',
       });

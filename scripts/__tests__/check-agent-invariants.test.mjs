@@ -428,6 +428,24 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
   });
 
   describe('battle-window-owner', () => {
+    it('keeps solid app fields and fake tactical backgrounds off the board', () => {
+      const root = createTempRepo({
+        'src/components/gameplay/GameplayLayout.tsx': [
+          "import { Stepper as Count } from '@/components/ui';",
+          "import { Select } from '@/components/ui/Input';",
+          'const panel = <aside className="bg-tactical-text" />;',
+          'const line = <aside style={{background: "var(--tactical-text)"}} />;',
+        ].join('\n'),
+      });
+      assert.deepEqual(
+        auditAgentInvariants({ root })
+          .violations.filter((v) => v.rule === 'battle-window-owner')
+          .map((v) => v.line)
+          .sort(),
+        [1, 2, 3, 4],
+      );
+    });
+
     it('rejects a private skin on a lazy panel, including native and utility spellings', () => {
       const root = createTempRepo({
         'src/components/gameplay/GameplayLayout.tsx':

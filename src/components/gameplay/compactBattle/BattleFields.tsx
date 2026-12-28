@@ -87,7 +87,13 @@ export function NumberField({
   hideLabel,
   onEdit,
   before,
+  disabled = false,
+  describedBy,
+  onFinish,
 }: IField & {
+  readonly disabled?: boolean;
+  readonly describedBy?: string;
+  readonly onFinish?: () => void;
   readonly min?: number;
   readonly max?: number;
   readonly before?: string;
@@ -116,11 +122,17 @@ export function NumberField({
       <Step
         label={label}
         up={false}
-        disabled={min !== undefined && whole(value) <= min}
+        disabled={disabled || (min !== undefined && whole(value) <= min)}
         onStep={() => step(-1)}
       />
       <input
         type="number"
+        disabled={disabled}
+        aria-describedby={describedBy}
+        onBlur={onFinish}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') onFinish?.();
+        }}
         inputMode={min !== undefined && min >= 0 ? 'numeric' : 'text'}
         step={1}
         min={min}
@@ -133,7 +145,7 @@ export function NumberField({
       <Step
         label={label}
         up
-        disabled={max !== undefined && whole(value) >= max}
+        disabled={disabled || (max !== undefined && whole(value) >= max)}
         onStep={() => step(1)}
       />
     </BattleRow>
@@ -313,24 +325,44 @@ export function BattleCount({
   max,
   value,
   onChange,
+  hideLabel,
+  disabled,
+  describedBy,
 }: {
   readonly label: string;
   readonly min: number;
   readonly max: number;
   readonly value: number;
   readonly onChange: (count: number) => void;
+  readonly hideLabel?: boolean;
+  readonly disabled?: boolean;
+  readonly describedBy?: string;
 }): React.ReactElement {
+  // Let a player clear the number and type several digits. Only valid
+  // counts reach the order, even while a prefix is outside its range.
+  const [draft, setDraft] = React.useState<string | null>(null);
   return (
     <NumberField
       name={React.useId()}
       label={label}
+      hideLabel={hideLabel}
+      disabled={disabled}
+      describedBy={describedBy}
       min={min}
       max={max}
-      value={String(value)}
+      value={draft ?? String(value)}
+      onFinish={() => {
+        if (draft === null) return;
+        const count = whole(draft);
+        if (Number.isFinite(count))
+          onChange(Math.min(max, Math.max(min, Math.round(count))));
+        setDraft(null);
+      }}
       onEdit={(text) => {
         const count = whole(text);
-        if (Number.isInteger(count) && count >= min && count <= max)
-          onChange(count);
+        const valid = Number.isInteger(count) && count >= min && count <= max;
+        setDraft(valid ? null : text);
+        if (valid) onChange(count);
       }}
     />
   );

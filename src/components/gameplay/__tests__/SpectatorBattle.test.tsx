@@ -32,6 +32,9 @@ it('watches the ordinary board without a second roster or a live scrubber', () =
   try {
     const { unmount } = render(<SpectatorView />);
     expect(screen.getByTestId('compact-status')).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: /AI vs AI.*Spectator Mode.*Round/i }),
+    ).toBeVisible();
     expect(screen.queryByTestId('spectator-roster')).toBeNull();
     expect(screen.queryByTestId('compact-orders')).toBeNull();
     const controls = screen.getByTestId('spectator-controls');

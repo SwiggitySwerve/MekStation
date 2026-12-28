@@ -479,8 +479,10 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     // the enemy can be a vehicle, which has no heat.
     const form = host.getByTestId('networked-gm-correction');
     await openGameMasterTools(host);
-    await form.getByText('Correct a Value').click();
-    await chooseBattleValue(form.getByLabel('Correction'), {
+    await form
+      .getByRole('button', { name: 'Correct a Value', exact: true })
+      .click();
+    await chooseBattleValue(form.getByLabel('Correction', { exact: true }), {
       label: 'Heat or Ammo',
     });
     await chooseBattleValue(form.getByLabel('Unit', { exact: true }), ally);

@@ -261,7 +261,7 @@ export function BattleAction({
   );
 }
 
-const importance = { blocked: 0, refusal: 1, waiting: 2, news: 3 };
+const importance = { blocked: 0, refusal: 1, recovery: 2, waiting: 3, news: 4 };
 type Priority = keyof typeof importance;
 interface IEntry {
   readonly id: string;

@@ -32,13 +32,17 @@ const TONES = {
   },
 } as const;
 
+type RemoveControl = (label: string, remove: () => void) => React.ReactNode;
+
 function QuirkRows({
+  renderRemove,
   ids,
   onRemove,
   owner,
   embedded,
 }: {
   readonly ids: readonly string[];
+  readonly renderRemove?: RemoveControl;
   readonly onRemove?: (index: number) => void;
   /** The weapon, so two weapons' Remove buttons read apart. */
   readonly owner?: string;
@@ -76,16 +80,11 @@ function QuirkRows({
             <span className="text-text-theme-secondary block text-xs">
               {effect}
             </span>
-            {onRemove && (
-              <button
-                type="button"
-                className="mt-1 min-h-11"
-                aria-label={`Remove ${name}${owner ? ` from ${owner}` : ''}`}
-                onClick={() => onRemove(index)}
-              >
-                Remove
-              </button>
-            )}
+            {onRemove &&
+              renderRemove?.(
+                `Remove ${name}${owner ? ` from ${owner}` : ''}`,
+                () => onRemove(index),
+              )}
           </li>
         );
       })}
@@ -101,10 +100,12 @@ export function QuirkList({
   className,
   collapsible = true,
   wrap,
+  renderRemove,
   onRemove,
   onRemoveWeapon,
   children,
 }: IUnitQuirkSummaryProps & {
+  readonly renderRemove?: RemoveControl;
   readonly wrap?: (content: React.ReactNode) => React.ReactElement;
 }): React.ReactElement | null {
   const weaponRows = Object.entries(weaponQuirks ?? {}).filter(
@@ -116,7 +117,12 @@ export function QuirkList({
   const contents = (
     <>
       {hasUnitQuirks && (
-        <QuirkRows ids={quirks} onRemove={onRemove} embedded={!!collapsible} />
+        <QuirkRows
+          renderRemove={renderRemove}
+          ids={quirks}
+          onRemove={onRemove}
+          embedded={!!collapsible}
+        />
       )}
       {weaponRows.length > 0 && (
         <div className={hasUnitQuirks ? 'mt-4 min-w-0' : 'min-w-0'}>
@@ -132,6 +138,7 @@ export function QuirkList({
                     {label}
                   </p>
                   <QuirkRows
+                    renderRemove={renderRemove}
                     ids={ids}
                     owner={label}
                     embedded={!!collapsible}

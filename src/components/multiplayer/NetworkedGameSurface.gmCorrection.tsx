@@ -119,14 +119,12 @@ export function NetworkedGmCorrection(
   const [open, setOpen] = useState(false);
   return (
     <BattleSection data-testid="networked-gm-correction">
-      <button
-        type="button"
+      <BattleAction
+        icon="edit"
+        label="Correct a Value"
         aria-expanded={open}
-        className="flex min-h-11 w-full items-center px-2"
         onClick={() => setOpen(!open)}
-      >
-        Correct a Value
-      </button>
+      />
       {open && <CorrectionForm {...props} />}
     </BattleSection>
   );
@@ -181,7 +179,8 @@ function CorrectionForm({
       role="group"
       aria-label="Correct a Value"
       tabIndex={-1}
-      className="flex scroll-mt-12 flex-col gap-2 outline-none [&_:is(input,select)]:scroll-mb-24"
+      className="flex flex-col gap-1 outline-none"
+      data-correction-form=""
     >
       {closed ? (
         <p className="px-2 text-sm">{closed}</p>

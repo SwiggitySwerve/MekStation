@@ -526,7 +526,16 @@ export function IntentErrorToast({
   return (
     <BattleMessage
       data-intent-message
-      priority={informational ? 'news' : 'refusal'}
+      priority={
+        !informational
+          ? 'refusal'
+          : kind === IntentNoticeKind.LastOrderAccepted
+            ? 'news'
+            : kind === IntentNoticeKind.LastOrderMissed ||
+                kind === IntentNoticeKind.LastOrderUnconfirmed
+              ? 'recovery'
+              : 'waiting'
+      }
       data-testid={informational ? 'intent-notice-toast' : 'intent-error-toast'}
       onDismiss={onDismiss}
       dismissLabel={

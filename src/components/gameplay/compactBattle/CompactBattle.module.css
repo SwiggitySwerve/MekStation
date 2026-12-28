@@ -105,9 +105,7 @@
   }
 }
 @container battle (orientation: portrait) and (width < 768px) and (height >= 720px) {
-  /* A docked details sheet needs the short board spacing. */
-  .battle:not([data-panel='details'])
-    .roundTools:not([data-battle-panel='orders']) {
+  .battle .roundTools:not([data-battle-panel='orders']) {
     --tool-step: 52px;
     --turn-gap: 8px;
   }
