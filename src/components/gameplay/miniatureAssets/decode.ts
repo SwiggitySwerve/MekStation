@@ -101,6 +101,8 @@ function toAlignedView(bytes: ArrayBuffer | Uint8Array): {
   return { buffer: copy.buffer, byteOffset: 0, byteLength: copy.byteLength };
 }
 
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+
 function readDocument(
   buffer: ArrayBuffer,
   byteOffset: number,
@@ -127,7 +129,7 @@ function readDocument(
   ) {
     throw Error('Invalid miniature chunk lengths');
   }
-  const decoded = new TextDecoder('utf-8', { fatal: true }).decode(
+  const decoded = utf8Decoder.decode(
     new Uint8Array(buffer, byteOffset + 20, length),
   );
   const doc = documentSchema.parse(JSON.parse(decoded));
@@ -154,53 +156,86 @@ function buildPart(
   sourcePositions: Float32Array,
   sourceNormals: Float32Array,
   source: Uint16Array | Uint32Array,
+  inPlace = false,
 ): IAuthoredPart {
   if (sourcePositions.length !== sourceNormals.length || source.length % 3)
     throw Error('Incomplete miniature triangles');
   // Looked up once: Jest's test environments make each global read dear.
-  const { abs, max, min } = Math,
+  const { abs, max } = Math,
     { isFinite } = Number;
-  const lo: V3 = [Infinity, Infinity, Infinity],
-    hi: V3 = [-Infinity, -Infinity, -Infinity];
+  let lo0 = Infinity,
+    lo1 = Infinity,
+    lo2 = Infinity,
+    hi0 = -Infinity,
+    hi1 = -Infinity,
+    hi2 = -Infinity;
   for (let i = 0; i < sourcePositions.length; i += 3) {
-    for (let j = 0; j < 3; j++) {
-      const v = sourcePositions[i + j];
-      if (!isFinite(v) || abs(v) > 100)
-        throw Error('Vertex outside the miniature coordinate system');
-      lo[j] = min(lo[j], v);
-      hi[j] = max(hi[j], v);
-    }
+    const x = sourcePositions[i],
+      y = sourcePositions[i + 1],
+      z = sourcePositions[i + 2];
     if (
-      !(
-        abs(
-          sourceNormals[i] ** 2 +
-            sourceNormals[i + 1] ** 2 +
-            sourceNormals[i + 2] ** 2 -
-            1,
-        ) < 0.001
-      )
+      !isFinite(x) ||
+      !isFinite(y) ||
+      !isFinite(z) ||
+      abs(x) > 100 ||
+      abs(y) > 100 ||
+      abs(z) > 100
     )
+      throw Error('Vertex outside the miniature coordinate system');
+    if (x < lo0) lo0 = x;
+    if (x > hi0) hi0 = x;
+    if (y < lo1) lo1 = y;
+    if (y > hi1) hi1 = y;
+    if (z < lo2) lo2 = z;
+    if (z > hi2) hi2 = z;
+    const nx = sourceNormals[i],
+      ny = sourceNormals[i + 1],
+      nz = sourceNormals[i + 2];
+    if (!(abs(nx * nx + ny * ny + nz * nz - 1) < 0.001))
       throw Error('Invalid miniature normal');
   }
-  const center: V3 = [0, 0, 0],
-    size: V3 = [0, 0, 0];
-  for (let j = 0; j < 3; j++) {
-    center[j] = (hi[j] + lo[j]) / 2;
-    size[j] = max(1e-5, hi[j] - lo[j]);
+  const c0 = (hi0 + lo0) / 2,
+    c1 = (hi1 + lo1) / 2,
+    c2 = (hi2 + lo2) / 2;
+  const s0 = max(1e-5, hi0 - lo0),
+    s1 = max(1e-5, hi1 - lo1),
+    s2 = max(1e-5, hi2 - lo2);
+  const inv0 = 1 / s0,
+    inv1 = 1 / s1,
+    inv2 = 1 / s2;
+  const center: V3 = [c0, c1, c2];
+  const size: V3 = [s0, s1, s2];
+  const positions = inPlace
+    ? sourcePositions
+    : new Float32Array(sourcePositions.length);
+  for (let k = 0; k < positions.length; k += 3) {
+    positions[k] = (sourcePositions[k] - c0) * inv0;
+    positions[k + 1] = (sourcePositions[k + 1] - c1) * inv1;
+    positions[k + 2] = (sourcePositions[k + 2] - c2) * inv2;
   }
-  const positions = new Float32Array(sourcePositions.length);
-  for (let k = 0; k < positions.length; k += 3)
-    for (let j = 0; j < 3; j++)
-      positions[k + j] = (sourcePositions[k + j] - center[j]) / size[j];
-  const normals = new Float32Array(sourceNormals);
-  const indices = new Uint32Array(source.length);
+  const normals = inPlace ? sourceNormals : new Float32Array(sourceNormals);
+  let indices: Uint32Array;
   // Ground placement reflects Y, so reverse once here for both paint and Orbit.
-  for (let i = 0; i < source.length; i += 3) {
-    if (max(source[i], source[i + 1], source[i + 2]) >= positions.length / 3)
-      throw Error('Miniature index out of bounds');
-    indices[i] = source[i];
-    indices[i + 1] = source[i + 2];
-    indices[i + 2] = source[i + 1];
+  if (inPlace && source instanceof Uint32Array) {
+    indices = source;
+    for (let i = 0; i < indices.length; i += 3) {
+      const b = indices[i + 1];
+      indices[i + 1] = indices[i + 2];
+      indices[i + 2] = b;
+    }
+  } else {
+    indices = new Uint32Array(source.length);
+    const vertexCount = positions.length / 3;
+    for (let i = 0; i < source.length; i += 3) {
+      const a = source[i],
+        b = source[i + 1],
+        c = source[i + 2];
+      if (a >= vertexCount || b >= vertexCount || c >= vertexCount)
+        throw Error('Miniature index out of bounds');
+      indices[i] = a;
+      indices[i + 1] = c;
+      indices[i + 2] = b;
+    }
   }
   return {
     assetId,
@@ -332,5 +367,17 @@ export function decodeMiniature(
   bytes: ArrayBuffer | Uint8Array,
   expected: IMiniatureIdentity,
 ): readonly IAuthoredPart[] {
-  return partsFromSurfaces(expected.id, decodeSurfaces(bytes, expected));
+  // Freshly allocated surfaces owned exclusively by this call: normalize in place.
+  return decodeSurfaces(bytes, expected).map((s) =>
+    buildPart(
+      expected.id,
+      'model/' + expected.id + '/' + s.group + '/' + s.material,
+      s.group,
+      s.material,
+      s.positions,
+      s.normals,
+      s.indices,
+      true,
+    ),
+  );
 }

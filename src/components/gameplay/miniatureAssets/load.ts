@@ -14,11 +14,11 @@ import {
   type IMountAssemblyInput,
 } from './assembleMount';
 import { mountBody } from './catalog';
-import { decodeBody, decodeSurfaces, partsFromSurfaces } from './decode';
+import { decodeBody, decodeMiniature, decodeSurfaces } from './decode';
 import { assetIdentity, assetUrl, mountPartPath } from './pack';
 import { decodePieceLibrary } from './pieceLibrary';
 
-type Model = Readonly<ReturnType<typeof partsFromSurfaces>>;
+type Model = Readonly<ReturnType<typeof decodeMiniature>>;
 type FetchAsset = (
   path: string,
   init: { signal: AbortSignal; mode: 'same-origin'; redirect: 'error' },
@@ -54,6 +54,21 @@ interface ILoad<T> {
   readers: number;
 }
 
+const HEX_BYTE = Array.from({ length: 256 }, (_, i) =>
+  i.toString(16).padStart(2, '0'),
+);
+
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const subtle = globalThis.crypto?.subtle;
+  if (subtle) {
+    const digest = new Uint8Array(await subtle.digest('SHA-256', bytes));
+    let hex = '';
+    for (let i = 0; i < digest.length; i++) hex += HEX_BYTE[digest[i]];
+    return hex;
+  }
+  return sha256(new Uint8Array(bytes));
+}
+
 async function fetchVerifiedBytes(
   get: FetchAsset,
   url: string,
@@ -69,10 +84,12 @@ async function fetchVerifiedBytes(
   if (!response.ok) throw Error('Unavailable ' + label);
   const bytes = await response.arrayBuffer();
   signal.throwIfAborted();
-  if (
-    bytes.byteLength !== expected.bytes ||
-    sha256(new Uint8Array(bytes)) !== expected.sha256
-  ) {
+  if (bytes.byteLength !== expected.bytes) {
+    throw Error('Miniature integrity mismatch for ' + label);
+  }
+  const actual = await sha256Hex(bytes);
+  signal.throwIfAborted();
+  if (actual !== expected.sha256) {
     throw Error('Miniature integrity mismatch for ' + label);
   }
   return bytes;
@@ -313,11 +330,16 @@ export function createModelLoader(
           assembleMount(
             await resolveAssembledPartsInputs(asset, level, innerSignal),
           )
-      : async (innerSignal: AbortSignal) =>
-          partsFromSurfaces(
-            asset.id,
-            await readCompleteSurfaces(asset, level, innerSignal),
+      : async (innerSignal: AbortSignal) => {
+          const bytes = await fetchVerifiedBytes(
+            get,
+            assetUrl(asset, level),
+            asset[level],
+            'miniature ' + asset.id,
+            innerSignal,
           );
+          return decodeMiniature(bytes, assetIdentity(asset, level));
+        };
     return models(key, level, read, signal);
   } as IModelLoader;
 

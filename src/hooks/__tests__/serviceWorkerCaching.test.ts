@@ -480,6 +480,26 @@ describe('API GETs are network-only', () => {
     },
   );
 
+  it('serves versioned miniature GLBs cache-first on repeat loads and still clears on REMOVE_MINIATURES', async () => {
+    const path = '/miniatures/atlas-r3.board.glb?v=0123456789abcdef';
+    const worker = workerHarness(null, 'build-A');
+    worker.network.mockResolvedValueOnce(assetResponse('mesh-bytes'));
+    expect(await (await worker.dispatch(path, ''))?.text()).toBe('mesh-bytes');
+    expect(worker.network).toHaveBeenCalledTimes(1);
+
+    // Repeat fetch serves directly from cache without hitting the network again.
+    expect(await (await worker.dispatch(path, ''))?.text()).toBe('mesh-bytes');
+    expect(worker.network).toHaveBeenCalledTimes(1);
+
+    // Removing miniatures evicts the cached entry.
+    await worker.lifecycle('message', { type: 'REMOVE_MINIATURES' });
+    worker.network.mockResolvedValueOnce(assetResponse('mesh-bytes-2'));
+    expect(await (await worker.dispatch(path, ''))?.text()).toBe(
+      'mesh-bytes-2',
+    );
+    expect(worker.network).toHaveBeenCalledTimes(2);
+  });
+
   it('Remove clears old miniature cache entries but keeps other assets', async () => {
     const origin = 'http://127.0.0.1:3642';
     const cache = new Map(

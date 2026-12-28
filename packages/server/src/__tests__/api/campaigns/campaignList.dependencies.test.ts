@@ -15,7 +15,11 @@ jest.mock('@/services/campaignPersistence/captureAssignedConstructions', () => {
   throw new Error('Campaign list loaded the campaign writer');
 });
 
-it('opens a new campaign list without loading the writer or force calculations', async () => {
+jest.mock('@/lib/campaign/persistence/serializeCampaign', () => {
+  throw new Error('Empty campaign list loaded campaign serialization');
+});
+
+it('opens an empty campaign list without loading the writer, force calculations, or serializer', async () => {
   await jest.isolateModulesAsync(async () => {
     const { getSQLiteService, resetSQLiteService } =
       await import('@/services/persistence/SQLiteService');

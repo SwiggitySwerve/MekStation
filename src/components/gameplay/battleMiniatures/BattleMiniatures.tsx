@@ -25,27 +25,49 @@ export { useBattleMiniatures } from './BattleMiniatureContext';
 type Parts = IBattleMiniature['parts'];
 type Loaded = ReadonlyMap<string, Parts | undefined>;
 
+/** Max time to hold ready models while sibling fetches are still in flight,
+ * so concurrent loads commit together instead of stalling each other's fetches
+ * with per-model renders, while slow or failing models never block ready ones. */
+const BATCH_MAX_WAIT_MS = 180;
+
 /** The effect only retains current designs, irrespective of how many times
  * a camera moves or how many combatants have the same equipment. */
 function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
   const [loaded, setLoaded] = useState<Loaded>(() => new Map());
   const pending = useRef(new Map<string, AbortController>());
+  const activeLoads = useRef(new Set<string>());
+  const queued = useRef(new Map<string, Parts | undefined>());
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     const jobs = pending.current;
+    const active = activeLoads.current;
+    const batch = queued.current;
     return () => {
+      if (flushTimer.current !== null) {
+        clearTimeout(flushTimer.current);
+        flushTimer.current = null;
+      }
+      batch.clear();
+      active.clear();
       jobs.forEach((controller) => controller.abort());
       jobs.clear();
     };
   }, []);
   useEffect(() => {
     const jobs = pending.current;
+    const active = activeLoads.current;
+    const batch = queued.current;
     const requested = new Map(
       disclosed.map(({ key, request }) => [key, request]),
     );
+    for (const key of batch.keys()) {
+      if (!requested.has(key)) batch.delete(key);
+    }
     for (const [key, job] of jobs) {
       if (requested.has(key)) continue;
       job.abort();
       jobs.delete(key);
+      active.delete(key);
     }
     if (Array.from(loaded.keys()).some((key) => !requested.has(key))) {
       setLoaded(
@@ -53,6 +75,28 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
           new Map([...current].filter(([key]) => requested.has(key))),
       );
     }
+    const flushBatch = () => {
+      if (flushTimer.current !== null) {
+        clearTimeout(flushTimer.current);
+        flushTimer.current = null;
+      }
+      if (batch.size === 0) return;
+      const ready = new Map(batch);
+      batch.clear();
+      setLoaded((current) => {
+        const next = new Map(current);
+        for (const [k, v] of ready) next.set(k, v);
+        return next;
+      });
+    };
+    const maybeFlush = () => {
+      if (batch.size === 0) return;
+      if (active.size === 0) {
+        flushBatch();
+      } else if (flushTimer.current === null) {
+        flushTimer.current = setTimeout(flushBatch, BATCH_MAX_WAIT_MS);
+      }
+    };
     for (const [key, request] of requested) {
       if (loaded.has(key) || jobs.has(key)) continue;
       const controller = new AbortController();
@@ -68,6 +112,7 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
       const load = async () => {
         loading = true;
         arrived = false;
+        active.add(key);
         let parts: Parts | undefined;
         let unavailable = false;
         try {
@@ -81,20 +126,26 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
             logger.warn(
               'Battle miniature unavailable. Using the tactical token.',
             );
+        } finally {
+          active.delete(key);
         }
-        if (signal.aborted) return;
+        if (signal.aborted) {
+          maybeFlush();
+          return;
+        }
         // Every piece on the board reads this map. A result with nothing to
         // draw changes no picture, so it must not replace the map.
         const next = parts?.length ? parts : undefined;
         if (next || drawn) {
           drawn = next !== undefined;
-          setLoaded((current) => new Map(current).set(key, next));
+          batch.set(key, next);
         }
         loading = false;
         if (parts && !unavailable) {
           window.removeEventListener('online', retry);
           window.removeEventListener('mekstation:miniatures-ready', retry);
         } else if (arrived) void load();
+        maybeFlush();
       };
       // An arrival can race a failing request. Coalesce it into one retry,
       // and stop listening as soon as all the visible parts are available.
@@ -102,6 +153,7 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
       window.addEventListener('mekstation:miniatures-ready', retry, { signal });
       void load();
     }
+    maybeFlush();
   }, [disclosed, loaded]);
   return loaded;
 }

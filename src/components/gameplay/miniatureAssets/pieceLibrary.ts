@@ -211,6 +211,8 @@ export function encodePieceLibrary(input: {
   return out;
 }
 
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+
 export function decodePieceLibrary(
   bytes: ArrayBuffer | Uint8Array,
   expected: { readonly bodyId: string; readonly level: MiniatureLevel },
@@ -232,9 +234,7 @@ export function decodePieceLibrary(
   ) {
     throw Error('Invalid piece library header length');
   }
-  const jsonText = new TextDecoder('utf-8', { fatal: true }).decode(
-    raw.subarray(12, binaryStart),
-  );
+  const jsonText = utf8Decoder.decode(raw.subarray(12, binaryStart));
   const header = headerSchema.parse(JSON.parse(jsonText));
   if (header.bodyId !== expected.bodyId)
     throw Error('Mismatched piece library bodyId');

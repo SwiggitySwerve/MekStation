@@ -303,4 +303,75 @@ describe('createModelLoader assembled weapon mounts', () => {
     expect(partsB).toBeDefined();
     expect(partsB!.every((p) => p.assetId === 'trial-wasp-b')).toBe(true);
   });
+
+  it('uses WebCrypto SHA-256 when available and falls back when subtle is absent', async () => {
+    const lower = tri(G.Lower, M.Frame, 1);
+    const glbBuf = encodeMiniature([lower], {
+      id: 'gallery-probe',
+      sourceHash: 'probe-source',
+      level: 'board',
+      credit: 'Test Credit',
+    });
+    const bytes = new Uint8Array(
+      glbBuf.buffer,
+      glbBuf.byteOffset,
+      glbBuf.byteLength,
+    ).slice();
+    const expectedSha = sha256(bytes);
+    const asset: IMiniatureAsset = {
+      id: 'gallery-probe',
+      name: 'Gallery Probe',
+      source: 'probe',
+      original: 'probe.stl',
+      sourceHash: 'probe-source',
+      board: { sha256: expectedSha, bytes: bytes.byteLength, triangles: 1 },
+      studio: { sha256: expectedSha, bytes: bytes.byteLength, triangles: 1 },
+      thumbnail: { sha256: expectedSha, bytes: bytes.byteLength },
+    };
+
+    const get = jest.fn(async () => ({
+      ok: true,
+      arrayBuffer: async () => bytes.slice().buffer,
+    }));
+
+    const originalCrypto = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'crypto',
+    );
+    const digest = jest.fn(async (algo: string, data: ArrayBuffer) => {
+      expect(algo).toBe('SHA-256');
+      const hex = sha256(new Uint8Array(data));
+      const out = new Uint8Array(32);
+      for (let i = 0; i < 32; i++)
+        out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+      return out.buffer;
+    });
+    Object.defineProperty(globalThis, 'crypto', {
+      value: { subtle: { digest } },
+      configurable: true,
+    });
+    try {
+      const parts = await createModelLoader(get)(asset, 'board');
+      expect(parts).toHaveLength(1);
+      expect(digest).toHaveBeenCalledTimes(1);
+    } finally {
+      if (originalCrypto)
+        Object.defineProperty(globalThis, 'crypto', originalCrypto);
+      else delete (globalThis as { crypto?: unknown }).crypto;
+    }
+
+    // Fallback when crypto.subtle is unavailable (e.g. non-secure HTTP context).
+    Object.defineProperty(globalThis, 'crypto', {
+      value: undefined,
+      configurable: true,
+    });
+    try {
+      const parts = await createModelLoader(get)(asset, 'board');
+      expect(parts).toHaveLength(1);
+    } finally {
+      if (originalCrypto)
+        Object.defineProperty(globalThis, 'crypto', originalCrypto);
+      else delete (globalThis as { crypto?: unknown }).crypto;
+    }
+  });
 });

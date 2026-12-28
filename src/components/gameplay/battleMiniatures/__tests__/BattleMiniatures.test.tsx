@@ -442,3 +442,85 @@ it('retries an unresolved model when the last arrival races the failed request',
   await waitFor(() => expect(result()).toContain('shell'));
   expect(load).toHaveBeenCalledTimes(2);
 });
+
+it('batches concurrent model arrivals into one context update once in-flight loads settle', async () => {
+  const resolvers: Array<(value: readonly IMechPart[]) => void> = [];
+  load.mockImplementation(
+    () =>
+      new Promise<readonly IMechPart[]>((resolve) => {
+        resolvers.push(resolve);
+      }),
+  );
+  const sizes: number[] = [];
+  function Counted() {
+    const models = useBattleMiniatures();
+    sizes.push(models.size);
+    return <div data-testid="count">{models.size}</div>;
+  }
+  const second = { ...token, unitId: 'second' };
+  const third = { ...token, unitId: 'third' };
+  const roster: IBattleRoster = {
+    ...open,
+    units: [
+      unit,
+      { ...unit, id: 'second', unitRef: 'jenner-jr7-d' },
+      { ...unit, id: 'third', unitRef: 'catapult-cplt-c1' },
+    ],
+    weapons: { first: [weapon], second: [weapon], third: [weapon] },
+  };
+  render(
+    <BattleMiniatures roster={roster} tokens={[token, second, third]}>
+      <Counted />
+    </BattleMiniatures>,
+  );
+  await waitFor(() => expect(resolvers).toHaveLength(3));
+  // Resolve one model at a time across separate microtask turns while siblings remain in flight.
+  await act(async () => {
+    resolvers[0]([part]);
+  });
+  await act(async () => {
+    resolvers[1]([part]);
+  });
+  expect(screen.getByTestId('count').textContent).toBe('0');
+  await act(async () => {
+    resolvers[2]([part]);
+  });
+  expect(screen.getByTestId('count').textContent).toBe('3');
+  // Initial empty commit + one batched commit with all three models.
+  expect(sizes.filter((n) => n > 0)).toEqual([3]);
+});
+
+it('flushes ready models after the bounded wait even if a sibling load stays pending', async () => {
+  jest.useFakeTimers();
+  try {
+    const resolvers: Array<(value: readonly IMechPart[]) => void> = [];
+    load.mockImplementation(
+      () =>
+        new Promise<readonly IMechPart[]>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+    const second = { ...token, unitId: 'second' };
+    const roster: IBattleRoster = {
+      ...open,
+      units: [unit, { ...unit, id: 'second', unitRef: 'jenner-jr7-d' }],
+      weapons: { first: [weapon], second: [weapon] },
+    };
+    render(board([token, second], roster));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(resolvers).toHaveLength(2);
+    await act(async () => {
+      resolvers[0]([part]);
+      await Promise.resolve();
+    });
+    expect(result()).toBe('');
+    await act(async () => {
+      jest.advanceTimersByTime(200);
+    });
+    expect(result()).toContain('first/shell');
+  } finally {
+    jest.useRealTimers();
+  }
+});
