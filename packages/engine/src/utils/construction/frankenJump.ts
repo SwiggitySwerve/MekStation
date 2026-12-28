@@ -110,18 +110,27 @@ export function openedJumpJets(
 /**
  * The jump MP a 'Mech jumps with: what its jets give and, while they give any,
  * a partial wing's on top (MegaMek 48fcb2f64 Mek.java:1854-1862), added as a
- * battle adds it. Mechanical jump boosters are no jets. Atmosphere and damage
- * are a battle's business.
+ * battle adds it, to mechanical jump boosters too (:1890-1912). Atmosphere and
+ * damage are a battle's business.
  */
 export function totalJumpMP(mech: JumpingMech): number {
   const jumpMP = mechJumpMP(mech);
-  if (mech.jumpJetType === JumpJetType.MECHANICAL || !hasPartialWing(mech))
-    return jumpMP;
+  if (!hasPartialWing(mech)) return jumpMP;
   const jets: IMovementCapability = { walkMP: 0, runMP: 0, jumpMP };
   return applyPartialWingJumpBonus(
     jets,
     getPartialWingJumpWeightClassBonus(mech.tonnage),
   ).jumpMP;
+}
+
+/**
+ * The number of jump jets a view names beside the total: where a partial wing
+ * makes the total more than the jets lift. None for mechanical jump boosters,
+ * which are no jets.
+ */
+export function jetsBesideTotal(mech: JumpingMech): number | undefined {
+  if (mech.jumpJetType === JumpJetType.MECHANICAL) return undefined;
+  return totalJumpMP(mech) > mechJumpMP(mech) ? mech.jumpMP : undefined;
 }
 
 /**

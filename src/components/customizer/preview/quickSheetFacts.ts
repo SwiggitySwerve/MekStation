@@ -114,7 +114,7 @@ export function quickSheetVitals(data: QuickSheetData): SheetFact[] {
           'Jump',
           data.movement.jumpJets === undefined
             ? data.movement.jumpMP
-            : `${data.movement.jumpMP} (${data.movement.jumpJets} Jets)`,
+            : `${data.movement.jumpMP} (${data.movement.jumpJets} ${data.movement.jumpJets === 1 ? 'Jet' : 'Jets'})`,
         ],
         ['Armor', data.armor.totalPoints],
         ['Structure', data.structure.totalPoints],

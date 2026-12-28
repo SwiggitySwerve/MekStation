@@ -12,6 +12,7 @@ import { buildPreviewUnitConfig } from '@/components/customizer/tabs/PreviewTab.
 import { StructureTab } from '@/components/customizer/tabs/StructureTab';
 import { UnitEditorWithRouting } from '@/components/customizer/UnitEditorWithRouting';
 import { ToastProvider } from '@/components/shared/Toast';
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { initializeEquipment } from '@/services/printing/__tests__/catalogRecordSheets.helpers';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
@@ -109,6 +110,33 @@ it('names the jets beside the total on the quick sheet', () => {
   expect(quickSheetJump(open(stock(GYRFALCON)))).toBe('7 (5 Jets)');
 });
 
+it('names one jet as one jet', () => {
+  const store = open(stock(GYRFALCON));
+  act(() => store.getState().setJumpMP(1));
+  expect(quickSheetJump(store)).toBe('3 (1 Jet)');
+});
+
+// MegaMek 48fcb2f64 Mek.java:1890-1912: the wing lifts boosters too. They are
+// no jets, so only the total is named.
+it('adds the wing to mechanical jump boosters, as a battle does', () => {
+  const store = open(stock(GYRFALCON));
+  act(() => {
+    store.getState().setJumpJetType(JumpJetType.MECHANICAL);
+    store.getState().setJumpMP(4);
+  });
+  expect(sheetJump(store)).toBe(6);
+  expect(quickSheetJump(store)).toBe(6);
+
+  const saved = serializeCustomUnitState(store.getState(), {
+    id: 'winged',
+    chassis: 'Winged',
+    variant: 'Boosted',
+    era: Era.DARK_AGE,
+  });
+  const battle = catalogBattle(saved as never, 10);
+  expect(battle.session.getMovementCapability('attacker')?.jumpMP).toBe(6);
+});
+
 it('counts a changed jet type as a change', () => {
   const store = open(stock(JACKALOPE));
   expect(savedJump(store)).toBe(7);
@@ -158,5 +186,7 @@ it('keeps the stated jump of a winged FrankenMek on an unchanged save', () => {
 
   expect(store.getState().jumpMP).toBe(4);
   expect(sheetJump(store)).toBe(3);
+  // The status bar names these jets, so the quick sheet does too.
+  expect(quickSheetJump(store)).toBe('3 (4 Jets)');
   expect(savedJump(store)).toBe(3);
 });

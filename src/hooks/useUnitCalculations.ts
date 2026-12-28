@@ -18,7 +18,11 @@ import {
   calculateRatedWalkMP,
   getEngineCTSlots,
 } from '@/utils/construction/engineCalculations';
-import { mechJumpMP, totalJumpMP } from '@/utils/construction/frankenJump';
+import {
+  jetsBesideTotal,
+  mechJumpMP,
+  totalJumpMP,
+} from '@/utils/construction/frankenJump';
 import { getGyroCriticalSlots } from '@/utils/construction/gyroCalculations';
 import {
   measureMechInstalledMass,
@@ -57,6 +61,8 @@ export interface UnitCalculations extends MechWeightBreakdown {
   jumpMP: number;
   /** `jumpMP` with a partial wing's on top. */
   totalJumpMP: number;
+  /** The jets to name beside the total (`jetsBesideTotal`). */
+  jetsBesideTotal?: number;
 }
 
 // =============================================================================
@@ -197,6 +203,7 @@ export function useUnitCalculations(
       runMP,
       jumpMP,
       totalJumpMP: totalJumpMP(jumping),
+      jetsBesideTotal: jetsBesideTotal(jumping),
     };
   }, [tonnage, selections, armorTonnage, configuration]);
 }

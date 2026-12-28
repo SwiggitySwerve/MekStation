@@ -254,10 +254,7 @@ export function useUnitEditorRoutingStats(
       walkMP: calculations.walkMP,
       runMP: calculations.runMP,
       jumpMP: calculations.totalJumpMP,
-      // Named beside the total only where a partial wing makes them differ.
-      ...(calculations.totalJumpMP > calculations.jumpMP && {
-        jumpJets: jumpMP,
-      }),
+      jumpJets: calculations.jetsBesideTotal,
       maxRunMP,
       weightUsed: totalWeight,
       weightRemaining,

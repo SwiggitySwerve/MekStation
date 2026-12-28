@@ -19,7 +19,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { buildMechCrew } from '@/types/pilot/MechCrewSeats';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import { totalJumpMP } from '@/utils/construction/frankenJump';
+import { jetsBesideTotal, totalJumpMP } from '@/utils/construction/frankenJump';
 import {
   getFixedSlotNames,
   type ArmActuatorConfig,
@@ -181,9 +181,7 @@ export function buildPreviewUnitConfig(
       // As MegaMekLab prints it: the jets' jump and a partial wing's.
       jumpMP: totalJumpMP(state),
       // The quick sheet names the jets beside that total.
-      ...(totalJumpMP(state) > (state.jumpMP ?? 0) && {
-        jumpJets: state.jumpMP ?? 0,
-      }),
+      jumpJets: jetsBesideTotal(state),
     },
     equipment: state.equipment.map((eq) => ({
       id: eq.instanceId,
