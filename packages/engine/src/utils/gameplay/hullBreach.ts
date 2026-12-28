@@ -1,11 +1,11 @@
 /**
- * Air too thin to breathe (trace atmosphere and vacuum), as MegaMek 48fcb2f64
- * plays it under Total Warfare: a hit can breach a 'Mech's or vehicle's
- * location, a hit life support wounds the pilot and battle armor takes double
- * damage. Caustic or poisonous air gets at the crew through a hole in a vehicle
- * or a 'Mech's head, and at a trooper through a damaged suit. Player, hosted and
- * computer battles all resolve it here. ProtoMeks only get a report
- * (TWGameManager.java:23923).
+ * Hull breaches, as MegaMek 48fcb2f64 plays them under Total Warfare. In air too
+ * thin to breathe (trace atmosphere and vacuum) a hit can breach a 'Mech's or
+ * vehicle's location, a hit life support wounds the pilot and battle armor takes
+ * double damage. Caustic or poisonous air gets at the crew through a hole in a
+ * vehicle or a 'Mech's head, and at a trooper through a damaged suit. A surface
+ * ship's hull can breach in any air. Player, hosted and computer battles all
+ * resolve it here. ProtoMeks only get a report (TWGameManager.java:23923).
  */
 import {
   GameEventType,
@@ -52,6 +52,7 @@ import { appendEvent } from './gameSessionCore';
 import { emitVehicleCriticalEvents } from './gameSessionVehicleCriticalResolution';
 import { isDumpingAmmo } from './gameState/ammoDump';
 import { isLegLocation } from './legLocations';
+import { unitSightLevel } from './movement/stacking';
 import { buildNativeDamageBatch } from './nativeAttackHitEvents';
 import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { airTooThin } from './thinAir';
@@ -61,7 +62,7 @@ export function breachesHulls(session: IGameSession): boolean {
   return (
     airTooThin({ airConditions: session.config.environmentalConditions }) ||
     Object.values(session.currentState.units).some(
-      ({ airConditions }) => airConditions?.taint,
+      (unit) => unit.airConditions?.taint || isAfloat(unit),
     )
   );
 }
@@ -86,12 +87,29 @@ function crewHarm({
     : undefined;
 }
 
+/** A ship, hydrofoil or submarine at the surface (`isSurfaceNaval`). */
+function isAfloat(unit: IUnitGameState): boolean {
+  const level = unitSightLevel(unit);
+  return level?.naval === true && level.heldLevel === 0;
+}
+
+/**
+ * A surface ship's hull, which is every location but a turret. A hit there is
+ * checked in any air and breaches on 2 more than elsewhere
+ * (TWGameManager.java:23683-23712). The lower number of a hit from under water
+ * is not played.
+ */
+function isShipHull(unit: IUnitGameState, location: string): boolean {
+  return !/^turret/i.test(location) && isAfloat(unit);
+}
+
 /**
  * Whether a hit there can breach (`airExposureStatus`, TWGameManager.java:8938).
  * In toxic air that is only the head of a 'Mech.
  */
 function canBreach(unit: IUnitGameState, location: string): boolean {
-  if (airTooThin(unit) || crewHarm(unit)) return true;
+  if (airTooThin(unit) || crewHarm(unit) || isShipHull(unit, location))
+    return true;
   return (
     !unit.combatState &&
     location === 'head' &&
@@ -173,7 +191,8 @@ function afterDamage(
   if (slots.some(isHarJelEquipment)) return session;
 
   const target =
-    (unit.airConditions?.atmosphere === 'trace' ? 12 : 10) -
+    (unit.airConditions?.atmosphere === 'trace' ? 12 : 10) +
+    (isShipHull(unit, base) ? 2 : 0) -
     (slots.some((slot) => isHarJelSecondaryCriticalEquipment(slot, {}))
       ? 2
       : 0) -
