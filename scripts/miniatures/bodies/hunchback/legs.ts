@@ -1,7 +1,7 @@
 import type { AddPart, Mesh, Vec3 } from '../mesh';
 
 import { kneePoint } from '../knee';
-import { at, neg, plates, tile, X, Y, Z } from '../sculpt';
+import { at, limb, neg, plates, tile, X, Y, Z } from '../sculpt';
 import {
   ball,
   box,
@@ -13,7 +13,7 @@ import {
 } from '../shapes';
 import { drum } from '../solids';
 import { foot } from './feet';
-import { limb, octagon, panel, rim, shell } from './forms';
+import { octagon, panel, rim, shell } from './forms';
 
 const LINK = 23.4;
 

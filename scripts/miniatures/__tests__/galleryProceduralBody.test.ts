@@ -1,5 +1,4 @@
 /** @spec docs/miniature-weapon-mounts.md */
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {
   MechPartGroup as G,
@@ -12,12 +11,16 @@ import { splitParts } from '../bodies/sculpted';
 import { SCULPTED } from '../bodies/sculptedBodies';
 import { encodeStl } from '../bodies/stlFile';
 import { TRIANGLE_TARGETS } from '../convert';
-import { modelTreatment, type IRecipe } from '../recipes';
+import { modelTreatment } from '../recipes';
 import { readStl } from '../stl';
-import { converted } from './bodyConversion.test-support';
+import {
+  bodyRecipe,
+  converted,
+  PROCEDURAL_BODIES,
+} from './bodyConversion.test-support';
 import { bodyCuts } from './bodyDisplay.test-support';
 import {
-  counts,
+  expectWholeSections,
   legLosses,
   UPPER_LOSSES,
   type IBodyLosses,
@@ -38,12 +41,8 @@ const riflemanFoot =
   '(frame-ankle|ankle|instep|heel|bridge|left-toe|right-toe)';
 const spiderFoot = '(frame-ankle|heel|spur|instep|toe)';
 
-const bodies = [
-  {
-    name: 'commando',
-    original: 'Commando-COM-2D.stl',
-    tons: 25,
-    waist: 51,
+const bodies = {
+  commando: {
     missing: [],
     losses: [
       ...armLosses(
@@ -70,11 +69,7 @@ const bodies = [
     frame: ['hd-frame-camera', 'hd-frame-goggle', 'la-palm', 'ra-palm'],
     armor: ['hd-camera', 'hd-goggle-housing', 'ra-pod', 'la-pod'],
   },
-  {
-    name: 'rifleman',
-    original: 'Rifleman-RFL-3N.stl',
-    tons: 60,
-    waist: 61.85,
+  rifleman: {
     // Each gun cradle is one arm without a separate hand or forearm.
     missing: [S.LEFT_HAND, S.RIGHT_HAND, S.LEFT_FOREARM, S.RIGHT_FOREARM],
     losses: legLosses(
@@ -87,11 +82,7 @@ const bodies = [
     frame: ['la-web', 'ra-web', 'lt-lamp-16.1', 'rt-lamp-18.63'],
     armor: ['ra-upper-cradle', 'ct-spine'],
   },
-  {
-    name: 'spider',
-    original: 'Spider-SDR-5V.stl',
-    tons: 30,
-    waist: 55.12,
+  spider: {
     missing: [],
     losses: [
       ...armLosses(
@@ -115,11 +106,12 @@ const bodies = [
     ],
     armor: ['hd-crown', 'hd-casque'],
   },
-];
+};
 
-describe.each(bodies)(
+describe.each(PROCEDURAL_BODIES)(
   '$name body paint',
-  ({ name, original, tons, waist, glass, frame, armor, losses, missing }) => {
+  ({ name, original, tons, waist, pivot }) => {
+    const { glass, frame, armor, losses, missing } = bodies[name];
     const parts = BODIES[name].make(new Map());
     const { bytes, sha256 } = encodeStl(parts.flatMap((p) => p.mesh));
     const model = {
@@ -128,13 +120,7 @@ describe.each(bodies)(
       original,
       sha256,
     };
-    const recipe: IRecipe = {
-      sourceId: model.id,
-      referenceId: name,
-      source: { title: '', author: '', listing: '', license: '' },
-      treatment: { forward: '+y', waist, cockpit: [0, 0, 86, 3, 0] },
-      models: [model],
-    };
+    const recipe = bodyRecipe(model, waist, pivot);
     const treatment = () => modelTreatment(recipe, tons, model);
 
     it('refuses an unrelated known sculpture even before the first valid lookup', () => {
@@ -223,35 +209,22 @@ describe.each(bodies)(
         const body = proceduralPaint(model)!;
         const raw = readStl(bytes);
         const split = splitParts(body, raw);
-        const { surfaces, owners } = await converted(
+        const modelAtTarget = await converted(
           { body, raw, parts: split },
           waist,
           target,
+          treatment(),
         );
-        const cuts = bodyCuts(surfaces, model.id, missing).sectionCuts;
-        const before = counts(surfaces, owners);
+        const cuts = bodyCuts(
+          modelAtTarget.surfaces,
+          model.id,
+          missing,
+        ).sectionCuts;
         const sections = [...UPPER_LOSSES, ...losses];
         expect(new Set(cuts.map((c) => c.section))).toEqual(
           new Set(sections.map(([section]) => section)),
         );
-        for (const [section, pattern] of sections) {
-          expect([...before.keys()].some((part) => pattern.test(part))).toBe(
-            true,
-          );
-          const result = segmentBodySurfaces(surfaces, [section], cuts);
-          expect({ section, caps: result.capTriangles }).toEqual({
-            section,
-            caps: 0,
-          });
-          const after = counts(result.surfaces, owners);
-          const wrong = [...before]
-            .filter(
-              ([part, n]) =>
-                (after.get(part) ?? 0) !== (pattern.test(part) ? 0 : n),
-            )
-            .map(([part]) => part);
-          expect({ section, wrong }).toEqual({ section, wrong: [] });
-        }
+        expectWholeSections(modelAtTarget, split, cuts, sections);
       },
       30000,
     );

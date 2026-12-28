@@ -1,9 +1,9 @@
 import type { AddPart, Point2, Vec3 } from '../mesh';
 
-import { plates, Z } from '../sculpt';
+import { plates, tunnel, Z } from '../sculpt';
 import { box, facePart, ring } from '../shapes';
 import { drum } from '../solids';
-import { octagon, panel, rim, shell, tunnel } from './forms';
+import { octagon, panel, rim, shell } from './forms';
 
 /** Middle of the housing across, front of its rim, half its width. */
 const X0 = 15.4;

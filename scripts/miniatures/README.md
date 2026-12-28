@@ -206,13 +206,13 @@ node --import tsx scripts/miniatures/bodies/build.ts firestarter <dir>/Firestart
 node --import tsx scripts/miniatures/bodies/build.ts charger <dir>/Charger-CGR-1A1.stl <folder with the print>
 ```
 
-The Commando, Rifleman, Shadow Hawk and Spider build from code alone. [plates.ts](bodies/plates.ts) cuts convex hulls into bevelled plates over a recessed core and aligns parts between joints; it refuses planes that leave a solid open and a bevel that uses up its plate. [sculpt.ts](bodies/sculpt.ts) builds tapered shells, vents, face plates, domes and fists from those primitives. A part or fist whose `up` runs along its own direction takes a fixed one instead.
+The Commando, Hunchback, Rifleman, Shadow Hawk and Spider build from code alone. [plates.ts](bodies/plates.ts) cuts convex hulls into bevelled plates over a recessed core and aligns parts between joints. It refuses planes that leave a solid open and a bevel that uses up its plate. [sculpt.ts](bodies/sculpt.ts) builds tapered shells, vents, face plates, domes and fists from those primitives. A part or fist whose `up` runs along its own direction takes a fixed one instead.
 
 [The body registry](bodies/sculptedBodies.ts) lists the miniatures sculpted outside MekStation, including the Hatchetman. The shape, the built STL and the tool that builds it are in the [models repository](https://github.com/SwiggitySwerve/MekStation-miniatures), in `bodies/<mech>/`. MekStation keeps an exact copy of the `parts.json` beside each STL. It pins the STL by SHA-256 and names its parts in order, and [sculpted.ts](bodies/sculpted.ts) splits the file by it. The part names carry the paint: `-glass` is glass, `-frame-` a dark joint, throat or vent, `-rim` and `-bearing` bare metal, and everything else armor. To add such a body:
 
 1. Copy its `parts.json` to `bodies/<mech>/`.
 2. Write `bodies/<mech>/index.ts`, which names the parts of the centre that stay with the legs.
-3. Add it to `SCULPTED` in [sculptedBodies.ts](bodies/sculptedBodies.ts).
+3. Add it to `FILE_SCULPTURES` in [sculptedBodies.ts](bodies/sculptedBodies.ts). The body builder reads this list, and `SCULPTED` combines it with the Hunchback built from code.
 4. Write `gallery/<mech>Cuts.ts` with `shellCuts` from [shellCuts.ts](gallery/shellCuts.ts), so that a lost section leaves in whole parts, and list it in [finalizeLimbCuts.ts](gallery/finalizeLimbCuts.ts).
 
 Use `useSourceOrigin: true` for a body built around its own waist axis. Check the converted board and studio bodies for loose fittings, including after each section loss. If simplification breaks a contact, pass the names of the affected parts as the third argument to `sculptedBody`. The converter keeps those complete parts and spends the remaining triangle budget on the rest of the body. Check the result at both sizes because the new allocation can affect other small parts.

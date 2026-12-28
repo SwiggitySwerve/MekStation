@@ -1,9 +1,9 @@
 import type { AddPart, Point2, Vec3 } from '../mesh';
 
-import { at, neg, plates, tile, X, Y, Z } from '../sculpt';
+import { at, neg, plates, tile, tunnel, X, Y, Z } from '../sculpt';
 import { box, facePart, ring, xdrum } from '../shapes';
 import { drum } from '../solids';
-import { octagon, panel, rim, shell, tunnel } from './forms';
+import { octagon, panel, rim, shell } from './forms';
 
 /** The centre plates end where the breast folds back. */
 const FOLD = 7.4;

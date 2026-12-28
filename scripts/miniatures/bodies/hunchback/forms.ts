@@ -1,3 +1,5 @@
+import type { IPlating } from '../plates';
+
 import {
   cross,
   dot,
@@ -7,22 +9,13 @@ import {
   type Point2,
   type Vec3,
 } from '../mesh';
-import { alongLine, type IPlating } from '../plates';
 import { loft, plates, type Level } from '../sculpt';
-import { centre, cutRect, extrude, facePart, type Side } from '../shapes';
-import { loft as sweep, place } from '../solids';
+import { centre, cutRect, extrude, facePart } from '../shapes';
+import { loft as sweep } from '../solids';
 
 /** Beveled shell through stacked cut-corner rectangles. */
 export const shell = (levels: readonly Level[], options: IPlating = {}): Mesh =>
   plates(loft(levels), { bevel: 0.36, ...options });
-
-/** [y, x0, x1, z0, z1, corner] sections along the front axis. */
-export const tunnel = (levels: readonly Level[]): Vec3[] =>
-  levels.flatMap(([y, x0, x1, z0, z1, c = 1]) =>
-    cutRect(x0, x1, z0, z1, Math.min(c, (x1 - x0) / 2.5, (z1 - z0) / 2.5)).map(
-      ([x, z]): Vec3 => [x, y, z],
-    ),
-  );
 
 /** A cut-corner outline around the origin. */
 export const octagon = (w: number, h: number, c: number): Point2[] =>
@@ -94,25 +87,6 @@ export function facet(
     outline: corners.map((p) => [dot(sub(p, at), right), dot(sub(p, at), top)]),
     set: (mesh) => facePart(at, n, mesh),
   };
-}
-
-/** Places a part made along +Z with local +X outboard on both sides. */
-export function limb(
-  from: Vec3,
-  to: Vec3,
-  s: Side,
-  front: Vec3 = [0, 1, 0],
-): (mesh: Mesh) => Mesh {
-  const set = alongLine(from, to, front);
-  const [a, b] = set([
-    [
-      [1, 0, 0],
-      [0, 0, 0],
-      [0, 0, 1],
-    ],
-  ])[0];
-  const out = Math.sign((a[0] - b[0]) * s) || 1;
-  return (mesh) => set(place(mesh, { scale: [out, 1, 1] }));
 }
 
 /** Rounded horseshoe outline: z, half width, heel and toe. */

@@ -14,9 +14,10 @@ import { fromIndexed } from '../bodies/mesh';
 import { encodeStl } from '../bodies/stlFile';
 import { prepareSculpture, TRIANGLE_TARGETS } from '../convert';
 import { encodeMiniature } from '../encode';
-import { modelTreatment, type IRecipe } from '../recipes';
+import { modelTreatment } from '../recipes';
 import { enumerateShells } from '../sourceShells';
 import { readStl } from '../stl';
+import { bodyRecipe, PROCEDURAL_BODIES } from './bodyConversion.test-support';
 import { describeBody } from './bodyFiles.test-support';
 
 function checkBody(
@@ -29,20 +30,7 @@ function checkBody(
   pivot?: readonly [number, number],
 ): void {
   const entry = { id, name: id, original, sha256 };
-  const row: IRecipe = {
-    referenceId: id,
-    sourceId: id,
-    source: { title: '', author: '', listing: '', license: '' },
-    treatment: {
-      forward: '+y',
-      waist,
-      cockpit: [0, 0, 90, 5, 5],
-      pivot: pivot && [...pivot],
-      useSourceOrigin: !pivot,
-    },
-    models: [entry],
-  };
-  const profile = modelTreatment(row, tons, entry);
+  const profile = modelTreatment(bodyRecipe(entry, waist, pivot), tons, entry);
   const count = enumerateShells(raw.positions, raw.indices).length;
   it.each(levels)(
     '%s keeps every source shell attached, closed and facing out',
@@ -88,11 +76,7 @@ describeBody('hatchetman', ({ raw, body }) =>
   checkBody(raw, body, 'hatchetman-original', 45, 62, ['board']),
 );
 
-for (const [name, original, tons, waist, pivot] of [
-  ['commando', 'Commando-COM-2D.stl', 25, 51],
-  ['rifleman', 'Rifleman-RFL-3N.stl', 60, 61.85, [0, -2.3]],
-  ['spider', 'Spider-SDR-5V.stl', 30, 55.12, [0.78, -0.928]],
-] as const) {
+for (const { name, original, tons, waist, pivot } of PROCEDURAL_BODIES) {
   describe(name + ' body', () => {
     const parts = BODIES[name].make(new Map());
     const { bytes, sha256 } = encodeStl(parts.flatMap((p) => p.mesh));

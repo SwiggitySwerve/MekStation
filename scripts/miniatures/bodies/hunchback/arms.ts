@@ -1,8 +1,8 @@
 import type { AddPart, Vec3 } from '../mesh';
 
-import { at, fist, plates, tile, X, Y, Z } from '../sculpt';
+import { at, fist, limb, plates, tile, X, Y, Z } from '../sculpt';
 import { ball, box, facePart, ring, type Side, xdrum } from '../shapes';
-import { limb, panel, shell } from './forms';
+import { panel, shell } from './forms';
 
 /** Bottom and top of the weapon tray below the forearm axis. */
 const TRAY = [-11.5, -3.6];

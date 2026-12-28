@@ -120,7 +120,11 @@ export function uprightDegrees(
   );
 }
 
-function upright(raw: IIndexedMesh, profile: IModelTreatment): IIndexedMesh {
+/** Align the source before reduction, preserving the original vertex indices. */
+export function upright(
+  raw: IIndexedMesh,
+  profile: IModelTreatment,
+): IIndexedMesh {
   const { positions: src, indices } = withoutBase(raw, profile);
   const angle = (uprightDegrees(profile) * Math.PI) / 180;
   const c = Math.cos(angle),
