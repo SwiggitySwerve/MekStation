@@ -53,6 +53,31 @@ function movesOf(
 }
 
 /**
+ * Whether the unit's Go Prone order was carried out: it is prone and did not
+ * fall on the way there (MovePathHandler.java:5088-5120).
+ */
+function droppedByOrder(
+  { events, currentState }: ICombatLog,
+  host: IUnitGameState,
+): boolean {
+  if (!host.prone) return false;
+  let ordered = false;
+  for (const { type, turn, payload } of events) {
+    if (turn !== currentState.turn) continue;
+    if ((payload as { unitId?: string } | undefined)?.unitId !== host.id) {
+      continue;
+    }
+    if (type === GameEventType.MovementDeclared) {
+      const { steps } = payload as IMovementDeclaredPayload;
+      if (steps?.some(({ kind }) => kind === 'goProne')) ordered = true;
+    } else if (type === GameEventType.UnitFell) {
+      ordered = false;
+    }
+  }
+  return ordered;
+}
+
+/**
  * A swarmed 'Mech that drops prone rolls its piloting skill with its hex's
  * modifier. On a success it falls on the infantry; on a failure it is prone
  * and they hold on (MovePathHandler.java:5096-5120, Entity.java:9680-9693,
@@ -123,9 +148,7 @@ export function resolveSwarmsAfterMovement<Log extends ICombatLog>(
       current = drownSwarmer(current, squadId);
       continue;
     }
-    if (
-      moves.some(({ steps }) => steps?.some(({ kind }) => kind === 'goProne'))
-    ) {
+    if (droppedByOrder(current, host)) {
       current = dropOnSwarmer(current, host, squadId, input);
     }
     // MovePathHandler.java:2028-2045: battle armor stays on in a fire.

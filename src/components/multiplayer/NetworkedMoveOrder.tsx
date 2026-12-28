@@ -34,7 +34,10 @@ import {
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { validateCommitReadiness } from '@/utils/gameplay/movement/commitValidationContext';
-import { validateProneTurn } from '@/utils/gameplay/movement/proneTurn';
+import {
+  ownHexOrderStaysDown,
+  validateProneTurn,
+} from '@/utils/gameplay/movement/proneTurn';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
@@ -268,6 +271,14 @@ function GroundMoveOrder({
                 facing,
                 movementType,
                 ...(backward ? { backward } : {}),
+                // In its own hex a turn or an Evade does not get it up.
+                ...(ownHexOrderStaysDown(unit, {
+                  to: selectedHex,
+                  facing,
+                  movementType,
+                })
+                  ? { stayProne: true }
+                  : {}),
               }),
             )
           }

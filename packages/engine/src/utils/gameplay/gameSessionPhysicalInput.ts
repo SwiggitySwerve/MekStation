@@ -16,7 +16,6 @@ import { buildTargetGeometryFields } from './gameSessionPhysicalInputGeometry';
 import {
   jumpJetAttackSelectedLegForLimb,
   legWeaponFiredThisTurn,
-  terrainAtPosition,
   weaponsFiredFromArmForAttack,
 } from './gameSessionPhysicalSupport';
 import {
@@ -29,7 +28,6 @@ import { hasNativeHitTable } from './nativeAttackHitEvents';
 import {
   physicalAttackLimbsUsedThisTurn,
   physicalTargetObjectTypeForUnitType,
-  thrashBlockingTerrainsForHexTerrain,
   type IPhysicalAttackInput,
   type PhysicalAttackType,
 } from './physicalAttacks';
@@ -58,7 +56,6 @@ export interface IBuildPhysicalAttackInputOptions {
   readonly hitTableOverride?: IPhysicalAttackInput['hitTableOverride'];
   readonly grid?: IHexGrid;
   readonly deriveLimbsUsedFromEvents?: boolean;
-  readonly deriveThrashBlockingTerrains?: boolean;
 }
 
 export function buildPhysicalAttackInput(
@@ -342,7 +339,7 @@ function buildTacOpsFields(
   options: IBuildPhysicalAttackInputOptions,
   attackerWeaponUsage: IRuntimePhysicalWeaponUsage,
 ): Partial<IPhysicalAttackInput> {
-  const { context, grid } = options;
+  const { context } = options;
   return {
     optionalRules:
       context.optionalRules ?? options.session.config.optionalRules,
@@ -353,7 +350,7 @@ function buildTacOpsFields(
     leftTripLimbUsable: context.leftTripLimbUsable,
     rightTripLimbUsable: context.rightTripLimbUsable,
     legAesFunctional: context.legAesFunctional,
-    thrashBlockingTerrains: resolveThrashBlockingTerrains(options, grid),
+    thrashBlockingTerrains: context.thrashBlockingTerrains,
     hasWorkingThrashArmOrLeg: context.hasWorkingThrashArmOrLeg,
     tacOpsJumpJetAttackEnabled: context.tacOpsJumpJetAttackEnabled,
     jumpJetAttackSelectedLeg: jumpJetAttackSelectedLegForLimb(
@@ -376,21 +373,6 @@ function buildTacOpsFields(
       attackerWeaponUsage,
     ),
   };
-}
-
-function resolveThrashBlockingTerrains(
-  options: IBuildPhysicalAttackInputOptions,
-  grid: IHexGrid | undefined,
-): IPhysicalAttackInput['thrashBlockingTerrains'] {
-  if (options.deriveThrashBlockingTerrains !== true) {
-    return options.context.thrashBlockingTerrains;
-  }
-  return (
-    options.context.thrashBlockingTerrains ??
-    thrashBlockingTerrainsForHexTerrain(
-      terrainAtPosition(grid, options.attackerState.position),
-    )
-  );
 }
 
 function buildPilotEnvironmentFields(

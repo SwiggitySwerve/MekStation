@@ -62,6 +62,7 @@ import {
   type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
 import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
 import {
@@ -85,6 +86,10 @@ import {
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
+import {
+  canUnitGoProne,
+  getGoProneMpCost,
+} from '@/utils/gameplay/gameSessionProne';
 import { withGhostTargetRolls } from '@/utils/gameplay/ghostTargetOrders';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -135,7 +140,6 @@ import {
   completeInteractiveSessionPhysicalAttackCommand,
   declareInteractiveSessionWithdrawal,
   ejectInteractiveSessionUnit,
-  goInteractiveSessionProne,
   requestInteractiveSessionSpot,
   pivotInteractiveSessionTurret,
   twistInteractiveSessionTorso,
@@ -854,9 +858,22 @@ export class InteractiveSession
     attemptInteractiveSessionStandUp(this.runtimeContext, unitId, mode);
   };
 
+  /** The Go Prone button: the move order that only drops where the unit is. */
   goProne = (unitId: string): void => {
     assertActiveUnit(this.session, unitId);
-    goInteractiveSessionProne(this.runtimeContext, unitId);
+    const { phase, units } = this.session.currentState;
+    const unit = units[unitId];
+    if (!unit || phase !== GamePhase.Movement || !canUnitGoProne(unit)) return;
+    const { position, facing } = unit;
+    this.applyMovement(
+      unitId,
+      position,
+      facing,
+      getGoProneMpCost(unit) > 0 ? MovementType.Walk : MovementType.Stationary,
+      [position],
+      undefined,
+      { goProneAttempt: true },
+    );
   };
 
   activateMovementEnhancement = (

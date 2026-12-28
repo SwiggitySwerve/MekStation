@@ -28,6 +28,7 @@ import {
   type ITacticalCommandContext,
   type PostureActionType,
 } from '@/types/gameplay';
+import { getGoProneMpCost } from '@/utils/gameplay/gameSessionProne';
 import {
   getHullDownEntryCost,
   getStandingCost,
@@ -88,9 +89,7 @@ const POSTURE_DESCRIPTORS: readonly IPostureDescriptor[] = [
   {
     action: 'GO_PRONE',
     availability: commandAvailability('movement.goProne'),
-    // Go Prone from hull-down is a posture flip with no MP charge in the
-    // movement-system rules the go-prone command encodes.
-    cost: () => 0,
+    cost: (_capability, unit) => getGoProneMpCost(unit),
   },
   {
     action: 'EVADE',

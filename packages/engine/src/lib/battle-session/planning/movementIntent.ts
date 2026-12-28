@@ -23,7 +23,7 @@ import {
   draftRefusal,
   draftsPosture,
   isProneTurnItem,
-  turnsWhileProne,
+  staysDown,
   composedJumpHexes,
   draftFacing,
   intentToMovementDeclaration,
@@ -67,6 +67,8 @@ import {
   movingOnRefusal,
   mpSpentBeforeFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { moverBeforeProne } from '@/utils/gameplay/movement/postureMove';
+import { proneTurnRefusal } from '@/utils/gameplay/movement/proneTurn';
 import { sprintBlockedReason } from '@/utils/gameplay/movement/sprint';
 import {
   hasPendingStandaloneStandUp,
@@ -74,6 +76,7 @@ import {
   resolveStandingPostureAccounting,
 } from '@/utils/gameplay/movement/standaloneStandUp';
 import { getEnvironmentalMaxMP } from '@/utils/gameplay/movement/validation';
+import { isCarefulStand } from '@/utils/gameplay/standUpRules';
 
 export {
   draftRefusal,
@@ -87,6 +90,7 @@ export {
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
+  staysDown,
   turnsWhileProne,
   type IComposedMovementDeclaration,
 } from '@/lib/battle-session/planning/movementIntent.composition';
@@ -340,15 +344,18 @@ const CANDIDATE_MODES: readonly MovementType[] = [
  */
 function draftModes(
   state: IMovementIntentState,
-  plottingRoute?: boolean,
+  unit: IUnitGameState | undefined,
 ): readonly MovementType[] {
-  if (draftRefusal(state, plottingRoute)) return [];
+  if (draftRefusal(state, unit)) return [];
   if (draftsPosture(state, 'EVADE')) return [MovementType.Evade];
   if (draftsPosture(state, 'CAREFUL_STAND')) return [MovementType.Walk];
   if (state.items.some((item) => item.kind === 'locomotion')) {
     return CANDIDATE_MODES;
   }
-  if (draftsPosture(state, 'GO_PRONE')) return [MovementType.Stationary];
+  // In place the drop is free from hull down and walked from the feet.
+  if (draftsPosture(state, 'GO_PRONE')) {
+    return [unit?.hullDown ? MovementType.Stationary : MovementType.Walk];
+  }
   if (draftsPosture(state, 'HULL_DOWN')) return [MovementType.Walk];
   return CANDIDATE_MODES;
 }
@@ -420,6 +427,8 @@ function buildBudgetOption(input: {
   readonly budgetMp: number;
   readonly ledgerMp: number;
   readonly jumpHexes: number;
+  /** The gait the move's heat is charged at. */
+  readonly heatMode: MovementType;
   /** Heat of the try to get up this option starts with. */
   readonly standingHeat: number;
   readonly movementHeatProfile: MovementHeatProfile | undefined;
@@ -433,11 +442,15 @@ function buildBudgetOption(input: {
     ledgerMp,
     affordable: ledgerMp <= budgetMp,
     heatGenerated:
-      calculateMovementHeat(mode, mode === MovementType.Jump ? jumpHexes : 0, {
-        movementHeatProfile,
-        partialWingJumpBonus: input.partialWingJumpBonus,
-        atmosphere: input.atmosphere,
-      }) + input.standingHeat,
+      calculateMovementHeat(
+        input.heatMode,
+        mode === MovementType.Jump ? jumpHexes : 0,
+        {
+          movementHeatProfile,
+          partialWingJumpBonus: input.partialWingJumpBonus,
+          atmosphere: input.atmosphere,
+        },
+      ) + input.standingHeat,
     attackerToHitModifier: calculateAttackerMovementModifier(mode),
   };
 }
@@ -454,13 +467,16 @@ export function selectBudgetOptions(
   );
   const { environmentalConditions, resolvedUnit, hasJustStood } =
     resolveBudgetProjectionFacts(context);
-  const stayProne = turnsWhileProne(state);
+  const stays = staysDown(state, resolvedUnit);
   const standUpInLedger = hasStandUpPostureInLedger(state);
   const hasLocomotion = hasGroundMovementInIntent(state);
   // A Jump turns free and declares no hexes, so a drafted same-hex turn is a
   // ground move only (the engine would accept it as a free Jump turn).
   const sameHexTurnDrafted = selectSameHexTurn(state) !== undefined;
-  const accountingUnit = resolvedUnit ?? STANDING_FALLBACK_UNIT;
+  // A draft that ends prone never gets a hull-down unit up first.
+  const goesProne = draftsPosture(state, 'GO_PRONE');
+  const orderUnit = resolvedUnit && moverBeforeProne(resolvedUnit, goesProne);
+  const accountingUnit = orderUnit ?? STANDING_FALLBACK_UNIT;
   const effectiveCapability = resolvedUnit
     ? (resolveMovementCapabilityWithUnitLegProfile(
         resolvedUnit,
@@ -469,6 +485,10 @@ export function selectBudgetOptions(
     : context.capability;
 
   const { capability } = context;
+  // Evading after a careful stand is still one (MoveStep.java:3188-3189).
+  const carefulStand =
+    draftsPosture(state, 'CAREFUL_STAND') &&
+    isCarefulStand(effectiveCapability, 'careful');
   const hasBackwardLeg = state.items.some(
     (item) =>
       item.kind === 'locomotion' && item.legs.some((leg) => leg.backward),
@@ -480,10 +500,15 @@ export function selectBudgetOptions(
     ((hasLocomotion || context.plottingRoute === true) &&
       capability.backward === true);
   const options: IBudgetOption[] = [];
-  for (const mode of draftModes(state, context.plottingRoute)) {
+  for (const mode of draftModes(state, resolvedUnit)) {
     if (goesBackward && !mayMoveBackward(capability, mode)) continue;
-    // A prone turn is a walk or a run.
-    if (stayProne && mode !== MovementType.Walk && mode !== MovementType.Run) {
+    // A unit that stays down turns at a walk or a run, or evades.
+    if (
+      stays &&
+      mode !== MovementType.Walk &&
+      mode !== MovementType.Run &&
+      mode !== MovementType.Evade
+    ) {
       continue;
     }
     if (
@@ -497,6 +522,20 @@ export function selectBudgetOptions(
       continue;
     }
     if (resolvedUnit && movingOnRefusal(resolvedUnit, mode)) continue;
+    if (
+      mode === MovementType.Evade &&
+      (effectiveCapability.evadeBarred ||
+        (resolvedUnit?.prone &&
+          proneTurnRefusal(
+            resolvedUnit,
+            effectiveCapability,
+            context.session?.config.optionalRules,
+            0,
+            true,
+          )))
+    ) {
+      continue;
+    }
     const budgetMp = getEnvironmentalMaxMP(
       effectiveCapability,
       mode,
@@ -516,13 +555,14 @@ export function selectBudgetOptions(
         standUpInLedger ||
         sameHexTurnDrafted ||
         draftsPosture(state, 'HULL_DOWN') ||
+        goesProne ||
         jumpPostureBlockedReason(accountingUnit, accounting.stoodEarlierInPhase)
       ) {
         continue;
       }
     }
     const implicitStandingCost =
-      !stayProne &&
+      !stays &&
       !standUpInLedger &&
       (accounting.stoodEarlierInPhase || hasLocomotion)
         ? accounting.standingCost
@@ -536,12 +576,13 @@ export function selectBudgetOptions(
           implicitStandingCost +
           (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0),
         jumpHexes,
+        heatMode: carefulStand ? MovementType.Walk : mode,
         standingHeat:
-          !stayProne &&
-          resolvedUnit &&
+          !stays &&
+          orderUnit &&
           (standUpInLedger || hasLocomotion) &&
-          getsUpForOrder(resolvedUnit, mode)
-            ? standUpHeatCost(resolvedUnit)
+          getsUpForOrder(orderUnit, mode)
+            ? standUpHeatCost(orderUnit)
             : 0,
         movementHeatProfile: context.movementHeatProfile,
         partialWingJumpBonus: effectiveCapability.partialWingJumpBonus,
@@ -598,12 +639,14 @@ export function selectRouteCheckedBudgetOptions(
           option.mode,
           unit.position,
           draftFacing(state, resolvedUnit.facing),
+          resolvedUnit,
         )
       : plannedMovementDeclaration(
           state,
           option.mode,
           unit.position,
           unit.facing,
+          resolvedUnit,
         );
     if (!declaration) return option;
     const lockIn = validateCommittedMovement({
@@ -646,6 +689,7 @@ export function selectRouteCheckedBudgetOptions(
           facing: declaration.facing,
           stayProne: declaration.stayProne,
           standUpMode: declaration.standUpMode,
+          goProneAttempt: declaration.goProneAttempt,
           validated: lockIn,
         })
       : { heatGenerated: lockIn.heatGenerated };

@@ -25,6 +25,7 @@ import { chooseTakeOff } from '@/utils/gameplay/aerospace/takeOff';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { shakeOffSwarmMpCost } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { isHeldInGrapple } from '@/utils/gameplay/chainWhipHold';
+import { createGoProneMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents/movement';
 import {
   canUnitGoProne,
@@ -409,7 +410,15 @@ function resolveGoProneMovement(options: {
   const { currentState, events, gameId, unitId, unit } = options;
   if (!canUnitGoProne(unit)) return currentState;
 
-  const payload = createGoPronePayload(unitId, unit);
+  const payload = createGoProneMovementDeclaredEvent(
+    gameId,
+    events.length,
+    currentState.turn,
+    unitId,
+    unit.position,
+    unit.facing as Facing,
+    getGoProneMpCost(unit),
+  ).payload as IMovementDeclaredPayload;
   const nextState = applyMovementEvent(currentState, unitId, {
     to: payload.to,
     facing: payload.facing,
@@ -430,36 +439,6 @@ function resolveGoProneMovement(options: {
     ),
   );
   return nextState;
-}
-
-function createGoPronePayload(
-  unitId: string,
-  unit: MovementUnit,
-): IMovementDeclaredPayload {
-  const mpCost = getGoProneMpCost(unit);
-
-  return {
-    unitId,
-    from: unit.position,
-    to: unit.position,
-    facing: unit.facing as Facing,
-    movementType: MovementType.Stationary,
-    path: [unit.position],
-    mpUsed: mpCost,
-    heatGenerated: 0,
-    hexesMoved: 0,
-    straightHexes: 0,
-    turningMpCost: mpCost,
-    netDisplacement: 0,
-    steps: [
-      {
-        kind: 'goProne',
-        index: 0,
-        at: { q: unit.position.q, r: unit.position.r },
-        mpCost,
-      },
-    ],
-  };
 }
 
 function emitInvalidMovementEvent(options: {

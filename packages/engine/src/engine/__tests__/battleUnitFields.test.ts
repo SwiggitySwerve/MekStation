@@ -236,6 +236,7 @@ const SOURCE = {
   movementThisTurn: 'battle',
   hexesMovedThisTurn: 'battle',
   movedBackwardThisTurn: 'battle',
+  goingProne: 'battle',
   movingOnAfterFall: 'battle',
   roadBonusLost: 'battle',
   usedMechanicalJumpBoosterThisTurn: 'battle',

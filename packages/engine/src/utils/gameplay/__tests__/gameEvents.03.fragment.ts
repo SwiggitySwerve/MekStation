@@ -128,9 +128,9 @@ describe('Movement Event Factories', () => {
       expect(event.type).toBe(GameEventType.MovementDeclared);
       expect(payload.from).toEqual(position);
       expect(payload.to).toEqual(position);
-      expect(payload.movementType).toBe(MovementType.Stationary);
+      expect(payload.movementType).toBe(MovementType.Walk);
       expect(payload.mpUsed).toBe(1);
-      expect(payload.heatGenerated).toBe(0);
+      expect(payload.heatGenerated).toBe(1);
       expect(payload.hexesMoved).toBe(0);
       expect(payload.steps).toEqual([
         { kind: 'goProne', index: 0, at: position, mpCost: 1 },

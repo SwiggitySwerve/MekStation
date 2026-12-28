@@ -82,7 +82,8 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expect(byType.get('kick')?.toHit.finalToHit).toBe(7);
     expect(byType.get('charge')?.toHit.finalToHit).toBe(9);
     expect(byType.get('dfa')?.toHit.finalToHit).toBe(9);
-    expect(byType.get('grapple')?.toHit.finalToHit).toBe(9);
+    // 1 less: the attacker is one weight class above its target.
+    expect(byType.get('grapple')?.toHit.finalToHit).toBe(8);
     expect(byType.get('sword')?.toHit.finalToHit).toBe(7);
     expect(byType.get('mace')?.toHit.finalToHit).toBe(10);
     expect(byType.get('lance')?.toHit.finalToHit).toBe(10);
@@ -269,7 +270,8 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expect(grapple).toMatchObject({
       attackType: 'grapple',
       restrictionsFailed: [],
-      toHit: { finalToHit: 7 },
+      // Assault on heavy: -1 (GrappleAttackAction.getWeaponMod).
+      toHit: { finalToHit: 6 },
       damage: { targetDamage: 0, attackerDamage: 0 },
       selfRisk: { damageToAttacker: 0, onMiss: null },
     });

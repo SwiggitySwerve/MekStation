@@ -27,7 +27,12 @@ export function hullDownEntryInvalidDetails(input: {
   readonly movementType: MovementType;
   readonly optionalRules?: readonly string[];
 }): string | null {
-  if (!input.movesFirst && input.movementType !== MovementType.Walk) {
+  const evades = input.movementType === MovementType.Evade;
+  if (
+    !input.movesFirst &&
+    input.movementType !== MovementType.Walk &&
+    !evades
+  ) {
     return 'Enter hull-down is a same-hex walk posture action';
   }
   if (input.unit.hullDown === true) {
@@ -62,40 +67,18 @@ export function hullDownEntryInvalidDetails(input: {
     input.movementCapability,
   );
   const heatPenalty = getHeatMovementPenalty(input.unit.heat);
-  const effectiveWalkMP = getMaxMP(
+  // An evading unit is running, so it has its running MP.
+  const allowedMP = getMaxMP(
     input.movementCapability,
-    MovementType.Walk,
+    evades ? MovementType.Evade : MovementType.Walk,
     heatPenalty,
   );
-  if (effectiveWalkMP < hullDownEntryCost) {
+  if (allowedMP < hullDownEntryCost) {
     return heatPenalty > 0
       ? `Needs ${hullDownEntryCost} MP to enter hull-down after heat penalty`
       : `Needs ${hullDownEntryCost} MP to enter hull-down`;
   }
 
-  return null;
-}
-
-export function hullDownGoProneInvalidDetails(input: {
-  readonly unit: IGameSession['currentState']['units'][string];
-  readonly movementCapability?: IMovementCapability;
-  readonly movementType: MovementType;
-}): string | null {
-  if (input.movementType !== MovementType.Stationary) {
-    return 'Go Prone from hull-down is a stationary posture action';
-  }
-  if (input.unit.prone === true) {
-    return 'Unit is already prone';
-  }
-  if (input.unit.hullDown !== true) {
-    return 'Unit must be hull-down before going prone';
-  }
-  if (
-    !input.movementCapability ||
-    !isMekStyleHullDownExitCapability(input.movementCapability)
-  ) {
-    return 'Hull-down go-prone is only available for Mek-style movement';
-  }
   return null;
 }
 

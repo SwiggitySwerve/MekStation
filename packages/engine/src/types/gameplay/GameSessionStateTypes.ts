@@ -503,6 +503,11 @@ export interface IUnitGameState {
   /** Hexes moved this turn */
   readonly hexesMovedThisTurn: number;
   /**
+   * Set while a move that ends by going prone is under way: the unit drops
+   * when the move locks.
+   */
+  readonly goingProne?: true;
+  /**
    * Set while a unit whose move a fall or sideslip ended, or which set off a
    * mine on the way, may still move: the MP and hexes used. Cleared when its movement locks or the turn ends.
    */

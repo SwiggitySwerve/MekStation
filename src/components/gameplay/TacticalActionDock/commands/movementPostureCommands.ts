@@ -170,7 +170,11 @@ const MovementHullDownCommand: ITacticalCommand = {
       MovementType.Walk,
       heatPenalty,
     );
-    if (effectiveWalkMP < hullDownEntryCost) {
+    // An evading 'Mech is running (MoveStep.java:2256), so it has that MP.
+    const evadeMP = ctx.movementCapability.evadeBarred
+      ? 0
+      : getMaxMP(ctx.movementCapability, MovementType.Evade, heatPenalty);
+    if (Math.max(effectiveWalkMP, evadeMP) < hullDownEntryCost) {
       return {
         available: false,
         reason:
@@ -197,17 +201,13 @@ const MovementGoProneCommand: ITacticalCommand = {
     if (ctx.activeUnitProne === true) {
       return { available: false, reason: 'Unit is already prone.' };
     }
-    if (ctx.activeUnitHullDown !== true) {
-      return { available: false, reason: 'Unit must be hull-down.' };
-    }
     if (!ctx.movementCapability) {
       return { available: false, reason: 'No movement capability.' };
     }
     if (!isMekStyleHullDownExitCapability(ctx.movementCapability)) {
       return {
         available: false,
-        reason:
-          'Hull-down go-prone action is only available for Mek-style movement.',
+        reason: 'Go Prone is only available for Mek-style movement.',
       };
     }
     return { available: true };
