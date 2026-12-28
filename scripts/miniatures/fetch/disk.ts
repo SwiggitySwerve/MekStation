@@ -5,8 +5,9 @@
  */
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat, open } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import {
   GALLERY_FOLDER,
@@ -117,6 +118,28 @@ export const isTemporaryName = (name: string): boolean => TEMPORARY.test(name);
 
 let writes = 0;
 
+/** Windows readers and virus scanners can briefly hold an old file open. */
+async function withLockRetry(work: () => Promise<void>) {
+  for (let retry = 0; ; retry++) {
+    try {
+      return await work();
+    } catch (error) {
+      if (
+        retry >= 8 ||
+        !['EPERM', 'EACCES', 'EBUSY'].includes(
+          (error as NodeJS.ErrnoException).code ?? '',
+        )
+      )
+        throw error;
+      await delay(100 * (retry + 1));
+    }
+  }
+}
+export const removeWithRetry = (
+  path: string,
+  recursive = false,
+): Promise<void> => withLockRetry(() => rm(path, { force: true, recursive }));
+
 /** Write beside the target, then rename over it, so a reader never sees half a file. */
 export async function writeAtomic(
   path: string,
@@ -126,10 +149,16 @@ export async function writeAtomic(
   writes += 1;
   const temporary = temporaryName(path, writes);
   try {
-    await writeFile(temporary, data);
-    await rename(temporary, path);
+    const handle = await open(temporary, 'wx');
+    try {
+      await handle.writeFile(data);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await withLockRetry(() => rename(temporary, path));
   } catch (error) {
-    await rm(temporary, { force: true });
+    await removeWithRetry(temporary);
     throw error;
   }
 }
