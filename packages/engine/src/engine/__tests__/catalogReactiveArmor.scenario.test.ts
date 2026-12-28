@@ -97,6 +97,24 @@ describe('Reactive armor criticals', () => {
     expect(diceDrawn).toBe(16);
   });
 
+  // A composite structure loses 2 points for each point of damage.
+  it('takes a composite location with two points left', () => {
+    const { unit, criticals, diceDrawn } = shootBack(
+      [...TWO_CRITICALS, ...REACTIVE_SLOT, ...EXPLODES],
+      {
+        ...readCatalogUnit(MANTIS),
+        structure: { type: 'COMPOSITE' },
+      } as unknown as CatalogUnitFile,
+      { structure: 4 },
+    );
+
+    expect(unit.destroyedLocations).toContain('left_torso');
+    // No die is drawn for the second critical; the engine slots listed after
+    // are lost with the torso.
+    expect(criticals[0]).toBe('IS Reactive');
+    expect(diceDrawn).toBe(16);
+  });
+
   it('holds otherwise and another slot is picked', () => {
     const { unit, lost, criticals } = shootBack([
       ...ONE_CRITICAL,
