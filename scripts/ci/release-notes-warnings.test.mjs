@@ -85,6 +85,7 @@ test('the v2.2.0 notes cover home access, background downloads and the port, wit
     'Continue a battle from version 2.1.3.',
     'Do not expose the port through a reverse proxy or tunnel.',
     'copy your multiplayer matches before you replace MekStation',
+    'node --input-type=module - < scripts/docker/keep-replays.mjs',
   ])
     assert.ok(result.stdout.includes(warning), warning);
   assert.doesNotMatch(
