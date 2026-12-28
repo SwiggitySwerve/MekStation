@@ -41,11 +41,29 @@ const longTomDefinitions = [
   ...registryWeapons.items.filter((item) => item.id === 'islongtom-registry'),
 ];
 
+// The ids `arrow-iv` and `clan-arrow-iv` stand for the catalog's launchers.
+const arrowIvDefinitions = [
+  { id: 'arrow-iv', name: 'Arrow IV', record: 'arrow-iv-launcher' },
+  {
+    id: 'clan-arrow-iv',
+    name: 'Arrow IV (Clan)',
+    record: 'clan-arrow-iv-launcher',
+  },
+].flatMap(({ id, name, record }) =>
+  ballisticOther.items
+    .filter((item) => item.id === record)
+    .map((item) => ({ ...item, id, name })),
+);
+
 export function getAllWeapons(): readonly IWeapon[] {
   const artillery = ARTILLERY_WEAPONS.flatMap((item) =>
     item.id === 'long-tom' ? longTomDefinitions.map(convertWeapon) : [item],
   );
-  return [...artillery, ...CAPITAL_WEAPONS];
+  return [
+    ...artillery,
+    ...arrowIvDefinitions.map(convertWeapon),
+    ...CAPITAL_WEAPONS,
+  ];
 }
 
 export function getAllAmmunition(): readonly IAmmunition[] {

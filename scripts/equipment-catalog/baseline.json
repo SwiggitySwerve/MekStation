@@ -5120,7 +5120,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 58,
     "id": "sniper-cannon",
-    "sha256": "bd8c7b3f618042c0ff56a2041478996e21c3c928e681e6c1d3a76a07ec275b62",
+    "sha256": "75b1a3478d1f7667dce48ad9a999734c0881b544cf1571da4860ab98d288dda4",
     "item": {
       "id": "sniper-cannon",
       "name": "Sniper Cannon",
@@ -5134,7 +5134,8 @@
         "minimum": 2,
         "short": 4,
         "medium": 8,
-        "long": 12
+        "long": 12,
+        "extreme": 16
       },
       "weight": 15,
       "criticalSlots": 10,
@@ -5169,7 +5170,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 59,
     "id": "thumper-cannon",
-    "sha256": "9acf26fb1a535e21829a6cd3e8f4729d1c9a69a59e40bb8df372c1c6110ce25d",
+    "sha256": "6b467de40fa1b5a63a129e459b2cc19dfee74daaf51484ab6ea9298c3e94555b",
     "item": {
       "id": "thumper-cannon",
       "name": "Thumper Cannon",
@@ -5183,7 +5184,8 @@
         "minimum": 3,
         "short": 4,
         "medium": 9,
-        "long": 14
+        "long": 14,
+        "extreme": 21
       },
       "weight": 10,
       "criticalSlots": 7,

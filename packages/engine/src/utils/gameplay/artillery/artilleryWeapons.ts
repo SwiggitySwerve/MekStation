@@ -96,7 +96,7 @@ export function artilleryWeapon(
 
 /**
  * How a screen says the range of a piece or a cruise missile: their catalog
- * ranges count map sheets, never hexes (ISArrowIV.java:56-59, LongTom.java:57-60).
+ * ranges count map sheets, never hexes (ISArrowIV.java:56-59, LongTom.java:63-66).
  * Undefined for a weapon with ranges in hexes, a cannon among them.
  */
 export function mapSheetRangeText(
