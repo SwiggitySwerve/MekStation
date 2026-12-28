@@ -6,6 +6,7 @@
 import type { IMovementEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IGameSession } from '@/types/gameplay';
 
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import {
   GameEventType,
   GamePhase,
@@ -30,6 +31,7 @@ import { createMinimalGrid } from '../GameEngine.helpers';
 import {
   adapted,
   catalogBattle,
+  place,
   readCatalogUnit,
   type CatalogUnitFile,
   type ICatalogBattle,
@@ -417,5 +419,36 @@ describe("a computer driver's shake-off", () => {
 
   it('is not ordered against riders who do no damage', () => {
     expect(order(DONKEY, false).result).toBeNull();
+  });
+});
+
+// TWGameManager.java:6411-6430.
+describe('a swarmed unit that leaves the map', () => {
+  it('takes the squad with it, so neither is left on the field', () => {
+    const battle = attach(catalogBattle(ELEMENTAL, 0));
+    place(battle.session, {
+      attacker: { q: 0, r: -20 },
+      target: { q: 0, r: -20 },
+    });
+    battle.session.declareWithdrawal('target', 'north');
+    battle.session.advancePhase();
+
+    expect(
+      session(battle)
+        .events.filter(({ type }) => type === GameEventType.UnitRetreated)
+        .map(({ actorId }) => actorId),
+    ).toEqual(['attacker', 'target']);
+    expect(units(battle).attacker.hasRetreated).toBe(true);
+    expect(units(battle).target.swarmedByUnitId).toBeUndefined();
+    // Nothing is left on either side.
+    expect(session(battle).currentState.result).toMatchObject({
+      winner: 'draw',
+    });
+    // A campaign reads the squad as a unit that left, not as a loss.
+    expect(
+      deriveCombatOutcome(session(battle)).unitDeltas.find(
+        ({ unitId }) => unitId === 'attacker',
+      ),
+    ).toMatchObject({ exitReason: 'retreated', destroyed: false });
   });
 });

@@ -1,4 +1,4 @@
-/** A unit leaves the map alive, and takes whoever rides in it along. */
+/** A unit leaves the map alive, and takes whoever rides in it or clings to it. */
 import type { GamePhase } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
@@ -7,8 +7,11 @@ import { appendEvent } from './gameSessionEvents';
 import { passengersOf } from './transport/passengers';
 
 /**
- * Records that each unit aboard `unitId` is gone over `edge`, then the same of
- * the unit itself: a viewer who sees it leave sees them until then (MegaMek 48fcb2f64, TWGameManager.java:6365-6386; for a skid :4761-4764).
+ * Records that each unit aboard `unitId` is gone over `edge`, then a squad
+ * swarming it, then the unit itself: a viewer who sees it leave sees them until
+ * then (MegaMek 48fcb2f64, TWGameManager.java:6365-6386; for a skid
+ * :4761-4775). MegaMek counts the squad of a fleeing unit as captured
+ * (:6411-6430); here it is recorded as any unit that left.
  */
 export function appendUnitRetreat<Log extends ICombatLog>(
   session: Log,
@@ -17,7 +20,13 @@ export function appendUnitRetreat<Log extends ICombatLog>(
   phase: GamePhase = session.currentState.phase,
 ): Log {
   const aboard = passengersOf(session.currentState, unitId);
-  return [...aboard.map(({ unit }) => unit.id), unitId].reduce(
+  const swarmer = session.currentState.units[unitId]?.swarmedByUnitId;
+  const gone = [
+    ...aboard.map(({ unit }) => unit.id),
+    ...(swarmer ? [swarmer] : []),
+    unitId,
+  ];
+  return gone.reduce(
     (log, id) =>
       appendEvent(
         log,
