@@ -191,9 +191,10 @@ export function battleArmorDamage(
 
 /**
  * What a hit of the weapon counts against this target on average, for previews
- * and the computer player: halved where the struck location's armor halves it,
- * averaged over the target's locations or, for a squad, its living troopers.
- * Undefined when no armor of the target halves the weapon.
+ * and the computer player: reduced by each armored location through the same
+ * `absorbWithArmor` / `armorHalves` rule the battle uses, averaged over the
+ * target's locations or, for a squad, its living troopers. Undefined when no
+ * armor of the target reduces the weapon.
  */
 export function damagePastHalvingArmor(
   target: Partial<
@@ -208,18 +209,49 @@ export function damagePastHalvingArmor(
 ): ((damage: number) => number) | undefined {
   const hitKind = weaponHitKind(weapon.id, weapon.name, bin, facts);
   const squad = target.combatState?.kind === 'squad';
-  const halving = Object.entries(target.armorTypeByLocation ?? {})
+  const isMek = !target.combatState;
+  const combatArmor: Readonly<Record<string, number>> | undefined =
+    target.combatState?.kind === 'vehicle'
+      ? (target.combatState.state.armor as
+          | Readonly<Record<string, number>>
+          | undefined)
+      : target.combatState?.kind === 'aero'
+        ? (target.combatState.state.armorByArc as unknown as
+            | Readonly<Record<string, number>>
+            | undefined)
+        : undefined;
+  const locations = Object.entries(target.armorTypeByLocation ?? {})
     .filter(([location]) => !squad || (target.structure?.[location] ?? 1) > 0)
-    .map(
-      ([location, type]) =>
-        (target.armor?.[location] ?? 1) > 0 && armorHalves(type, hitKind),
+    .map(([location, type]) => ({
+      armor: combatArmor?.[location] ?? target.armor?.[location] ?? Infinity,
+      type,
+    }));
+  // Anti-armor's damage increase is accounted for by `antiArmorShare`; here we
+  // apply only reductions so acid is neither double-counted nor reduced on
+  // Ferro-Lamellor (TWDamageManager.java:3313-3328,3486-3490).
+  const past = (armor: number, type: string | undefined, damage: number) => {
+    if (!(armor > 0) || !(damage > 0)) return damage;
+    if (squad) return armorHalves(type, hitKind) ? halfDamage(damage) : damage;
+    if (hitKind === 'anti-armor' && antiArmorRaisesDamage(type, isMek)) {
+      return damage;
+    }
+    const { armorDamage, remainingDamage } = absorbWithArmor(
+      armor,
+      damage,
+      type,
+      hitKind,
+      isMek,
     );
-  if (!halving.includes(true)) return undefined;
+    return armorDamage + remainingDamage;
+  };
+  if (!locations.some(({ armor, type }) => past(armor, type, 2) < 2)) {
+    return undefined;
+  }
   return (damage) =>
-    halving.reduce(
-      (sum, halves) => sum + (halves ? halfDamage(damage) : damage),
+    locations.reduce(
+      (sum, { armor, type }) => sum + past(armor, type, damage),
       0,
-    ) / halving.length;
+    ) / locations.length;
 }
 
 /** Take `damage` on `armor` points of the given type. */

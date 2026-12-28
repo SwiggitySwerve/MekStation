@@ -56,6 +56,7 @@
   "packages/server/src/lib/campaign/battle/__tests__/campaignComputerFire.test.ts": 3050,
   "src/components/gameplay/AttackIntentComposer/__tests__/AimControl.test.tsx": 1450,
   "packages/engine/src/engine/__tests__/catalogHalvingArmor.scenario.test.ts": 2200,
+  "packages/engine/src/engine/__tests__/catalogSpecialArmorPreview.scenario.test.ts": 2200,
   "packages/engine/src/engine/__tests__/catalogReactiveArmor.scenario.test.ts": 2100,
   "packages/engine/src/engine/__tests__/catalogMmlFire.scenario.test.ts": 1800,
   "packages/engine/src/engine/__tests__/catalogPilotToHit.scenario.test.ts": 3430,
