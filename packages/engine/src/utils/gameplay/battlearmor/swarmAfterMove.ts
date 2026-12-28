@@ -12,6 +12,7 @@ import {
   type IHexGrid,
   type IMovementDeclaredPayload,
   type IPendingPSR,
+  type IPSRResolvedPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
 
@@ -53,8 +54,9 @@ function movesOf(
 }
 
 /**
- * Whether the unit's Go Prone order was carried out: it is prone and did not
- * fall on the way there (MovePathHandler.java:5088-5120).
+ * Whether a roll is due for the unit's Go Prone order: it is prone, did not
+ * fall on the way there, and has not rolled for that drop yet
+ * (MovePathHandler.java:5088-5120).
  */
 function droppedByOrder(
   { events, currentState }: ICombatLog,
@@ -70,7 +72,11 @@ function droppedByOrder(
     if (type === GameEventType.MovementDeclared) {
       const { steps } = payload as IMovementDeclaredPayload;
       if (steps?.some(({ kind }) => kind === 'goProne')) ordered = true;
-    } else if (type === GameEventType.UnitFell) {
+    } else if (
+      type === GameEventType.UnitFell ||
+      (type === GameEventType.PSRResolved &&
+        (payload as IPSRResolvedPayload).reason === DROP_ON_SWARM_REASON)
+    ) {
       ordered = false;
     }
   }
@@ -112,6 +118,27 @@ function dropOnSwarmer<Log extends ICombatLog>(
 }
 
 /**
+ * The roll of a host that has just dropped prone by order, for each squad on
+ * it. A move a mine broke off makes it at once, before the host's next order.
+ */
+export function resolveDropOnSwarmers<Log extends ICombatLog>(
+  log: Log,
+  hostId: string,
+  input: IAfterMove,
+): Log {
+  let current = log;
+  for (const { id: squadId } of Object.values(log.currentState.units)) {
+    const squad = current.currentState.units[squadId];
+    const host = current.currentState.units[hostId];
+    if (!squad || !host || swarmHostId(squad) !== hostId) continue;
+    if (droppedByOrder(current, host)) {
+      current = dropOnSwarmer(current, host, squadId, input);
+    }
+  }
+  return current;
+}
+
+/**
  * Whether the move took the unit into water over a standing 'Mech's head: any
  * hex it walked into, or the one a jump ended in
  * (MovePathHandler.java:1613-1628, 4132-4150).
@@ -148,9 +175,7 @@ export function resolveSwarmsAfterMovement<Log extends ICombatLog>(
       current = drownSwarmer(current, squadId);
       continue;
     }
-    if (droppedByOrder(current, host)) {
-      current = dropOnSwarmer(current, host, squadId, input);
-    }
+    current = resolveDropOnSwarmers(current, host.id, input);
     // MovePathHandler.java:2028-2045: battle armor stays on in a fire.
     if (
       platoon &&

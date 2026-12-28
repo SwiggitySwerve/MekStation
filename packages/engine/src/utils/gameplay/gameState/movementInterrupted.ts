@@ -7,6 +7,7 @@ import {
 import { heatWithMove } from '../movement/declaredHeat';
 import { unitsAfterDisplacements } from '../movement/occupancy';
 import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
+import { postureAfterInterruption } from './movementPosture';
 
 /**
  * Whether the unit may use the MP it has left; a skid ends the turn
@@ -55,8 +56,7 @@ export function applyMovementInterrupted(
         heat: heatWithMove(state, unit, payload.heatChange ?? 0),
         ...(payload.cause === 'skid' ? { skiddedThisTurn: true } : {}),
         ...(payload.roadBonusLost ? { roadBonusLost: true } : {}),
-        // A move cut short never reaches the drop that was to end it.
-        ...(unit.goingProne ? { goingProne: undefined } : {}),
+        ...postureAfterInterruption(unit, payload.cause),
         // A screen told of the order after the fall would otherwise stand it up.
         ...(payload.cause === 'fall' ? { prone: true } : {}),
         // A jump ends the turn where it lands (MovePathHandler.java:1882).

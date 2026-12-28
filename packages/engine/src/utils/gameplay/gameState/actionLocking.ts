@@ -33,6 +33,7 @@ import { heatWithMove } from '../movement/declaredHeat';
 import { movingOnAfterOrder } from '../movement/movingOnAfterFall';
 import { withTurretJamCleared } from '../vehicleTurretLifecycle';
 import { withWeaponJamCleared } from '../vehicleWeaponJam';
+import { declaredPosture, endOfMoveProne } from './movementPosture';
 
 type CombatStateKind = NonNullable<IUnitGameState['combatState']>['kind'];
 
@@ -57,47 +58,11 @@ export function applyMovementDeclared(
   if (!unit) {
     return state;
   }
-  const wentProne =
-    payload.steps?.some((step) => step.kind === 'goProne') ?? false;
-  const ordered = payload.goProneAttempt === true || wentProne;
-  // A move that leaves its hex drops the unit when it ends
-  // (MovePathHandler.java:5088-5120), so the checks on the way see it standing.
-  const dropsAtEnd = ordered && (payload.path?.length ?? 0) > 1;
-  const goProneMovement = ordered && !dropsAtEnd;
-  const prone =
-    payload.hullDownEntryAttempt === true
-      ? false
-      : goProneMovement
-        ? true
-        : // A unit that stays down is prone, unless it is hull down.
-          payload.stayProne === true
-          ? unit.hullDown !== true
-          : payload.standUpAttempt === true
-            ? payload.standUpSucceeded !== true
-            : unit.prone && payload.movementType !== MovementType.Stationary
-              ? false
-              : unit.prone;
-  const hullDown =
-    payload.hullDownEntryAttempt === true
-      ? true
-      : goProneMovement
-        ? false
-        : payload.stayProne === true
-          ? unit.hullDown
-          : payload.hullDownExitAttempt === true
-            ? false
-            : payload.standUpAttempt === true &&
-                payload.standUpSucceeded === true
-              ? false
-              : unit.hullDown &&
-                  payload.movementType !== MovementType.Stationary &&
-                  payload.standUpAttempt !== true
-                ? false
-                : unit.hullDown;
+  const posture = declaredPosture(unit, payload);
   const hullDownEnteredBackwards =
     payload.hullDownEntryAttempt === true
       ? pathContainsBackwardStep(payload.steps)
-      : hullDown === true
+      : posture.hullDown === true
         ? unit.hullDownEnteredBackwards
         : false;
 
@@ -107,15 +72,8 @@ export function applyMovementDeclared(
       ...declaredMovementState(payload, unit),
       ...movingOnAfterOrder(unit, payload),
       heat: heatWithMove(state, unit, payload.heatGenerated),
-      prone,
-      hullDown,
+      ...posture,
       hullDownEnteredBackwards,
-      ...(goProneMovement ? { infernoBurning: false } : {}),
-      ...(dropsAtEnd
-        ? { goingProne: true as const }
-        : unit.goingProne
-          ? { goingProne: undefined }
-          : {}),
       lockState: lockStateAfter(state, unit, LockState.Planning),
     }),
   );
@@ -176,20 +134,6 @@ export function applyFacingChanged(
       [payload.unitId]: updatedUnit,
     },
   };
-}
-
-/** The drop that ends a move, unless the unit bogged down on the way. */
-function endOfMoveProne(unit: IUnitGameState): Partial<IUnitGameState> {
-  if (!unit.goingProne) return {};
-  return unit.isStuck || unit.destroyed
-    ? { goingProne: undefined }
-    : {
-        goingProne: undefined,
-        prone: true,
-        hullDown: false,
-        hullDownEnteredBackwards: false,
-        infernoBurning: false,
-      };
 }
 
 export function applyMovementLocked(
