@@ -4,6 +4,9 @@
  * ResolveScenarioTracker.java:610-680), and its people are in enemy hands
  * without a search.
  */
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type { IContract } from '@/types/campaign/Mission';
+
 import { deriveCoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
@@ -105,20 +108,83 @@ it.each<[Winner, number]>([
   },
 );
 
+/** The job's result as the co-op campaign reads it. */
+const coop = (
+  winner: Winner,
+  unitDeltas: ReturnType<typeof unitDelta>[],
+  mission: IContract = raidContract(),
+) =>
+  deriveCoopBattleConsequences({
+    outcome: {
+      ...outcomeFixture({ winner, unitDeltas }),
+      contractId: 'job',
+    },
+    campaign: { id: 'camp-1' },
+    missions: new Map([['job', mission]]),
+    missionPayout: 0,
+    designations: {},
+  });
+
 it.each<[Winner, string[]]>([
   [GameSide.Opponent, ['destroyed']],
   [GameSide.Player, []],
 ])(
   'tells the co-op roster what became of the squad (winner %s)',
   (winner, statuses) => {
-    const { rosterChanges, salvageValue } = deriveCoopBattleConsequences({
-      outcome: outcomeFixture({ winner, unitDeltas: [carried('squad')] }),
-      campaign: { id: 'camp-1' },
-      playerSide: GameSide.Player,
-      missionPayout: 0,
-      designations: {},
-    });
+    const { rosterChanges, salvageValue } = coop(winner, [carried('squad')]);
     expect(rosterChanges.map(({ status }) => status)).toEqual(statuses);
     expect(salvageValue).toBe(0);
   },
 );
+
+// The enemy keeps the field of an interception, won or not.
+it('settles a won interception in co-op as it does solo', () => {
+  const contract: IContract = {
+    ...raidContract(),
+    battles: [
+      {
+        id: 'own',
+        encounterId: 'encounter-own',
+        matchId: 'match-1',
+        interceptedFrom: { battleId: 'main', unitIds: ['squad'] },
+      } as unknown as IContractBattle,
+    ],
+  };
+  const unitDeltas = [
+    carried('squad'),
+    unitDelta('ejected', {
+      side: GameSide.Player,
+      pilotRef: 'ejected-pilot',
+      exitReason: 'ejected',
+      finalStatus: UnitFinalStatus.Ejected,
+    }),
+    unitDelta('wreck', {
+      side: GameSide.Opponent,
+      destroyed: true,
+      finalStatus: UnitFinalStatus.Destroyed,
+    }),
+  ];
+  const solo = planBattleOutcome({
+    campaign: campaignFixture({ missions: new Map([['job', contract]]) }),
+    outcome: {
+      ...outcomeFixture({ winner: GameSide.Player, unitDeltas }),
+      contractId: 'job',
+    },
+    roster: [rosterEntry('squad-leader'), rosterEntry('ejected-pilot')],
+    pilots: [vaultPilot('squad-leader'), vaultPilot('ejected-pilot')],
+    nowIso: NOW_ISO,
+    writesVault: true,
+  });
+  expect(solo.campaign.unitCombatStates).toMatchObject({
+    squad: { leftOnField: true },
+    ejected: { leftOnField: true },
+  });
+  const shared = coop(GameSide.Player, unitDeltas, contract);
+  expect(
+    shared.rosterChanges.map(({ unitId, status }) => [unitId, status]),
+  ).toEqual([
+    ['squad', 'destroyed'],
+    ['ejected', 'destroyed'],
+  ]);
+  expect(shared.salvageValue).toBe(0);
+});

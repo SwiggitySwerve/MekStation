@@ -89,7 +89,7 @@ export interface IOutcomeDeltaApplicationContext {
   readonly campaign: ICampaignWithBattleState;
   readonly outcome: ICombatOutcome;
   readonly plan: IOutcomeUnitWritePlan;
-  readonly wonByPlayer: boolean;
+  readonly holdsField: boolean;
   readonly unitStates: Record<string, IUnitCombatState>;
   readonly nowIso: string;
   /** False on a co-op guest mirror, which must not write host pilots' records. */
@@ -117,7 +117,7 @@ export function applyOutcomeDeltas({
   campaign,
   outcome,
   plan,
-  wonByPlayer,
+  holdsField,
   unitStates,
   nowIso,
   writesVault,
@@ -221,12 +221,12 @@ export function applyOutcomeDeltas({
       const next = applyUnitDelta(
         unitStates[rosterUnitId],
         {
-          ...(wonByPlayer ? delta : withLimbsLeftBehind(delta)),
+          ...(holdsField ? delta : withLimbsLeftBehind(delta)),
           unitId: rosterUnitId,
         },
         outcome.matchId,
         nowIso,
-        isLostOnField(outcome, delta, wonByPlayer),
+        isLostOnField(outcome, delta, holdsField),
         recordSkippedLocation(
           skippedNonFiniteLocations,
           rosterUnitId,

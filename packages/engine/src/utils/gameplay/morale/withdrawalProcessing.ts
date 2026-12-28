@@ -197,7 +197,7 @@ export function withdrawSide<Log extends ICombatLog>(
       unitId,
       nearestEdge(updated, unit) ?? 'south',
       updated.currentState.phase,
-      true,
+      'concedes',
     );
   }
   return updated;

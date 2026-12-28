@@ -40,7 +40,7 @@ describe('salvage eligibility follows the exit', () => {
     deriveCoopBattleConsequences({
       outcome,
       campaign: { id: 'c' },
-      playerSide: GameSide.Player,
+      missions: new Map(),
       missionPayout: 0,
       designations: {},
     }).salvageValue;
