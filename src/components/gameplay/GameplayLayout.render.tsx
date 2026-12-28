@@ -190,7 +190,10 @@ export function GameplayLayoutView(
 
   const fullscreen = useBattleFullscreen(session.id);
   // Set Initiative is one of the tools, so the choice does not cover them.
-  const choosing = shellMode === 'combat' && !!pendingInitiativeWinner(session);
+  const choosing =
+    (shellMode === 'combat' ||
+      (shellMode === 'spectator' && !!view.serverBattle)) &&
+    !!pendingInitiativeWinner(session);
   const activeId = phaseQueueProjection.activeUnitId;
   const busy = commandGate?.available === false || !isPlayerTurn;
   const flightDraft = useGameplaySelector((state) => state.flightOrders);

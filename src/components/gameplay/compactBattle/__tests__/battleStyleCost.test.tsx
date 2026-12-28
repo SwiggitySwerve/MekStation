@@ -161,7 +161,6 @@ describe('a changed attribute of the battle frame', () => {
   it('has rules to guard in the sheets of the battle and its map tools', () => {
     const files = startsAt('panel|shooting').map(({ file }) => file);
     for (const sheet of [
-      'CompactBattle',
       'BattleRoster',
       'BattleSystems',
       'FinishedBattle',

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { GameSide } from '@/types/gameplay';
+import { trapFocus } from '@/utils/accessibility';
 
 import { sideColor } from '../sideLook';
 import styles from './BattleWindow.module.css';
@@ -157,9 +158,20 @@ export function BattleDialog({
   React.useLayoutEffect(() => {
     const el = dialog.current;
     if (!el) return;
+    const trigger = document.activeElement;
     el.showModal?.();
     if (!el.open) el.open = true;
-    return () => el.close?.();
+    const release = trapFocus(el);
+    return () => {
+      release();
+      el.close?.();
+      if (
+        trigger instanceof HTMLElement &&
+        trigger.isConnected &&
+        document.activeElement !== trigger
+      )
+        trigger.focus({ preventScroll: true });
+    };
   }, []);
   if (typeof document === 'undefined') return null;
   return createPortal(

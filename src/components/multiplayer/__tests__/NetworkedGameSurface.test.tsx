@@ -387,6 +387,12 @@ describe('NetworkedGameSurface — rejected intent', () => {
         'Turn limit reached',
       );
       const notice = screen.getByTestId('intent-notice-toast');
+      if (kind === IntentNoticeKind.LastOrderAccepted) {
+        fireEvent.click(
+          screen.getByRole('button', { name: /Show \d+ unread message/ }),
+        );
+      }
+      expect(notice).toBeVisible();
       expect(notice.textContent).toBe(message);
       expect(onClearIntentError).not.toHaveBeenCalled();
       fireEvent.click(

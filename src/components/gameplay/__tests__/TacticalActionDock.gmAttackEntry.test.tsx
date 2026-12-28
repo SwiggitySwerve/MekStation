@@ -55,11 +55,32 @@ function form(file: string, explodes = false) {
   render(<AttackEntry session={session.getSession()} onChange={onChange} />);
 }
 
+async function options(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+) {
+  const trigger = screen.getByLabelText(label);
+  await user.click(trigger);
+  return within(
+    screen.getByRole('group', { name: label + ' choices' }),
+  ).getAllByRole('button');
+}
+async function choose(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  name: string,
+) {
+  const choices = await options(user, label);
+  const option = choices.find((button) => button.textContent === name);
+  if (!option) throw new Error('Missing ' + name);
+  await user.click(option);
+}
+
 it('asks for the trooper of a squad, and says who dies', async () => {
   const user = userEvent.setup();
   form('battlearmor/Elemental Battle Armor [Laser](Sqd5)');
-  expect(screen.getByLabelText('Trooper')).toHaveDisplayValue('Trooper 2');
-  await user.selectOptions(screen.getByLabelText('Trooper'), 'Trooper 4');
+  expect(screen.getByLabelText('Trooper')).toHaveTextContent('Trooper 2');
+  await choose(user, 'Trooper', 'Trooper 4');
   await user.clear(screen.getByLabelText('Points Lost'));
   await user.type(screen.getByLabelText('Points Lost'), '11');
   const changes = screen.getByTestId('gm-attack-changes');
@@ -72,11 +93,12 @@ it('corrects a hit on several locations, each with its own loss', async () => {
   form(ATLAS);
   await user.click(screen.getByRole('button', { name: 'Add a Location' }));
   // A location is offered once.
-  const [first, second] = screen
-    .getAllByLabelText(/^Location/)
-    .map((list) => within(list).getAllByRole('option').length);
+  const first = (await options(user, 'Location')).length;
+  await user.click(screen.getByLabelText('Location'));
+  const second = (await options(user, 'Location 2')).length;
+  await user.click(screen.getByLabelText('Location 2'));
   expect(first).toBe(second);
-  await user.selectOptions(screen.getByLabelText('Location 2'), 'Left Leg');
+  await choose(user, 'Location 2', 'Left Leg');
   await user.type(screen.getByLabelText('Points Lost 2'), '3');
   expect(screen.getByTestId('gm-attack-changes')).toHaveTextContent(
     /^Left Leg: armor 41 → 38$/,
@@ -93,7 +115,7 @@ it('corrects a hit on several locations, each with its own loss', async () => {
   );
   // The hit moves to the leg.
   await user.click(screen.getByRole('button', { name: 'Remove Right Arm' }));
-  expect(screen.getByLabelText('Location')).toHaveDisplayValue('Left Leg');
+  expect(screen.getByLabelText('Location')).toHaveTextContent('Left Leg');
   expect(screen.queryByLabelText('Location 2')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
 });
@@ -104,7 +126,7 @@ it('asks a platoon only for its troopers', async () => {
   expect(screen.queryByLabelText('Location')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
   expect(screen.getByLabelText('Troopers Lost')).toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText('Result'), 'Miss');
+  await choose(user, 'Result', 'Miss');
   expect(screen.getByTestId('gm-attack-changes')).toHaveTextContent(
     /^Troopers \d+ → \d+$/,
   );
@@ -116,10 +138,7 @@ it('has no fields for an attack that cannot be corrected', async () => {
   // The latest attack comes first.
   expect(screen.queryByLabelText('Result')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Points Lost')).not.toBeInTheDocument();
-  await user.selectOptions(
-    screen.getByLabelText('Attack'),
-    screen.getAllByRole('option')[1],
-  );
+  await user.click((await options(user, 'Attack'))[1]);
   expect(screen.getByLabelText('Result')).toBeInTheDocument();
   expect(screen.getByLabelText('Points Lost')).toHaveValue(5);
 });

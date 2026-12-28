@@ -276,7 +276,7 @@ describe('TacticalTurnRail compact unit grid', () => {
     );
     expect(visibleText(token('cat'))).toBe('Mad Cat');
     expect(visibleText(token('dog'))).toBe('Mad Dog');
-    expect(visibleText(token('hawk'))).toBe('SHD-2H');
+    expect(visibleText(token('hawk'))).toBe('Shadow Hawk');
     // Unique labels carry no ordinal, so the full name is announced once and
     // the status word appears only once, after the separator.
     expect(token('cat')).toHaveAccessibleName('Mad Cat Prime — Moved');
@@ -348,7 +348,7 @@ describe('TacticalTurnRail compact unit grid', () => {
     const eliminated = token('a3');
     expect(active).toHaveAttribute('aria-current', 'true');
     expect(active).toHaveAttribute('aria-pressed', 'false');
-    expect(active).toHaveClass('ring-1', 'ring-inset', '!font-bold');
+    expect(active).toHaveClass('ring-1', 'ring-inset', '!font-semibold');
     expect(active).not.toHaveClass('outline-tactical-primary');
     expect(selected).toHaveAttribute('aria-pressed', 'true');
     expect(selected).toHaveClass('outline', 'outline-tactical-primary');
@@ -411,9 +411,9 @@ describe('TacticalTurnRail compact unit grid', () => {
       />,
     );
     const label = screen.getByTestId('rail-unit-o2-label');
-    expect(label).toHaveTextContent('Marau 2');
-    expect(token('o1')).toHaveAccessibleName(/Marau 1.*Marauder MAD-3R/);
-    expect(token('o2')).toHaveAccessibleName(/Marau 2.*Marauder MAD-3R/);
+    expect(label).toHaveTextContent('Marauder 2');
+    expect(token('o1')).toHaveAccessibleName(/Marauder 1.*Marauder MAD-3R/);
+    expect(token('o2')).toHaveAccessibleName(/Marauder 2.*Marauder MAD-3R/);
     expect(screen.getByTestId('rail-unit-o2-label-stem')).toHaveClass(
       'truncate',
     );
@@ -478,10 +478,8 @@ describe('TacticalTurnRail compact unit grid', () => {
     expect(after).toHaveTextContent('+4');
     expect(after).toHaveAttribute('aria-hidden', 'true');
     expect(after).toHaveClass('pointer-events-none', 'absolute');
-    // The cue is opaque and widens to cover the whole partial column, from
-    // the middle of the gap before it (174) to the edge (230), so no clipped
-    // letters show beside the count.
-    expect(after).toHaveClass('bg-tactical-surface');
+    // The cue spans the partial column without painting an opaque tile.
+    expect(after).not.toHaveClass('bg-tactical-surface');
     expect(after.className).not.toMatch(/gradient|via-|\/85/);
     expect(after).toHaveStyle({ width: '56px' });
     expect(screen.queryByTestId('rail-force-allied-more-before')).toBeNull();

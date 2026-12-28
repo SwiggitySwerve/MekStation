@@ -384,7 +384,8 @@ it('leaves one roster opener in the unit corner when there is no unit to inspect
   };
   within(true, <BattleUnitChip view={waiting} panel={null} show={show} />);
   const pill = screen.getByTestId('compact-focus');
-  expect(pill).toHaveTextContent('Forces');
+  expect(pill).toHaveAccessibleName('Forces, team roster');
+  expect(pill.querySelector('svg')).toBeVisible();
   expect(screen.queryByTestId('compact-unit')).toBeNull();
   fireEvent.click(pill);
   expect(show).toHaveBeenCalledWith('team', pill);

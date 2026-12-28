@@ -114,13 +114,11 @@ it('gives each order a whole 44px square to touch', () => {
 });
 
 it('gives the words of a wait their own width, on a wide board as well', () => {
-  const wait = ".corner .advance [role='status'] button";
-  expect(value(wait, 'width', '', corner)).toBe('auto');
-  // As specific as the rule that makes the yellow button wide, and later.
-  const sheet = corner.toString();
-  expect(sheet.indexOf(wait)).toBeGreaterThan(
-    sheet.indexOf('.corner[data-wide] :is(.commitSlot, .advance) button'),
-  );
+  const bar = read('TurnBar.module.css');
+  const wait = '.controls .turnRow .waiting button';
+  expect(value(wait, 'max-width', '', bar)).toBe('100%');
+  expect(value(wait, 'white-space', '', bar)).toBe('nowrap');
+  expect(value(wait, 'opacity', '', bar)).toBe('1');
 });
 
 it('stands each posture order on the map as its own square of glass', () => {

@@ -193,10 +193,10 @@ it('advances a completed physical activation queue to Heat in one press', async 
   // The unit that has to act stands where the phase button comes back.
   expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
   fireEvent.click(screen.getByTestId('compact-orders'));
-  expect(screen.getByTestId('compact-panel')).toContainElement(
-    screen.getByTestId('physical-attack-skip-button'),
+  expect(screen.getByTestId('compact-panel')).not.toContainElement(
+    screen.getByRole('button', { name: 'Pass Activation' }),
   );
-  fireEvent.click(screen.getByTestId('physical-attack-skip-button'));
+  fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
   await waitFor(() => expect(battle.getState().activationIndex).toBe(3));
   expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
   fireEvent.click(screen.getByTestId('sp-advance-phase-button'));
@@ -215,7 +215,7 @@ it('keeps the physical phase in place through animation-only parent recompositio
   render(<GameSessionPage />);
   await waitFor(() => expect(battle.getState().activationIndex).toBe(1));
   fireEvent.click(screen.getByTestId('compact-orders'));
-  fireEvent.click(screen.getByTestId('physical-attack-skip-button'));
+  fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
   await waitFor(() => expect(battle.getState().activationIndex).toBe(3));
   expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
   const before = battle.getSession().events.length;

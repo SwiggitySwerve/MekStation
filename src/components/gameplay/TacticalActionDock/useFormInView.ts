@@ -14,7 +14,7 @@ export function useFormInView<E extends HTMLElement>(
     form.current?.scrollIntoView?.({ block: 'start' });
     // A short sheet should reveal the actual value as well as the selectors.
     form.current
-      ?.querySelector('input:not([type=hidden])')
+      ?.querySelector(':scope[data-correction-form] input:not([type=hidden])')
       ?.scrollIntoView?.({ block: 'nearest' });
   }, [tool]);
   return form;

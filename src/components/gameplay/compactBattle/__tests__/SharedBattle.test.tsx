@@ -475,7 +475,9 @@ it('announces whose turn it is and keeps the phase action unavailable while wait
   render(<NetworkedGameSurface {...peer} />);
   const waiting = screen.getByTestId('sp-advance-phase-button');
   expect(waiting.closest('[data-battle-window="round"]')).not.toBeNull();
-  expect(screen.queryByTestId('compact-pending')).toBeNull();
+  expect(screen.getByTestId('compact-pending')).toHaveAccessibleName(
+    /^1 left to act\. Show Locust/,
+  );
   expect(waiting).toBeDisabled();
   expect(waiting).toHaveAccessibleName('Waiting for opponent');
   expect(within(waiting).getByText('Opponent’s Turn')).toHaveClass(

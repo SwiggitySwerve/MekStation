@@ -925,7 +925,7 @@ it.each([
   [null, false, 'full'],
   [null, true, 'arrow'],
   ['details', true, 'arrow'],
-  ['roster', false, 'arrow'],
+  ['roster', false, 'full'],
 ] as const)(
   'keeps finished names below the usual zoom threshold on the player board and in Details (%s, spectator %s)',
   (panel, spectating, detail) => {

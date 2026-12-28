@@ -354,7 +354,7 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
             );
           })}
         </div>
-        {units.length === 1 && props.morale}
+        {(!inBattle || units.length === 1) && props.morale}
         {overflow.before > 0 && (
           <EdgeCue
             side="before"

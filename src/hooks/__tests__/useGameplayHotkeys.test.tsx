@@ -82,7 +82,7 @@ describe('useGameplayHotkeys', () => {
     const { camera, callbacks, onAction, trigger, user } =
       await openEndPhaseDialog();
     const dialog = screen.getByRole('dialog', { name: 'End Phase?' });
-    const close = within(dialog).getByRole('button', { name: 'Close dialog' });
+    const close = within(dialog).getByRole('button', { name: 'Cancel' });
     const confirm = within(dialog).getByRole('button', {
       name: 'Confirm End Phase',
     });

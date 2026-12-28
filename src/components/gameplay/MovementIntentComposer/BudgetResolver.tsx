@@ -31,7 +31,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { MovementType } from '@/types/gameplay';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
-import { BattleRow } from '../compactBattle/BattleWindow';
+import { BattleMessage } from '../compactBattle/BattleWindow';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { sortBudgetsByEffort } from './effortOrder';
 import effortStyles from './EffortStops.module.css';
@@ -373,14 +373,15 @@ export function BudgetResolver({
         </span>
       )}
       {feedback ? (
-        <BattleRow
+        <BattleMessage
+          priority="refusal"
           role="status"
           aria-live="polite"
           id={feedbackId}
           data-testid="movement-lock-in-feedback"
         >
           {feedback}
-        </BattleRow>
+        </BattleMessage>
       ) : (
         <span
           className="sr-only"

@@ -105,49 +105,20 @@ it('hints only at content that can still scroll below an open host invitation', 
   expect(battle).toMatch(/\.body::after\s*\{[^}]*pointer-events: none;/);
 });
 
-describe('phone Match Details dock', () => {
-  const selectors: string[] = [];
-  postcss
-    .parse(
-      read('src/components/gameplay/compactBattle/BattlePanels.module.css'),
-    )
-    .walkAtRules('container', (rule) => {
-      if (
-        rule.params !== 'battle (width < 480px) and (height >= 600px)' ||
-        rule.parent?.type !== 'rule'
-      )
-        return;
-      if (
-        rule.nodes?.some(
-          (node) =>
-            node.type === 'decl' &&
-            node.prop === 'position' &&
-            node.value === 'relative',
-        )
-      ) {
-        selectors.push(...rule.parent.selectors);
-      }
-    });
-
-  it.each([
-    ['host-gm', false, true],
-    ['guest-player', false, true],
-    ['host-gm', true, true],
-    ['guest-player', true, false],
-    ['local', false, false],
-    ['local', true, false],
-  ] as const)('for %s with finished=%s, dock=%s', (role, finished, dock) => {
-    const battle = document.createElement('div');
-    battle.className = 'battle';
-    battle.toggleAttribute('data-finished', finished);
-    battle.innerHTML = `<section class="panel" data-battle-panel="details">
-      <aside><div data-viewer-role="${role}"></div></aside>
-    </section>`;
-    const panel = battle.querySelector('section')!;
-    if (role !== 'local')
-      panel.querySelector('aside')!.dataset.testid = 'networked-surface-side';
-    expect(selectors.some((selector) => panel.matches(selector))).toBe(dock);
+it('floats Match Details over the same map for every hosted role', () => {
+  const css = postcss.parse(
+    read('src/components/gameplay/compactBattle/BattlePanels.module.css'),
+  );
+  const limits: string[] = [];
+  css.walkRules((rule) => {
+    if (!rule.selector.includes("[data-battle-panel='details']")) return;
+    expect(rule.selector).not.toContain('data-viewer-role');
+    if (rule.selector.includes('[data-phone-battle]'))
+      rule.walkDecls('max-height', (decl) => {
+        limits.push(decl.value);
+      });
   });
+  expect(limits).toContain('min(100%, 20cqmax, 48cqmin)');
 });
 
 it('paints the whole phone map target and spaces its rows and rotation pair', () => {

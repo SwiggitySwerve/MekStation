@@ -127,7 +127,7 @@ function expectSharedControls(phone = false): void {
     const trigger = screen.getByTestId(id);
     if (phone) {
       // They wait in the tool panel, also while the corner shows the speeds.
-      expect(trigger.closest('section')).toHaveClass('panel');
+      expect(trigger.closest('[data-battle-window]')).toHaveClass('panel');
       expect(trigger).not.toBeVisible();
     } else expect(trigger).toBeVisible();
   }

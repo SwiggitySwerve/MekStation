@@ -118,13 +118,13 @@ describe('KeyMomentMarkers', () => {
       );
 
       expect(screen.getByTestId('key-moment-marker-ammo-1').className).toMatch(
-        /bg-purple-/,
+        /text-purple-/,
       );
       expect(screen.getByTestId('key-moment-marker-pilot-1').className).toMatch(
-        /bg-yellow-/,
+        /text-yellow-/,
       );
       expect(screen.getByTestId('key-moment-marker-fell-1').className).toMatch(
-        /bg-gray-/,
+        /text-tactical-text-muted/,
       );
     });
   });
