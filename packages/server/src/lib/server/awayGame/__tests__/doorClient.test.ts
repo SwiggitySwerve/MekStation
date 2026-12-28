@@ -287,6 +287,21 @@ describe('door client answers', () => {
     expect(seen[0].url).toBe('/api/door/record/match-1/3');
   });
 
+  it('takes a record of a battle between more than two sides', async () => {
+    const value = {
+      ...COPY,
+      header: {
+        ...COPY.header,
+        players: [{ playerId: 'pid_host', side: 'side-3' }],
+      },
+    };
+    answer = json(value);
+    await expect(client().record('match-1', 0)).resolves.toEqual({
+      kind: 'answer',
+      value,
+    });
+  });
+
   it('passes on the host’s refusal of a record', async () => {
     const refusal = {
       kind: 'refused',

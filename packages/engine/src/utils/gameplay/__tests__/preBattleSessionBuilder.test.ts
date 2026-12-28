@@ -144,6 +144,19 @@ describe('buildFromSkirmishConfig', () => {
     expect(playerUnits[1]?.piloting).toBe(4);
   });
 
+  it('gives no Edge points when the battle plays without Edge', () => {
+    const unit = makeUnit({
+      pilot: makePilot({ abilities: ['edge_when_headhit'] }),
+    });
+    const session = buildFromSkirmishConfig(
+      makeConfig({
+        player: { units: [unit] },
+        optionalRules: ['edge_off'],
+      }),
+    );
+    expect(session.units[0]).not.toHaveProperty('edgePointsRemaining');
+  });
+
   it('hydrates explicit RPG Toughness from the skirmish pilot snapshot', () => {
     const session = buildFromSkirmishConfig(
       makeConfig({

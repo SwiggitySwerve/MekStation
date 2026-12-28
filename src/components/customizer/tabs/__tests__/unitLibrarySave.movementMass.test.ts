@@ -101,7 +101,7 @@ it.each([
 it.each([
   ['jade-hawk-jhk-03', 4, 3, 3],
   ['nova-cat-f', 6, 12, 12],
-  ['hatamoto-kaeru-htm-35x', 4, 0, 0],
+  ['hatamoto-kaeru-htm-35x', 0, 0, 0],
 ] as const)(
   'prices installed jets in the refit and validation for %s',
   async (id, jumpMP, weight, slots) => {

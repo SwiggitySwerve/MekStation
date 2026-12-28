@@ -133,12 +133,12 @@ describe('gallery roster validation', () => {
     });
   });
 
-  it('reports both unplaced Uni Thumpers and keeps the ammo the loader placed', async () => {
+  it('reports the unplaced Uni Thumper and keeps the ammo the loader placed', async () => {
     const result = await readGalleryRoster(
       'uni-atae-70-artillerymech',
       Config.QUAD,
     );
-    const ids = ['mount:Center Torso:thumper:0', 'mount:Right Torso:thumper:0'];
+    const ids = ['mount:Center Torso:thumper:0'];
     expect(result.unresolved).toEqual(ids);
     expect(result.warnings).toEqual(ids.map((id) => 'unknown-facing:' + id));
     expect(result.loadout).toEqual([

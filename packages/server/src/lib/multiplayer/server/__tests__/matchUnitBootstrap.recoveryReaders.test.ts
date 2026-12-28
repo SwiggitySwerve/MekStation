@@ -208,6 +208,21 @@ describe('recoverStoredMatchSession readers', () => {
     expect(sqliteService.getSQLiteService).not.toHaveBeenCalled();
   });
 
+  it('refuses to recover a battle whose unit left the catalog, and names the seat', async () => {
+    const spy = jest
+      .spyOn(catalog, 'getByIdSync')
+      .mockImplementation((id, options) =>
+        id === PLAYER_REF ? null : lookup(id, options),
+      );
+    try {
+      await expect(recoverStoredMatchSession(current(), meta)).rejects.toThrow(
+        playerId,
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('keeps the server campaign store as the default reader', async () => {
     await expect(
       recoverStoredMatchSession(current(), { coopMission }),

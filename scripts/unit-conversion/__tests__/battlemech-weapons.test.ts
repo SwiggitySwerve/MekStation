@@ -117,6 +117,34 @@ describe('BattleMech equipment', () => {
     ).toStrictEqual([{ id: 'arrow-iv', location: 'LEFT_TORSO' }]);
   });
 
+  it('keeps one list line when the slots hold only one split weapon', () => {
+    // A Thumper takes 15 slots; here they are spread over three locations.
+    const thumper = [
+      ...['Center Torso:', 'ISThumper'],
+      ...['Left Torso:', ...repeat(7, 'ISThumper')],
+      ...['Right Torso:', ...repeat(7, 'ISThumper')],
+    ];
+    const weapons = ['Thumper, Center Torso', 'Thumper, Right Torso'];
+    expect(equip(thumper, { weapons }).equipment).toStrictEqual([
+      { id: 'thumper', location: 'CENTER_TORSO' },
+    ]);
+
+    // Slots for two keep both lines.
+    const two = [
+      ...['Left Arm:', ...repeat(6, 'ISAC20')],
+      ...['Left Torso:', ...repeat(4, 'ISAC20')],
+      ...['Right Arm:', ...repeat(6, 'ISAC20')],
+      ...['Right Torso:', ...repeat(4, 'ISAC20')],
+    ];
+    expect(
+      equip(two, { weapons: ['AC/20, Left Arm', 'AC/20, Right Arm'] })
+        .equipment,
+    ).toStrictEqual([
+      { id: 'ac-20', location: 'LEFT_ARM' },
+      { id: 'ac-20', location: 'RIGHT_ARM' },
+    ]);
+  });
+
   it('splits a weapon of eight slots, but none of seven', () => {
     const split = (name: string, arm: number) => [
       ...['Left Arm:', ...repeat(arm, name)],

@@ -543,7 +543,7 @@ export async function recoverServerInteractiveSession(
     ),
     d6Roller: d6Roller ?? defaultRecoveryRoller(validatedSession),
     playerUnits: adapted.filter((unit) => unit.side === GameSide.Player),
-    opponentUnits: adapted.filter((unit) => unit.side === GameSide.Opponent),
+    opponentUnits: adapted.filter((unit) => unit.side !== GameSide.Player),
   });
 }
 
@@ -562,18 +562,27 @@ export interface IStoredMatchRecoveryReaders {
 /**
  * A stored match's recovery, the one owner for every server recovery fold:
  * co-op bound built-ins read their assigned copies, and a producer-3 session
- * rolls only on its trusted host's dice.
+ * rolls only on its trusted host's dice. A seat the match was launched with
+ * whose catalog design is gone refuses, as a missing assigned copy does.
  */
-export function recoverStoredMatchSession(
+export async function recoverStoredMatchSession(
   session: IGameSession,
-  meta?: Pick<IMatchMeta, 'coopMission'>,
+  meta?: Pick<IMatchMeta, 'coopMission' | 'unitBootstrap'>,
   readers: IStoredMatchRecoveryReaders = {},
 ): Promise<InteractiveSession> {
-  return recoverServerInteractiveSession(
+  const recovered = await recoverServerInteractiveSession(
     session,
     readers.readCustom,
     readers.d6Roller,
     meta?.coopMission,
     { readAssigned: readers.readAssigned },
   );
+  const lost = meta?.unitBootstrap?.find(
+    ({ unitId }) => recovered.getMovementCapability(unitId) === null,
+  );
+  if (lost)
+    throw new Error(
+      `Design of unit ${lost.unitId} is missing from the server catalog.`,
+    );
+  return recovered;
 }
