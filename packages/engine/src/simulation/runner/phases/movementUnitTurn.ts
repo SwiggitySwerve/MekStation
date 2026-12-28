@@ -27,11 +27,9 @@ import { shakeOffSwarmMpCost } from '@/utils/gameplay/battlearmor/swarmShakeOff'
 import { isHeldInGrapple } from '@/utils/gameplay/chainWhipHold';
 import { createGoProneMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents/movement';
-import {
-  canUnitGoProne,
-  getGoProneMpCost,
-} from '@/utils/gameplay/gameSessionProne';
+import { canUnitGoProne } from '@/utils/gameplay/gameSessionProne';
 import { movementInvalidReasonFromValidation } from '@/utils/gameplay/movement/commitValidation';
+import { getGoProneMpCost } from '@/utils/gameplay/movement/hullDownExit';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import {
   mayMoveOnAfterFall,

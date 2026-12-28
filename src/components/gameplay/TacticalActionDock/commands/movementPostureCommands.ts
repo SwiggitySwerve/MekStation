@@ -12,8 +12,10 @@ import {
   hullDownSupportDestroyedReason,
   isMekStyleHullDownExitCapability,
 } from '@/utils/gameplay/movement';
+import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 import { carefulStandRefusal } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { proneTurnRefusal } from '@/utils/gameplay/movement/proneTurn';
+import { destroyedGyroBlockedReason } from '@/utils/gameplay/movement/runtimeCapability';
 
 import { commitStaticAction } from './commandDescriptorHelpers';
 
@@ -210,6 +212,19 @@ const MovementGoProneCommand: ITacticalCommand = {
         reason: 'Go Prone is only available for Mek-style movement.',
       };
     }
+    // From hull down the drop costs no MP, so a destroyed gyro allows it.
+    const gyroLost =
+      ctx.activeUnitHullDown !== true &&
+      destroyedGyroBlockedReason(
+        {
+          prone: false,
+          componentDamage: ctx.activeUnitComponentDamage,
+          gyroType: ctx.activeUnitGyroType,
+        },
+        movementModeForPath(MovementType.Walk, ctx.movementCapability),
+        ctx.optionalRules,
+      );
+    if (gyroLost) return { available: false, reason: `${gyroLost}.` };
     return { available: true };
   },
   commit: commitStaticAction('go-prone'),

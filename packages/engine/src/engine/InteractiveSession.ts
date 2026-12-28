@@ -86,10 +86,7 @@ import {
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
-import {
-  canUnitGoProne,
-  getGoProneMpCost,
-} from '@/utils/gameplay/gameSessionProne';
+import { canUnitGoProne } from '@/utils/gameplay/gameSessionProne';
 import { withGhostTargetRolls } from '@/utils/gameplay/ghostTargetOrders';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -100,6 +97,8 @@ import {
   checkedMovementStatePatch,
   type AltitudeDirection,
 } from '@/utils/gameplay/movement/altitudeOrder';
+import { getGoProneMpCost } from '@/utils/gameplay/movement/hullDownExit';
+import { goProneGait } from '@/utils/gameplay/movement/postureMove';
 import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
 import { type VictoryWinner } from '@/utils/gameplay/objectives/customVictory';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -865,15 +864,18 @@ export class InteractiveSession
     const unit = units[unitId];
     if (!unit || phase !== GamePhase.Movement || !canUnitGoProne(unit)) return;
     const { position, facing } = unit;
-    this.applyMovement(
-      unitId,
-      position,
-      facing,
-      getGoProneMpCost(unit) > 0 ? MovementType.Walk : MovementType.Stationary,
-      [position],
-      undefined,
-      { goProneAttempt: true },
-    );
+    const capability = this.getMovementCapability(unitId);
+    const gait =
+      capability && getGoProneMpCost(unit) > 0
+        ? goProneGait(
+            unit,
+            capability,
+            this.session.config.environmentalConditions,
+          )
+        : MovementType.Stationary;
+    this.applyMovement(unitId, position, facing, gait, [position], undefined, {
+      goProneAttempt: true,
+    });
   };
 
   activateMovementEnhancement = (

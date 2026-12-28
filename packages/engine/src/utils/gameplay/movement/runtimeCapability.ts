@@ -259,11 +259,24 @@ export function runtimeMovementProjectionBlockedReason(
   const airborneVtolOrWigeReason =
     airborneVtolOrWigeGroundMovementBlockedReason(movementMode, unit);
   if (airborneVtolOrWigeReason) return airborneVtolOrWigeReason;
+  return destroyedGyroBlockedReason(
+    unit,
+    movementMode,
+    ruleOptions.optionalRules,
+  );
+}
+
+/** Why a standing unit's destroyed gyro holds it where it is, if it does. */
+export function destroyedGyroBlockedReason(
+  unit: Pick<IUnitGameState, 'prone' | 'componentDamage' | 'gyroType'>,
+  movementMode: MovementTravelMode,
+  optionalRules: readonly string[] | undefined,
+): string | undefined {
   if (
     !unit.prone &&
     unit.componentDamage &&
     isGyroDestroyedForType(unit.componentDamage, unit.gyroType, {
-      optionalRules: ruleOptions.optionalRules,
+      optionalRules,
     }) &&
     movementMode !== 'tracked' &&
     movementMode !== 'wheeled'

@@ -11,7 +11,6 @@ import {
   type IRuntimeMovementStateChangedPayload,
   type IUnitGameState,
   LockState,
-  MovementType,
 } from '@/types/gameplay';
 import { withStoresLoaded } from '@/utils/gameplay/aerospace/bombs';
 import { withStrike } from '@/utils/gameplay/aerospace/flightAttack';
