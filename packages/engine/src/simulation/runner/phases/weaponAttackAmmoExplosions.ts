@@ -45,6 +45,7 @@ import {
 } from '../SimulationRunnerState';
 import { applyAmmoExplosionPilotDamage } from './ammoExplosionPilotDamage';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
+import { applyReactiveArmorCritical } from './physicalAttackDamageApplication';
 import { createGameEvent } from './utils';
 import { damagePerRoundForBin, emitCritEvents } from './weaponAttackHelpers';
 import {
@@ -107,14 +108,9 @@ export function applyCritAmmoExplosions(
       target,
       weaponsByUnit?.get(targetId),
     );
-    if (!explosion) continue;
-
-    currentState = applyExplosion(
-      options,
-      currentState,
-      explosion,
-      'CritInduced',
-    );
+    currentState = explosion
+      ? applyExplosion(options, currentState, explosion, 'CritInduced')
+      : applyReactiveArmorCritical(options, currentState, evt);
 
     const finalTarget = entryAt(currentState.units, targetId);
     if (finalTarget.destroyed) {

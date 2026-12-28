@@ -77,6 +77,7 @@ export function criticalRollTargetOf(
     hasIndustrialStructure: state.hasIndustrialStructure,
     structureTypeByLocation: state.structureTypeByLocation,
     armorTypeByLocation: state.armorTypeByLocation,
+    structure: state.structure,
     armor: {
       ...state.armor,
       center_torso_rear: rearArmor.center_torso,

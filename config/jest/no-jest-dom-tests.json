@@ -199,6 +199,7 @@
   "packages/engine/src/engine/__tests__/catalogQuirksPoorPerformance.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogRadicalHeatSinks.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogRangeDamage.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogReactiveArmor.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogRetractableBlade.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogRiscPulse.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogRiscPulseSimulator.scenario.test.ts",

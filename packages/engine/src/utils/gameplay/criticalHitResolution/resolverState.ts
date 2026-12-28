@@ -148,6 +148,23 @@ export function criticalHitLocation(
   return lost ? null : location;
 }
 
+/**
+ * The damage of exploding Reactive armor, in order: the location's front armor,
+ * a torso's rear armor and one more point (TWGameManager.java:23552-23570).
+ */
+export function reactiveArmorBlast(
+  armor: Readonly<Partial<Record<string, number>>>,
+  location: string,
+): readonly { location: CombatLocation; damage: number }[] {
+  const front = getFrontCombatLocation(location as CombatLocation);
+  const rear = `${front}_rear` as CombatLocation;
+  return [
+    { location: front, damage: armor[front] ?? 0 },
+    { location: rear, damage: armor[rear] ?? 0 },
+    { location: front, damage: 1 },
+  ].filter(({ damage }) => damage > 0);
+}
+
 export function createResolutionResult(
   state: ICriticalResolutionState,
   flags: {

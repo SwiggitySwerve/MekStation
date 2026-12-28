@@ -3,6 +3,8 @@
  * structure type, CASE, Triple Strength Myomer and what plugs into the pilot
  * (`hittable = false`, MegaMek 48fcb2f64a1b ArmorType.java:234 and
  * MiscType.java). Its other `hittable = false` items never take a 'Mech's slot.
+ * Reactive armor's slots are found all the same while the location has armor
+ * (`criticalHitResolution/selection.ts`).
  */
 import { ARMOR_DEFINITIONS } from '@/types/construction/ArmorType';
 import { INTERNAL_STRUCTURE_DEFINITIONS } from '@/types/construction/InternalStructureType';

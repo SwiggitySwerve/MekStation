@@ -1,3 +1,4 @@
+import { isReactiveArmorSlotName } from '@/utils/equipment/unhittableSlots';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -86,17 +87,19 @@ export function selectCriticalSlotWithEdge(
   location: CombatLocation,
   diceRoller: D6Roller,
   edgeOptions: ICriticalEdgeOptions = {},
+  /** The location's Reactive armor slots can be found too. */
+  reactive = false,
 ): ICriticalSlotSelectionResult {
   const slots = getSlotsForLocation(manifest, location);
-  if (!slots.some(isSlotHittable)) return { slot: null };
+  const canFind = (slot: ICriticalSlotEntry): boolean =>
+    isSlotHittable(slot) ||
+    (reactive && isReactiveArmorSlotName(slot.componentName));
+  if (!slots.some(canFind)) return { slot: null };
 
-  const firstSlot = selectSlotFromLocation(slots, diceRoller, isSlotHittable);
+  const firstSlot = selectSlotFromLocation(slots, diceRoller, canFind);
   if (!firstSlot) return { slot: null };
   // TWGameManager.java:23522-23536: only with another slot the roll could find.
-  if (
-    !isExplosiveCriticalSlot(firstSlot) ||
-    slots.filter(isSlotHittable).length < 2
-  ) {
+  if (!isExplosiveCriticalSlot(firstSlot) || slots.filter(canFind).length < 2) {
     return { slot: firstSlot };
   }
 
@@ -120,7 +123,7 @@ export function selectCriticalSlotWithEdge(
 
   // The new roll is among all the slots, so it can find the same one again.
   return {
-    slot: selectSlotFromLocation(slots, diceRoller, isSlotHittable),
+    slot: selectSlotFromLocation(slots, diceRoller, canFind),
     edgePointsRemaining: edgeResolution.edgePointsRemaining,
   };
 }

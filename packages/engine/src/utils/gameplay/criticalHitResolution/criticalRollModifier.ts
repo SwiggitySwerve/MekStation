@@ -11,6 +11,8 @@ export interface ICriticalRollTarget {
   readonly unitQuirks?: readonly string[];
   /** The armor each location has left; a torso's rear has a key of its own. */
   readonly armor: Readonly<Partial<Record<string, number>>>;
+  /** The internal structure each location has left. */
+  readonly structure?: Readonly<Partial<Record<string, number>>>;
   readonly armorTypeByLocation?: ArmorTypeByLocation;
   /** An IndustrialMech; no other unit states it. */
   readonly hasIndustrialStructure?: boolean;

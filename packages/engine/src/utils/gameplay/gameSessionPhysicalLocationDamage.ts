@@ -9,11 +9,13 @@ import {
   type IHexGrid,
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import type { ArmorHitKind } from './damage/specialArmor';
 import type { D6Roller } from './diceTypes';
 
 import { shelterSessionBlows } from './buildingShelter';
+import { reactiveArmorBlast } from './criticalHitResolution/resolverState';
 import {
   phaseDamageField,
   resolveDamage as resolveDamagePipeline,
@@ -233,4 +235,35 @@ export function shelteredPhysicalBlows(
     session: sheltered.session,
     clusters: sheltered.damages.filter((left) => left > 0),
   };
+}
+
+/** Exploding Reactive armor: ordinary damage, each part with its own events. */
+export function appendReactiveArmorBlast<Log extends ICombatLog>(
+  session: Log,
+  unitId: string,
+  location: string,
+  phase: GamePhase,
+  d6Roller: D6Roller,
+): Log {
+  const { armor } = entryAt(session.currentState.units, unitId);
+  return reactiveArmorBlast(armor, location).reduce((log, hit) => {
+    const unit = entryAt(log.currentState.units, unitId);
+    if (unit.destroyed) return log;
+    return appendPhysicalLocationDamage({
+      session: log,
+      turn: log.currentState.turn,
+      unitId,
+      sourceUnitId: unitId,
+      d6Roller,
+      phase,
+      damageResult: resolvePhysicalLocationDamage(
+        log,
+        unit,
+        hit.location,
+        hit.damage,
+        d6Roller,
+        null,
+      ),
+    });
+  }, session);
 }
