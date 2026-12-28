@@ -1,6 +1,6 @@
 /** GitHub can ignore If-Range. Only the pinned digest identifies a partial,
  * and only a matching Content-Range can extend it. */
-import { lstat, mkdir, open, readFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -12,6 +12,8 @@ import { removeWithRetry } from './disk';
 import {
   type IHttpOptions,
   NetworkError,
+  FinalHttpError,
+  retryable,
   PackUnavailableError,
 } from './source';
 import { errorMessage, PackCheckError } from './types';
@@ -63,6 +65,9 @@ async function receive(
     });
     const range = response.headers?.get('content-range');
     const length = response.headers?.get('content-length');
+    // A chunked mirror may ignore Range. Keep the old partial until its
+    // replacement passes the pinned length and digest checks.
+    let replacement: Buffer | undefined;
     if (
       response.status === 206 &&
       offset &&
@@ -71,19 +76,26 @@ async function receive(
       // Continue at the checked offset.
     } else if (
       response.status === 200 &&
-      (length === String(entry.bytes) || (!offset && length == null))
+      (length === String(entry.bytes) || length == null)
     ) {
+      if (offset && length == null) replacement = Buffer.alloc(entry.bytes);
+      else await removeWithRetry(path);
       offset = 0;
-      await removeWithRetry(path);
     } else {
       await response.body?.cancel();
       if (response.status === 404)
         throw new PackUnavailableError('This model pack is not available.');
       if (response.status === 206 || response.status === 416)
         await removeWithRetry(path);
+      else if (!response.ok && !retryable(response.status))
+        throw new FinalHttpError(
+          'Could not download ' + entry.name + ': HTTP ' + response.status,
+        );
       throw new Error('Unexpected bundle response: HTTP ' + response.status);
     }
-    const file = await open(path, offset ? 'a' : 'wx');
+    const file = replacement
+      ? undefined
+      : await open(path, offset ? 'a' : 'wx');
     try {
       const reader = response.body?.getReader();
       if (!reader) throw new Error('Empty download');
@@ -95,14 +107,16 @@ async function receive(
         offset += value.byteLength;
         if (offset > entry.bytes)
           throw new Error('Bundle exceeds its pinned length');
-        await file.writeFile(value);
+        if (file) await file.writeFile(value);
+        else replacement!.set(value, offset - value.byteLength);
         options.progress?.(entry, offset);
       }
-      await file.sync();
+      await file?.sync();
     } finally {
-      await file.close();
+      await file?.close();
     }
     if (offset !== entry.bytes) throw new Error('Incomplete bundle');
+    return replacement;
   } finally {
     clearTimeout(timer!);
     controller.abort();
@@ -120,6 +134,7 @@ export async function resumeBundle(
     throw new PackCheckError('Invalid download folder');
   const path = partialPath(dir, entry);
   const url = base.replace(/\/+$/, '') + '/' + encodeURIComponent(entry.name);
+  let best = 0;
   let stalled = 0;
   let corrupt = false;
   let restarted = false;
@@ -130,16 +145,20 @@ export async function resumeBundle(
       await removeWithRetry(path);
       offset = 0;
     }
+    best = Math.max(best, offset);
     options.progress?.(entry, offset);
     try {
-      if (offset !== entry.bytes)
-        await receive(path, url, entry, offset, options);
-      const data = await readFile(path);
+      const replacement =
+        offset !== entry.bytes
+          ? await receive(path, url, entry, offset, options)
+          : undefined;
+      const data = replacement ?? (await readFile(path));
       try {
         checkBundleDigest(entry, data);
         return data;
       } catch (error) {
-        await removeWithRetry(path);
+        if (!replacement) await removeWithRetry(path);
+        best = 0;
         if (corrupt) throw new BundleIntegrityError(errorMessage(error));
         corrupt = true;
       }
@@ -153,9 +172,13 @@ export async function resumeBundle(
       )
         throw error;
       const written = await partialSize(path);
-      if (written > offset) stalled = 0;
-      else if (offset && !written && !restarted) restarted = true;
-      else if (++stalled >= (options.tries ?? 3))
+      if (written > best) {
+        best = written;
+        stalled = 0;
+      } else if (offset && !written && !restarted) {
+        restarted = true;
+        best = 0;
+      } else if (++stalled >= (options.tries ?? 3))
         throw new NetworkError(
           'Could not download ' + entry.name + ': ' + errorMessage(error),
         );
@@ -166,11 +189,30 @@ export async function resumeBundle(
   }
 }
 
+export async function prunePartials(
+  dir: string,
+  needed: readonly IIndexBundle[],
+) {
+  try {
+    if (!(await lstat(dir)).isDirectory())
+      throw new PackCheckError('Invalid download folder');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+  const keep = new Set(needed.map((entry) => partialPath(dir, entry)));
+  for (const name of await readdir(dir)) {
+    const path = join(dir, name);
+    if (/^[a-f0-9]{64}\.part$/.test(name) && !keep.has(path))
+      await removeWithRetry(path);
+  }
+}
+
 export function bundleTransfers(
   folder: string,
   baseUrl: string,
   options: ITransferOptions,
-): Pick<IFetchOptions, 'readBundle' | 'releaseBundle'> {
+): Pick<IFetchOptions, 'readBundle' | 'releaseBundle' | 'prunePartials'> {
   return {
     readBundle: (entry: IIndexBundle) =>
       resumeBundle(folder, baseUrl, entry, options),

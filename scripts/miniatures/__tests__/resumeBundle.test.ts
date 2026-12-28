@@ -1,10 +1,20 @@
 /** @jest-environment node */
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { sha256Hex } from '../fetch/contract';
-import { resumeBundle, BundleIntegrityError } from '../fetch/resumeBundle';
+import {
+  prunePartials,
+  resumeBundle,
+  BundleIntegrityError,
+} from '../fetch/resumeBundle';
 
 const data = Buffer.from('1234567890');
 const entry = {
@@ -101,4 +111,97 @@ test('a missing release is final and never retried', async () => {
     'This model pack is not available.',
   );
   expect(fetchImpl).toHaveBeenCalledTimes(1);
+});
+
+test('a server ignoring Range cannot reset the retry count by alternating cuts', async () => {
+  let calls = 0;
+  const fetchImpl = jest.fn(() => {
+    if (++calls > 10) throw new Error('stop the test');
+    return new Response(calls % 2 ? '12345' : '12345678', {
+      headers: { 'content-length': '10' },
+    });
+  });
+  await expect(run(fetchImpl)).rejects.toThrow(/Could not download/);
+  expect(calls).toBe(5);
+});
+
+test('a chunked mirror ignoring Range can deliver the whole verified bundle', async () => {
+  writeFileSync(path(), '1234');
+  expect(await run(jest.fn(() => new Response(data.toString())))).toEqual(data);
+});
+
+test('an unverified chunked response cannot destroy a partial', async () => {
+  writeFileSync(path(), '1234');
+  await expect(
+    run(jest.fn(() => new Response('abcdefghij'))),
+  ).rejects.toBeInstanceOf(BundleIntegrityError);
+  expect(readFileSync(path(), 'utf8')).toBe('1234');
+});
+
+test.each([403, 410])(
+  'a final HTTP %i does not spend network retries',
+  async (status) => {
+    const fetchImpl = jest.fn(() => new Response(null, { status }));
+    await expect(run(fetchImpl)).rejects.toThrow('HTTP ' + status);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  },
+);
+
+test.each(['progress', 'stall', 'abort'])(
+  'the stream timer respects %s',
+  async (mode) => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      const stop = new AbortController();
+      const request = resumeBundle(dir, 'https://example.invalid', entry, {
+        signal: stop.signal,
+        tries: 1,
+        timeoutMs: 50,
+        fetchImpl: async (_, init) => {
+          let at = 0;
+          return {
+            status: 200,
+            ok: true,
+            arrayBuffer: async () => new ArrayBuffer(0),
+            body: new ReadableStream<Uint8Array>(
+              {
+                pull(controller) {
+                  if (at === data.length) {
+                    controller.close();
+                    return;
+                  }
+                  if (mode === 'abort' && at) stop.abort();
+                  jest.advanceTimersByTime(mode === 'stall' && at ? 51 : 35);
+                  init.signal!.throwIfAborted();
+                  controller.enqueue(data.subarray(at, at + 2));
+                  at += 2;
+                },
+              },
+              { highWaterMark: 0 },
+            ),
+          };
+        },
+      });
+      if (mode === 'progress') expect(await request).toEqual(data);
+      else {
+        await expect(request).rejects.toThrow(
+          mode === 'abort' ? /abort/i : /Could not download/,
+        );
+        expect(readFileSync(path(), 'utf8')).toBe('12');
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+  },
+);
+
+test('discard only obsolete download files and preserve a needed partial', async () => {
+  const other = join(dir, 'a'.repeat(64) + '.part');
+  writeFileSync(other, 'old');
+  writeFileSync(path(), '1234');
+  writeFileSync(join(dir, 'notes'), 'keep');
+  await prunePartials(dir, [entry]);
+  expect(existsSync(other)).toBe(false);
+  expect(readFileSync(path(), 'utf8')).toBe('1234');
+  expect(existsSync(join(dir, 'notes'))).toBe(true);
 });

@@ -51,6 +51,8 @@ export interface IFetchOptions {
   readonly releaseBundle?: (entry: IIndexBundle) => Promise<void>;
   readonly present?: typeof checkPresent;
   readonly parallel?: number;
+  readonly previewsFirst?: boolean;
+  readonly prunePartials?: (needed: readonly IIndexBundle[]) => Promise<void>;
   /** Only a systemic failure (lost network or full disk) stops other jobs. */
   readonly stopOnError?: (error: unknown) => boolean;
 }
@@ -134,10 +136,13 @@ async function download(
   let stopped = false;
   const tally = { bundles: 0, files: 0, bytes: 0 };
   // Thumbnails start first: pickers can show every body before its models land.
-  const batches = [
-    needed.filter((j) => j.bundle.kind === BundleKind.Thumbnails),
-    needed.filter((j) => j.bundle.kind !== BundleKind.Thumbnails),
-  ];
+  const previews = needed.filter(
+    (j) => j.bundle.kind === BundleKind.Thumbnails,
+  );
+  const models = needed.filter((j) => j.bundle.kind !== BundleKind.Thumbnails);
+  const batches = options.previewsFirst
+    ? [previews, models]
+    : [[...previews, ...models]];
   for (const batch of batches) {
     await inPool(
       batch,
@@ -238,6 +243,13 @@ export async function runFetch(options: IFetchOptions): Promise<IFetchSummary> {
       0,
     );
     const needed = jobs.filter((j) => j.present.some((p) => !p));
+    // A selective fetch knows nothing about partial downloads for other bodies.
+    if (
+      !options.dryRun &&
+      options.request.bodies === null &&
+      !options.request.thumbnails
+    )
+      await options.prunePartials?.(needed.map((job) => job.entry));
     if (options.dryRun) {
       for (const job of needed)
         options.log(
