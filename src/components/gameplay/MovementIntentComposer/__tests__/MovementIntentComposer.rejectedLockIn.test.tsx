@@ -16,7 +16,12 @@ import React from 'react';
 
 import type { IMovementIntentState } from '@/types/gameplay';
 
-import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/battle-session/planning/movementIntent';
+import {
+  addPostureActionReducer,
+  appendWaypointReducer,
+  setFinalFacingReducer,
+  INITIAL_MOVEMENT_INTENT_STATE,
+} from '@/lib/battle-session/planning/movementIntent';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
@@ -173,5 +178,88 @@ describe('MovementIntentComposer rejected Lock-In feedback', () => {
     const other = { ...proneUnit, id: 'unit-b' } as IUnitGameState;
     rerender(<MovementIntentComposer context={context({ unit: other })} />);
     expect(screen.queryByText(DECLINED)).not.toBeInTheDocument();
+  });
+});
+
+describe('MovementIntentComposer drafted order that cannot go with a route', () => {
+  beforeEach(() => {
+    useGameplayStore.getState().reset();
+  });
+
+  it('says why a Careful Stand with a route cannot be locked in', () => {
+    const route = appendWaypointReducer(
+      addPostureActionReducer(
+        INITIAL_MOVEMENT_INTENT_STATE,
+        'CAREFUL_STAND',
+        2,
+      ),
+      {
+        from: { hex: proneUnit.position, facingChange: 0 },
+        to: { hex: { q: 3, r: -3 }, facingChange: 0 },
+        path: [{ q: 3, r: -3 }],
+        mpCost: 1,
+      },
+      Facing.North,
+    );
+    useGameplayStore.setState({ movementIntent: route });
+    render(<MovementIntentComposer context={context({ budgetOptions: [] })} />);
+
+    expect(screen.getByTestId('movement-lock-in-hint')).toHaveTextContent(
+      'Careful stand consumes the movement for this turn. Remove the route or the order.',
+    );
+  });
+
+  it('says why going prone cannot be locked in with a turn', () => {
+    const turned = setFinalFacingReducer(
+      addPostureActionReducer(INITIAL_MOVEMENT_INTENT_STATE, 'GO_PRONE', 0),
+      Facing.South,
+      1,
+      Facing.North,
+    );
+    useGameplayStore.setState({ movementIntent: turned });
+    render(<MovementIntentComposer context={context({ budgetOptions: [] })} />);
+
+    expect(screen.getByTestId('movement-lock-in-hint')).toHaveTextContent(
+      'Going prone cannot be combined with a turn. Remove an order to continue.',
+    );
+  });
+
+  it('keeps drafted postures interactive instead of falsely disabling them when budgets empty', () => {
+    const refused = addPostureActionReducer(
+      addPostureActionReducer(INITIAL_MOVEMENT_INTENT_STATE, 'HULL_DOWN', 2),
+      'EVADE',
+      0,
+    );
+    useGameplayStore.setState({ movementIntent: refused });
+    const standingUnit = {
+      ...proneUnit,
+      prone: false,
+    } as IUnitGameState;
+    render(
+      <MovementIntentComposer
+        context={context({
+          unit: standingUnit,
+          commandContext: {
+            ...context().commandContext,
+            activeUnitProne: false,
+            activeUnitHullDown: false,
+            optionalRules: ['tactical_hull_down', 'tactical_evade'],
+          },
+          budgetOptions: [],
+        })}
+      />,
+    );
+
+    const hullDown = screen.getByTestId('posture-action-HULL_DOWN');
+    expect(hullDown).toBeEnabled();
+    expect(hullDown).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(hullDown);
+    expect(
+      useGameplayStore
+        .getState()
+        .movementIntent.items.some(
+          (item) => item.kind === 'posture' && item.action === 'HULL_DOWN',
+        ),
+    ).toBe(false);
   });
 });

@@ -17,6 +17,7 @@ import type {
 } from './nativeAttackHitEvents';
 
 import { antiArmorPlatoonPoints, isAntiArmorBin } from './antiArmorMissiles';
+import { battleArmorDamage } from './damage/specialArmor';
 import {
   infernoCasualties,
   infernoTriples,
@@ -194,14 +195,26 @@ function hitTrooper(
   location: string,
   survivors: number,
 ): boolean {
-  const { armor } = input.targetState;
-  const damage = thinAirDamage(input.targetState, input.weaponData.damage);
+  const { armor, armorTypeByLocation } = input.targetState;
+  const bin = input.attackerState?.ammoState?.[input.ammoBinId ?? ''];
+  // Thin air doubles before the suit halves (TWDamageManager.java:2206-2216).
+  const incoming = thinAirDamage(input.targetState, input.weaponData.damage);
+  // An infantry weapon's hit has no type for a suit to act on
+  // (InfantryWeaponHandler.java:502).
+  const damage =
+    input.attackerState?.smallUnitWeaponsById?.[input.weaponId]
+      ?.damagePerTrooper !== undefined
+      ? incoming
+      : battleArmorDamage(
+          incoming,
+          armorTypeByLocation?.[location],
+          input.weaponData,
+          bin,
+        );
   const plate = armor[location] ?? 0;
   const pierced =
     damage > 0 &&
-    isTandemChargeBin(
-      input.attackerState?.ammoState?.[input.ammoBinId ?? ''],
-    ) &&
+    isTandemChargeBin(bin) &&
     input.d6Roller() + input.d6Roller() >= TANDEM_CHARGE_KILL_ROLL;
   const killed = pierced || damage > plate;
   reportHit(input, output, location, damage);

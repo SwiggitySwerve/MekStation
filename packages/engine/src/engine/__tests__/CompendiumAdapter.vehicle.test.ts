@@ -28,6 +28,7 @@ import { GameEngine } from '../GameEngine';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
 import { gameUnitsWithAdaptedCombatSeeds } from '../InteractiveSession.setup';
+import { readCatalogUnit } from './catalogBattle';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({ getById: lookup }),
@@ -68,6 +69,15 @@ it('adapts vehicle armor and structure without mech locations', () => {
     Rear: 4,
     Turret: 4,
   });
+});
+
+// Both state 0 jump MP and mount vehicle jump jets (Tank.java:2040-2041).
+it.each([
+  ['Kanga Medium Hovertank', 6],
+  ["Harasser Missile Platform 'Leaping Lisa'", 7],
+])('gives the %s one jump MP for each jump jet', (name, jets) => {
+  const unit = readCatalogUnit(`vehicles/${name}`);
+  expect(adaptUnitFromData(unit).jumpMP).toBe(jets);
 });
 
 function full(

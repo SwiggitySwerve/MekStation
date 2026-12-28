@@ -16,7 +16,10 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { locomotionCostsForMode } from '@/lib/battle-session/planning/movementIntent.composition';
+import {
+  locomotionCostsForMode,
+  postureMpCost,
+} from '@/lib/battle-session/planning/movementIntent.composition';
 import {
   MovementType,
   type IBudgetOption,
@@ -98,7 +101,7 @@ export function buildCostLedgerRows(
       rows.push({
         index,
         label: postureShortcutFor(item.action).label,
-        mpCost: item.mpCost,
+        mpCost: postureMpCost(intent, item),
         removable: true,
         kind: 'posture',
       });

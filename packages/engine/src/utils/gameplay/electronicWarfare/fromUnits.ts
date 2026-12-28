@@ -20,7 +20,7 @@ import {
 } from '../gameState/criticalHitPayloadPredicates';
 import { infantryKind } from '../infantry/identity';
 import { getUnitOperability } from '../unitOperability';
-import { EW_EQUIPMENT_ECM_RADIUS } from './constants';
+import { EW_EQUIPMENT_ECM_RADIUS, SQUAD_ANGEL_ECM_RADIUS } from './constants';
 import { negateECMAtSource } from './countering';
 
 const EW_EQUIPMENT = /(?:ew|electronicwarfare)equipment/;
@@ -66,10 +66,7 @@ export function electronicWarfareFromUnits(
         type: mount.type,
         mode,
         operational: true,
-        // CoreRulesEquipment.java:138, MegaMek 48fcb2f64a1b.
-        ...(EW_EQUIPMENT.test(normalizeEquipmentText(mount.sourceEquipmentId))
-          ? { range: EW_EQUIPMENT_ECM_RADIUS }
-          : {}),
+        ...shortReach(unit, mount),
         // Readers match a unit's own suites on the `unitId:` prefix.
         entityId: `${unit.id}:${mount.sourceEquipmentId}:${index}`,
       };
@@ -112,6 +109,22 @@ export function electronicWarfareFromUnits(
   }
 
   return { ecmSuites: negateECMAtSource(ecmSuites), activeProbes };
+}
+
+/**
+ * The reach of a suite whose field is smaller than the usual one. A squad's
+ * suite covers its own hex, an Angel suite two; Electronic Warfare equipment
+ * three (Entity.java:6823-6833, MegaMek 48fcb2f64a1b).
+ */
+function shortReach(
+  unit: IUnitGameState,
+  mount: IECMSuiteMount,
+): Pick<IECMSuite, 'range'> {
+  if (unit.combatState?.kind === 'squad')
+    return { range: mount.type === 'angel' ? SQUAD_ANGEL_ECM_RADIUS : 0 };
+  return EW_EQUIPMENT.test(normalizeEquipmentText(mount.sourceEquipmentId))
+    ? { range: EW_EQUIPMENT_ECM_RADIUS }
+    : {};
 }
 
 /**

@@ -17,7 +17,7 @@ import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { itemAt } from '@/utils/indexed';
 
 import { swarmSitsOutPhase } from '../battlearmor/swarm';
-import { chainWhipSitsOutPhase } from '../chainWhipHold';
+import { grappleSitsOutPhase } from '../chainWhipHold';
 import { demolitionSitsOutPhase } from '../demolitionState';
 import { applyEvent } from './eventDispatch';
 import {
@@ -120,7 +120,7 @@ export function allUnitsLocked(state: IGameState): boolean {
       getUnitOperability(unit).canAct &&
       !swarmSitsOutPhase(unit, state.phase) &&
       !demolitionSitsOutPhase(unit, state.phase) &&
-      !chainWhipSitsOutPhase(unit, state.phase),
+      !grappleSitsOutPhase(unit, state.phase),
   );
 
   return activeUnits.every(

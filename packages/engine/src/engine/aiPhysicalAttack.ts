@@ -17,6 +17,7 @@ import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { GameEventType } from '@/types/gameplay';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { isHeldInGrapple } from '@/utils/gameplay/chainWhipHold';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { declarePhysicalAttack } from '@/utils/gameplay/gameSessionPhysical';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
@@ -29,6 +30,7 @@ import {
 } from '@/utils/gameplay/physicalTiming';
 import { mayGiveUnitOrder, giveUnitOrder } from '@/utils/gameplay/unitOrders';
 
+import { holdsFireToLeave } from './aiHoldFire';
 import {
   chooseAntiMekOrder,
   type IAntiMekOrder,
@@ -52,6 +54,11 @@ interface IAIPhysicalAttackTurn {
   /** Jump MP limits a DFA on a flying target. */
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
   readonly attackTypes?: readonly PhysicalAttackType[];
+}
+
+/** Whether the unit keeps its blows to itself on its way out. */
+function holdsBlows({ session, unit, ...board }: IAIPhysicalAttackTurn) {
+  return holdsFireToLeave({ ...session, ...board }, unit.id);
 }
 
 /** What a trial order needs to know of the turn. */
@@ -136,15 +143,22 @@ export function chooseAIPhysicalAttack(
         toHitFor: (targetId, order) => toHitOf(input, targetId, order),
       },
     );
+  const holds = holdsBlows(input);
   // A swarmed 'Mech brushes the squad off before anything else.
   const brushOff =
-    unit.swarmedByUnitId === undefined ? null : choose(['brush-off']);
+    holds || unit.swarmedByUnitId === undefined ? null : choose(['brush-off']);
   if (brushOff) return brushOff;
-  return choose(
-    smallUnitMeleeTypes(unit) ??
-      input.attackTypes ??
-      (early ? [early] : undefined),
-  );
+  // A held 'Mech breaks free, also one on its way out: it moves nowhere until
+  // it does.
+  const breakFree = isHeldInGrapple(unit) ? choose(['break-grapple']) : null;
+  if (breakFree) return breakFree;
+  return holds
+    ? null
+    : choose(
+        smallUnitMeleeTypes(unit) ??
+          input.attackTypes ??
+          (early ? [early] : undefined),
+      );
 }
 
 /**
@@ -197,7 +211,11 @@ export function shouldAIDodge(
 ): boolean {
   const { session, unit } = input;
   const { currentState: state, events } = session;
-  if (isEarlyPhysical(state) || !mayGiveUnitOrder(session, unit.id, 'dodge')) {
+  if (
+    holdsBlows(input) ||
+    isEarlyPhysical(state) ||
+    !mayGiveUnitOrder(session, unit.id, 'dodge')
+  ) {
     return false;
   }
   const threatened = Object.values(state.units).some(

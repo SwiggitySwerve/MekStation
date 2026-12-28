@@ -357,7 +357,7 @@ export const MEK_UNIT_TYPES = new Set([
   'omnimech',
   'industrialmech',
 ]);
-const PROTOMEK_UNIT_TYPES = new Set(['protomek']);
+const PROTOMEK_UNIT_TYPES = new Set(['protomek', 'protomech']);
 const INFANTRY_UNIT_TYPES = new Set(['infantry', 'battlearmor']);
 const DROPSHIP_UNIT_TYPES = new Set(['dropship']);
 export const DEFAULT_STANDING_MEK_HEIGHT = 1;

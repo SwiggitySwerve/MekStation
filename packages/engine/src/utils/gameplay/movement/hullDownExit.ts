@@ -12,7 +12,7 @@ import { isLegLost } from '../legDamage';
 import { legLocations } from '../legLocations';
 import { getStandingCost } from './validation';
 
-const STANDING_HULL_DOWN_ENTRY_MP_COST = 2;
+export const STANDING_HULL_DOWN_ENTRY_MP_COST = 2;
 const PRONE_HULL_DOWN_ENTRY_BASE_MP_COST = 1;
 export const HULL_DOWN_DESTROYED_SUPPORT_LOCATION_MP_PENALTY = 99;
 

@@ -131,6 +131,7 @@ import { mineLayingBlockedReason } from './minefields/mineDispensers';
 import { mmlAmmunition } from './mmlRounds';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks/actionCount';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
+import { sensorsDestroyedReason } from './sensorDamage';
 import { taserKind } from './tasers';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import {
@@ -386,6 +387,9 @@ function weaponBlockedReason(
   const { attackerId, grid, hex, session, targetKind, unitWeapons } = context;
   const unit = session.currentState.units[attackerId];
   if (!unit) return 'This unit cannot fire';
+  // A weapon's refusal, not the unit's: melee strikes need no sensors.
+  const blind = sensorsDestroyedReason(unit);
+  if (blind) return blind;
   const identity = { id: weapon.weaponId, name: weapon.weaponName };
   const artillery = artilleryWeapon(weapon.weaponId, weapon.weaponName);
   if (context.targetKind === 'artillery' || context.homing) {

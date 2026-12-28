@@ -11,7 +11,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
-import { chainWhipPartnerId, isHeldByChainWhip } from '../chainWhipHold';
+import { chainWhipPartnerId, isHeldInGrapple } from '../chainWhipHold';
 
 /** The 'Mech or vehicle the squad is attached to, if it is. */
 export function swarmHostId(
@@ -38,7 +38,7 @@ export function swarmSitsOutPhase(
   );
 }
 
-/** Who swarms whom and who holds whom in a chain whip, for a unit's details. */
+/** Who swarms whom and who holds whom in a grapple, for a unit's details. */
 export function holdStatusLines(
   unit: Pick<
     IUnitGameState,
@@ -59,10 +59,12 @@ export function holdStatusLines(
     ...line('Swarming', swarmHostId(unit)),
     ...line('Swarmed by', unit.swarmedByUnitId),
     ...line(
-      isHeldByChainWhip(unit)
-        ? 'Held by the chain whip of'
-        : 'Chain whip holds',
+      isHeldInGrapple(unit) ? 'Held by the chain whip of' : 'Chain whip holds',
       chainWhipPartnerId(unit),
+    ),
+    ...line(
+      'No moving or leaving until free of the grapple with',
+      chainWhipPartnerId(unit) === undefined ? unit.grappledUnitId : undefined,
     ),
   ];
 }

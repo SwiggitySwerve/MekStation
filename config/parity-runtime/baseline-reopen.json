@@ -3864,7 +3864,7 @@
     "battlemechs/uller-u": {"rawIdentityLosses":{"n":9,"h":"1fde506d3c49846e"}},
     "battlemechs/uller-v": {"rawIdentityLosses":{"n":14,"h":"35a610b51d915ad4"}},
     "battlemechs/uller-w": {"rawIdentityLosses":{"n":6,"h":"cb59f87cf304a3dc"}},
-    "battlemechs/uni-atae-70-artillerymech": {"reopenValid":false},
+    "battlemechs/uni-atae-70-artillerymech": {"reopenJava":false,"reopenJavaDistance":43,"reopenValid":false},
     "battlemechs/uni-atae-70-cargomech": {},
     "battlemechs/uni-atae-70-militiamech": {"rawIdentityLosses":{"n":8,"h":"5dab5ffa2eb38b25"}},
     "battlemechs/uni-atae-70t-cargomech": {},

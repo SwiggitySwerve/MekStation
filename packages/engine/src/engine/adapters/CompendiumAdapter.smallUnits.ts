@@ -59,6 +59,7 @@ import {
 } from '@/utils/gameplay/physicalAttacks/antiMek';
 import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
+import { recordedArmorTypes } from './CompendiumAdapter.armor';
 import { calculateMovement } from './CompendiumAdapter.movement';
 import { squadLoad } from './CompendiumAdapter.movementInfantry';
 import { getWeaponData } from './CompendiumAdapter.weaponData';
@@ -145,21 +146,22 @@ export function extractSmallUnitWeapons(
     extractWeapons([item], unitId, {}, { secret }).map((weapon) => {
       const count = (counts.get(weapon.mountId ?? weapon.id) ?? 0) + 1;
       counts.set(weapon.mountId ?? weapon.id, count);
+      const reloadable =
+        item.fire.carriedBy !== 'fieldGun' && isReloadable(weapon);
       return {
         ...weapon,
         ...item.line,
         // Neither family has a heat scale (Infantry.java, getHeatCapacity).
         heat: 0,
         // Only launchers count shots; other weapons list no ammunition.
-        ...(!item.fire.isMissile &&
+        ...(!reloadable &&
+        !item.fire.isMissile &&
         item.fire.carriedBy !== 'fieldGun' &&
         !artilleryWeapon(weapon.id, weapon.name)
           ? { ammoPerTon: -1 }
           : {}),
         // The launchers of one kind draw on the same rounds.
-        ...(item.fire.carriedBy !== 'fieldGun' && isReloadable(weapon)
-          ? { ammoWeaponType: weapon.name }
-          : {}),
+        ...(reloadable ? { ammoWeaponType: weapon.name } : {}),
         smallUnit: item.fire,
         id: `${unitId}-${weapon.mountId ?? weapon.id}-${count}`,
       };
@@ -173,11 +175,12 @@ function isAmmunition(item: { id: string; name?: string }): boolean {
 }
 
 /**
- * `SRM 2` of a launcher's name or of `ba-srm2-ammo`, and the squad's artillery
- * tube; undefined for others.
+ * `SRM 2` of a launcher's name or of `ba-srm2-ammo`, the squad's artillery
+ * tube and the compact Narc pod; undefined for others.
  */
 function launcherType(name: string): string | undefined {
   if (/tube ?artillery/i.test(name)) return 'tube-artillery';
+  if (/compact[ -]narc|narc \(compact\)/i.test(name)) return 'compact-narc';
   const [, kind, size] = /(srm|lrm|mrm)\D*(\d+)/i.exec(name) ?? [];
   return kind ? `${kind.toLowerCase()}-${size}` : undefined;
 }
@@ -193,7 +196,8 @@ function isReloadable(weapon: IWeapon): boolean {
 
 /**
  * The rounds of a squad's launchers. The unit file counts them per launcher,
- * and one round is a salvo of every trooper who carries it.
+ * and one round is a salvo of every trooper who carries it. Rounds listed for
+ * `Trooper N` feed that trooper's launcher alone.
  */
 export function squadAmmoState(
   fullUnit: IFullUnit,
@@ -204,9 +208,14 @@ export function squadAmmoState(
   rows.forEach((row, index) => {
     if (!isAmmunition(row) || !row.shots) return;
     const type = launcherType(row.id);
+    const block = battleArmorEquipmentBlock(row.unitLocation);
+    const trooper =
+      block?.kind === 'trooper' ? trooperLocation(block.index - 1) : undefined;
     const launcher = weapons.find(
-      ({ name, ammoWeaponType }) =>
-        ammoWeaponType === name && launcherType(name) === type,
+      ({ name, ammoWeaponType, smallUnit }) =>
+        ammoWeaponType === name &&
+        launcherType(name) === type &&
+        smallUnit?.trooper === trooper,
     );
     if (!launcher) return;
     const binId = `squad-${index}-${row.id}`;
@@ -217,6 +226,7 @@ export function squadAmmoState(
       remainingRounds: row.shots,
       maxRounds: row.shots,
       isExplosive: false,
+      ...(trooper && { weaponId: launcher.id }),
     };
   });
   return state;
@@ -712,11 +722,11 @@ export function adaptBattleArmorConstruction(
       motion: load.motion,
     }),
   };
-  const perTrooper = (points: number) =>
+  const perTrooper = <Value>(value: Value) =>
     Object.fromEntries(
       Array.from({ length: source.squadSize }, (_, index) => [
         trooperLocation(index),
-        points,
+        value,
       ]),
     );
 
@@ -731,6 +741,10 @@ export function adaptBattleArmorConstruction(
       cubicle: load.motion === 'vtol' ? 8 : load.motion === 'jump' ? 6 : 5,
     },
     armor: perTrooper(source.armorPerTrooper),
+    // Reflective and reactive suits change the damage of a hit.
+    ...recordedArmorTypes(
+      perTrooper(mapBattleArmorContractArmor(source.armor.type).baArmorType),
+    ),
     structure: perTrooper(1),
     equipment,
     unresolvedWeapons,

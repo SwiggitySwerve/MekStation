@@ -1,3 +1,4 @@
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -67,7 +68,7 @@ describe('stepSpectatorTurn', () => {
     );
   });
 
-  it('stops without syncing the store when the turn reaches game over', () => {
+  it('shows the last turn when the battle ends in it', () => {
     const { session } = fakeSession({
       startPhase: GamePhase.PhysicalAttack,
       gameOverAt: GamePhase.Heat,
@@ -77,7 +78,27 @@ describe('stepSpectatorTurn', () => {
     const step = useGameplayStore.getState().stepSpectatorTurn();
 
     expect(step).toEqual({ continued: false });
-    expect(useGameplayStore.getState().session).toBeNull();
+    expect(useGameplayStore.getState().session?.currentState.phase).toBe(
+      GamePhase.Initiative,
+    );
+  });
+
+  it('leaves a watched battle and the screen agreeing at the end', () => {
+    const { session } = catalogBattle(
+      'battlemechs/2-star-league/standard/Atlas AS7-D',
+      5,
+    );
+    installSession(session);
+
+    let turns = 0;
+    while (useGameplayStore.getState().stepSpectatorTurn().continued) {
+      expect(++turns).toBeLessThan(60);
+    }
+
+    expect(session.isGameOver()).toBe(true);
+    expect(useGameplayStore.getState().session?.events).toHaveLength(
+      session.getSession().events.length,
+    );
   });
 
   it('does nothing when the game is already over', () => {

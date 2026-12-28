@@ -11,6 +11,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 
 import type { D6Roller } from '../diceTypes';
 
@@ -213,6 +214,36 @@ export function infernoDamage(
 }
 
 /**
+ * What a flamer or plasma weapon does to a squad in fire-resistant armor:
+ * nothing, or half a plasma rifle's own damage without its dice. Undefined for
+ * any other hit, an infantry weapon's flames included (FlamerHandler.java:
+ * 119-123, VehicleFlamerHandler.java:136-139, PlasmaRifleHandler.java:179-180,
+ * PlasmaCannonHandler.java:296-297).
+ */
+export function fireResistantDamage(
+  weapon: {
+    readonly id: string;
+    readonly name: string;
+    readonly damage: number;
+  },
+  { combatState }: Pick<IUnitGameState, 'combatState'>,
+  facts?: Pick<ISmallUnitWeaponFacts, 'damagePerTrooper'>,
+): number | undefined {
+  if (
+    combatState?.kind !== 'squad' ||
+    !combatState.state.fireResistant ||
+    facts?.damagePerTrooper !== undefined
+  )
+    return undefined;
+  if (isPlasmaRifle(weapon.id, weapon.name))
+    return Math.floor(weapon.damage / 2);
+  return isFlamer(weapon.id, weapon.name) ||
+    isPlasmaCannon(weapon.id, weapon.name)
+    ? 0
+    : undefined;
+}
+
+/**
  * The damage a preview counts for one hit: what `hitEffect` and
  * `plasmaDamageGroups` do, with the average of their dice.
  */
@@ -222,10 +253,16 @@ export function averageHitDamage(
     readonly name: string;
     readonly damage: number;
     readonly mode?: WeaponFireMode;
+    readonly smallUnit?: Pick<ISmallUnitWeaponFacts, 'damagePerTrooper'>;
   },
   target: Pick<IUnitGameState, 'combatState' | 'unitType'>,
 ): number {
-  if (!tracksHeat(target)) return averagePlasmaDamage(shot) ?? shot.damage;
+  if (!tracksHeat(target))
+    return (
+      fireResistantDamage(shot, target, shot.smallUnit) ??
+      averagePlasmaDamage(shot) ??
+      shot.damage
+    );
   return shot.mode === 'Heat' ? 0 : shot.damage;
 }
 

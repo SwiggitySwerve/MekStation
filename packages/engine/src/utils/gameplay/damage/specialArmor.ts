@@ -1,7 +1,8 @@
 import type { ILocationDamage } from '@/types/gameplay';
 /**
  * Hardened, Ferro-Lamellor, Impact-Resistant and Reflective armor: the one
- * owner of what they do to a hit, for BattleMechs, vehicles and aircraft.
+ * owner of what they do to a hit, for BattleMechs, vehicles and aircraft, and
+ * of what reflective and reactive suits do for battle armor.
  * Impact resistance works on 'Mechs alone (:3237-3238). ProtoMechs get none of
  * it (:3228-3249). MegaMek 48fcb2f64 TWDamageManager.java:3482-3745
  * (applyEntityArmorDamage). The heat
@@ -18,6 +19,7 @@ import type { ILocationDamage } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay';
 
 import { isEnergyWeapon } from '../ammoTracking/weapons';
+import { isSingleMissileWeapon } from '../amsEligibilityAssignment';
 import {
   ANTI_ARMOR_MISSILE_DAMAGE,
   antiArmorRaisesDamage,
@@ -25,6 +27,8 @@ import {
 } from '../antiArmorMissiles';
 import { isArmorPiercingBin } from '../armorPiercing';
 import { isPopUpMineLauncher } from '../battlearmor/popUpMines';
+import { isMissileClusterWeapon } from '../clusterWeapons/missileRack';
+import { isMortar } from '../indirectFire';
 import { isTandemChargeBin } from '../tandemCharge';
 import { weaponTypeText } from '../weaponTypeText';
 import { isPlasmaCannon, isPlasmaRifle } from './plasmaCannon';
@@ -104,6 +108,36 @@ export function weaponHitKind(
     isPlasmaCannon(weaponId, text)
     ? 'energy'
     : undefined;
+}
+
+/** Half a hit, one point staying one (:3548-3575). */
+function halfDamage(damage: number): number {
+  return damage > 1 ? Math.floor(damage / 2) : damage;
+}
+
+/**
+ * What a weapon's hit does to a trooper in a suit of this armor: a reflective
+ * suit halves energy and heat, a reactive one missiles (:3548-3575). Unlike
+ * other units' reflective armor it takes nothing extra from a blow or a blast
+ * (:3521,3535), and artillery reaches a squad unflagged as area damage, so
+ * reactive armor does not halve it (AreaEffectHelper.java:688-689).
+ */
+export function battleArmorDamage(
+  damage: number,
+  armorType: string | undefined,
+  { weaponId, weaponName }: { weaponId: string; weaponName: string },
+  bin?: Pick<IAmmoSlotState, 'munition'> | null,
+): number {
+  const kind = weaponHitKind(weaponId, weaponName, bin);
+  if (hitKindArmorFor(armorType) === 'reflective')
+    return kind === 'energy' ? halfDamage(damage) : damage;
+  const halved =
+    armorType?.toLowerCase() === 'reactive' &&
+    kind !== 'anti-armor' &&
+    (isMissileClusterWeapon(weaponId, weaponName) ||
+      isSingleMissileWeapon(weaponId, weaponName) ||
+      isMortar(weaponId, weaponName));
+  return halved ? halfDamage(damage) : damage;
 }
 
 /** Take `damage` on `armor` points of the given type. */
@@ -187,7 +221,7 @@ export function absorbWithArmor(
   const halved = hitKind === 'energy' && resistance === 'reflective';
   let reduced = damage;
   if (special === 'ferrolamellor') reduced = Math.floor((damage * 4) / 5);
-  else if (halved && damage > 1) reduced = Math.floor(damage / 2);
+  else if (halved) reduced = halfDamage(damage);
   const armorDamage = Math.min(armor, reduced);
   const remainingDamage = reduced - armorDamage;
   if (special === undefined && !halved) {

@@ -2364,6 +2364,7 @@
   "src/stores/__tests__/useBattleArmorStore.propulsionEdits.test.ts": 2730,
   "src/stores/__tests__/useEncounterStore.test.ts": 970,
   "src/stores/__tests__/useGameplayStore.animationGate.test.ts": 740,
+  "src/stores/__tests__/useGameplayStore.composedPosture.test.ts": 1100,
   "packages/engine/src/lib/battle-session/planning/__tests__/attackIntent.derive.test.ts": 660,
   "src/stores/__tests__/useGameplayStore.attackIntent.mapInteraction.test.ts": 1050,
   "src/stores/__tests__/useGameplayStore.attackIntent.retarget.test.ts": 3130,

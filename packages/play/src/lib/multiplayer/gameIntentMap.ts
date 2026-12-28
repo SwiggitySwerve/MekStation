@@ -501,6 +501,12 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
     ...(payload.stayProne !== undefined
       ? { stayProne: payload.stayProne }
       : {}),
+    ...(payload.standUpMode !== undefined
+      ? { standUpMode: payload.standUpMode }
+      : {}),
+    ...(payload.goProneAttempt !== undefined
+      ? { goProneAttempt: payload.goProneAttempt }
+      : {}),
     ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
   });
   return result.success ? result.data : null;

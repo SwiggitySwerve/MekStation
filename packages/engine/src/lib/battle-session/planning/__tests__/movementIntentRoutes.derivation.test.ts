@@ -123,7 +123,7 @@ describe('phase-3 envelope derivation (3.1)', () => {
 
   it('shrinks each envelope by the composed ledger (2 MP posture → Walk 2 / Run 4)', () => {
     const withPosture: IMovementIntentState = {
-      items: [{ kind: 'posture', action: 'CAREFUL_STAND', mpCost: 2 }],
+      items: [{ kind: 'posture', action: 'STAND_UP', mpCost: 2 }],
       lockedMode: null,
     };
     const hexes = buildIntentEnvelopeHexes({

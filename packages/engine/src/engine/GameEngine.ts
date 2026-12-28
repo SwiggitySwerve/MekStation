@@ -314,20 +314,22 @@ export class GameEngine {
       );
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
-      session = resolveHeatPhase(session, diceRoller, {
-        getEnvironmentHeatEffect: (_unitId, position) =>
-          getGridTerrainHeatEffect(grid, position),
-        board: grid,
-        // The MaxTech
-        // heat-scale critical-location roll defaults to `Math.random`
-        // when this option is omitted — derive it from this mode's
-        // existing `d6Roller` closure (itself backed by `this.random`)
-        // so a failed heat-scale crit check in auto-resolve stays
-        // seeded like every other roll in this loop.
-        maxTechCriticalLocationRoller:
-          createLocationIndexRollerFromD6(d6Roller),
-      });
-      session = breached(session);
+      // One call: `breached` needs the log as it stood before the heat damage.
+      session = breached(
+        resolveHeatPhase(session, diceRoller, {
+          getEnvironmentHeatEffect: (_unitId, position) =>
+            getGridTerrainHeatEffect(grid, position),
+          board: grid,
+          // The MaxTech
+          // heat-scale critical-location roll defaults to `Math.random`
+          // when this option is omitted — derive it from this mode's
+          // existing `d6Roller` closure (itself backed by `this.random`)
+          // so a failed heat-scale crit check in auto-resolve stays
+          // seeded like every other roll in this loop.
+          maxTechCriticalLocationRoller:
+            createLocationIndexRollerFromD6(d6Roller),
+        }),
+      );
       // As the interactive session does: a reactor that shut down asks here.
       session = breached(resolvePendingPSRs(session, diceRoller, grid));
       session = advancePhase(session);

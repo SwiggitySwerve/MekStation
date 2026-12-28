@@ -19,6 +19,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
+import { getEnemyECMSources } from '@/utils/gameplay/electronicWarfare/ecmSources';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
@@ -280,5 +281,29 @@ describe('ECM in a player battle', () => {
     // ATM 6 with a 7 on the cluster table: five missiles guided, four not.
     expect(damage(NO_ECM)).toBe(10);
     expect(damage(ECM_RAVEN)).toBe(8);
+  });
+});
+
+/** Total Warfare p. 228 and Entity.java:6818-6831 at 48fcb2f64a1b. */
+describe('the ECM field of a catalog battle armor squad', () => {
+  it.each([
+    ['the Clan suite', 'Constable Pacification Suit [ECM] (Sqd4)', 0],
+    ['the Inner Sphere suite', 'Achileus Light Battle Armor (WoB)(Sqd4)', 0],
+    ['an Angel suite', 'Leonidas Battle Armor (MG)(Sqd4)', 2],
+  ])('reaches as far as %s does', (_, squad, reach) => {
+    const { session, target } = catalogBattle(
+      NO_ECM,
+      10,
+      `battlearmor/${squad}`,
+    );
+    const { units } = session.getSession().currentState;
+    const { q, r } = units[target.id].position;
+    const field = electronicWarfareFromUnits(units);
+    const covers = (hexes: number): boolean =>
+      getEnemyECMSources({ q, r: r + hexes }, GameSide.Player, field).length >
+      0;
+
+    expect(covers(reach)).toBe(true);
+    expect(covers(reach + 1)).toBe(false);
   });
 });

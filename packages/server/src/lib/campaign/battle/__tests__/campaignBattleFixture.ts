@@ -20,6 +20,7 @@ export function open({
   /** A unit that starts inside the opponent. */
   riderDesign = undefined as { id: string } | undefined,
   turnLimit = 24,
+  optionalRules = ['terrain:clear'],
 } = {}) {
   const player = {
     ...adaptUnitFromData(JSON.parse(JSON.stringify(awesome))),
@@ -69,7 +70,7 @@ export function open({
       mapRadius,
       turnLimit,
       victoryConditions: ['destroy_all'],
-      optionalRules: ['terrain:clear'],
+      optionalRules,
       seed,
       houseRules: {
         baseId: 'mekstation',

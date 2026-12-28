@@ -296,7 +296,14 @@ function ecmOrders({
   unit,
 }: IGearSituation): readonly GearOrder[] {
   const [suite] = intactECMSuites(unit);
-  if (!suite || !attack || hasSwitchableStealthArmor(unit)) return [];
+  // A squad's suite has no ECCM (MiscType.java:11016,11048,11134,11169).
+  if (
+    !suite ||
+    !attack ||
+    unit.combatState?.kind === 'squad' ||
+    hasSwitchableStealthArmor(unit)
+  )
+    return [];
   const mode = unit.pendingECMMode ?? ecmSuiteMode(unit, suite);
   if (mode === 'off') return [];
   const { targetId, weapons } = attack.payload;

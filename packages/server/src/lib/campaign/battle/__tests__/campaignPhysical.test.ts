@@ -17,6 +17,8 @@ import {
 } from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
+import { createPhysicalAttackResolvedEvent } from '@/utils/gameplay/gameEvents/statusPhysical';
+import { appendEvent } from '@/utils/gameplay/gameSession';
 import { hexDistance, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import {
@@ -292,4 +294,45 @@ it('still accepts and rolls a legal physical attack, whether it hits or misses',
   expect(resolved[0].roll).toBeGreaterThanOrEqual(2);
   expect(resolved[0].roll).toBeLessThanOrEqual(12);
   expect(recoverNewBattle(battle)).toEqual(battle);
+});
+
+it('has a withdrawing computer unit break a grapple nobody attacked it in', () => {
+  const reached = reachPhysical(
+    openBattle({
+      damaged: false,
+      matchId: 'campaign-physical-grapple',
+      optionalRules: ['terrain:clear', 'tacops_grappling'],
+    }),
+  );
+  const unitId = campaignActivation(reached.session)!;
+  const holderId = unitId === playerId ? opponentId : playerId;
+  const { session } = resolveCampaignAction(reached, {
+    kind: 'Withdraw',
+    unitId,
+    edge: 'north',
+  });
+  const grappled = appendEvent(
+    session,
+    createPhysicalAttackResolvedEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      holderId,
+      unitId,
+      'grapple',
+      12,
+      2,
+      true,
+      0,
+    ),
+  );
+
+  expect(chooseCampaignAction({ ...reached, session: grappled })).toMatchObject(
+    {
+      kind: 'Physical',
+      attackerId: unitId,
+      targetId: holderId,
+      attackType: 'break-grapple',
+    },
+  );
 });

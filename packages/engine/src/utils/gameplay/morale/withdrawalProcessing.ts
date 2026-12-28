@@ -9,6 +9,7 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { isHeldInGrapple } from '@/utils/gameplay/chainWhipHold';
 import {
   createForcedWithdrawalTriggeredEvent,
   createWithdrawalDeclaredEvent,
@@ -127,12 +128,15 @@ export function applyForcedWithdrawalCheck<Log extends ICombatLog>(
 /**
  * Whether the unit is in a state to walk off the board (Entity.java:11536-11543).
  * MegaMek also asks for walking MP, which the state of a unit does not hold.
+ * Leaving is a move there, so a 'Mech held in a grapple stays
+ * (Mek.java:6250-6259).
  */
 function canLeaveByEdge(unit: IUnitGameState): boolean {
   return (
     getUnitOperability(unit).canAct &&
     !unit.prone &&
     !unit.isStuck &&
+    !isHeldInGrapple(unit) &&
     swarmHostId(unit) === undefined
   );
 }

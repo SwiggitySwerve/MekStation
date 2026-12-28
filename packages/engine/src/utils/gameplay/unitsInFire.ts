@@ -200,7 +200,9 @@ export function burnUnitsInFire<Log extends ICombatLog>(
         if (passed) continue;
       }
       const definition = created?.units.find((each) => each.id === id);
-      next = burnOnce(next, id, unit, definition, d6);
+      // Read again: the reroll took a point of Edge off the unit.
+      const spent = next.currentState.units[id]!;
+      next = burnOnce(next, id, spent, definition, d6);
     }
   }
   return next;

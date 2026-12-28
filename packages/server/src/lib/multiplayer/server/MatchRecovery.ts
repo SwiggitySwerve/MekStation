@@ -227,7 +227,7 @@ function assertReadableRecoveryHistory(
 export async function rebuildSessionFromEvents(
   matchId: string,
   events: readonly IGameEvent[],
-  meta?: Pick<IMatchMeta, 'coopMission'>,
+  meta?: Pick<IMatchMeta, 'coopMission' | 'unitBootstrap'>,
 ): Promise<InteractiveSession> {
   assertReadableRecoveryHistory(matchId, events);
   const session = hydrateGameSessionFromEvents(matchId, events);

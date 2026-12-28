@@ -59,6 +59,9 @@ const ECM_TYPE_BY_EQUIPMENT_ID: Readonly<Record<string, ECMType>> = {
   watchdogcompositeelectronicwarfaresystemcews: 'clan',
   watchdogecm: 'clan',
   watchdogecmsuite: 'clan',
+  // Battle armor's; `electronicWarfareFromUnits` knows their shorter reach.
+  clbaecm: 'clan',
+  isbaecm: 'guardian',
 };
 
 const ACTIVE_PROBE_TYPE_BY_EQUIPMENT_ID: Readonly<

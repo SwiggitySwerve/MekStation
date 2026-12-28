@@ -678,7 +678,7 @@ export class InteractiveSession
     publicationStorage?: IOutcomePublicationStorage,
   ): Promise<InteractiveSession> {
     const playerAdapted = adapted.filter((u) => u.side === GameSide.Player);
-    const opponentAdapted = adapted.filter((u) => u.side === GameSide.Opponent);
+    const opponentAdapted = adapted.filter((u) => u.side !== GameSide.Player);
 
     // Older local saves keep the original recovery policy. A recorded
     // seed alone starts their streams at zero. Only the local recorder

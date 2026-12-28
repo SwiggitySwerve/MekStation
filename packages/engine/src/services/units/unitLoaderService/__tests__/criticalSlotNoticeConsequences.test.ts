@@ -324,10 +324,10 @@ it('weapon mounts retained: Uni ATAE-70 ArtilleryMech', () => {
   ).toHaveLength(15);
   expect(
     state.equipment.filter((e) => e.equipmentId === 'isthumper-registry'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
   expect(
     reopened.equipment.filter((e) => e.equipmentId === 'isthumper-registry'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
 });
 
 // These tests establish loss of cells only. They deliberately make no capability

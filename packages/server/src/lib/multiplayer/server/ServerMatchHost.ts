@@ -616,7 +616,7 @@ export class ServerMatchHost {
       rollbackReader,
       randomSeed: resolveRecoveredRandomSeed(state.config.seed),
       playerUnits: units.filter((unit) => unit.side === GameSide.Player),
-      opponentUnits: units.filter((unit) => unit.side === GameSide.Opponent),
+      opponentUnits: units.filter((unit) => unit.side !== GameSide.Player),
     });
     if (mission) {
       await host.unitControl.load();

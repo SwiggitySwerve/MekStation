@@ -23,6 +23,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
 
 import {
+  draftRefusal,
   intentToMovementDeclaration,
   isProneTurnItem,
   selectBudgetOptions,
@@ -230,13 +231,49 @@ export function MovementIntentComposer({
 
   // Live Intersection: the highest remaining MP across still-affordable budgets
   // gates the posture palette (an action costing more than this fits nowhere).
+  // A new non-Evade posture replaces any drafted non-Evade posture, so its MP
+  // is not double-charged against replacement options.
+  const draftedNonEvadeMp = movementIntent.items.reduce(
+    (sum, item) =>
+      item.kind === 'posture' && item.action !== 'EVADE'
+        ? sum + item.mpCost
+        : sum,
+    0,
+  );
   const bestRemainingMp = useMemo(
     () =>
       affordableBudgets.reduce(
-        (best, budget) => Math.max(best, budget.budgetMp - budget.ledgerMp),
+        (best, budget) =>
+          Math.max(
+            best,
+            budget.budgetMp - Math.max(0, budget.ledgerMp - draftedNonEvadeMp),
+          ),
         0,
       ),
-    [affordableBudgets],
+    [affordableBudgets, draftedNonEvadeMp],
+  );
+
+  const draftedPostures = useMemo(
+    () =>
+      new Set(
+        movementIntent.items
+          .filter(
+            (item): item is Extract<typeof item, { kind: 'posture' }> =>
+              item.kind === 'posture',
+          )
+          .map((item) => item.action),
+      ),
+    [movementIntent.items],
+  );
+
+  const handleDropPosture = useCallback(
+    (action: PostureActionType) => {
+      const idx = movementIntent.items.findIndex(
+        (item) => item.kind === 'posture' && item.action === action,
+      );
+      if (idx >= 0) removeIntentItem(idx);
+    },
+    [movementIntent.items, removeIntentItem],
   );
 
   const postureEntries = useMemo(
@@ -260,6 +297,15 @@ export function MovementIntentComposer({
       unit.position,
       unit.facing,
     )?.destination;
+
+  // Say which order stands in the way of the draft.
+  const postureRefusal = draftRefusal(movementIntent);
+  const hasRoute = movementIntent.items.some(
+    (item) => item.kind === 'locomotion' && item.legs.length > 0,
+  );
+  const blockedOrderHint = postureRefusal
+    ? `${postureRefusal}. ${hasRoute ? 'Remove the route or the order.' : 'Remove an order to continue.'}`
+    : null;
 
   const stayingProne = turnsWhileProne(movementIntent);
   const implicitStandingRow = stayingProne
@@ -460,7 +506,9 @@ export function MovementIntentComposer({
         <div className="min-w-0 lg:pr-4">
           <PosturePalette
             entries={postureEntries}
+            draftedActions={draftedPostures}
             onAddPosture={handleAddPosture}
+            onDropPosture={handleDropPosture}
             onDropProneTurn={
               stayingProne
                 ? () =>
@@ -511,7 +559,11 @@ export function MovementIntentComposer({
           hint={
             stayingProne && !selectSameHexTurn(movementIntent)
               ? 'Pick a new facing to turn while prone.'
-              : lockInHint(nextStep, Boolean(selectSameHexTurn(movementIntent)))
+              : ((overEveryBudget ? blockedOrderHint : null) ??
+                lockInHint(
+                  nextStep,
+                  Boolean(selectSameHexTurn(movementIntent)),
+                ))
           }
           feedback={showDeclinedFeedback ? DECLINED_LOCK_IN_FEEDBACK : null}
           onPickMode={handlePickMode}

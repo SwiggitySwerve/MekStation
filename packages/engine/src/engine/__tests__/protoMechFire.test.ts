@@ -69,6 +69,33 @@ describe('a ProtoMech in a burning hex when movement ends', () => {
   });
 });
 
+describe('a pilot with one point of Edge in a burning hex', () => {
+  it('cannot spend it again on the knockout roll the fire causes', () => {
+    const session = twoHexBattle(
+      {
+        unitType: UnitType.PROTOMECH,
+        protoMechInit: SAMPLE_PROTO_INIT,
+        abilities: ['edge_when_fire', 'edge_when_ko'],
+        edgePointsRemaining: 1,
+      },
+      [START_FIRES],
+    );
+    const terrain = JSON.stringify([{ type: TerrainType.Fire, level: 1 }]);
+    const grid = makeGrid(4, [{ coord: TARGET_HEX, terrain }]);
+    // Fire 7, its reroll 2, the head, and a knockout roll of 2.
+    const after = burnUnitsInFire(
+      session,
+      dice([4, 3, 1, 1, 6, 6, 1, 1]),
+      grid,
+    );
+
+    expect(after.currentState.units.e1).toMatchObject({
+      pilotConscious: false,
+      edgePointsRemaining: 0,
+    });
+  });
+});
+
 describe('inferno missiles on a ProtoMech', () => {
   const burn = (
     missiles: number,

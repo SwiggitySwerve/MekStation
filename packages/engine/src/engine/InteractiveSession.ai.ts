@@ -22,7 +22,7 @@ import {
 import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { declareBombing } from '@/utils/gameplay/bombAttack';
-import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
+import { isHeldInGrapple } from '@/utils/gameplay/chainWhipHold';
 import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { lockAttack, lockHeldFire } from '@/utils/gameplay/gameSession';
 import {
@@ -157,7 +157,7 @@ function runInteractiveSessionMovementAI(
       swarmHostId(unit) !== undefined ||
       unit.cameOffHost ||
       unit.layingCharges !== undefined ||
-      isHeldByChainWhip(unit) ||
+      isHeldInGrapple(unit) ||
       isActivationComplete(unit)
     ) {
       continue;
@@ -487,10 +487,6 @@ function runInteractiveSessionPhysicalAI(
     if (!canActInPhysicalAttack(session, unitId)) continue;
     emitRetreatIfNeeded(context, unitId);
     session = context.getSession();
-    if (holdsFireToLeave({ ...context, ...session }, unitId)) {
-      setSession(lockPhysicalAttack(session, unitId));
-      continue;
-    }
 
     const enemies = buildEnemyAIUnits(context, context.side);
     let declared = physicalAttackDeclarationsForTurn(
