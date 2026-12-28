@@ -29,10 +29,14 @@ import { stripCriticalSlotRearMarker } from './UnitHydrationText';
 
 const UNSUPPORTED_AMMO_RUNTIME_IDS = new Set(['rotaryac10', 'rotaryac20']);
 
-/** The slot's equipment name, without its (OMNIPOD), (ARMORED) and (R) marks. */
+/**
+ * The slot's equipment name, without its (OMNIPOD), (ARMORED) and (R) marks.
+ * (THB) is part of the name: those rounds are other ammunition than the
+ * standard ones (AmmoType.java, createISTHBUltra2Ammo and its siblings).
+ */
 function slotEquipmentName(slotText: string): string {
   return stripCriticalSlotRearMarker(slotText)
-    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\((?!thb\))[^)]*\)/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

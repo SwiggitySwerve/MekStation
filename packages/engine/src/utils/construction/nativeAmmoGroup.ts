@@ -10,7 +10,7 @@ const TUBE_ROUND = '(?:smoke|cluster|flechette|copperhead|fascam)';
 
 const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/^(?:ac|autocannon)(\d+)primitive/, 'AC_PRIMITIVE:$1'],
-  [/^lb(\d+)x(?:ac|cluster)thb$/, 'AC_LBX_THB:$1'],
+  [/^lb(\d+)x(?:ac|cluster|slug)thb$/, 'AC_LBX_THB:$1'],
   [/^ultraac(\d+)thb$/, 'AC_ULTRA_THB:$1'],
   [/^(?:lb|lbxac)(\d+)(?:x)?/, 'AC_LBX:$1'],
   [/^(?:ultraac|uac)(\d+)/, 'AC_ULTRA:$1'],
@@ -56,6 +56,7 @@ const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/^heavyflamer/, 'HEAVY_FLAMER:2'],
   [/^plasmarifle/, 'PLASMA:1'],
   [/^plasmacannon/, 'PLASMA:2'],
+  [/^railgun/, 'RAIL_GUN:0'],
   [/^(?:apgauss)/, 'APGAUSS:0'],
   [/^magshot/, 'MAGSHOT:0'],
   [/^lightgauss/, 'GAUSS_LIGHT:0'],
