@@ -159,6 +159,21 @@ export function getRetainedEquipmentWeightBreakdown(
   };
 }
 
+/** The jet a source cell holds, if it holds one. */
+export function sourceJumpJetType(text: string): JumpJetType | undefined {
+  switch (parseCriticalSlotToken(text).lookupToken.toLowerCase()) {
+    case 'jump jet':
+    case 'isprototypejumpjet':
+      return JumpJetType.STANDARD;
+    case 'improved jump jet':
+      return JumpJetType.IMPROVED;
+    case 'isprototypeimprovedjumpjet':
+      return JumpJetType.PROTOTYPE_IMPROVED;
+    default:
+      return undefined;
+  }
+}
+
 /** The location of each placed jump jet: mounted jets, then source-only cells
  * (an improved jet fills two cells). */
 export function installedJumpJetLocations(
@@ -174,10 +189,9 @@ export function installedJumpJetLocations(
   const improvedCells = new Map<MechLocation, number>();
   const source = sourceOnlySlots.flatMap((cell) => {
     if (occupied.get(cell.location)?.has(cell.slot)) return [];
-    const name = parseCriticalSlotToken(cell.text).lookupToken.toLowerCase();
-    if (name === 'jump jet' || name === 'isprototypeimprovedjumpjet')
-      return [cell.location];
-    if (name !== 'improved jump jet') return [];
+    const type = sourceJumpJetType(cell.text);
+    if (!type) return [];
+    if (type !== JumpJetType.IMPROVED) return [cell.location];
     const cells = (improvedCells.get(cell.location) ?? 0) + 1;
     improvedCells.set(cell.location, cells);
     return cells % 2 === 0 ? [cell.location] : [];

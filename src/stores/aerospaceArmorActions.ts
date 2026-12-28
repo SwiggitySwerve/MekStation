@@ -101,12 +101,15 @@ function createAutoAllocatedAerospaceArmorPatch(
           armorTonnage: state.armorTonnage,
         }).availablePoints;
   const totalPoints = Number.isFinite(rawTotalPoints) ? rawTotalPoints : 0;
+  const wing = Math.floor(totalPoints * 0.25);
+  const aft = Math.floor(totalPoints * 0.15);
   return modifiedPatch({
     armorAllocation: {
-      [AerospaceLocation.NOSE]: Math.floor(totalPoints * 0.35),
-      [AerospaceLocation.LEFT_WING]: Math.floor(totalPoints * 0.25),
-      [AerospaceLocation.RIGHT_WING]: Math.floor(totalPoints * 0.25),
-      [AerospaceLocation.AFT]: Math.floor(totalPoints * 0.15),
+      // The nose takes what rounding the other arcs down leaves over.
+      [AerospaceLocation.NOSE]: totalPoints - 2 * wing - aft,
+      [AerospaceLocation.LEFT_WING]: wing,
+      [AerospaceLocation.RIGHT_WING]: wing,
+      [AerospaceLocation.AFT]: aft,
     },
   });
 }

@@ -116,5 +116,16 @@ describe('CalculationService', () => {
       // Total: 802.2 + 84 = 886.2 → 886
       expect(bv).toBe(886);
     });
+
+    // An edited design keeps the id of the unit it was loaded from.
+    it('prices the gyro of the design, not one remembered for its id', () => {
+      const bv = service.calculateBattleValue({
+        ...createMarauderC(),
+        id: 'battlemaster-blr-k4',
+      });
+
+      // Standard gyro, as in the case above.
+      expect(bv).toBe(886);
+    });
   });
 });

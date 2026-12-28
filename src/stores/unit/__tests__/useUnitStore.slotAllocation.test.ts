@@ -3,6 +3,7 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import { createNewUnitStore } from '@/stores/unit/useUnitStore';
 import { hydrateOrCreateUnit } from '@/stores/unitStoreRegistry';
 import { MechLocation as L } from '@/types/construction';
+import { CockpitType } from '@/types/construction/CockpitType';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import {
@@ -139,3 +140,35 @@ it('keeps the original layout when one portion cannot be organized', () => {
   before.bulkUpdateEquipmentLocations(result.assignments);
   expect(store.getState().equipment).toEqual([invalid, neighbor]);
 });
+
+// Crossing 100 tons changes the gyro and cockpit, which take other cells: the
+// standard gyro fills more of the Center Torso than the superheavy one, and the
+// superheavy cockpit takes a head cell that a small cockpit leaves free.
+it.each([
+  ['drops to 100 tons', 105, CockpitType.SUPER_HEAVY, L.CENTER_TORSO, 6, 100],
+  ['passes 100 tons', 100, CockpitType.SMALL, L.HEAD, 4, 105],
+])(
+  'clears the newly fixed cells when a design %s',
+  (_case, tonnage, cockpit, location, slot, newTonnage) => {
+    const store = createStore();
+    store.getState().setTonnage(tonnage);
+    store.getState().setCockpitType(cockpit);
+    const laser: IMountedEquipmentInstance = {
+      ...cannon,
+      instanceId: 'laser',
+      equipmentId: 'medium-laser',
+      name: 'Medium Laser',
+      criticalSlots: 1,
+      location,
+      slots: [slot],
+      splitSlots: undefined,
+    };
+    store.setState({ equipment: [laser] });
+
+    store.getState().setTonnage(newTonnage);
+
+    expect(
+      store.getState().equipment.find((item) => item.instanceId === 'laser'),
+    ).toMatchObject({ location: undefined, slots: undefined });
+  },
+);

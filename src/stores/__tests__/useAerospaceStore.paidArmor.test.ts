@@ -203,4 +203,25 @@ describe('aerospaceArmorActions — deliberate paid armor vs patchwork allocated
       [AerospaceLocation.AFT]: 14,
     });
   });
+
+  it.each([
+    [3, 48],
+    [3.125, 50],
+  ])(
+    'spreads every point of %s tons of fighter armor (%i points)',
+    (tons, points) => {
+      const store = createAerospaceStore(
+        createDefaultAerospaceState({
+          name: 'Spread Probe',
+          tonnage: 50,
+          techBase: TechBase.INNER_SPHERE,
+        }),
+      );
+      store.getState().setArmorTonnage(tons);
+      store.getState().autoAllocateArmor();
+
+      const spread = Object.values(store.getState().armorAllocation);
+      expect(spread.reduce((sum, arc) => sum + arc, 0)).toBe(points);
+    },
+  );
 });

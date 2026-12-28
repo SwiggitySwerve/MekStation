@@ -33,11 +33,15 @@ function chassisModification(id: string): ChassisModification | undefined {
     case 'cvdunebuggy':
     case 'cvdunebuggychassis':
     case 'armoredmotivesystem':
-    case 'clarmoredmotivesystem-registry':
+    case 'armoredmotivesystemregistry':
       return 'other';
     default:
       return undefined;
   }
+}
+
+export function isSealingModification(id: string): boolean {
+  return chassisModification(id) === 'sealing';
 }
 
 export function getVehicleDefensiveTypeModifier(input: VehicleBVInput): number {

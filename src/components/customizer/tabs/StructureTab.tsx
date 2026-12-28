@@ -23,6 +23,7 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { editorJumpJetType } from '@/unit-editor/sourceJumpJets';
 import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { formatTons } from '@/utils/formatting';
@@ -119,6 +120,8 @@ export function StructureTab({
   const enhancement = useUnitStore((s) => s.enhancement);
   const jumpMP = useUnitStore((s) => s.jumpMP);
   const jumpJetType = useUnitStore((s) => s.jumpJetType);
+  // Weights keep the stored type and read original jets from their cells.
+  const shownJumpJetType = useUnitStore(editorJumpJetType);
 
   // OmniMech-specific state
   const isOmni = useUnitStore((s) => s.isOmni);
@@ -186,7 +189,7 @@ export function StructureTab({
     engineRating,
     cockpitType,
     armorType,
-    jumpJetType,
+    jumpJetType: shownJumpJetType,
     enhancement,
   });
 
@@ -395,7 +398,7 @@ export function StructureTab({
             maxJumpMP={maxJumpMP}
             maxRunMP={maxRunMP}
             jumpMP={jumpMP}
-            jumpJetType={jumpJetType}
+            jumpJetType={shownJumpJetType}
             enhancement={enhancement}
             enhancementOptions={enhancementOptions}
             tonnage={tonnage}

@@ -1,6 +1,6 @@
 import type { StoreApi } from 'zustand';
 
-import type { UnitStore } from '@/unit-editor/unitState';
+import type { UnitState, UnitStore } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -12,6 +12,10 @@ import {
 } from '@/services/units/unitLoaderService';
 import { runUnitEditTransaction } from '@/stores/unit/unitEditHistory';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
+import {
+  keptJumpJetCells,
+  releaseSourceJumpJets,
+} from '@/unit-editor/sourceJumpJets';
 import {
   getEditableUnitSnapshot,
   getUnitEditFingerprint,
@@ -58,6 +62,13 @@ function assertRestoreStillCurrent(
   }
 }
 
+/** Where a design's jets are still locked source cells. */
+const jetPlaces = (state: UnitState): string =>
+  keptJumpJetCells(state)
+    .map(({ location, slot }) => `${location} ${slot}`)
+    .toSorted()
+    .join();
+
 /** Fetch a library version and apply it as one undoable draft edit. */
 export async function restoreLibraryVersionToDraft(
   request: ILibraryRestoreRequest,
@@ -102,8 +113,17 @@ export async function restoreLibraryVersionToDraft(
     `Restore library v${request.version}`,
     () => {
       const draft = request.store.getState();
+      // A version holds its jets as items or as cells of its own source, and
+      // the draft keeps its source. Where those cells differ, both sides' jets
+      // become items, so none is lost or counted twice.
+      const free = jetPlaces(draft) !== jetPlaces(normalized);
       request.store.setState({
-        ...getEditableUnitSnapshot(normalized),
+        ...getEditableUnitSnapshot(
+          free
+            ? { ...normalized, ...releaseSourceJumpJets(normalized) }
+            : normalized,
+        ),
+        ...(free ? { bvContext: releaseSourceJumpJets(draft).bvContext } : {}),
         // The draft keeps its own loaded source, so the version's level is
         // stated against that.
         ...mechRulesLevelPatch(draft, shownRulesLevel(normalized)),
