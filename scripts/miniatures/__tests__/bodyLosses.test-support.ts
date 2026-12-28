@@ -1,5 +1,6 @@
 /** Section losses of a sculpted body, checked on its real STL. */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { shellsOf } from '@/components/gameplay/miniatureHierarchy/meshShells';
@@ -8,7 +9,7 @@ import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitPar
 
 import { attachedGroups } from '../bodies/attach';
 import { check } from '../bodies/measure';
-import { fromIndexed } from '../bodies/mesh';
+import { fromIndexed, type IPart } from '../bodies/mesh';
 import { TRIANGLE_TARGETS } from '../convert';
 import { encodeMiniature } from '../encode';
 import { converted } from './bodyConversion.test-support';
@@ -25,6 +26,8 @@ export interface IBodyLosses {
   readonly panes: readonly string[];
   /** Each simplified fitting must still enclose space with its faces out. */
   readonly solidFittings?: boolean;
+  /** Some named parts are made of several solids. Count those separately. */
+  readonly solidCount?: number;
   readonly display?: IDisplayChecks;
   /** Sections that the mech does not have. */
   readonly missing?: readonly SectionId[];
@@ -60,7 +63,7 @@ export const legLosses = (
 function counts(
   surfaces: readonly IMiniatureSurface[],
   owners: ReadonlyMap<string, string>,
-) {
+): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const { positions: p, indices } of surfaces)
     for (const i of indices) {
@@ -69,6 +72,40 @@ function counts(
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
   return counts;
+}
+
+/** A whole-section loss must remove exactly the named parts, without caps. */
+export function expectWholeSections(
+  { surfaces, owners }: Awaited<ReturnType<typeof converted>>,
+  parts: readonly IPart[],
+  cuts: readonly ISectionCut[],
+  losses: IBodyLosses['losses'],
+  checkContacts = true,
+): void {
+  const before = counts(surfaces, owners);
+  const names = parts.map((p) => p.name);
+  expect(names.filter((name) => !before.has(name))).toEqual([]);
+  for (const [section, pattern] of losses) {
+    expect(names.some((name) => pattern.test(name))).toBe(true);
+    const result = segmentBodySurfaces(surfaces, [section], cuts);
+    expect({ section, caps: result.capTriangles }).toEqual({
+      section,
+      caps: 0,
+    });
+    const after = counts(result.surfaces, owners);
+    const wrong = names.filter(
+      (name) =>
+        (after.get(name) ?? 0) !== (pattern.test(name) ? 0 : before.get(name)),
+    );
+    expect({ section, wrong }).toEqual({ section, wrong: [] });
+    if (checkContacts) {
+      const remaining = attachedGroups(result.surfaces.flatMap(fromIndexed));
+      expect({ section, groups: remaining.length }).toEqual({
+        section,
+        groups: 1,
+      });
+    }
+  }
 }
 
 /** At both sizes the panes stay whole, and every section leaves in whole
@@ -80,6 +117,7 @@ export function describeBodyLosses(
     waist,
     panes,
     solidFittings,
+    solidCount,
     display,
     missing = [],
     losses,
@@ -91,7 +129,8 @@ export function describeBodyLosses(
     it.each(Object.values(TRIANGLE_TARGETS))(
       'keeps complete panes and removes whole named parts at target %i',
       async (target) => {
-        const { surfaces, owners } = await converted(loaded, waist, target);
+        const modelAtTarget = await converted(loaded, waist, target);
+        const { surfaces, owners } = modelAtTarget;
         if (
           target === TRIANGLE_TARGETS.studio &&
           loaded.body.keepFaces.size &&
@@ -117,6 +156,8 @@ export function describeBodyLosses(
         // Simplification can open a gap where the source solids intersect.
         const groups = attachedGroups(surfaces.flatMap(fromIndexed));
         expect(groups.map((g) => g.length)).toHaveLength(1);
+        if (solidCount !== undefined)
+          expect(groups[0]).toHaveLength(solidCount);
         if (solidFittings) {
           const flatOrInverted = groups[0].filter(({ mesh }) => {
             const { volume, open } = check(mesh);
@@ -126,40 +167,16 @@ export function describeBodyLosses(
         }
         const eyes = surfaces.filter((s) => s.material === M.Eye);
         expect(new Set(shellsOf(eyes).shells.flat()).size).toBe(panes.length);
-        const before = counts(surfaces, owners);
         expect([...counts(eyes, owners).keys()].sort()).toEqual(panes);
-        expect(
-          parts.map((p) => p.name).filter((name) => !before.has(name)),
-        ).toEqual([]);
         const table = bodyCuts(surfaces, chassisId, missing);
-        for (const [section, pattern] of losses) {
-          const result = segmentBodySurfaces(
-            surfaces,
-            [section],
-            table.sectionCuts,
-          );
-          expect(result.capTriangles).toBe(0);
-          const after = counts(result.surfaces, owners);
-          const wrong = parts
-            .filter(
-              ({ name }) =>
-                (after.get(name) ?? 0) !==
-                (pattern.test(name) ? 0 : (before.get(name) ?? 0)),
-            )
-            .map((p) => p.name);
-          expect({ section, wrong }).toEqual({ section, wrong: [] });
-          // The original solids are checked below. Check the simplified
-          // pieces too, since a lost contact can leave a fitting in mid-air.
-          if (loaded.raw.indices.length > 3 * target) {
-            const remaining = attachedGroups(
-              result.surfaces.flatMap(fromIndexed),
-            );
-            expect({ section, groups: remaining.length }).toEqual({
-              section,
-              groups: 1,
-            });
-          }
-        }
+        // The original solids are checked below. Recheck contacts after reduction.
+        expectWholeSections(
+          modelAtTarget,
+          parts,
+          table.sectionCuts,
+          losses,
+          loaded.raw.indices.length > 3 * target,
+        );
       },
       30000,
     );

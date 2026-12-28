@@ -33,7 +33,7 @@ import { tallyEdges } from '../gallery/edgeTally';
 import { finalizeLimbCuts } from '../gallery/finalizeLimbCuts';
 import { createGalleryVerifier } from '../gallery/verify';
 import { modelTreatment } from '../recipes';
-import { converted } from './bodyConversion.test-support';
+import { bodyRecipe, converted } from './bodyConversion.test-support';
 
 interface IDisplayBody {
   readonly parts: readonly IPart[];
@@ -120,23 +120,7 @@ export function describeDisplay(
 ): void {
   const { original, sha256 } = loaded.body;
   const entry = { id, name: id, original, sha256 };
-  const profile = modelTreatment(
-    {
-      sourceId: id,
-      referenceId: id,
-      models: [entry],
-      source: { author: '', title: '', listing: '', license: '' },
-      treatment: {
-        waist,
-        forward: '+y',
-        useSourceOrigin: true,
-        pivot: [0, 0],
-        cockpit: [0, 0, 90, 5, 5],
-      },
-    },
-    tonnage,
-    entry,
-  );
+  const profile = modelTreatment(bodyRecipe(entry, waist), tonnage, entry);
   describe.each(LEVELS)('%s GLB', (level) => {
     let display: IDisplayBody;
     let actual: IPart[];

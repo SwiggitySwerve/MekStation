@@ -7,4 +7,5 @@ export const hatchetman = sculptedBody(
   list,
   /^ct-(frame-waist|belt|skirt|buckle|frame-buckle|crotch|lamp|glass-lamp)/,
   ['ct-nozzle-box', 'll-lamp-bars', 'rl-lamp-bars'],
+  { restore: ['ll-hip'] },
 );

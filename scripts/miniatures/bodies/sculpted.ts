@@ -31,11 +31,25 @@ const partList = z.object({
     ),
 });
 
+/** Opt in to restoring damaged board shells after the ordinary reduction.
+ * @spec docs/miniature-weapon-mounts.md */
+export interface IBodyRepairPlan {
+  /** Also restore folds and lost contacts seen at display scale. */
+  readonly restore?: readonly string[];
+  /** Restore and hold these contact surfaces fixed in the second pass. */
+  readonly lock?: readonly string[];
+  /** Parts with a collinear face closing a split edge in the source. */
+  readonly splitEdges?: readonly string[];
+}
+
 export interface ISculptedBody extends IPinnedInput {
   /** Source triangle indices of parts whose contact surfaces must survive simplification. */
   readonly keepFaces: ReadonlySet<number>;
   /** Per-part source face counts for a dense sculpture simplified piece by piece. */
   readonly boardParts?: readonly number[];
+  readonly repairs?: IBodyRepairPlan & {
+    readonly parts: ISculptedBody['parts'];
+  };
   /** Name and triangle count of every part, in the order of the STL. */
   readonly parts: readonly (readonly [name: string, triangles: number])[];
   readonly finish: (part: string) => IVertexFinish;
@@ -49,9 +63,23 @@ export function sculptedBody(
   list: unknown,
   lower: RegExp,
   attachments: readonly string[] = [],
-  board: 'whole' | 'parts' = 'whole',
+  reduction: 'whole' | 'parts' | IBodyRepairPlan = 'whole',
 ): ISculptedBody {
   const parsed = partList.parse(list);
+  const repairs =
+    typeof reduction === 'object'
+      ? { ...reduction, parts: parsed.parts }
+      : undefined;
+  if (repairs) {
+    const names = new Set(parsed.parts.map(([name]) => name));
+    for (const name of [
+      ...(repairs.restore ?? []),
+      ...(repairs.lock ?? []),
+      ...(repairs.splitEdges ?? []),
+    ])
+      if (!names.has(name))
+        throw Error(`Unknown repair in ${parsed.original}: ${name}`);
+  }
   const requested = new Set(attachments);
   const keepFaces = new Set<number>();
   let offset = 0;
@@ -72,8 +100,11 @@ export function sculptedBody(
   return {
     ...parsed,
     keepFaces,
+    repairs,
     boardParts:
-      board === 'parts' ? parsed.parts.map(([, count]) => count) : undefined,
+      reduction === 'parts'
+        ? parsed.parts.map(([, count]) => count)
+        : undefined,
     finish: (name) => ({
       group: /^[lr]l-/.test(name) || lower.test(name) ? G.Lower : G.Upper,
       material: material(name),
