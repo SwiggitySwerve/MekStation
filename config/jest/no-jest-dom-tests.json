@@ -337,6 +337,8 @@
   "packages/engine/src/engine/__tests__/playersBattle.test.ts",
   "packages/engine/src/engine/__tests__/podWeapons.scenario.test.ts",
   "packages/engine/src/engine/__tests__/popUpMines.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/postureMoveCutShort.test.ts",
+  "packages/engine/src/engine/__tests__/postureOrderLimits.test.ts",
   "packages/engine/src/engine/__tests__/protoMechBattle.test.ts",
   "packages/engine/src/engine/__tests__/protoMechFire.test.ts",
   "packages/engine/src/engine/__tests__/pushedIntoBuilding.scenario.test.ts",
