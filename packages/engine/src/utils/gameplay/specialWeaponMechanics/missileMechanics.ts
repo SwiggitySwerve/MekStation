@@ -40,7 +40,7 @@ export function isMissileWeapon(weaponId: string): boolean {
  * weapons MegaMek flags both ballistic and direct fire. Artillery is not.
  */
 export function isDirectFireBallisticWeapon(weaponType: string): boolean {
-  return /\bu?r?h?v?ac\b|autocannon|gauss|machine[ -]?gun|\brifle \(/i.test(
+  return /\bu?r?g?h?v?ac\b|autocannon|gauss|rail[ -]?gun|machine[ -]?gun|\brifle \(/i.test(
     weaponType,
   );
 }

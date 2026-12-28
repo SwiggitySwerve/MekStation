@@ -298,7 +298,9 @@ export function inferWeaponCategory(
     name.includes('ac') ||
     name.includes('autocannon') ||
     name.includes('machine gun') ||
-    name.includes('gauss')
+    name.includes('gauss') ||
+    name.includes('rail gun') ||
+    name.includes('rail-gun')
   ) {
     return WeaponCategory.BALLISTIC;
   }
