@@ -46,7 +46,7 @@ export function GuidedBattlePage({
             href="/gameplay"
             aria-label="Back to gameplay"
             title="Back to gameplay"
-            className="text-tactical-text-secondary hover:bg-tactical-surface-raised focus-visible:ring-tactical-primary grid size-[44px] shrink-0 place-items-center rounded-lg focus-visible:ring-2 lg:pointer-fine:size-8"
+            className="text-tactical-text-secondary hover:bg-tactical-surface-raised focus-visible:ring-tactical-primary rounded-control grid size-[44px] shrink-0 place-items-center focus-visible:ring-2 lg:pointer-fine:size-8"
           >
             <AppIcon name="chevron-left" />
           </Link>
@@ -63,7 +63,7 @@ export function GuidedBattlePage({
           aria-label="Team size"
           title="Changing team size restarts the demo"
           value={teamSize}
-          className="bg-tactical-surface text-tactical-text-secondary h-[44px] w-[calc(3.75em+32px)] shrink-0 rounded-lg border-0! bg-size-[22px] bg-position-[right_4px_center] py-0! pr-[28px]! pl-[4px]! text-[length:min(.875rem,4.6cqi)]! leading-tight font-semibold lg:hidden"
+          className="bg-tactical-surface text-tactical-text-secondary rounded-control h-[44px] w-[calc(3.75em+32px)] shrink-0 border-0! bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-[4px]! text-[length:min(.875rem,4.6cqi)]! leading-tight font-semibold lg:hidden"
           onChange={(event) => {
             const size = DEMO_TEAM_SIZES.find(
               (value) => String(value) === event.currentTarget.value,
@@ -88,7 +88,7 @@ export function GuidedBattlePage({
               type="button"
               aria-pressed={teamSize === size}
               onClick={() => setTeamSize(size)}
-              className="text-tactical-text-secondary hover:bg-tactical-surface-hover focus-visible:ring-tactical-primary aria-pressed:bg-tactical-primary/15 aria-pressed:text-tactical-primary inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-4 py-0! text-sm font-semibold whitespace-nowrap tabular-nums focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
+              className="text-tactical-text-secondary hover:bg-tactical-surface-hover focus-visible:ring-tactical-primary aria-pressed:bg-tactical-primary/15 aria-pressed:text-tactical-primary rounded-control inline-flex min-h-8 flex-1 items-center justify-center gap-1 px-4 py-0! text-sm font-semibold whitespace-nowrap tabular-nums focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
             >
               {size} <span className="font-normal">vs</span> {size}
             </button>

@@ -5,15 +5,25 @@ import { GameStatus } from '@/types/gameplay';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
+import { ArrivalPickPrompt } from '../ArrivalOrders';
 import { viewerSideOf } from '../GameplayLayout.types';
+import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import { turnStage, turnInstruction } from '../turnSequence/turnPresentation';
+import { BattleGoal } from './BattleGoal';
+import { HostedTurn } from './BattleOrderLabels';
 import { battleStyles as styles } from './battleStyles';
 import {
   BattleOutlet,
   COMPACT_MAP_GROUPS,
   useBattleSurface,
 } from './BattleSurface';
+import {
+  BattleMessage,
+  BattleMessages,
+  BattleWindow,
+  MessageToggle,
+} from './BattleWindow';
 import mapStyles from './MapTools.module.css';
 import { battlePanelTrigger } from './useBattlePanels';
 
@@ -84,12 +94,7 @@ function BattleTools({ view, panel, show }: IBattlePanelControls) {
   return (
     <div
       className={
-        !phone
-          ? `${mapStyles.parents} ${styles.roundTools}`
-          : surface?.finished
-            ? // Beside the result, on glass of its own: there is no bar.
-              `${styles.phoneMenu} ${styles.pill}`
-            : styles.phoneMenu
+        !phone ? `${mapStyles.parents} ${styles.roundTools}` : styles.phoneMenu
       }
       role="group"
       aria-label="Battle tools"
@@ -167,9 +172,17 @@ export function BattleTopControls({
   view,
   panel,
   show,
-}: IBattlePanelControls): React.ReactElement {
+  children,
+  scrollBody,
+  passControl,
+}: IBattlePanelControls & {
+  readonly children?: React.ReactNode;
+  readonly passControl?: import('./PlayableBattle').IPlayableBattleProps['passControl'];
+  readonly scrollBody?: React.RefObject<HTMLDivElement | null>;
+}): React.ReactElement {
   const { session } = view;
-  const phone = useBattleSurface()?.phone;
+  const surface = useBattleSurface();
+  const phone = surface?.phone;
   const state = session.currentState;
   const descriptionId = React.useId();
   const finished = state.status === GameStatus.Completed;
@@ -181,81 +194,160 @@ export function BattleTopControls({
     viewerSideOf(view),
   );
   const trigger = battlePanelTrigger(panel, show);
+  const advance = view.phaseAdvanceControl;
+  const waiting = !finished && !view.serverBattle?.watching && advance?.waiting;
+  const tools = <BattleTools view={view} panel={panel} show={show} />;
+  const expanded =
+    panel === 'roster' || panel === 'messages' || panel === 'goal';
   return (
-    <div
-      className={finished ? styles.row : `${styles.row} ${styles.turnRow}`}
-      data-testid={phone ? 'compact-round-bar' : undefined}
-    >
-      {/* The one painted line behind the parts of the bar. */}
-      {!finished && <span className={styles.plate} aria-hidden="true" />}
-      {/* Round and phase head every battle; there is no page above them. */}
-      <h1 className={styles.heading}>
-        <button
-          type="button"
-          data-testid="compact-status"
-          data-map-fit-inset
-          {...trigger('roster')}
-          className={
-            finished ? `${styles.status} ${styles.pill}` : styles.status
-          }
-          data-minimap-avoid
-          // The goal takes no room on the bar: it is here and in the open list.
-          title={
-            finished
-              ? instruction
-              : [instruction, `Goal: ${goal.label}`, goal.standing]
-                  .filter(Boolean)
-                  .join('\n')
-          }
-          // A result is read from its own words.
-          aria-label={
-            finished ? undefined : `Round ${state.turn} ${stage}, Turn Order`
-          }
-          aria-describedby={descriptionId}
+    <>
+      <BattleWindow
+        at="round"
+        className={styles.roundWindow}
+        data-map-fit-inset
+        data-expanded={expanded || undefined}
+      >
+        <div
+          className={`${styles.row} ${styles.turnRow}`}
+          data-testid={phone ? 'compact-round-bar' : undefined}
         >
-          <span className={finished ? undefined : styles.livePhase}>
-            <small data-testid="turn-number" className={styles.roundNumber}>
-              Round <b>{state.turn}</b>
-            </small>{' '}
-            {finished && (
-              <span aria-hidden="true" className={styles.resultDot}>
-                ·{' '}
-              </span>
-            )}
-            <span className={finished ? undefined : styles.phaseInfo}>
-              <strong data-testid="phase-name">{stage}</strong>{' '}
-              {/* The open list has both in full. */}
-              {finished && (
-                <small>
-                  <span className={styles.inspectUnits}>Inspect Units</span>
-                  {panel === 'roster' && (
-                    <span className={styles.backToResult}>Back to Result</span>
-                  )}
+          {/* Round and phase head every battle; there is no page above them. */}
+          <h1 className={styles.heading}>
+            <button
+              type="button"
+              data-testid="compact-status"
+              data-map-fit-inset
+              {...trigger('roster')}
+              className={styles.status}
+              data-minimap-avoid
+              // The goal takes no room on the bar: it is here and in the open list.
+              title={
+                finished
+                  ? instruction
+                  : [instruction, `Goal: ${goal.label}`, goal.standing]
+                      .filter(Boolean)
+                      .join('\n')
+              }
+              // A result is read from its own words.
+              aria-label={
+                finished
+                  ? undefined
+                  : `Round ${state.turn} ${stage}, Turn Order`
+              }
+              aria-describedby={descriptionId}
+            >
+              <span className={styles.livePhase}>
+                <small data-testid="turn-number" className={styles.roundNumber}>
+                  Round <b>{state.turn}</b>
                 </small>
+                {finished && (
+                  <AppIcon
+                    name={state.result?.winner === 'draw' ? 'draw' : 'trophy'}
+                    size="inline"
+                    className={styles.outcome}
+                  />
+                )}
+                <strong data-testid="phase-name" className={styles.phaseInfo}>
+                  {stage}
+                </strong>
+              </span>
+              {finished && (
+                <>
+                  <span className="sr-only">
+                    {expanded ? 'Back to Result' : 'Inspect Units'} Turn Order
+                  </span>
+                  <AppIcon
+                    name={expanded ? 'chevron-up' : 'chevron-down'}
+                    size="inline"
+                  />
+                </>
               )}
-            </span>
-            {finished && <span className="sr-only"> Turn Order</span>}
+            </button>
+            {view.serverBattle?.watching &&
+              !view.serverBattle.detailsAction && (
+                <span className={styles.watching} data-map-fit-inset>
+                  {view.serverBattle.watching}
+                </span>
+              )}
+          </h1>
+          {waiting ? (
+            <div
+              className={styles.waiting}
+              data-map-fit-inset
+              data-side={
+                view.phaseQueueProjection.activeSide === view.playerSide
+                  ? 'player'
+                  : 'opponent'
+              }
+            >
+              <PhaseAdvanceControl
+                control={advance}
+                waitingText={
+                  view.serverBattle?.mode === 'hosted' ? (
+                    <HostedTurn view={view} />
+                  ) : undefined
+                }
+              />
+            </div>
+          ) : (
+            !finished && <PendingUnits view={view} />
+          )}
+          <span id={descriptionId} hidden>
+            {view.phaseAdvanceControl?.disabledReason || instruction}
           </span>
-          {/* The line of a battle in play has no room for an arrow: the open
-              list shows in the colour of its button. */}
-          {finished && (
-            <AppIcon
-              name={panel === 'roster' ? 'chevron-up' : 'chevron-down'}
-              size="inline"
+          <MessageToggle
+            open={panel === 'messages'}
+            onClick={trigger('messages').onClick}
+            onEmpty={surface?.dismissPanel}
+          />
+          {phone && tools}
+        </div>
+        <div
+          className={styles.roundBody}
+          data-battle-scroll
+          tabIndex={expanded ? -1 : undefined}
+          ref={expanded ? scrollBody : undefined}
+          id={expanded ? 'compact-battle-panel' : undefined}
+          data-testid={expanded ? 'compact-panel' : undefined}
+          data-battle-panel={expanded ? panel : undefined}
+          data-map-fit-inset={expanded || undefined}
+          data-map-label-inset={expanded || undefined}
+        >
+          {view.controls.arrival && (
+            <ArrivalPickPrompt
+              arrival={view.controls.arrival}
+              marked={!view.controls.view3d.active}
             />
           )}
-        </button>
-        {view.serverBattle?.watching && !view.serverBattle.detailsAction && (
-          <span className={styles.watching} data-map-fit-inset>
-            {view.serverBattle.watching}
-          </span>
-        )}
-      </h1>
-      <PendingUnits view={view} />
-      <span id={descriptionId} hidden>
-        {view.phaseAdvanceControl?.disabledReason || instruction}
-      </span>
-      <BattleTools view={view} panel={panel} show={show} />
-    </div>
+          {view.serverBattle?.notice}
+          {view.serverBattle?.missingProfile && (
+            <BattleMessage priority="waiting">
+              {view.serverBattle.missingProfile === 'loading' ? (
+                <>
+                  <AppIcon
+                    name="loader"
+                    size="inline"
+                    className="animate-spin"
+                  />
+                  <span>Loading unit data</span>
+                </>
+              ) : (
+                <span>
+                  Unit data unavailable.
+                  {passControl &&
+                    (passControl.endsPhase
+                      ? ' You can end this phase.'
+                      : ' You can pass this activation.')}
+                </span>
+              )}
+            </BattleMessage>
+          )}
+          <BattleMessages expanded={panel === 'messages'} />
+          {panel === 'goal' && <BattleGoal view={view} />}
+          {children}
+        </div>
+      </BattleWindow>
+      {!phone && tools}
+    </>
   );
 }

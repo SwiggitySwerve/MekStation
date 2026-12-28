@@ -19,7 +19,7 @@ export function MovementSpeed({
     <span
       data-speed={mode}
       aria-hidden="true"
-      className="inline-flex items-center font-bold tabular-nums"
+      className="inline-flex items-center font-semibold tabular-nums"
     >
       {mode === MovementType.Stationary || mode === MovementType.Evade ? (
         <AppIcon

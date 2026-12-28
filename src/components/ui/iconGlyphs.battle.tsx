@@ -4,6 +4,8 @@ import { crossedSwords } from './crossedSwords';
 
 /** Drawings of a battle: attacks, damage, movement, unit parts and the ground. */
 export const battleGlyphs = {
+  'opposing-mark': <path d="M12 1 23 12 12 23 1 12Z" fill="currentColor" />,
+  'allied-mark': <circle cx="12" cy="12" r="10" fill="currentColor" />,
   encounter: (
     <path d="m8 3 4.3 2.5v5L8 13l-4.3-2.5v-5L8 3ZM16 11l4.3 2.5v5L16 21l-4.3-2.5v-5L16 11Z" />
   ),
@@ -67,6 +69,12 @@ export const battleGlyphs = {
   ),
   impact: <path d="m12 2 2 6 6-4-3 7 5 3-7 1 1 7-5-5-6 5 2-8-5-3 7-2 3-7Z" />,
   quick: <path d="M13 2 4 14h7l-1 8 10-13h-7l0-7Z" />,
+  'undo-critical': (
+    <>
+      <path d="M4 3v6h6M4 9a9 9 0 1 1-.2 7" />
+      <path d="m14 5-5 8h4l-2 6 6-9h-4z" />
+    </>
+  ),
   concede: <path d="M4 22V3h17v11H4" />,
   wound: (
     <path d="M12 21S2 15 2 8.5A5.5 5.5 0 0 1 12 5.3 5.5 5.5 0 0 1 22 8.5C22 15 12 21 12 21Z" />

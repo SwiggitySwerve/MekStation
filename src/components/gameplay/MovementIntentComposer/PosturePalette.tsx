@@ -127,11 +127,11 @@ export function PosturePalette({
       role="group"
       aria-label="Posture actions"
     >
-      <span className="text-tactical-text-muted text-[10px] font-semibold tracking-wider uppercase">
+      <span className="text-tactical-text-muted text-xs font-semibold tracking-wider uppercase">
         Posture
       </span>
       <div
-        className="flex flex-wrap content-start items-stretch gap-1.5"
+        className="flex flex-wrap content-start items-stretch gap-1"
         data-testid="movement-posture-palette-list"
       >
         {entries.length === 0 && (

@@ -14,14 +14,6 @@ import type {
 } from '@/types/gameplay';
 
 import {
-  Button,
-  Dialog,
-  IconButton,
-  Notice,
-  Select,
-  Stepper,
-} from '@/components/ui';
-import {
   bombTargets,
   type IBombTarget,
 } from '@/lib/battle-session/planning/bombRuns';
@@ -43,6 +35,9 @@ import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import { BoardOrder } from './BoardOrder';
 import { BOMB_EFFECTS, BOMB_LABELS } from './bombTexts';
+import { BattleCount, BattleSelect } from './compactBattle/BattleFields';
+import { BattleOrderDialog } from './compactBattle/BattleOrderDialog';
+import { BattleAction, BattleRow } from './compactBattle/BattleWindow';
 
 /** One bomb for the hex, of the first type that is still aboard. */
 function oneBomb(hex: IHexCoordinate, left: IBombLoad): IBombDrop {
@@ -101,35 +96,30 @@ function BombDialog({
     );
 
   return (
-    <Dialog
-      isOpen
-      // The controls it is drawn among let clicks through to the map.
-      topLayer
+    <BattleOrderDialog
+      icon="bomb"
       onClose={onClose}
       title="Drop Bombs"
       subtitle={nameOf(attackerId)}
       data-testid="bomb-dialog"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
+          <BattleAction
+            tone="primary"
+            icon="bomb"
+            label="Drop Bombs"
             data-testid="bomb-drop"
             disabled={!plan.ok}
             onClick={() => {
               commit(order);
               onClose();
             }}
-          >
-            Drop Bombs
-          </Button>
+          />
         </>
       }
     >
-      <div className="flex flex-col gap-3">
-        <Select
+      <div className="flex flex-col gap-1">
+        <BattleSelect
           label="Approach"
           value={bombing}
           options={[
@@ -142,7 +132,7 @@ function BombDialog({
             if (dives) setDrops(drops.slice(0, 1));
           }}
         />
-        <ul aria-label="Bombed Hexes" className="flex flex-col gap-3">
+        <ul aria-label="Bombed Hexes" className="flex flex-col gap-1">
           {drops.map((drop, at) => {
             const friends = (
               targets.find(
@@ -151,8 +141,8 @@ function BombDialog({
             ).filter(({ side }) => side === own?.side);
             return (
               <li key={at} className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-end gap-3">
-                  <Select
+                <div className="flex flex-wrap items-end gap-1">
+                  <BattleSelect
                     label="Hex"
                     value={coordToKey(drop.hex)}
                     options={targets.map(({ hex, units: below }) => ({
@@ -168,15 +158,8 @@ function BombDialog({
                   />
                   {aboard.map((type) => (
                     <div key={type} className="flex flex-col gap-1">
-                      <span
-                        aria-hidden="true"
-                        className="text-text-theme-secondary text-sm"
-                      >
-                        {BOMB_LABELS[type]}
-                      </span>
-                      <Stepper
+                      <BattleCount
                         label={BOMB_LABELS[type]}
-                        className="w-36"
                         value={bombsOf(drop, type)}
                         min={0}
                         max={bombsOf(drop, type) + bombsOf(left, type)}
@@ -185,7 +168,7 @@ function BombDialog({
                     </div>
                   ))}
                   {drops.length > 1 && (
-                    <IconButton
+                    <BattleAction
                       icon="close"
                       label={`Remove Hex ${at + 1}`}
                       onClick={() =>
@@ -205,16 +188,15 @@ function BombDialog({
           })}
         </ul>
         {bombing === 'altitude-bomb' && nextHex && (
-          <Button
-            variant="secondary"
+          <BattleAction
+            icon="add"
+            label="Add Hex"
             disabled={bombCount(left) <= 0}
             onClick={() => setDrops([...drops, oneBomb(nextHex, left)])}
-          >
-            Add Hex
-          </Button>
+          />
         )}
         {plan.ok ? (
-          <p className="text-text-theme-secondary text-sm">
+          <p className="text-tactical-text-strong text-sm">
             {plan.toHitNumber > 12
               ? 'Cannot hit the hex'
               : `Each bomb to hit ${chance(plan.toHitNumber)}`}
@@ -225,14 +207,14 @@ function BombDialog({
             that misses drifts to another hex.
           </p>
         ) : (
-          <Notice>{plan.reason}.</Notice>
+          <BattleRow role="alert">{plan.reason}.</BattleRow>
         )}
-        <p className="text-text-theme-secondary text-xs">
+        <p className="text-tactical-text-strong text-xs">
           {chosen.map((type) => `${BOMB_EFFECTS[type]} `)}Friends are harmed
           too. The aircraft fires at nothing else this turn.
         </p>
       </div>
-    </Dialog>
+    </BattleOrderDialog>
   );
 }
 

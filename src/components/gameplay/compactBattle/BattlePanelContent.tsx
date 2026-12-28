@@ -6,17 +6,15 @@ import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 
 import type { IBattleControlsProps } from './PlayableBattle';
 
-import { ArrivalOrders } from '../ArrivalOrders';
-import { viewerSideOf } from '../GameplayLayout.types';
+import { battleUnitNames } from '../TacticalActionDock/gmAttackChoices';
 import {
   EARLY_MELEE_GUIDANCE,
-  turnInstruction,
   turnStage,
 } from '../turnSequence/turnPresentation';
-import { BattleGoal } from './BattleGoal';
 import { BattleMenuPanel } from './BattleMenu';
 import { battleStyles as styles } from './battleStyles';
 import { COMPACT_MAP_GROUPS, PANEL_TITLES } from './BattleSurface';
+import { BattleHeading, BattleWindow } from './BattleWindow';
 import mapStyles from './MapTools.module.css';
 import { RecordButton } from './RecordButton';
 import { SheetHosts } from './SheetNavigation';
@@ -29,12 +27,10 @@ export function BattlePanelContent({
   panels,
   moving,
   passReason,
-  roster,
 }: IBattleControlsProps & {
   /** The orders of a move stand in the corner (`MoveOrders`), not here. */
   readonly moving: boolean;
   readonly passReason: string | null | undefined;
-  readonly roster: React.ReactNode;
 }): React.ReactElement {
   const { view, dock, inspectSheet } = game;
   const [sheetHeading, setSheetHeading] = React.useState<HTMLDivElement | null>(
@@ -54,7 +50,12 @@ export function BattlePanelContent({
   const { activeId: active, focusedId, focusUnit, inspect } = surface;
   const inCorner =
     moving && (surface.panel === 'orders' || surface.panel === 'checks');
-  const elsewhere = inCorner || surface.standing;
+  const elsewhere =
+    inCorner ||
+    surface.standing ||
+    surface.panel === 'roster' ||
+    surface.panel === 'messages' ||
+    surface.panel === 'goal';
   const panel = elsewhere ? null : surface.panel;
   const hasOrders = panel === 'orders';
   const gmTools = view.shellMode === 'gm';
@@ -73,7 +74,6 @@ export function BattlePanelContent({
     // master may be for another unit, so they keep its name and their cross.
     (surface.phone && hasOrders && !gmTools) ||
     tools ||
-    panel === 'roster' ||
     panel === 'team';
   const recordId = focusedId ?? active ?? view.selectedUnitId;
   const title =
@@ -87,7 +87,14 @@ export function BattlePanelContent({
           ? PANEL_TITLES[panel]
           : undefined;
   return (
-    <section
+    <BattleWindow
+      at={
+        panel === 'unit' || panel === 'team'
+          ? 'unit'
+          : hasOrders
+            ? 'orders'
+            : 'tools'
+      }
       hidden={
         !panel ||
         panel === 'log' ||
@@ -106,23 +113,38 @@ export function BattlePanelContent({
       data-phone-menu={phoneMenu || undefined}
       data-map-label-inset={
         (phoneMenu && panel !== 'volley') ||
-        (finished && (panel === 'unit' || panel === 'roster')) ||
+        (finished && panel === 'unit') ||
         undefined
       }
       data-map-section={panel === 'map' ? surface.mapSection : undefined}
     >
-      {!list && (
+      {panel && panel !== 'log' && !list && (
         <header className={styles.header}>
-          {panel === 'unit' ? (
-            <>
-              <div className={sheetStyles.identity} ref={setSheetHeading} />
-              <h2>{title}</h2>
-            </>
+          {hasOrders && gmTools ? (
+            <BattleHeading
+              icon="edit"
+              label={named ? 'GM' : 'Game Master Tools'}
+              title="Game Master Tools"
+              unit={named ? battleUnitNames(session)(named) : undefined}
+              fullUnit={named ? view.eventActorLookup[named] : undefined}
+              side={named ? currentState.units[named]?.side : undefined}
+            />
           ) : (
             <>
-              <h2>{title}</h2>
-              {hasOrders && named && (
-                <span>{view.eventActorLookup[named]}</span>
+              {panel === 'unit' ? (
+                <>
+                  <div className={sheetStyles.identity} ref={setSheetHeading} />
+                  <h2>{title}</h2>
+                </>
+              ) : (
+                <>
+                  <h2>{title}</h2>
+                  {hasOrders && named && (
+                    <span title={view.eventActorLookup[named]}>
+                      {view.eventActorLookup[named]}
+                    </span>
+                  )}
+                </>
               )}
             </>
           )}
@@ -137,7 +159,11 @@ export function BattlePanelContent({
           </button>
         </header>
       )}
-      <div ref={elsewhere ? undefined : scrollBody} className={styles.body}>
+      <div
+        data-battle-scroll
+        ref={elsewhere ? undefined : scrollBody}
+        className={styles.body}
+      >
         {panel === 'details' && (
           <div className="flex min-w-0 flex-col gap-3 p-2">
             {view.serverBattle?.details}
@@ -175,26 +201,6 @@ export function BattlePanelContent({
           )}
           {!moving && view.planningPanel}
           {!moving && dock}
-        </div>
-        <div hidden={panel !== 'roster'} className={styles.roster}>
-          {roster}
-          {finished && currentState.battleMorale && (
-            <div className={styles.moraleCaption}>Morale</div>
-          )}
-          {/* The bar that opens this list does not show the goal. Below the list: on a
-              short screen the units and their morale fill the panel. */}
-          <BattleGoal view={view} />
-          {controls.arrival && (
-            <ArrivalOrders arrival={controls.arrival} onPick={dismiss} />
-          )}
-          {!finished && panel === 'roster' && (
-            <p>
-              {passReason ?? turnInstruction(currentState, viewerSideOf(view))}
-            </p>
-          )}
-          {view.phaseAdvanceControl?.disabledReason && (
-            <p>{view.phaseAdvanceControl.disabledReason}</p>
-          )}
         </div>
         <div hidden={panel !== 'unit'}>
           {panel === 'unit' && (
@@ -240,6 +246,6 @@ export function BattlePanelContent({
       {panel === 'unit' && (
         <div className={sheetStyles.footer} ref={setSheetFooter} />
       )}
-    </section>
+    </BattleWindow>
   );
 }

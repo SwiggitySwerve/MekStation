@@ -75,7 +75,11 @@ describe('TacticalTurnRail compact battle header', () => {
       />,
     );
     const rail = screen.getByTestId('tactical-turn-rail');
-    const morale = within(rail).getByTestId('morale-indicator');
+    const morale = within(rail).getByTestId('rail-token-strip');
+    expect(within(morale).getAllByRole('meter')).toHaveLength(2);
+    expect(
+      within(within(rail).getByTestId('rail-force-allied')).getByRole('meter'),
+    ).toHaveAccessibleName(/Allied morale/);
     const rows = within(morale).getAllByTestId(/^morale-row-/);
     expect(rows.map((row) => row.textContent)).toEqual([
       'AlliedShaken',
@@ -88,7 +92,7 @@ describe('TacticalTurnRail compact battle header', () => {
 
   it('omits morale when the session has none', () => {
     render(<TacticalTurnRail {...props()} />);
-    expect(screen.queryByTestId('morale-indicator')).toBeNull();
+    expect(screen.queryByRole('meter')).toBeNull();
   });
 
   it('leaves the phase and every action to the battle controls', () => {

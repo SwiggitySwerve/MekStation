@@ -7,19 +7,19 @@
   overflow-wrap: normal;
 }
 .table :is(th, td) {
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
   padding-block: 4px;
 }
 .table :is(th, td):not(:last-child) {
-  padding-right: 6px;
+  padding-right: 8px;
 }
 .table :is(th, td):last-child,
 .shot td {
   text-align: right;
 }
 .table tbody :is(th, td):last-child {
-  font-weight: 700;
+  font-weight: 600;
 }
 .cause {
   width: 1%;
@@ -43,7 +43,7 @@
 }
 .hit abbr {
   font-size: 0.9em;
-  font-weight: 500;
+  font-weight: 400;
 }
 .shot {
   font-size: min(1rem, 5.6cqi);
@@ -56,13 +56,13 @@
 }
 @container (width < 340px) {
   .table :is(th, td) {
-    padding-block: 3px;
+    padding-block: 4px;
   }
   .table :is(th, td):not(:last-child) {
     padding-right: 4px;
   }
   .hit {
-    gap: 3px;
-    padding: 1px 3px;
+    gap: 4px;
+    padding: 0 4px;
   }
 }

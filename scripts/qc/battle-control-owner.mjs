@@ -186,8 +186,6 @@ const SIZE_SWITCHES = {
     'Stays: a phone cuts the unit lists short to keep the board clear, and they scroll.',
   [`${BATTLE}OrderCorner.module.css`]:
     'Stays: the choice of who moves first stands low on a phone, clear of the units.',
-  [`${BATTLE}BattleNotices.module.css`]:
-    'Stays: a message stands below the turn bar of a phone, where no rail is beside it.',
   [`${BATTLE}BattlePanels.module.css`]:
     'Stays: without rails a panel of a phone starts at the turn bar, and melee keeps a low drawer to leave the units in view.',
   [`${BATTLE}CompactBattle.module.css`]:

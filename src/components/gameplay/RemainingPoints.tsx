@@ -50,7 +50,7 @@ export function RemainingPoints({
       {isFlashing && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-1 inset-y-0 rounded-sm"
+          className="rounded-tag pointer-events-none absolute -inset-x-1 inset-y-0"
           style={{
             // The hatching marks the hit for players who cannot see the red.
             backgroundColor: 'rgba(239, 68, 68, 0.6)',

@@ -65,10 +65,15 @@ export async function combatOrder(
     for (const attack of ['kick', 'punch']) {
       const declare = page
         .locator(
-          '[data-testid^="physical-attack-declare-' + attack + '-"]:enabled',
+          '[data-testid^="physical-attack-preview-toggle-' +
+            attack +
+            '-"]:enabled',
         )
         .first();
-      if (await declare.isVisible()) return declare;
+      if (await declare.isVisible()) {
+        await declare.click();
+        return page.getByTestId('physical-forecast-confirm-button');
+      }
     }
   }
   return fallback;

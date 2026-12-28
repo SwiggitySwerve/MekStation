@@ -592,7 +592,9 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         expectSharedBattle(width);
         const panel = screen.getByTestId('compact-panel');
         const explanation = () =>
-          within(panel).getByText(/Evading units cannot attack.*Pass/);
+          within(screen.getByTestId('compact-panel')).getByText(
+            /Evading units cannot attack.*Pass/,
+          );
         const melee = phase === GamePhase.PhysicalAttack;
         // Shooting has no Orders sheet. Melee keeps one that says why.
         if (melee) {
@@ -606,7 +608,10 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         if (width === WIDE) {
           const status = screen.getByTestId('compact-status');
           fireEvent.click(status);
-          expect(panel).toHaveAttribute('data-battle-panel', 'roster');
+          expect(screen.getByTestId('compact-panel')).toHaveAttribute(
+            'data-battle-panel',
+            'roster',
+          );
           expect(explanation()).toBeVisible();
           fireEvent.click(status);
           expect(panel).not.toHaveAttribute('data-battle-panel');

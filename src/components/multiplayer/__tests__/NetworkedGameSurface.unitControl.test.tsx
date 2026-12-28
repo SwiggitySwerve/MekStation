@@ -19,7 +19,6 @@ import type {
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IAwayState } from '@/types/multiplayer/Protocol';
 
-import { buttonClasses } from '@/components/ui';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import {
   COMMAND_RETURNS_REASON,
@@ -187,6 +186,10 @@ describe('co-op unit control on the battle screen', () => {
     );
     expect(screen.queryByText(DEVICE_NOTICE)).toBeNull();
     fireEvent.click(screen.getByTestId('event-log-close'));
+    expect(screen.getByText(DEVICE_NOTICE)).not.toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show .* unread message/ }),
+    );
     expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
   });
 
@@ -223,6 +226,10 @@ describe('co-op unit control on the battle screen', () => {
       createPlayerDeviceChangedEvent(battle, 'Bea'),
     );
     renderFor('pid_host', changed);
+    expect(screen.getByText(DEVICE_NOTICE)).not.toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show .* unread message/ }),
+    );
     expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
     cleanup();
     renderFor(
@@ -344,7 +351,7 @@ describe('co-op unit control on the battle screen', () => {
     expect(notice().firstElementChild).toHaveTextContent(
       'Welcome back. You command Awesome again.',
     );
-    expect(notice().firstElementChild).toHaveClass('text-emerald-100');
+    expect(notice()).toHaveAttribute('data-battle-message', 'news');
     expect(notice().children).toHaveLength(1);
   });
 
@@ -497,9 +504,9 @@ describe('two players on one side of a hosted match', () => {
       .getByTestId('compact-menu')
       .closest<HTMLElement>('[data-battle-root]');
     expect(viewport).toContainElement(element);
-    expect(element).toAppearBefore(board!);
-    expect(element.closest('[data-map-label-inset]')).toBeNull();
-    expect(viewport).toHaveClass('grid', 'grid-rows-[auto_minmax(0,1fr)]');
+    expect(board).toContainElement(element);
+    expect(element.closest('[data-map-label-inset]')).not.toBeNull();
+    expect(element.closest('[data-battle-window="round"]')).not.toBeNull();
   }
 
   function expectViewerSide(roster: HTMLElement, side: string) {
@@ -654,7 +661,7 @@ describe('two players on one side of a hosted match', () => {
     show('pid_dana');
     openDetails();
     const eject = screen.getByRole('button', { name: 'Eject Atlas' });
-    expect(eject).toHaveClass(buttonClasses('danger'));
+    expect(eject).toHaveAttribute('data-battle-action', 'danger');
     fireEvent.click(eject);
     expect(screen.getByTestId('eject-button-cancel')).toHaveFocus();
     expect(onSendGameIntent).not.toHaveBeenCalled();
@@ -713,7 +720,7 @@ describe('two players on one side of a hosted match', () => {
     );
     show('pid_bea', taken);
     expect(notice().textContent).toBe('You regain Locust next phase.');
-    expect(notice().firstElementChild).toHaveClass('text-amber-100');
+    expect(notice()).toHaveAttribute('data-battle-message', 'waiting');
     cleanup();
     show('pid_cal', taken);
     expectAboveMap(notice());
@@ -844,13 +851,15 @@ describe('two players on one side of a hosted match', () => {
       });
       const propose = button('Propose to Concede')!;
       fireEvent.click(propose);
-      expect(screen.getByTestId('concede-button-confirm')).toHaveClass(
-        buttonClasses('primary'),
+      expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
+        'data-battle-action',
+        'primary',
       );
-      expect(screen.getByTestId('concede-button-cancel')).toHaveClass(
-        buttonClasses('ghost'),
+      expect(screen.getByTestId('concede-button-cancel')).toHaveAttribute(
+        'data-battle-action',
+        'quiet',
       );
-      expect(propose).toHaveClass(buttonClasses('secondary'));
+      expect(propose).toHaveAttribute('data-battle-action', 'quiet');
       expect(onSendGameIntent).not.toHaveBeenCalled();
     });
 
@@ -860,14 +869,14 @@ describe('two players on one side of a hosted match', () => {
       const board = screen
         .getByTestId('compact-menu')
         .closest<HTMLElement>('[data-battle-root]')!;
-      expect(board).not.toContainElement(notice);
-      expect(board).toAppearBefore(notice);
+      expect(board).toContainElement(notice);
+      expect(notice.closest('[data-battle-window="round"]')).not.toBeNull();
       expect(screen.getByTestId('networked-map-viewport')).toContainElement(
         notice,
       );
       const agree = button('Agree to Concede')!;
       expect(button('Decline')).toAppearBefore(agree);
-      expect(agree).toHaveClass(buttonClasses('danger'));
+      expect(agree).toHaveAttribute('data-battle-action', 'danger');
       fireEvent.click(agree);
       expect(agree).not.toBeVisible();
       expect(
@@ -926,8 +935,9 @@ describe('two players on one side of a hosted match', () => {
       fireEvent.click(button('Propose to Concede')!);
       expect(button('Propose to Concede')).toBeNull();
       expect(button('Send Proposal')).toBeVisible();
-      expect(screen.getByTestId('concede-button-confirm')).toHaveClass(
-        buttonClasses('primary'),
+      expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
+        'data-battle-action',
+        'primary',
       );
       expect(
         screen.getByText(/^Only your side sees this proposal\./),
@@ -958,14 +968,15 @@ describe('two players on one side of a hosted match', () => {
       });
       const agree = button('Agree to Concede')!;
       expect(button('Decline')).toAppearBefore(agree);
-      expect(agree).toHaveClass(buttonClasses('danger'));
+      expect(agree).toHaveAttribute('data-battle-action', 'danger');
       fireEvent.click(agree);
-      expect(screen.getByTestId('concede-button-confirm')).toHaveClass(
-        buttonClasses(paused ? 'danger-confirm' : 'danger'),
+      expect(screen.getByTestId('concede-button-confirm')).toHaveAttribute(
+        'data-battle-action',
+        'danger',
       );
 
       expect(
-        screen.getByRole(paused ? 'dialog' : 'group', {
+        screen.getByRole('group', {
           name: 'Agree to Concede?',
         }),
       ).toHaveAccessibleDescription(
@@ -1035,7 +1046,7 @@ describe('two players on one side of a hosted match', () => {
         overlay().getByRole('button', {
           name: 'Agree to Computer Control for Cal',
         }),
-      ).toHaveClass(buttonClasses('primary'));
+      ).toHaveClass('min-h-11');
       press('Agree to Computer Control for Cal');
       expect(onAway).toHaveBeenCalledTimes(1);
     });

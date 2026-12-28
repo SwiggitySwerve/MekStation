@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import thunderbolt from '../public/data/units/battlemechs/1-age-of-war/standard/Thunderbolt TDR-5S.json';
+import { chooseBattleValue } from './helpers/battleChoices';
 import { BATTLE_SIZES } from './helpers/battleControls';
 import {
   beginPlayerMovement,
@@ -20,6 +21,7 @@ import {
   showPad,
   showUnitActions,
 } from './helpers/mobileBattle';
+import { openBattleObjective } from './helpers/sharedBattle';
 import {
   battleAdvance as advance,
   battlePanel as panel,
@@ -847,8 +849,10 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
     expect.soft(turn.iconOnly).toBe(true);
     expect.soft(Math.min(turn.width, turn.height)).toBeGreaterThanOrEqual(44);
   }
-  await status.tap();
+  await openBattleObjective(page);
   await expect(goal).toBeVisible();
+  await status.tap();
+  await expect(goal).toBeHidden();
   await page.getByTestId('rail-unit-unit-player-1').tap();
   if (!(await page.getByTestId('compact-unit').isVisible()))
     await page.getByTestId('compact-focus').tap();
@@ -977,6 +981,17 @@ test('an open record leaves the focused unit and camera controls clear @game', a
   await page.getByTestId('zoom-out-btn').tap();
   const map = page.getByTestId('map-viewport-sizer');
   const manual = await map.getAttribute('viewBox');
+  const status = page.getByTestId('compact-status');
+  await status.tap();
+  await expect(panel(page)).toHaveAttribute('data-battle-panel', 'roster');
+  await expect(map).toHaveAttribute('viewBox', manual!);
+  await page.keyboard.press('Escape');
+  await expect(status).toBeFocused();
+  await expect(status).toHaveCSS('outline-style', 'solid');
+  await status.tap();
+  await expect(panel(page)).toBeVisible();
+  await expect(page.locator(':focus')).toHaveCSS('outline-style', 'none');
+  await status.tap();
   await page.getByTestId('compact-unit').tap();
   await expect(panel(page)).toBeVisible();
   await expect(map).toHaveAttribute('viewBox', manual!);
@@ -995,6 +1010,12 @@ test('phone turn list and unit shortcuts leave the middle of the field clear @ga
   ).toHaveCount(0);
   const phase = page.getByTestId('compact-status');
   const sizer = page.getByTestId('map-viewport-sizer');
+  // A player-set camera must survive every panel, including the round list.
+  await page.mouse.move(360, 160);
+  const initialCamera = await sizer.getAttribute('viewBox');
+  await page.mouse.wheel(0, -100);
+  await expect(sizer).not.toHaveAttribute('viewBox', initialCamera!);
+  await phase.tap({ trial: true });
   const camera = await sizer.getAttribute('viewBox');
   await phase.tap();
   const turn = panel(page);
@@ -1003,43 +1024,53 @@ test('phone turn list and unit shortcuts leave the middle of the field clear @ga
   const strip = (await turn.boundingBox())!;
   await expect(page.getByTestId('zoom-in-btn')).toBeHidden();
   await expectClearBoard(page, 'turn order');
-  expect.soft(strip.x + strip.width).toBeLessThanOrEqual(206);
+  expect.soft(strip.x).toBeGreaterThanOrEqual(360);
+  expect.soft(strip.x + strip.width).toBeLessThanOrEqual(720);
   await expect.soft(turn.getByRole('heading')).toHaveCount(0, { timeout: 300 });
   await expect
     .soft(turn.getByTestId('rail-header-status'))
     .toHaveCount(0, { timeout: 300 });
   const units = turn.locator('button[data-force-tone]');
   await expect(units).toHaveCount(4);
+  const current = turn.locator('button[data-force-tone][aria-current="true"]');
+  await expect(current).toHaveCount(1);
+  // A list opens at the instruction, even when its active unit is below it.
   await expect(
-    turn.locator('button[data-force-tone][aria-current="true"]'),
-  ).toBeFocused();
-  const bounds = await units.evaluateAll((nodes) =>
+    turn.locator('button:focus').or(turn.and(page.locator(':focus'))),
+  ).toHaveCount(1);
+  await expect(turn).toHaveJSProperty('scrollTop', 0);
+  for (const unit of await units.all()) {
+    await unit.scrollIntoViewIfNeeded();
+    await expect(unit).toBeInViewport({ ratio: 1 });
+    const box = (await unit.boundingBox())!;
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect
+      .soft(
+        await unit.evaluate((node) => {
+          const r = node.getBoundingClientRect();
+          return node.contains(
+            document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  const rows = await units.evaluateAll((nodes) =>
     nodes.map((node) => {
-      const r = node.getBoundingClientRect();
-      return {
-        x: r.x,
-        y: r.y,
-        width: r.width,
-        height: r.height,
-        hit: node.contains(
-          document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
-        ),
-      };
+      const { left, top, bottom } = node.getBoundingClientRect();
+      return { left, top, bottom };
     }),
   );
-  for (const [i, unit] of bounds.entries()) {
-    expect.soft(unit.x).toBeCloseTo(bounds[0].x, 0);
-    if (i)
-      expect
-        .soft(unit.y)
-        .toBeGreaterThanOrEqual(bounds[i - 1].y + bounds[i - 1].height);
-    expect.soft(unit.height).toBeGreaterThanOrEqual(44);
-    expect.soft(unit.hit).toBe(true);
+  for (const [i, row] of rows.entries()) {
+    expect.soft(row.left).toBeCloseTo(rows[0].left, 0);
+    if (i) expect.soft(row.top).toBeGreaterThanOrEqual(rows[i - 1].bottom);
   }
   const morale = turn.getByRole('meter');
   await expect(morale).toHaveCount(2);
-  for (const meter of await morale.all())
+  for (const meter of await morale.all()) {
+    await meter.scrollIntoViewIfNeeded();
     await expect(meter).toBeInViewport({ ratio: 1, timeout: 500 });
+  }
   // Under the units the list says what happens to routes, and which units
   // must still move before the phase can end. It scrolls to both.
   await expect(
@@ -1048,8 +1079,8 @@ test('phone turn list and unit shortcuts leave the middle of the field clear @ga
   await expect(
     turn.getByText(/^Resolve required actions before advancing: .+: movement/),
   ).toHaveCount(1);
-  expect.soft(await sizer.getAttribute('viewBox')).toBe(camera);
   await phase.tap();
+  await expect(sizer).toHaveAttribute('viewBox', camera!);
   await expect(turn).toBeHidden();
   const name = (await focus.boundingBox())!;
   await expect(page.locator('[data-ally-cycle]')).toHaveCount(0);
@@ -1559,6 +1590,11 @@ test('opening the other battle overlays leaves the same playable field and stage
     // A resize may reframe the camera, so let it settle before reading it. After
     // that each closed overlay must leave it as it was.
     await buttons[0].tap({ trial: true });
+    await page.mouse.move(width / 2, size.height / 2);
+    const initialCamera = await viewport.getAttribute('viewBox');
+    await page.mouse.wheel(0, -100);
+    await expect(viewport).not.toHaveAttribute('viewBox', initialCamera!);
+    await buttons[0].tap({ trial: true });
     const camera = await viewport.getAttribute('viewBox');
     for (const trigger of buttons) {
       await trigger.tap();
@@ -1592,6 +1628,9 @@ test('opening the other battle overlays leaves the same playable field and stage
           expect(phase.x + phase.width).toBeGreaterThan(box.x);
           expect(box.y).toBeGreaterThanOrEqual(phase.y + phase.height);
           expect(box.y + box.height).toBeLessThan(size.height / 2);
+        } else if (key === 'roster') {
+          expect(box.x).toBeGreaterThanOrEqual(width / 2);
+          expect(box.x + box.width).toBeLessThanOrEqual(width);
         } else {
           expect(box.x + box.width).toBeLessThanOrEqual(
             // Beside the record button, and as wide as the name below it.
@@ -1648,11 +1687,14 @@ test('the battle menu opens the game master tools and they lead back @game', asy
 }, info) => {
   await startMobile(page);
   await openGmTools(page);
-  // In view at once, and no order of the unit among them.
-  for (const id of ['advance-phase', 'set-damage'])
-    await expect(page.getByTestId('command-btn-gm.' + id)).toBeInViewport({
-      ratio: 1,
-    });
+  // Both scopes are in the same list even before a unit is selected.
+  const gmOrders = page.getByTestId('command-group-gm');
+  await expect(gmOrders.getByRole('button')).toHaveCount(9);
+  for (const id of ['advance-phase', 'set-damage']) {
+    const command = page.getByTestId('command-btn-gm.' + id);
+    await command.scrollIntoViewIfNeeded();
+    await expect(command).toBeInViewport({ ratio: 1 });
+  }
   await expect(page.getByTestId('movement-lock-in-btn')).toHaveCount(0);
   // The map is clear at once, also of what the unit's own orders draw.
   for (const id of ['movement-bands', 'firing-arc-overlay', 'map-paint-key'])
@@ -1676,12 +1718,12 @@ test('the battle menu opens the game master tools and they lead back @game', asy
   await page.getByTestId('unit-token-' + enemy.id).tap();
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByRole('heading').locator('..')).toContainText(
-    enemy.name,
+    enemy.name.split(' ')[0],
   );
   await page.setViewportSize(viewport(390, 844));
   await page.getByTestId('command-btn-gm.set-damage').tap();
   const confirm = page.getByTestId('gm-intervention-confirmation');
-  const armor = confirm.getByLabel('Armor');
+  const armor = confirm.getByLabel('Armor', { exact: true });
   await expect(confirm).toBeFocused();
   await expect(armor).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath('set-damage-390.png') });
@@ -1691,11 +1733,13 @@ test('the battle menu opens the game master tools and they lead back @game', asy
       const { armor } = session!.currentState.units[id];
       return { left: armor.left_arm, picked: ui.selectedUnitId === id };
     }, enemy.id);
-  await confirm.getByLabel('Location').selectOption({ label: 'Left Arm' });
+  await chooseBattleValue(confirm.getByLabel('Location', { exact: true }), {
+    label: 'Left Arm',
+  });
   await armor.fill('3');
   await page.getByTestId('gm-intervention-approve').tap();
   await expect.poll(damaged).toEqual({ left: 3, picked: false });
-  // The position takes numbers and needs no tap on the map.
+  // Choose a destination on the board, then turn the facing arrow.
   const placed = () =>
     page.evaluate((id) => {
       const { position, facing } =
@@ -1707,17 +1751,21 @@ test('the battle menu opens the game master tools and they lead back @game', asy
   const to = { q: from.q, r: from.r + 1, facing: (from.facing + 1) % 6 };
   await page.getByTestId('command-btn-gm.set-position-facing').tap();
   await expect(confirm).toBeFocused();
-  await expect(confirm.getByLabel('Hex r')).toBeInViewport({ ratio: 1 });
+  await expect(confirm.getByLabel('Hex')).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath('set-position-390.png') });
-  await confirm.getByLabel('Hex r').fill(String(to.r));
-  await confirm.getByLabel('Facing').selectOption(String(to.facing));
+  await page.getByTestId('hex-' + to.q + '-' + to.r).tap();
+  await expect(confirm.getByLabel('Hex')).toHaveValue(to.q + ',' + to.r);
+  await chooseBattleValue(
+    confirm.getByLabel('Facing', { exact: true }),
+    String(to.facing),
+  );
   await page.getByTestId('gm-intervention-approve').tap();
   await expect.poll(placed).toEqual(to);
   // One approval sets the heat and the rounds of a bin.
   await page.getByTestId('command-btn-gm.set-heat-ammo').tap();
   await expect(confirm).toBeFocused();
-  await confirm.getByLabel('Heat').fill('6');
-  await confirm.getByLabel('Rounds').fill('1');
+  await confirm.getByLabel('Heat', { exact: true }).fill('6');
+  await confirm.getByLabel('Rounds', { exact: true }).fill('1');
   await expect(page.getByTestId('gm-intervention-public-effect')).toContainText(
     /Heat 6 · Ammo .*: 1 round$/,
   );
@@ -1769,15 +1817,24 @@ test('widening the window under the game master tools loses neither the selectio
         .session!.units.find((u) => u.side === 'opponent')!,
   );
   await page.getByTestId('unit-token-' + enemy.id).tap();
-  const title = panel(page).getByRole('heading').locator('..');
-  await expect(title).toContainText(enemy.name);
+  const title = panel(page).getByRole('heading');
+  await expect(title).toHaveAttribute(
+    'title',
+    'Game Master Tools · ' + enemy.name,
+  );
   // A turned phone goes on with the picked unit.
   await page.setViewportSize({ width: 720, height: 320 });
-  await expect(title).toContainText(enemy.name);
+  await expect(title).toHaveAttribute(
+    'title',
+    'Game Master Tools · ' + enemy.name,
+  );
   await page.setViewportSize({ width: 1440, height: 900 });
   // The wide battle keeps its map and shows the same tools for the same unit.
   await expect(page.getByTestId('desktop-battle')).toBeVisible();
-  await expect(title).toContainText(enemy.name);
+  await expect(title).toHaveAttribute(
+    'title',
+    'Game Master Tools · ' + enemy.name,
+  );
   await expect(page.getByTestId('command-btn-gm.set-damage')).toBeInViewport({
     ratio: 1,
   });
@@ -3165,13 +3222,22 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
       ratio: 1,
     });
     await page.screenshot({ path: info.outputPath(picture + '-opened.png') });
-    await confirm
-      .getByLabel('Attack', { exact: true })
-      .selectOption(String(volley.sequence));
-    await confirm.getByLabel('Result').selectOption(landed ? 'hit' : 'miss');
+    await chooseBattleValue(
+      confirm.getByLabel('Attack', { exact: true }),
+      String(volley.sequence),
+    );
+    await chooseBattleValue(
+      confirm.getByLabel('Result', { exact: true }),
+      landed ? 'hit' : 'miss',
+    );
     if (landed) {
-      await confirm.getByLabel('Location').selectOption(location);
-      await confirm.getByLabel('Points Lost').fill(String(damage));
+      await chooseBattleValue(
+        confirm.getByLabel('Location', { exact: true }),
+        location,
+      );
+      await confirm
+        .getByLabel('Points Lost', { exact: true })
+        .fill(String(damage));
     }
     await expect(page.getByTestId('gm-attack-changes')).toContainText('→');
     const approve = page.getByTestId('gm-intervention-approve');

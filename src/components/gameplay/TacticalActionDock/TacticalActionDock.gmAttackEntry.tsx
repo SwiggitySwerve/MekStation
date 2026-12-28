@@ -4,7 +4,6 @@ import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
-import { Button, Disclosure, IconButton } from '@/components/ui';
 import {
   attackStays,
   type IGmAttack,
@@ -15,12 +14,13 @@ import {
   structureLocationOf,
 } from '@/utils/gameplay/gmDamageRules';
 
+import { ChoiceField, NumberField, whole } from '../compactBattle/BattleFields';
+import { BattleAction, BattleRow } from '../compactBattle/BattleWindow';
 import {
   attackChoices,
   ruledAttack,
   uncorrectedAttack,
 } from './gmAttackChoices';
-import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
 
 type Kind = NonNullable<IUnitGameState['combatState']>['kind'] | undefined;
 
@@ -110,8 +110,8 @@ function HitRows({
       </div>
       <ul className="flex w-full flex-col gap-1" data-testid="gm-attack-hits">
         {rows.map((row, index) => (
-          <li key={index} className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
+          <li key={index} className="flex flex-wrap items-center justify-end">
+            <div className="min-w-24 flex-1">
               <ChoiceField
                 name="location"
                 label={name(place, index)}
@@ -139,7 +139,7 @@ function HitRows({
               onEdit={(damage) => set(index, { damage })}
             />
             {several && (
-              <IconButton
+              <BattleAction
                 icon="close"
                 label={`Remove ${unitLocationDisplayLabel(row.location)}`}
                 onClick={() =>
@@ -151,13 +151,14 @@ function HitRows({
         ))}
       </ul>
       {next !== undefined && (
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => onEdit([...rows, { location: next, damage: '' }])}
-        >
-          {kind === 'squad' ? 'Add a Trooper' : 'Add a Location'}
-        </Button>
+        <BattleRow>
+          <span />
+          <BattleAction
+            icon="add"
+            label={kind === 'squad' ? 'Add a Trooper' : 'Add a Location'}
+            onClick={() => onEdit([...rows, { location: next, damage: '' }])}
+          />
+        </BattleRow>
       )}
     </>
   );
@@ -219,6 +220,14 @@ export function AttackEntry({
     setEdited(next);
     onChange(rule(next));
   };
+  const placed =
+    resultOfHits(
+      fields.rows.map(({ location, damage }) => ({
+        location,
+        damage: Number(damage) || 0,
+      })),
+    ).damage ?? 0;
+  const remaining = (attack.damage ?? 0) - placed;
   const changes = edited ? rule(edited).changes : [];
 
   return (
@@ -248,32 +257,38 @@ export function AttackEntry({
         />
       )}
       {!stays && fields.hit && (
-        <HitRows
-          kind={kind}
-          locations={locations}
-          rows={fields.rows}
-          onEdit={(rows) => edit({ rows })}
-        />
+        <>
+          <HitRows
+            kind={kind}
+            locations={locations}
+            rows={fields.rows}
+            onEdit={(rows) => edit({ rows })}
+          />
+          <BattleRow>
+            {attack.damage
+              ? remaining >= 0
+                ? remaining + ' points left of ' + attack.damage
+                : -remaining + ' above the original ' + attack.damage
+              : placed + ' points placed'}
+          </BattleRow>
+        </>
       )}
       {changes.length > 0 && (
-        <ul
-          className="text-text-theme-primary w-full"
-          data-testid="gm-attack-changes"
-        >
+        <ul className="w-full px-2" data-testid="gm-attack-changes">
           {changes.map((change) => (
             <li key={change.location}>{changeText(kind, held, change)}</li>
           ))}
         </ul>
       )}
-      <Disclosure
-        title="What Stays?"
-        className="border-border-theme-subtle w-full rounded border"
-      >
-        Critical hits, falls, wounds, heat and spent ammunition stay as they
-        are, and the battle statistics count the original roll. Attacks of
-        earlier turns, artillery and bombs, and attacks on units that left the
-        battle cannot be corrected here.
-      </Disclosure>
+      <details className="w-full">
+        <summary>What Stays?</summary>
+        <p className="px-2">
+          Critical hits, falls, wounds, heat and spent ammunition stay as they
+          are, and the battle statistics count the original roll. Attacks of
+          earlier turns, artillery and bombs, and attacks on units that left the
+          battle cannot be corrected here.
+        </p>
+      </details>
     </>
   );
 }

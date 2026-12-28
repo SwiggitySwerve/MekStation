@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 import type { IRailUnit } from './TacticalTurnRail.types';
 
+import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleRow } from '../compactBattle/BattleWindow';
 import {
   FORCE_LABEL_CLASS,
   FORCE_RULE_CLASS,
@@ -129,7 +133,7 @@ function EdgeCue({
   // swipes still scroll and a tap reveals rather than selects.
   return (
     <span
-      className={`text-tactical-text-secondary bg-tactical-surface pointer-events-none absolute inset-y-0 flex items-center text-[10px] leading-none font-semibold tabular-nums ${
+      className={`text-tactical-text-secondary bg-tactical-surface pointer-events-none absolute inset-y-0 flex items-center text-xs leading-none font-semibold tabular-nums ${
         after ? 'right-0 justify-start pl-0.5' : 'left-0 justify-end pr-0.5'
       }`}
       style={{ width }}
@@ -151,11 +155,26 @@ interface ForceGroupProps {
   readonly note?: string;
   readonly label: string;
   readonly units: readonly IRailUnit[];
+  readonly morale?: React.ReactNode;
+  readonly side?: IRailUnit['side'];
   readonly renderUnit: (unit: IRailUnit) => React.ReactNode;
 }
 
 export function ForceGroup(props: ForceGroupProps): React.ReactElement {
   const { id, tone, colorClass = '', note, label, units, renderUnit } = props;
+  const surface = useBattleSurface();
+  const [all, setAll] = useState(false);
+  const inBattle = !!surface;
+  const pending = units.filter(
+    ({ status }) => status === 'active' || status === 'upcoming',
+  );
+  const foldable =
+    inBattle && units.length > 1 && pending.length < units.length;
+  const visible = foldable && !all ? pending : units;
+  const shown = surface?.panel === 'roster';
+  useEffect(() => {
+    if (!shown) setAll(false);
+  }, [shown]);
   const terminalCount = (status: IRailUnit['status']): number =>
     units.filter((unit) => unit.status === status).length;
   const eliminatedCount = terminalCount('destroyed');
@@ -210,7 +229,7 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
       container.removeEventListener('scroll', remeasure);
       observer.disconnect();
     };
-  }, [remeasure, units.length]);
+  }, [remeasure, visible.length]);
   const hiddenCount = overflow.before + overflow.after;
   const overflowId = `rail-force-${id}-overflow`;
   const activeId = units.find((unit) => unit.status === 'active')?.id;
@@ -238,18 +257,18 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
       aria-labelledby={labelId}
     >
       <div
-        className={`flex min-h-0 flex-col justify-center border-l-2 px-1.5 ${FORCE_RULE_CLASS[tone]}`}
+        className={`flex min-h-0 flex-col justify-center border-l-2 px-2 ${FORCE_RULE_CLASS[tone]}`}
       >
         <span
           id={labelId}
-          className={`text-[10px] leading-tight font-bold tracking-[0.05em] uppercase ${FORCE_LABEL_CLASS[tone]}`}
+          className={`text-xs leading-tight font-semibold tracking-[0.05em] uppercase ${FORCE_LABEL_CLASS[tone]}`}
           data-testid={`rail-force-${id}-label`}
         >
           <span aria-hidden="true">{label.replace(/ Force$/, '')}</span>
           <span className="sr-only">{label}</span>
         </span>
         <span
-          className="text-tactical-text-secondary text-[11px] leading-tight whitespace-nowrap tabular-nums"
+          className="text-tactical-text-secondary text-xs leading-tight whitespace-nowrap tabular-nums"
           title={summary}
         >
           {/* "N left" says what the number counts; a bare "0/2" beside
@@ -260,19 +279,45 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
           <span className="sr-only">{summary}</span>
         </span>
         {note && (
-          <span className="text-tactical-text-strong text-[10px] leading-tight font-semibold">
+          <span className="text-tactical-text-strong text-xs leading-tight font-semibold">
             {note}
           </span>
         )}
       </div>
+      {inBattle && units.length !== 1 && (
+        <BattleRow data-force-heading="" data-side={props.side}>
+          {foldable ? (
+            <button
+              type="button"
+              aria-expanded={all}
+              aria-controls={labelId + '-units'}
+              onClick={() => setAll(!all)}
+              title={summary}
+            >
+              {label.replace(/ Force$/, '')} {units.length}{' '}
+              <AppIcon
+                name={all ? 'chevron-up' : 'chevron-down'}
+                size="inline"
+              />
+            </button>
+          ) : (
+            <span>{label.replace(/ Force$/, '')}</span>
+          )}
+          {props.morale}
+        </BattleRow>
+      )}
       {/* Edge cues overlay the scroller so they never add height or scroll. */}
-      <div className="relative min-h-0 min-w-0">
+      <div
+        id={labelId + '-units'}
+        hidden={foldable && !visible.length}
+        className="relative min-h-0 min-w-0"
+      >
         <div
           ref={list}
           // Touch screens keep one 44px-high row. Fit up to three columns
           // into a narrow tablet strip before offering horizontal scrolling.
           // Padding leaves room for selection and keyboard focus outlines.
-          className={`relative grid min-w-0 scroll-px-6 [scrollbar-width:thin] auto-cols-[5.25rem] grid-flow-col content-center gap-1 overflow-x-auto overflow-y-hidden p-[3px] ${units.length > 2 ? 'grid-rows-2 pointer-coarse:auto-cols-[clamp(3.5rem,calc((100%_-_0.5rem)/3),5.25rem)] pointer-coarse:grid-rows-1' : 'grid-rows-1'}`}
+          className={`relative grid min-w-0 scroll-px-6 [scrollbar-width:thin] auto-cols-[5.25rem] grid-flow-col content-center gap-1 overflow-x-auto overflow-y-hidden p-1 ${units.length > 2 ? 'grid-rows-2 pointer-coarse:auto-cols-[clamp(3.5rem,calc((100%_-_0.5rem)/3),5.25rem)] pointer-coarse:grid-rows-1' : 'grid-rows-1'}`}
           data-testid={`rail-force-${id}-list`}
           role="list"
           aria-labelledby={labelId}
@@ -292,7 +337,7 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
               No units
             </span>
           )}
-          {units.map((unit, index) => {
+          {visible.map((unit, index) => {
             // Covered cells ignore pointers so a tap on the opaque cue never
             // selects a unit the user cannot see. They stay focusable, and
             // focus scrolling (scroll-px-6) brings them out from the cue.
@@ -309,6 +354,7 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
             );
           })}
         </div>
+        {units.length === 1 && props.morale}
         {overflow.before > 0 && (
           <EdgeCue
             side="before"

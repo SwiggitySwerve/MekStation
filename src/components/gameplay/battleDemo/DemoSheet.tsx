@@ -4,6 +4,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
+import { BattleLayer } from '../compactBattle/BattleWindow';
 import styles from './DemoSheet.module.css';
 
 export enum DemoTool {
@@ -51,11 +52,12 @@ export function DemoSheet({
   }, [restoreFocus, inline]);
 
   return (
-    <dialog
+    <BattleLayer
+      at="tools"
       ref={ref}
       aria-labelledby={headingId}
       aria-live={inline ? 'polite' : undefined}
-      className={`${inline ? styles.details : styles.sheet} bg-tactical-surface text-tactical-text border-tactical-border`}
+      className={`${inline ? styles.details : styles.sheet}`}
       onKeyDown={(event) => {
         if (inline && event.key === 'Escape') {
           event.preventDefault();
@@ -95,7 +97,7 @@ export function DemoSheet({
         <button
           type="button"
           aria-label="Close"
-          className="hover:bg-tactical-surface-hover grid size-[44px] shrink-0 place-items-center p-0!"
+          className="grid size-[44px] shrink-0 place-items-center p-0!"
           onClick={onClose}
         >
           <AppIcon name="close" size="toolbar" />
@@ -104,6 +106,6 @@ export function DemoSheet({
       <div className={inspector ? styles.inspector : styles.body}>
         {children}
       </div>
-    </dialog>
+    </BattleLayer>
   );
 }

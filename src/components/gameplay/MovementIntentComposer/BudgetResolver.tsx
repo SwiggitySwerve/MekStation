@@ -1,3 +1,4 @@
+import React, { useId } from 'react';
 /**
  * BudgetResolver
  *
@@ -24,14 +25,13 @@
  * stops, or by arrow keys (`useEffortStops`).
  */
 
-import React, { useId } from 'react';
-
 import type { Facing, IBudgetOption } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { MovementType } from '@/types/gameplay';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleMessage } from '../compactBattle/BattleWindow';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { sortBudgetsByEffort } from './effortOrder';
 import effortStyles from './EffortStops.module.css';
@@ -188,7 +188,7 @@ function BudgetCheckWarnings({
               data-check-reason-code={check.reasonCode}
               data-check-step={check.step}
               data-check-target-number={check.targetNumber}
-              className="text-tactical-warning bg-tactical-warning/10 flex gap-1 rounded px-1.5 py-0.5 text-[11px] leading-4 break-words"
+              className="text-tactical-warning bg-tactical-warning/10 rounded-tag flex gap-1 px-2 py-0.5 text-xs leading-4 break-words"
             >
               <AppIcon name="warning" size="inline" />
               <span className="min-w-0">
@@ -265,7 +265,7 @@ export function BudgetResolver({
       role="group"
       aria-label="Movement budget resolver"
     >
-      <span className="text-tactical-text-muted text-[10px] font-semibold tracking-wider uppercase">
+      <span className="text-tactical-text-muted text-xs font-semibold tracking-wider uppercase">
         Mode
       </span>
       <div
@@ -336,7 +336,7 @@ export function BudgetResolver({
             }
             // Override the global button fade. A newly enabled commit must
             // show its actionable state on the same frame as the chosen mode.
-            className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
+            className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface rounded-control ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
               lockInDisabled
                 ? 'border-tactical-border bg-tactical-surface-raised/60 text-tactical-text-muted cursor-not-allowed'
                 : stationaryLockIn
@@ -366,27 +366,30 @@ export function BudgetResolver({
       {visibleHint && (
         <span
           id={hintId}
-          className="text-tactical-text-secondary text-[11px] leading-4"
+          className="text-tactical-text-secondary text-xs leading-4"
           data-testid="movement-lock-in-hint"
         >
           {visibleHint}
         </span>
       )}
-      {/* Always mounted so screen readers announce a new outcome; when empty
-          it is sr-only (out of flow), so it adds no row or gap. */}
-      <BattleOutlet into="feedback">
-        <span
-          id={feedbackId}
+      {feedback ? (
+        <BattleMessage
+          priority="refusal"
           role="status"
           aria-live="polite"
-          className={
-            feedback ? 'text-tactical-warning text-[11px] leading-4' : 'sr-only'
-          }
+          id={feedbackId}
           data-testid="movement-lock-in-feedback"
         >
           {feedback}
-        </span>
-      </BattleOutlet>
+        </BattleMessage>
+      ) : (
+        <span
+          className="sr-only"
+          role="status"
+          id={feedbackId}
+          data-testid="movement-lock-in-feedback"
+        />
+      )}
     </div>
   );
 }

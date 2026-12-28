@@ -9,14 +9,6 @@ import type { IAttackComposerContext } from '@/lib/battle-session/planning/attac
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import {
-  Button,
-  Checkbox,
-  Dialog,
-  Notice,
-  Select,
-  Stepper,
-} from '@/components/ui';
-import {
   planStrafe,
   worthwhileRuns,
   type StrafeView,
@@ -27,6 +19,13 @@ import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import { BoardOrder } from './BoardOrder';
+import {
+  BattleCount,
+  BattleSelect,
+  BattleCheck,
+} from './compactBattle/BattleFields';
+import { BattleOrderDialog } from './compactBattle/BattleOrderDialog';
+import { BattleAction, BattleRow } from './compactBattle/BattleWindow';
 
 function StrafeDialog({
   battle,
@@ -80,36 +79,31 @@ function StrafeDialog({
   const lengths = sameStart.map((run) => run.length);
 
   return (
-    <Dialog
-      isOpen
-      // The controls it is drawn among let clicks through to the map.
-      topLayer
+    <BattleOrderDialog
+      icon="cannon"
       onClose={onClose}
       title="Strafe"
       subtitle={nameOf(attackerId)}
       data-testid="strafe-dialog"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
+          <BattleAction
+            tone="primary"
+            icon="cannon"
+            label="Strafe"
             data-testid="strafe-fire"
             disabled={!planned.ok}
             onClick={() => {
               commit({ attackerId, hexes, weaponIds });
               onClose();
             }}
-          >
-            Strafe
-          </Button>
+          />
         </>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-end gap-4">
-          <Select
+          <BattleSelect
             label="First Hex"
             value={first ? coordToKey(first) : ''}
             options={Array.from(starts, ([value, { q, r }]) => ({
@@ -124,15 +118,8 @@ function StrafeDialog({
             }}
           />
           <div className="flex flex-col gap-1">
-            <span
-              aria-hidden="true"
-              className="text-text-theme-secondary text-sm"
-            >
-              Hexes
-            </span>
-            <Stepper
+            <BattleCount
               label="Hexes"
-              className="w-36"
               value={hexes.length}
               min={Math.min(...lengths)}
               max={Math.max(...lengths)}
@@ -150,13 +137,13 @@ function StrafeDialog({
                 key={targetId}
                 className="flex flex-wrap justify-between gap-x-3 text-sm"
               >
-                <span className="text-text-theme-primary font-medium">
+                <span className="text-text-theme-primary font-normal">
                   {nameOf(targetId)}
                   {units[targetId]?.side === own?.side && (
                     <span className="text-red-400"> (Friend)</span>
                   )}
                 </span>
-                <span className="text-text-theme-secondary">
+                <span className="text-tactical-text-strong">
                   {odds(toHitNumber)}
                 </span>
               </li>
@@ -166,26 +153,26 @@ function StrafeDialog({
                 key={`${targetKind} ${coordToKey(hex)}`}
                 className="flex flex-wrap justify-between gap-x-3 text-sm"
               >
-                <span className="text-text-theme-primary font-medium">
+                <span className="text-text-theme-primary font-normal">
                   {targetKind === 'building' ? 'Building' : 'Woods'} {hex.q},{' '}
                   {hex.r}
                 </span>
-                <span className="text-text-theme-secondary">
+                <span className="text-tactical-text-strong">
                   {odds(weaponAttacks[0]?.toHitNumber ?? 2)}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <Notice>{planned.reason}.</Notice>
+          <BattleRow role="alert">{planned.reason}.</BattleRow>
         )}
-        <p className="text-text-theme-secondary text-xs">
+        <p className="text-tactical-text-strong text-xs">
           Heat {heat}. Each weapon fires at every unit in these hexes, friends
           too, at their woods and buildings, and at nothing else this turn.
         </p>
         <div className="flex flex-col gap-2">
           {rows.map(({ weapon, alone }) => (
-            <Checkbox
+            <BattleCheck
               key={weapon.id}
               label={weapon.name}
               disabled={!alone.ok}
@@ -201,7 +188,7 @@ function StrafeDialog({
           ))}
         </div>
       </div>
-    </Dialog>
+    </BattleOrderDialog>
   );
 }
 

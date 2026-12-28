@@ -1,11 +1,14 @@
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { GameStatus } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 
 import { viewerSideOf } from '../GameplayLayout.types';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
+import { turnInstruction } from '../turnSequence/turnPresentation';
+import { BattleRow, BattleSection } from './BattleWindow';
 
 /** What wins this battle and how it stands, for the one who reads it. */
 export function BattleGoal({
@@ -20,12 +23,23 @@ export function BattleGoal({
     viewerSideOf(view),
   );
   return (
-    <p data-testid="battle-goal-full">
-      <strong>{goal.label}</strong>
+    <BattleSection data-testid="battle-goal-full">
+      <BattleRow>
+        <AppIcon name="objective" size="inline" />
+        <span>
+          <strong>{goal.label}</strong>
+          {currentState.status !== GameStatus.Completed && (
+            <span>{goal.detail}</span>
+          )}
+          {goal.standing && <span>{goal.standing}</span>}
+        </span>
+      </BattleRow>
       {currentState.status !== GameStatus.Completed && (
-        <span>{goal.detail}</span>
+        <BattleRow>
+          <AppIcon name="info" size="inline" />
+          <span>{turnInstruction(currentState, viewerSideOf(view))}</span>
+        </BattleRow>
       )}
-      {goal.standing && <span>{goal.standing}</span>}
-    </p>
+    </BattleSection>
   );
 }

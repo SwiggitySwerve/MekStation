@@ -1,3 +1,4 @@
+import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
 import {
   physicalAttackTypeLabel,
   type IPhysicalDamageResult,
@@ -5,6 +6,7 @@ import {
   type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
+import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import type { PhysicalAttackIntentVariant } from './overlays/PhysicalAttackIntentArrow';
 
@@ -209,3 +211,15 @@ export const dealsNoDamage = (attackType: string): boolean =>
   attackType === 'swarm' ||
   attackType === 'stop-swarm' ||
   attackType === 'find-club';
+
+/** The row and the full forecast must use the same aptitude-adjusted chance. */
+export function physicalHitChance(
+  attackType: string,
+  roll: number,
+  abilities?: readonly string[],
+): number {
+  return getTwoD6HitProbability(
+    roll,
+    hasPhysicalAptitude(attackType, abilities),
+  );
+}

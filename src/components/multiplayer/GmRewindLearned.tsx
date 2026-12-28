@@ -29,7 +29,7 @@ export function GmRewindLearned({
   return (
     <div
       data-testid="gm-rewind-learned"
-      className="mt-3 rounded-md border border-amber-500/50 p-3 text-xs text-amber-200"
+      className="rounded-control mt-3 border border-amber-500/50 p-3 text-xs text-amber-200"
     >
       <p>
         The battle forgets what was learned since then. The players will still

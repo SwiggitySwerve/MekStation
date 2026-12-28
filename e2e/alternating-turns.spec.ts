@@ -104,7 +104,7 @@ async function expectDesktopBoard(page: Page, unitCount: number) {
       rail.getByTestId('rail-force-' + side + '-list'),
     ).toHaveAccessibleName(/ Force$/);
   }
-  await expect(rail.getByTestId('morale-indicator')).toBeVisible();
+  await expect(rail.getByRole('meter')).toHaveCount(2);
   await expect(rail.getByTestId(/^morale-row-/)).toHaveCount(2);
 
   // Unit labels are the topmost element at their centres once scrolled into
@@ -347,7 +347,10 @@ test('a run into contact declares an early charge that resolves before shooting 
   ).toHaveAttribute('data-eligible', 'true');
   await page.screenshot({ path: info.outputPath('early-melee-charge.png') });
 
-  await planning.getByTestId('physical-attack-declare-charge-body').click();
+  await planning
+    .getByTestId('physical-attack-preview-toggle-charge-body')
+    .click();
+  await page.getByTestId('physical-forecast-confirm-button').click();
   await expect(
     page.getByRole('dialog', { name: /physical attack/i }),
   ).toHaveCount(0);

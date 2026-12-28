@@ -1,3 +1,11 @@
+import React from 'react';
+
+import {
+  GM_TACTICAL_COMMAND_IDS,
+  isGmTacticalCommandId,
+} from '@/lib/interventions';
+
+import type { TacticalCommandDispatcher } from './TacticalActionDock.dispatch';
 /**
  * The command deck's row: available orders by category, then the phase
  * advance when the dock hosts it, then the locked-orders disclosure and the
@@ -6,16 +14,13 @@
  * Categories are labelled groups for assistive technology. On screen,
  * hairline dividers separate them; text headings would take up the row.
  */
-
-import React from 'react';
-
-import type { TacticalCommandDispatcher } from './TacticalActionDock.dispatch';
 import type {
   IDockCommandEntry,
   IDockCommandPlan,
 } from './TacticalActionDock.model';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleSection, BattleRow } from '../compactBattle/BattleWindow';
 import { commandMenuItems, MapMenuOrders } from '../compactBattle/MapMenu';
 import { AmmoDumpShelf } from './AmmoDumpShelf';
 import { ChargeList } from './ChargeList';
@@ -26,6 +31,7 @@ import {
   SWITCH_EQUIPMENT_COMMAND,
   UNIT_ORDER_COMMAND,
 } from './commands/facingCommands';
+import { GM_COMMAND_DISPLAY } from './commands/gmReferralCommands';
 import { MOVEMENT_CANCEL_COMMAND } from './commands/movementCommands';
 import { CommandButton } from './TacticalActionDock.commandButton';
 import {
@@ -38,10 +44,6 @@ import {
   filterCommandsForFriendlyToken,
   groupCommandsByCategory,
 } from './useCommandRegistry';
-
-/** The game master orders in even columns, as the corner panel shows them. */
-const GM_ORDERS =
-  'order-first grid w-full grid-cols-3 items-stretch gap-1.5 [&_button]:h-full [&_button]:w-full [&_button]:justify-center [&_button]:px-1 [&_button]:text-xs [&_button]:wrap-anywhere [&_button]:whitespace-normal';
 
 function entryGroups(entries: readonly IDockCommandEntry[]) {
   const byId = new Map(entries.map((entry) => [entry.command.id, entry]));
@@ -98,9 +100,18 @@ export function CommandDeck({
         command.id.startsWith(SWITCH_EQUIPMENT_COMMAND) ||
         command.id.startsWith(UNIT_ORDER_COMMAND)),
   );
+  // Availability must never move an order out from under a finger.
+  const gmOrders = [...plan.orders, ...plan.locked]
+    .filter(({ command }) => command.category === 'gm')
+    .sort(
+      (a, b) =>
+        GM_TACTICAL_COMMAND_IDS.findIndex((id) => id === a.command.id) -
+        GM_TACTICAL_COMMAND_IDS.findIndex((id) => id === b.command.id),
+    );
   const groups = entryGroups(
     plan.orders.filter(
       (entry) =>
+        entry.command.category !== 'gm' &&
         !systems.includes(entry) &&
         !dumps.includes(entry) &&
         // The board has a button that takes back one order at a time.
@@ -147,11 +158,56 @@ export function CommandDeck({
           )}
         </BattleOutlet>
       )}
+      {gmOrders.length > 0 && (
+        <div
+          data-testid="command-group-gm"
+          data-command-category="gm"
+          role="group"
+          aria-label="Game Master orders"
+          className="w-full"
+        >
+          {(['unit', 'battle'] as const).map((scope) => {
+            const entries = gmOrders.filter(
+              ({ command }) =>
+                isGmTacticalCommandId(command.id) &&
+                GM_COMMAND_DISPLAY[command.id].scope === scope,
+            );
+            const reasons = new Set(
+              entries.flatMap(({ availability }) =>
+                availability.available ? [] : [availability.reason],
+              ),
+            );
+            return (
+              <BattleSection
+                key={scope}
+                data-gm-scope={scope}
+                role="group"
+                aria-label={scope === 'unit' ? 'Unit orders' : 'Battle orders'}
+              >
+                <div className="grid grid-cols-2">
+                  {entries.map(({ command, availability }) => (
+                    <CommandButton
+                      key={command.id}
+                      command={command}
+                      availability={availability}
+                      showReason={!availability.available && reasons.size > 1}
+                      onActivate={(trigger) => onDispatch(command, trigger)}
+                    />
+                  ))}
+                </div>
+                {reasons.size === 1 && (
+                  <BattleRow data-refusal>{[...reasons][0]}</BattleRow>
+                )}
+              </BattleSection>
+            );
+          })}
+        </div>
+      )}
       {groups.length > 0 && (
         <div
           role="group"
           aria-label="Available orders"
-          className="flex min-w-0 flex-wrap items-center gap-1.5 has-[[data-command-category=gm]]:w-full"
+          className="flex min-w-0 flex-wrap items-center gap-1 has-[[data-command-category=gm]]:w-full"
           data-testid="tactical-action-dock-orders"
         >
           {groups.map((group, index) => (
@@ -162,11 +218,7 @@ export function CommandDeck({
                 aria-label={`${DOCK_CATEGORY_LABELS[group.category]} orders`}
                 data-testid={`command-group-${group.category}`}
                 data-command-category={group.category}
-                className={
-                  group.category === 'gm'
-                    ? GM_ORDERS
-                    : 'flex flex-wrap items-center gap-1.5'
-                }
+                className="flex flex-wrap items-center gap-2"
               >
                 {group.entries.map((entry) => (
                   <CommandButton
@@ -186,7 +238,10 @@ export function CommandDeck({
       )}
       {!moving && (
         <LockedOrdersDisclosure
-          entries={plan.locked.filter((entry) => !refusedSpot.includes(entry))}
+          entries={plan.locked.filter(
+            (entry) =>
+              entry.command.category !== 'gm' && !refusedSpot.includes(entry),
+          )}
         />
       )}
       {plan.risky.length > 0 && (
@@ -194,7 +249,7 @@ export function CommandDeck({
           <div
             role="group"
             aria-label="Irreversible orders, each asks for confirmation"
-            className="border-tactical-border flex items-center gap-1.5 border-l pl-3"
+            className="border-tactical-border flex items-center gap-1 border-l pl-3"
             data-testid="command-group-utility-danger"
           >
             {plan.risky.map((entry) => (

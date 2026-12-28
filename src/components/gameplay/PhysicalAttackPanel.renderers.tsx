@@ -3,17 +3,24 @@ import React from 'react';
 import type { IHexCoordinate, IINarcPodState } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { Button, Notice, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   iNarcPodDisplayName,
   iNarcPodTargetKey,
 } from '@/utils/gameplay/specialWeaponMechanics';
 
+import { ChoiceField } from './compactBattle/BattleFields';
+import { useBattleSurface } from './compactBattle/BattleSurface';
+import {
+  BattleAction,
+  BattleMessage,
+  BattleRow,
+} from './compactBattle/BattleWindow';
 import {
   EFFECT_WITHOUT_DAMAGE,
   PhysicalAttackEffect,
 } from './PhysicalAttackEffect';
+import { physicalHitChance } from './PhysicalAttackPanel.helpers';
 import {
   attackTypeLabel,
   dealsNoDamage,
@@ -31,9 +38,6 @@ export interface MeleeTarget {
   selectedINarcPod?: IINarcPodState;
 }
 
-/** Holds a `Notice` to the height of one dense HUD line. */
-const COMPACT_NOTICE = '!px-2 !py-1 !text-xs';
-
 interface CommittedSummaryProps {
   summary: string | null;
 }
@@ -41,15 +45,11 @@ interface CommittedSummaryProps {
 export function CommittedPhysicalAttackSummary({
   summary,
 }: CommittedSummaryProps): React.ReactElement | null {
-  return (
-    <Notice
-      tone="success"
-      className={COMPACT_NOTICE}
-      data-testid="physical-attack-committed-summary"
-    >
+  return summary ? (
+    <BattleMessage data-testid="physical-attack-committed-summary">
       {summary}
-    </Notice>
-  );
+    </BattleMessage>
+  ) : null;
 }
 
 interface CommitNoticesProps {
@@ -65,16 +65,19 @@ export function PhysicalAttackCommitNotices({
 }: CommitNoticesProps): React.ReactElement {
   return (
     <>
-      <Notice
-        tone="warning"
-        className={COMPACT_NOTICE}
-        data-testid="physical-attack-not-declared"
-      >
-        {notice}
-      </Notice>
-      <Notice className={COMPACT_NOTICE} data-testid="physical-attack-refusal">
-        {refusal}
-      </Notice>
+      {notice && (
+        <BattleMessage
+          priority="waiting"
+          data-testid="physical-attack-not-declared"
+        >
+          {notice}
+        </BattleMessage>
+      )}
+      {refusal && (
+        <BattleMessage priority="refusal" data-testid="physical-attack-refusal">
+          {refusal}
+        </BattleMessage>
+      )}
     </>
   );
 }
@@ -94,10 +97,7 @@ export function PhysicalAttackTargetList({
 }: TargetListProps): React.ReactElement {
   if (meleeTargets.length === 0) {
     return (
-      <p
-        className="text-text-theme-muted text-sm"
-        data-testid="physical-attack-empty"
-      >
+      <p className="px-2 py-1 text-sm" data-testid="physical-attack-empty">
         No valid melee targets in reach
       </p>
     );
@@ -105,7 +105,7 @@ export function PhysicalAttackTargetList({
 
   return (
     <ul
-      className="flex flex-col gap-1"
+      className="flex flex-col"
       data-testid="physical-attack-target-list"
       role="radiogroup"
       aria-label="Melee target"
@@ -119,17 +119,16 @@ export function PhysicalAttackTargetList({
               role="radio"
               aria-checked={isSelected}
               onClick={() => onSelectTarget(target)}
-              className={`flex min-h-[36px] w-full items-center justify-between gap-1 rounded border px-2 py-1 text-left ${
-                isSelected
-                  ? 'border-accent bg-accent/20 text-accent'
-                  : 'text-text-theme-primary border-border-theme-subtle bg-surface-base hover:bg-surface-base'
-              }`}
+              className="flex min-h-11 w-full items-center justify-between gap-1 px-2 text-left font-semibold"
               data-testid={`physical-attack-target-${target.id}`}
             >
-              <span className="min-w-0 wrap-anywhere">{target.name}</span>
+              <AppIcon name={isSelected ? 'check' : 'aim'} size="inline" />
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                {target.name}
+              </span>
               {isSelected && eligibleCount > 0 && (
                 <span aria-hidden="true" className="shrink-0 text-xs">
-                  {eligibleCount} {eligibleCount === 1 ? 'attack' : 'attacks'} ↓
+                  {eligibleCount} {eligibleCount === 1 ? 'attack' : 'attacks'}
                 </span>
               )}
             </button>
@@ -154,12 +153,12 @@ export function PhysicalAttackINarcPodSelect({
   if (targetINarcPods.length === 0) return null;
 
   return (
-    <Select
+    <ChoiceField
+      name="pod"
       label="Brush-Off pod"
-      variant="compact"
       value={selectedINarcPodKey}
-      onChange={(event) => onSelectINarcPod(event.currentTarget.value)}
-      data-testid="physical-attack-inarc-pod-select"
+      onEdit={onSelectINarcPod}
+      testId="physical-attack-inarc-pod-select"
       options={targetINarcPods.map((pod) => ({
         value: iNarcPodTargetKey(pod),
         label: iNarcPodDisplayName(pod),
@@ -169,6 +168,7 @@ export function PhysicalAttackINarcPodSelect({
 }
 
 interface OptionListProps {
+  readonly pilotAbilities?: readonly string[];
   options: readonly IPhysicalAttackOption[];
   hasTarget: boolean;
   onRowHover: (option: IPhysicalAttackOption) => void;
@@ -265,6 +265,7 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
 }
 
 interface OptionRowProps {
+  readonly pilotAbilities?: readonly string[];
   option: IPhysicalAttackOption;
   onRowHover: (option: IPhysicalAttackOption) => void;
   onRowLeave: () => void;
@@ -276,6 +277,7 @@ interface OptionRowProps {
 }
 
 function PhysicalAttackOptionRow({
+  pilotAbilities,
   option,
   onRowHover,
   onRowLeave,
@@ -291,30 +293,42 @@ function PhysicalAttackOptionRow({
   const showRoll =
     !needsNoRoll(option.attackType, option.toHit.finalToHit) &&
     (Number.isFinite(option.toHit.finalToHit) || !reasonTooltip);
+  const roll = (attack: IPhysicalAttackOption) => (
+    <>
+      <RollText text={optionDamageSummary(attack)} />
+      {isEligible &&
+        !needsNoRoll(attack.attackType, attack.toHit.finalToHit) && (
+          <b>
+            {' '}
+            {physicalHitChance(
+              attack.attackType,
+              attack.toHit.finalToHit,
+              pilotAbilities,
+            )}
+            %
+          </b>
+        )}
+    </>
+  );
   const rowText = (
     <>
       <span
-        className={`font-medium ${
-          isEligible
-            ? 'text-text-theme-primary'
-            : 'text-text-theme-muted line-through'
-        }`}
+        className={`font-normal ${isEligible ? 'font-semibold' : 'opacity-75'}`}
       >
         {attackLabel}
       </span>
       {showRoll &&
         (option.arms ? (
-          <span className="text-text-theme-secondary flex flex-wrap gap-x-2">
+          <span data-arm-roll="" className="flex flex-wrap gap-x-2 text-xs">
             {option.arms.map((arm) => (
               <span key={arm.limb} className="inline-block">
-                <b>{armSide(arm).charAt(0)}</b>{' '}
-                <RollText text={optionDamageSummary(arm)} />
+                <b>{armSide(arm).charAt(0)}</b> {roll(arm)}
               </span>
             ))}
           </span>
         ) : (
-          <span className="text-text-theme-muted">
-            <RollText text={optionDamageSummary(option)} />
+          <span className="text-xs">
+            {roll(option)}
             <PhysicalAttackEffect
               attackType={option.attackType}
               separator={' — '}
@@ -322,74 +336,58 @@ function PhysicalAttackOptionRow({
           </span>
         ))}
       {!isEligible && reasonTooltip && (
-        <span className="text-text-theme-secondary text-xs">
-          {reasonTooltip}
-        </span>
+        <span className="text-xs">{reasonTooltip}</span>
       )}
     </>
   );
 
   return (
     <li
-      tabIndex={isEligible ? 0 : -1}
       role="group"
       aria-label={optionAriaLabel(option, showRoll, reasonTooltip)}
       onMouseEnter={() => isEligible && onRowHover(option)}
       onMouseLeave={onRowLeave}
       onFocus={() => isEligible && onRowHover(option)}
       onBlur={onRowLeave}
-      className={previewOpen ? 'flex flex-col gap-1' : undefined}
-      onKeyDown={(event) => {
-        if (!isEligible) return;
-        if (
-          (event.key === 'Enter' || event.key === ' ') &&
-          event.target === event.currentTarget
-        ) {
-          event.preventDefault();
-          onDeclare(option);
-        }
-      }}
+      data-selected={previewOpen || undefined}
     >
       <div
-        className="border-border-theme-subtle bg-surface-base flex items-center justify-between gap-2 rounded border px-2 py-1"
         title={reasonTooltip || undefined}
         data-testid={`physical-attack-option-${option.attackType}-${option.limb ?? 'body'}`}
         data-eligible={isEligible ? 'true' : 'false'}
       >
-        {onPreview && isEligible ? (
-          <button
-            type="button"
-            id={physicalAttackPreviewToggleId(option)}
-            onClick={() => onPreview(option)}
-            aria-expanded={previewOpen}
-            aria-controls={previewOpen ? previewId : undefined}
-            aria-label={`${previewOpen ? 'Hide' : 'Show'} ${attackLabel} preview`}
-            className="focus-visible:outline-accent flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col justify-center rounded !px-0 text-left text-xs focus-visible:outline-2"
-            data-testid={physicalAttackPreviewToggleId(option)}
-          >
-            {rowText}
-          </button>
-        ) : (
-          <div className="flex min-w-0 flex-1 flex-col text-xs">{rowText}</div>
-        )}
-        <Button
+        <button
           type="button"
-          variant="secondary"
-          onClick={() => onDeclare(option)}
           disabled={!isEligible}
-          aria-label={`Declare ${attackLabel}`}
-          className="min-w-11"
-          data-testid={`physical-attack-declare-${option.attackType}-${option.limb ?? 'body'}`}
+          id={physicalAttackPreviewToggleId(option)}
+          onClick={() => (onPreview ?? onDeclare)(option)}
+          aria-expanded={onPreview && isEligible ? previewOpen : undefined}
+          aria-controls={previewOpen ? previewId : undefined}
+          aria-label={
+            onPreview && isEligible
+              ? `${previewOpen ? 'Hide' : 'Show'} ${attackLabel} preview`
+              : 'Declare ' + attackLabel
+          }
+          className="flex min-h-11 w-full items-center justify-between gap-2 px-2 text-left text-sm"
+          data-testid={
+            onPreview
+              ? physicalAttackPreviewToggleId(option)
+              : 'physical-attack-declare-' + physicalAttackOptionKey(option)
+          }
         >
-          Declare
-        </Button>
+          {rowText}
+        </button>
       </div>
+      {previewOpen && option.selfRisk.pilotingSkillRoll?.required && (
+        <BattleRow>{option.selfRisk.pilotingSkillRoll.trigger}</BattleRow>
+      )}
       {previewOpen && preview}
     </li>
   );
 }
 
 export function PhysicalAttackOptionList({
+  pilotAbilities,
   options,
   hasTarget,
   onRowHover,
@@ -404,24 +402,31 @@ export function PhysicalAttackOptionList({
 
   return (
     <ul
-      className="flex flex-col gap-1"
+      className="flex flex-col"
       data-testid="physical-attack-option-list"
       aria-label="Eligible physical attacks"
       aria-live="polite"
     >
-      {options.map((option, index) => (
-        <PhysicalAttackOptionRow
-          key={`${physicalAttackOptionKey(option)}-${index}`}
-          option={option}
-          onRowHover={onRowHover}
-          onRowLeave={onRowLeave}
-          onDeclare={onDeclare}
-          onPreview={onPreview}
-          previewOpen={previewedOption === option}
-          preview={preview}
-          previewId={previewId}
-        />
-      ))}
+      {[...options]
+        .sort(
+          (a, b) =>
+            Number(!!a.restrictionsFailed.length) -
+            Number(!!b.restrictionsFailed.length),
+        )
+        .map((option, index) => (
+          <PhysicalAttackOptionRow
+            key={`${physicalAttackOptionKey(option)}-${index}`}
+            pilotAbilities={pilotAbilities}
+            option={option}
+            onRowHover={onRowHover}
+            onRowLeave={onRowLeave}
+            onDeclare={onDeclare}
+            onPreview={onPreview}
+            previewOpen={previewedOption === option}
+            preview={preview}
+            previewId={previewId}
+          />
+        ))}
     </ul>
   );
 }
@@ -432,19 +437,15 @@ interface SkipButtonProps {
 
 export function PhysicalAttackSkipButton({
   onSkip,
-}: SkipButtonProps): React.ReactElement {
-  return (
-    <div className="flex items-center gap-2">
-      <Button
-        type="button"
-        onClick={onSkip}
-        className="flex-1"
-        data-testid="physical-attack-skip-button"
-        aria-label="Skip"
-        title="Skip the melee attack"
-      >
-        <AppIcon name="no-melee" className="size-5" />
-      </Button>
-    </div>
+}: SkipButtonProps): React.ReactElement | null {
+  // The battle corner already has Pass for this activation.
+  const surface = useBattleSurface();
+  return surface ? null : (
+    <BattleAction
+      icon="no-melee"
+      label="Skip"
+      onClick={onSkip}
+      data-testid="physical-attack-skip-button"
+    />
   );
 }

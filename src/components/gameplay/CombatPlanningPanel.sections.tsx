@@ -5,10 +5,10 @@ import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/sele
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Disclosure } from '@/components/ui/Disclosure';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 
+import { BattleSection } from './compactBattle/BattleWindow';
 import {
   PhysicalAttackPanel,
   type PhysicalAttackIntent,
@@ -33,8 +33,8 @@ export function PhysicalAttackPlanningSection({
   const ammoMap = useAmmoMap(weapons, selected);
 
   return (
-    <section
-      className={`bg-surface-base border-border-theme-subtle flex flex-col gap-3 border-t p-3 ${className}`}
+    <BattleSection
+      className={className}
       aria-label="Physical attack planning"
       data-testid="combat-planning-panel-physical"
     >
@@ -42,16 +42,14 @@ export function PhysicalAttackPlanningSection({
           locked weapon list stays available below for reference. */}
       <PhysicalAttackPanel onIntentChange={onIntentChange} />
       {weapons.length > 0 && (
-        <Disclosure
-          title={
+        <details>
+          <summary className="min-h-11">
             <span className="flex items-center gap-2" title="Weapons (Locked)">
               <AppIcon name="lock" size="inline" />
               <AppIcon name="weapon" size="inline" />
               <span className="sr-only">Weapons (Locked)</span>
             </span>
-          }
-          className="border-border-theme-subtle border-t"
-        >
+          </summary>
           <div aria-disabled="true" inert data-testid="weapon-list-locked">
             <WeaponSelector
               weapons={weapons}
@@ -60,9 +58,9 @@ export function PhysicalAttackPlanningSection({
               onToggle={() => undefined}
             />
           </div>
-        </Disclosure>
+        </details>
       )}
-    </section>
+    </BattleSection>
   );
 }
 

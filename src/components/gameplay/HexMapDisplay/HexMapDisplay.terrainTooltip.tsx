@@ -120,7 +120,7 @@ export function IsometricOccluderContextRows({
 
   return (
     <div
-      className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
+      className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-xs"
       data-testid={`${testIdPrefix}-isometric-occluder`}
       data-isometric-occludes-units={info.occludedUnitIds.join(',')}
       data-isometric-occluder-elevation={info.occluderElevation}
@@ -239,7 +239,7 @@ export function TerrainHoverTooltip({
       )}
       {specialRules && (
         <div
-          className="text-text-theme-primary mt-1 text-[11px]"
+          className="text-text-theme-primary mt-1 text-xs"
           data-testid="hex-terrain-tooltip-rules"
         >
           {specialRules}
@@ -273,7 +273,7 @@ export function TerrainContextRows({
   );
 
   return (
-    <div className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-[11px]">
+    <div className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-xs">
       <div
         data-testid={`${testIdPrefix}-terrain-context`}
         {...sourceAttributes}
@@ -297,7 +297,7 @@ export function TerrainContextRows({
 }
 
 /** Row tokens shared by the compact tabletop hover tooltips. */
-export const COMPACT_ROW_CLASS = 'text-text-theme-secondary text-[11px]';
+export const COMPACT_ROW_CLASS = 'text-text-theme-secondary text-xs';
 export const COMPACT_SECTION_CLASS = 'border-edge-box mt-1 border-t pt-1';
 
 export function capitalizeHoverLabel(label: string): string {

@@ -361,7 +361,7 @@ export function TacticalActionDock({
     composerActive || attackComposerIsActive || Boolean(flightOrders);
   return (
     <div
-      className={`${DOCK_SURFACE} flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-1.5 ${
+      className={`${DOCK_SURFACE} flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 ${
         anyComposer
           ? `${shellMode === 'gm' ? 'max-h-68' : 'max-h-60'} overflow-y-auto lg:max-h-none lg:overflow-visible`
           : ''
@@ -384,7 +384,7 @@ export function TacticalActionDock({
         <p
           role="status"
           aria-live="polite"
-          className={`flex min-w-[10rem] flex-1 basis-48 items-center gap-2 text-[13px] leading-5 ${
+          className={`flex min-w-[10rem] flex-1 basis-48 items-center gap-2 text-sm leading-5 ${
             plan.gateRefusal ? 'text-tactical-primary' : 'text-tactical-allied'
           }`}
           data-testid="tactical-action-dock-instruction"
@@ -411,15 +411,18 @@ export function TacticalActionDock({
           shellMode === 'gm' ? 'max-lg:order-first max-lg:w-full' : ''
         }`}
       >
-        <CommandDeck
-          plan={plan}
-          spotTargetRefused={isSpotTargetRefused(effectiveCtx)}
-          onDispatch={dispatchCommand}
-        />
+        {!(gmOnly && gmPreviewState) && (
+          <CommandDeck
+            plan={plan}
+            spotTargetRefused={isSpotTargetRefused(effectiveCtx)}
+            onDispatch={dispatchCommand}
+          />
+        )}
         {commandPreview && <CommandPreviewPanel preview={commandPreview} />}
         {gmPreviewState && (
           <GmInterventionConfirmationPanel
             previewState={gmPreviewState}
+            session={session ?? undefined}
             onApprove={gmIntervention?.approve ? approveGmPreview : undefined}
             onCancel={cancelGmPreview}
           >

@@ -15,6 +15,7 @@ import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { pilotInName } from '../unitDesignNames';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
+import { BattleWindow } from './BattleWindow';
 import { BesideUnit } from './BesideUnit';
 import { RecordButton } from './RecordButton';
 import { battlePanelTrigger } from './useBattlePanels';
@@ -98,9 +99,9 @@ export function BattleUnitChip({
             }
             className={styles.viewerSide}
           >
-            <div data-map-label-inset>
+            <BattleWindow at="unit" data-map-label-inset>
               <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
-            </div>
+            </BattleWindow>
           </div>
         )}
         <BesideUnit>
@@ -123,6 +124,7 @@ export function BattleUnitChip({
           type="button"
           data-testid="compact-focus"
           className={styles.unitFocus}
+          data-force-icon={(!label && !tag) || undefined}
           {...cycle?.swipe}
           {...trigger('team')}
           data-camera-focused={!!known && surface?.focusedId === known}
@@ -138,7 +140,11 @@ export function BattleUnitChip({
                 {enemy && 'Enemy'}
               </small>
             )}
-            <strong data-side={token?.side}>{visibleName}</strong>
+            {!label && !tag ? (
+              <AppIcon name="force" size="control" />
+            ) : (
+              <strong data-side={token?.side}>{visibleName}</strong>
+            )}
           </span>
         </button>
         {cycle &&

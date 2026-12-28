@@ -12,6 +12,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { FOCUS_RING_INSET_CLASSES } from '@/utils/accessibility';
 import { plural } from '@/utils/formatting/plural';
 
+import { BattleLayer } from './compactBattle/BattleWindow';
 import styles from './EventLogDrawer.module.css';
 
 export interface EventLogDrawerProps {
@@ -73,12 +74,13 @@ export function EventLogDrawer({
 
   // On the page itself: the menu it opens from styles every button inside it.
   return createPortal(
-    <dialog
+    <BattleLayer
+      at="tools"
       ref={dialogRef}
       aria-label="Event Log"
       aria-modal="true"
       aria-describedby={headingId}
-      className={`bg-surface-base border-border-theme text-text-theme-primary shadow-2xl ${styles.drawer}`}
+      className={`${styles.drawer}`}
       data-testid="event-log-drawer"
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
@@ -112,14 +114,14 @@ export function EventLogDrawer({
       }}
     >
       <div
-        className={`border-border-theme-subtle flex min-h-14 shrink-0 items-center gap-2 border-b px-3 ${styles.heading}`}
+        className={`border-edge-box flex min-h-14 shrink-0 items-center gap-2 border-b px-3 ${styles.heading}`}
       >
         <AppIcon name="list" size="inline" aria-hidden="true" />
         <div
           id={headingId}
           className={`min-w-0 flex-1 tabular-nums ${styles.counts}`}
         >
-          <h2 className="text-base font-semibold" data-testid="event-log-count">
+          <h2 className="text-card font-semibold" data-testid="event-log-count">
             Event Log ({eventCount})
           </h2>
           <p className="text-text-theme-secondary text-sm">
@@ -140,7 +142,7 @@ export function EventLogDrawer({
             onClick={onJumpToLatest}
             aria-label="Jump to latest"
             title="Jump to latest"
-            className={`text-text-theme-primary hover:bg-surface-raised inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded text-sm font-medium ${FOCUS_RING_INSET_CLASSES}`}
+            className={`text-text-theme-primary rounded-tag inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 text-sm font-normal ${FOCUS_RING_INSET_CLASSES}`}
             data-testid="event-log-jump-latest"
           >
             <AppIcon name="arrow-up" size="inline" aria-hidden="true" />
@@ -152,14 +154,14 @@ export function EventLogDrawer({
           onClick={onClose}
           aria-label="Close event log"
           title="Close event log (Esc)"
-          className={`text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised grid size-11 shrink-0 place-items-center rounded ${FOCUS_RING_INSET_CLASSES}`}
+          className={`text-text-theme-secondary hover:text-text-theme-primary rounded-tag grid size-11 shrink-0 place-items-center ${FOCUS_RING_INSET_CLASSES}`}
           data-testid="event-log-close"
         >
           <AppIcon name="close" size="inline" aria-hidden="true" />
         </button>
       </div>
       <div className={styles.body}>{children}</div>
-    </dialog>,
+    </BattleLayer>,
     document.body,
   );
 }

@@ -474,6 +474,8 @@ it('announces whose turn it is and keeps the phase action unavailable while wait
   const peer = hosted(reach(GamePhase.WeaponAttack, opponentId));
   render(<NetworkedGameSurface {...peer} />);
   const waiting = screen.getByTestId('sp-advance-phase-button');
+  expect(waiting.closest('[data-battle-window="round"]')).not.toBeNull();
+  expect(screen.queryByTestId('compact-pending')).toBeNull();
   expect(waiting).toBeDisabled();
   expect(waiting).toHaveAccessibleName('Waiting for opponent');
   expect(within(waiting).getByText('Opponent’s Turn')).toHaveClass(
@@ -814,7 +816,9 @@ it('keeps match delivery feedback visible without blocking editing or sending on
       clientLifecycle={{ ...lifecycle, pendingIntentCount: 0 }}
     />,
   );
-  expect(banner.closest('.sr-only')).not.toBeNull();
+  expect(
+    screen.getByTestId('tactical-lifecycle-state').closest('.sr-only'),
+  ).not.toBeNull();
   expect(props.onSendGameIntent).not.toHaveBeenCalled();
 });
 
@@ -1088,12 +1092,20 @@ it.each(['solo', 'host'])(
     fireEvent.click(screen.getByTestId('compact-orders'));
     fireEvent.click(screen.getByTestId('physical-attack-target-' + opponentId));
     const attack = within(screen.getByTestId('physical-attack-option-list'))
-      .getAllByRole('button', { name: /Declare (punch|kick)/i })
+      .getAllByRole('button', { name: /Show (punch|kick).*preview/i })
       .find((button) => !button.hasAttribute('disabled'))!;
     expect(attack).toBeEnabled();
     expect(own.onAction).not.toHaveBeenCalled();
     expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+    expect(attack).toHaveTextContent(/\d+%/);
     fireEvent.click(attack);
+    expect(own.onAction).not.toHaveBeenCalled();
+    expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+    const confirm = within(screen.getByTestId('order-corner')).getByTestId(
+      'physical-forecast-confirm-button',
+    );
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
     const order =
       mode === 'solo'
         ? own.onAction.mock.calls[0]?.[0]

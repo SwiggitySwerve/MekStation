@@ -10,7 +10,7 @@ import type { IBattlePanels } from './useBattlePanels';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
 import { turnStage } from '../turnSequence/turnPresentation';
-import { HostedTurn, type MovementDecision } from './BattleOrderLabels';
+import { type MovementDecision } from './BattleOrderLabels';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
 import { MoveOrders } from './MoveOrders';
@@ -219,6 +219,11 @@ export function OrderCorner({
           <AppIcon name="edit" size="toolbar" />
         </button>
       )}
+      {(surface?.gmTools ||
+        (!decision && state.phase === GamePhase.PhysicalAttack)) &&
+        panel === 'orders' && (
+          <div className={styles.approval} ref={setCommit} data-map-fit-inset />
+        )}
       {opens && (
         <OrdersOpener
           view={view}
@@ -234,20 +239,15 @@ export function OrderCorner({
           }
         />
       )}
-      {advances && (
+      {advances && !advance.waiting && (
         <div data-map-fit-inset className={styles.advance}>
           <PhaseAdvanceControl
             key={`${state.turn}-${turnStage(state)}`}
-            waitingText={
-              serverBattle?.mode === 'hosted' && advance.waiting ? (
-                <HostedTurn view={view} />
-              ) : undefined
-            }
             control={panel ? { ...advance, hotkey: undefined } : advance}
           />
         </div>
       )}
-      {decision && (
+      {decision && !surface?.gmTools && (
         <div
           hidden={!commit}
           data-map-fit-inset={settles || undefined}

@@ -63,11 +63,11 @@ export function WithdrawControl({
   if (isWithdrawing) {
     return (
       <div
-        className="border-tactical-primary/40 flex h-9 items-center gap-2 rounded-md border px-2.5 text-[13px]"
+        className="border-tactical-primary/40 rounded-control flex h-9 items-center gap-2 border px-2 text-sm"
         data-testid="withdraw-control"
       >
         <span
-          className="text-tactical-primary font-medium"
+          className="text-tactical-primary font-normal"
           data-testid="withdraw-status"
         >
           {edge ? (
@@ -84,7 +84,7 @@ export function WithdrawControl({
 
   return (
     <div className="flex flex-col gap-2" data-testid="withdraw-control">
-      <span className="text-tactical-text-muted text-[10px] font-semibold tracking-[0.12em] uppercase">
+      <span className="text-tactical-text-muted text-xs font-semibold tracking-[0.12em] uppercase">
         Withdraw toward
       </span>
       <div
@@ -101,7 +101,7 @@ export function WithdrawControl({
             aria-checked={selectedEdge === edge}
             onClick={() => setSelectedEdge(edge)}
             data-testid={`withdraw-edge-${edge}`}
-            className={`focus-visible:ring-tactical-primary/70 min-h-11 flex-1 rounded-md border px-2 text-xs font-medium capitalize transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${
+            className={`focus-visible:ring-tactical-primary/70 rounded-control min-h-11 flex-1 border px-2 text-xs font-normal capitalize transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${
               selectedEdge === edge
                 ? 'border-tactical-primary/70 bg-tactical-primary/15 text-tactical-primary'
                 : 'border-tactical-border bg-tactical-surface-raised text-tactical-text-secondary hover:border-tactical-border-strong'
@@ -111,10 +111,10 @@ export function WithdrawControl({
           </button>
         ))}
       </div>
-      <div className="border-tactical-border mt-1 flex flex-col gap-2 border-t pt-2.5">
+      <div className="border-tactical-border mt-1 flex flex-col gap-2 border-t pt-2">
         <p
           id={noteId}
-          className="text-tactical-danger flex items-start gap-1.5 text-xs leading-snug"
+          className="text-tactical-danger flex items-start gap-1 text-xs leading-snug"
           data-testid="withdraw-irreversible-note"
         >
           <AppIcon name="warning" size="inline" className="mt-px" />
@@ -126,7 +126,7 @@ export function WithdrawControl({
           data-testid="withdraw-declare-button"
           aria-label={`Withdraw unit toward ${selectedEdge} edge`}
           aria-describedby={noteId}
-          className="border-tactical-danger/80 bg-tactical-danger/20 text-tactical-danger hover:bg-tactical-danger/30 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-3 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9"
+          className="border-tactical-danger/80 bg-tactical-danger/20 text-tactical-danger hover:bg-tactical-danger/30 focus-visible:ring-tactical-primary/70 rounded-control inline-flex min-h-11 items-center justify-center gap-1 border px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9"
         >
           <AppIcon name="sign-out" size="inline" />
           <span>
@@ -183,7 +183,7 @@ export function WithdrawDisclosure({
             setOpen(false);
           }
         }}
-        className="border-tactical-warning/45 text-tactical-warning hover:border-tactical-warning/80 hover:bg-tactical-warning/10 focus-visible:ring-tactical-primary/70 aria-expanded:border-tactical-warning/80 aria-expanded:bg-tactical-warning/10 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:min-h-9"
+        className="border-tactical-warning/45 text-tactical-warning hover:border-tactical-warning/80 hover:bg-tactical-warning/10 focus-visible:ring-tactical-primary/70 aria-expanded:border-tactical-warning/80 aria-expanded:bg-tactical-warning/10 rounded-control inline-flex min-h-11 items-center gap-1 border px-2 text-sm font-normal whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:min-h-9"
         data-testid="withdraw-disclosure-toggle"
       >
         <AppIcon name="sign-out" size="inline" />
@@ -195,7 +195,7 @@ export function WithdrawDisclosure({
         aria-label="Declare withdrawal"
         data-testid="withdraw-disclosure"
         hidden={!open}
-        className="border-tactical-border bg-tactical-surface absolute right-0 bottom-full z-30 mb-2 w-[min(18rem,calc(100vw-2rem))] rounded-lg border p-3 shadow-xl shadow-black/50"
+        className="border-tactical-border bg-tactical-surface rounded-control absolute right-0 bottom-full z-30 mb-2 w-[min(18rem,calc(100vw-2rem))] border p-3 shadow-xl shadow-black/50"
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return;
           event.stopPropagation();

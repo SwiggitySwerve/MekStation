@@ -15,6 +15,7 @@ import {
 } from './helpers/gmTwoPlayerMatchFlow';
 import { holdPosition } from './helpers/gmTwoPlayerTurns';
 import { expectNoOverlap } from './helpers/layout';
+import { openBattleObjective } from './helpers/sharedBattle';
 import {
   battlePanel,
   battlePhase,
@@ -116,18 +117,17 @@ async function expectClearRoster(
   await expectClearBoard(page, panel, resultVisible);
   await expectNoOverlap(
     [
-      {
-        label: 'Morale',
-        locator: panel.getByText('Morale', { exact: true }),
-      },
       { label: 'Alpha', locator: panel.getByTestId('morale-row-player') },
       { label: 'Bravo', locator: panel.getByTestId('morale-row-opponent') },
     ],
     'Roster morale',
   );
-  await expect(panel.getByTestId('battle-goal-full')).toBeInViewport({
-    ratio: 1,
-  });
+  await expect(panel.getByTestId('battle-goal-full')).toHaveCount(0);
+  const goal = await openBattleObjective(page);
+  await goal.scrollIntoViewIfNeeded();
+  await expect(goal).toBeInViewport({ ratio: 1 });
+  await battlePhase(page).click();
+  await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
 }
 
 async function checkRoster(
@@ -157,7 +157,7 @@ async function checkRoster(
   await expect(ally).toHaveAccessibleName(new RegExp(unit));
   await expectReadableRoster(page);
   await expectClearRoster(page, panel);
-  await expect(panel.getByText('Morale', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('meter', { name: /morale/i })).toHaveCount(2);
   await expect(panel).not.toContainText('Battle complete.');
   const unitId = (await ally.getAttribute('data-testid'))!.slice(
     'rail-unit-'.length,
@@ -167,15 +167,17 @@ async function checkRoster(
   );
   const side = await ally.getAttribute('data-side');
   const morale = panel.getByTestId('morale-row-' + side);
-  const meterMarker = await morale.evaluate(
-    (el) => getComputedStyle(el, '::before').backgroundColor,
-  );
+  const meter = await morale.boundingBox();
+  const row = await ally.boundingBox();
+  expect(meter!.x).toBeGreaterThan(row!.x + row!.width / 2);
+  expect(meter!.x + meter!.width).toBeLessThanOrEqual(row!.x + row!.width);
+  await expect(ally.locator('[data-icon-name="notebook"]')).toBeVisible();
+  expect(meter!.y + meter!.height / 2).toBeCloseTo(row!.y + row!.height / 2, 0);
   const glyph = page
     .locator(`[data-testid="tabletop-label"][data-unit-id="${unitId}"]`)
     .getByTestId(/^tabletop-label-side-/);
   const mapColor = await glyph.evaluate((el) => getComputedStyle(el).fill);
   expect(marker).toEqual(mapColor);
-  expect(meterMarker).toEqual(mapColor);
   expect(
     await ally
       .getByTestId('rail-unit-' + unitId + '-label')
@@ -303,9 +305,10 @@ async function checkRoster(
 
   // Check every row's centre and Tab order, then toggle focus off with Enter.
   await expectBattleRoster(page);
+  await panel.evaluate((node) => node.scrollTo(0, 0));
   await expectNoOverlap(
     [
-      { label: 'Turn Order', locator: panel },
+      { label: 'Turn Order', locator: panel.getByTestId('rail-token-strip') },
       { label: 'Match result', locator: result },
     ],
     'Finished battle at ' + width,
@@ -461,17 +464,10 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
       'text-decoration-line',
       'none',
     );
-    expect(
-      await unit.evaluate(
-        (el) => getComputedStyle(el, '::after').borderRightWidth,
-      ),
-    ).not.toBe('0px');
+    await expect(unit.locator('[data-icon-name="notebook"]')).toBeVisible();
     await expectClearRoster(page, panel);
     if (width >= 450 && page.viewportSize()!.height < 400) {
-      const left = (await panel.boundingBox())!;
-      expect(
-        (await result.boundingBox())!.x - left.x - left.width,
-      ).toBeGreaterThanOrEqual(8);
+      await panel.evaluate((node) => node.scrollTo(0, 0));
       await result
         .getByRole('link', { name: 'Watch Replay' })
         .tap({ trial: true });

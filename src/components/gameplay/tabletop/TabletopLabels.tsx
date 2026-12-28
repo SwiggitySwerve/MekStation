@@ -135,10 +135,7 @@ export function TabletopLabels({
   // threshold. Keep the same public names on the finished player board.
   const showPlayerNames =
     surface?.serverMode === 'hosted' &&
-    (surface.finished
-      ? !surface.spectating &&
-        (surface.panel === 'details' || surface.panel === null)
-      : surface.panel === 'details');
+    (surface.finished ? !surface.spectating : surface.panel === 'details');
   const nearbyNames =
     !focus && !shooting && (movementOverview || showPlayerNames);
   // In a movement overview even a teammate's plate can intercept

@@ -52,7 +52,7 @@ export function CombinedTacticalHoverTooltip({
         {formatProjectionStatusLabel(projection.status)} - {projection.intent}
       </div>
       <div
-        className="text-text-theme-primary text-[11px]"
+        className="text-text-theme-primary text-xs"
         data-testid="hex-tactical-tooltip-channel-status"
       >
         Movement channel: {projection.movementStatus}; combat channel:{' '}
@@ -116,7 +116,7 @@ export function CombinedTacticalHoverTooltip({
       />
       {projection.blockedReasons.length > 0 && (
         <div
-          className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
+          className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-xs"
           data-testid="hex-tactical-tooltip-projection-reasons"
         >
           Projection: {projection.blockedReasons.join('; ')}
@@ -124,7 +124,7 @@ export function CombinedTacticalHoverTooltip({
       )}
       {projection.explanation && (
         <div
-          className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
+          className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-xs"
           data-testid="hex-tactical-tooltip-projection-explanation"
         >
           Projection detail: {projection.explanation}
@@ -132,7 +132,7 @@ export function CombinedTacticalHoverTooltip({
       )}
       {projection.sourceReferences.length > 0 && (
         <div
-          className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
+          className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-xs"
           data-testid="hex-tactical-tooltip-projection-sources"
         >
           Sources:{' '}

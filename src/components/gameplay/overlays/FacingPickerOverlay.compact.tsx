@@ -163,7 +163,7 @@ export function CompactFacingBubble({
     >
       {note && (
         <span
-          className="text-tactical-text-strong bg-tactical-surface/90 pointer-events-auto absolute right-0 bottom-full mb-1 flex items-center rounded-lg pl-2.5 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0"
+          className="text-tactical-text-strong bg-tactical-surface/90 rounded-control pointer-events-auto absolute right-0 bottom-full mb-1 flex items-center pl-2 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0"
           data-testid="prone-turn-note"
         >
           <span role="status">

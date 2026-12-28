@@ -81,7 +81,7 @@ function TrooperRows({
           <li
             key={index}
             data-testid={`trooper-row-${index + 1}`}
-            className={`flex items-center justify-between gap-2 rounded border px-2 py-1 text-xs ${
+            className={`rounded-tag flex items-center justify-between gap-2 border px-2 py-1 text-xs ${
               trooper.alive
                 ? 'border-emerald-500/50'
                 : 'border-red-500 bg-red-950/60'
@@ -91,7 +91,7 @@ function TrooperRows({
             {trooper.alive ? (
               <RemainingPoints current={trooper.armorRemaining} max={max} />
             ) : (
-              <span className="font-bold text-red-400">
+              <span className="font-semibold text-red-400">
                 <AppIcon name="close" size="inline" /> Dead
               </span>
             )}
@@ -118,7 +118,10 @@ export function SmallUnitStatus({
     <div data-testid="small-unit-status">
       <div className="flex items-baseline justify-between text-xs">
         <span className="font-semibold">Troopers</span>
-        <span className="text-lg font-bold" data-testid="small-unit-count">
+        <span
+          className="text-card font-semibold"
+          data-testid="small-unit-count"
+        >
           <RemainingPoints
             current={strength.surviving}
             max={strength.starting}

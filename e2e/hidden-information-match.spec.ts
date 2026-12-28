@@ -17,7 +17,7 @@ import {
 } from '@playwright/test';
 
 import { measurePage } from '../scripts/qc/ui-score/measurePage';
-import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
+import { chooseBattleValue } from './helpers/battleChoices';
 import { concede } from './helpers/coopMission';
 import { chooseUnit, createMatch } from './helpers/createMatch';
 import {
@@ -26,6 +26,7 @@ import {
   passActivations,
 } from './helpers/gmTwoPlayerTurns';
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
+import { openBattleObjective } from './helpers/sharedBattle';
 import {
   openBattleDetails,
   openOrders,
@@ -747,7 +748,7 @@ test('a host who only watches corrects a value, and each side reads what it may 
     await form.getByText('Correct a Value').click();
   };
   const correctHeat = async (id: string, heat: number) => {
-    await form.getByLabel('Unit', { exact: true }).selectOption(id);
+    await chooseBattleValue(form.getByLabel('Unit', { exact: true }), id);
     await form.getByLabel('Heat', { exact: true }).fill(String(heat));
     await form.getByTestId('gm-correction-apply').click();
   };
@@ -765,9 +766,9 @@ test('a host who only watches corrects a value, and each side reads what it may 
 
     await openForm();
     const kind = form.getByLabel('Correction');
-    await kind.selectOption({ label: 'Initiative' });
+    await chooseBattleValue(kind, { label: 'Initiative' });
     await expect(form).toContainText('Every side is told this at once.');
-    await kind.selectOption({ label: 'Heat or Ammo' });
+    await chooseBattleValue(kind, { label: 'Heat or Ammo' });
 
     // Out of sight: the other side is not told that anything happened.
     // The values are low, because a hot unit could not walk afterwards.
@@ -794,7 +795,7 @@ test('a host who only watches corrects a value, and each side reads what it may 
     await expect(unit(bravo.page, MINE)).toBeVisible({ timeout: 15_000 });
 
     await openForm();
-    await kind.selectOption({ label: 'Heat or Ammo' });
+    await chooseBattleValue(kind, { label: 'Heat or Ammo' });
 
     // Bravo is told everything of Alpha's unit; Alpha only sees Bravo's.
     const row = master.page.getByTestId(`reveal-opponent-${MINE}`);
@@ -824,8 +825,8 @@ test('a host who only watches corrects a value, and each side reads what it may 
     await both(alpha.page, 'corrected-for-the-other-side');
 
     // Taking a side's last unit away ends the battle, and hides nothing more.
-    await kind.selectOption({ label: 'Rescue a Unit' });
-    await form.getByLabel('Unit', { exact: true }).selectOption(THEIRS);
+    await chooseBattleValue(kind, { label: 'Rescue a Unit' });
+    await chooseBattleValue(form.getByLabel('Unit', { exact: true }), THEIRS);
     await expect(form).toContainText(
       'This ends the battle: no other side has a unit left. Everybody then sees everything that was hidden.',
     );
@@ -1057,16 +1058,14 @@ test('a playing host proposes a result and the other side can decline or agree',
     };
     await propose();
     await pictures(info, guest.page, 'answer-result');
-    // The opened turn order has the whole goal, with nothing cut off.
-    const { panel } = await openBattleRoster(guest.page);
-    const goal = panel.getByTestId('battle-goal-full');
+    const goal = await openBattleObjective(guest.page);
     await goal.scrollIntoViewIfNeeded();
     await expect(goal).toBeInViewport({ ratio: 1 });
     await expect(goal).toHaveText(/\S/);
     expect(
       await goal.evaluate((node) => node.scrollWidth <= node.clientWidth),
     ).toBe(true);
-    await closeBattleRoster(guest.page);
+    await guest.page.keyboard.press('Escape');
     await guest.page
       .getByRole('button', { name: 'Decline', exact: true })
       .click();

@@ -38,7 +38,7 @@ export function SheetHeading({
   readonly className?: string;
 }): React.ReactElement {
   return (
-    <div className={`mb-1.5 flex items-center gap-2 ${className}`}>
+    <div className={`mb-1 flex items-center gap-2 ${className}`}>
       <span
         aria-hidden="true"
         className="bg-tactical-primary h-2.5 w-[3px] shrink-0 rounded-full"
@@ -88,7 +88,7 @@ export function LocationRows({
       aria-label={
         hasStructure ? 'Armor and structure by location' : 'Armor by location'
       }
-      className={`@container/armor overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+      className={`rounded-control @container/armor overflow-hidden border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
     >
       <div role="rowgroup">
         <div
@@ -130,7 +130,7 @@ export function LocationRows({
     <>
       {table}
       <p
-        className={`mt-1.5 flex justify-between rounded-md border px-2.5 py-1.5 text-[13px] font-medium ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+        className={`rounded-control mt-1 flex justify-between border px-2 py-2 text-sm font-normal ${SHEET_TONE.border} ${SHEET_TONE.card}`}
         data-testid="structural-integrity"
       >
         <span>Structural Integrity</span>
@@ -154,18 +154,18 @@ export function SpecialPilotAbilitiesSection({
       </SheetHeading>
       {spas && spas.length > 0 ? (
         <ul
-          className={`overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
+          className={`rounded-control overflow-hidden border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
           data-testid="spa-list"
         >
           {spas.map((spa) => (
             <li
               key={spa.id}
-              className="px-2.5 py-1.5"
+              className="px-2 py-2"
               data-testid={`spa-row-${spa.id}`}
               title={spa.description}
             >
               <span
-                className={`block text-[13px] font-medium ${SHEET_TONE.textStrong}`}
+                className={`block text-sm font-normal ${SHEET_TONE.textStrong}`}
                 data-testid={`spa-label-${spa.id}`}
               >
                 {spa.displayLabel}
@@ -209,7 +209,7 @@ export function WeaponTable({
         <div
           role="table"
           aria-label="Weapons"
-          className={`${weaponStyles.table} rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
+          className={`${weaponStyles.table} rounded-control border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
         >
           <div
             role="row"

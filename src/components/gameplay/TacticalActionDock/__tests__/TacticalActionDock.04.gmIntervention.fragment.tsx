@@ -164,14 +164,39 @@ describe('TacticalActionDock GM intervention surface', () => {
     fireEvent.click(screen.getByTestId(`command-btn-${commandId}`));
     return previewFor;
   }
-  const choose = (name: string, value: string) =>
-    fireEvent.change(screen.getByTestId(`gm-value-${name}`), {
-      target: { value },
-    });
+  const expand = (name: string) => {
+    const field = screen.getByTestId('gm-value-' + name);
+    if (field.getAttribute('aria-expanded') !== 'true') fireEvent.click(field);
+    return document.getElementById(field.getAttribute('aria-controls')!)!;
+  };
+  const choose = (name: string, value: string) => {
+    const field = screen.getByTestId('gm-value-' + name);
+    if (field instanceof HTMLInputElement)
+      fireEvent.change(field, { target: { value } });
+    else
+      fireEvent.click(
+        expand(name).querySelector('button[value="' + value + '"]')!,
+      );
+  };
+
+  it('steps and types the same value, with bounds and the original count in view', () => {
+    openGmCommand('gm.set-damage');
+    const field = screen.getByLabelText('Armor');
+    const initial = (field as HTMLInputElement).value;
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Armor' }));
+    expect(field).toHaveValue(Number(initial) + 1);
+    expect(screen.getByTestId('gm-before-armor')).toHaveTextContent(initial);
+    choose('armor', '0');
+    expect(
+      screen.getByRole('button', { name: 'Decrease Armor' }),
+    ).toBeDisabled();
+  });
 
   it('fills armor and structure from the chosen location', () => {
     const previewFor = openGmCommand('gm.set-damage');
-    expect(screen.getByRole('option', { name: 'Head' })).toBeInTheDocument();
+    expect(
+      within(expand('location')).getByRole('button', { name: 'Head' }),
+    ).toBeInTheDocument();
     choose('location', 'center_torso_rear');
     expect(screen.getByLabelText('Armor')).toHaveValue(6);
     expect(screen.getByLabelText('Structure')).toHaveValue(16);
@@ -191,11 +216,10 @@ describe('TacticalActionDock GM intervention surface', () => {
   it('lists the ammunition bins and asks for the rounds of one', () => {
     const previewFor = openGmCommand('gm.set-heat-ammo');
     expect(
-      screen.getAllByRole('option').map((option) => option.textContent),
-    ).toEqual([
-      'AC/20 Ammo, Left Torso, 4 of 5 rounds',
-      'AC/20 Ammo, Left Torso (2), 5 of 5 rounds',
-    ]);
+      within(expand('bin'))
+        .getAllByRole('button')
+        .map((option) => option.textContent),
+    ).toEqual(['AC/20 · Left Torso', 'AC/20 · Left Torso (2)']);
     choose('bin', 'left_torso-1-ac-20-ammo');
     expect(screen.getByLabelText('Rounds')).toHaveValue(5);
     choose('rounds', '2');
@@ -249,7 +273,9 @@ describe('TacticalActionDock GM intervention surface', () => {
   it('asks for the controller and turns held of a named marker', () => {
     const previewFor = openGmCommand('gm.set-objective');
     expect(
-      screen.getByRole('option', { name: 'Capture, hex 1,0' }),
+      within(expand('objective')).getByRole('button', {
+        name: 'Capture, hex 1,0',
+      }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Turns Held')).toHaveValue(1);
     choose('controller', 'opponent');
@@ -497,7 +523,7 @@ describe('TacticalActionDock GM intervention surface', () => {
     expect(dialog).toHaveAttribute('data-gm-preview-status', 'rejected');
     expect(
       within(dialog).getByTestId('gm-intervention-refusal'),
-    ).toHaveTextContent('Why It CannotOnly the game master can do this.');
+    ).toHaveTextContent('Only the game master can do this.');
     expect(dialog).not.toHaveTextContent(/rejected|Unavailable|Conflicts/);
     expect(
       within(dialog).getByRole('button', { name: 'Approve' }),

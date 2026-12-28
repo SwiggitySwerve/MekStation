@@ -52,7 +52,7 @@ describe('decisions while a player is away', () => {
     expect(pause).toHaveFocus();
     expect(pause).not.toHaveTextContent('Battle controls are paused.');
     const choice = screen.getByText(/After 20 seconds, you and Bea/);
-    const wait = screen.getByText(/no time limit.*nobody loses/);
+    const wait = screen.getByText(/No time limit/);
     const help = screen.getByRole('button', { name: 'Help Friends Rejoin' });
     expect(choice).toAppearBefore(wait);
     expect(wait).toAppearBefore(help);

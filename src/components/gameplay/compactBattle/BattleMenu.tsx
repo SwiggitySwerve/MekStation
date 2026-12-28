@@ -6,13 +6,13 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { FOCUS_RING } from '@/components/gameplay/AttackIntentComposer/composer.theme';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattleControlsProps } from './PlayableBattle';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
 import { BattleLayoutToggle } from './BattleLayoutToggle';
+import { BattleAction, BattleMessage, useBattleMessages } from './BattleWindow';
 import {
   BATTLE_MENU_ITEM as ITEM,
   GAMES_ROUTE,
@@ -29,8 +29,6 @@ export interface IBattleMenuProps {
 
 const FULLSCREEN_REFUSED =
   'Fullscreen is not available here. The battle still fits this screen.';
-
-const DANGER_ITEM = `border-tactical-danger bg-tactical-danger/15 text-tactical-text-strong hover:bg-tactical-danger/25 min-h-11 w-full cursor-pointer rounded-control border px-3 text-left text-sm font-semibold transition-colors ${FOCUS_RING}`;
 
 export function BattleFullscreenButton({
   fullscreen,
@@ -72,13 +70,9 @@ export function BattleFullscreenButton({
         </button>
       )}
       {fullscreenMessage && (
-        <p
-          role="status"
-          data-fullscreen-refused
-          className="text-tactical-text-secondary px-1 text-xs"
-        >
+        <BattleMessage priority="refusal" data-fullscreen-refused>
           {fullscreenMessage}
-        </p>
+        </BattleMessage>
       )}
     </>
   );
@@ -94,7 +88,7 @@ export function BattleMenu({
     <div
       role="group"
       aria-label="Battle menu"
-      className="bg-tactical-surface flex max-h-full w-60 flex-col gap-2 overflow-y-auto overscroll-contain p-2"
+      className="flex max-h-full w-60 flex-col gap-2 overflow-y-auto overscroll-contain p-2"
     >
       <button
         type="button"
@@ -170,7 +164,8 @@ function LeaveLocalBattle({
     <div
       role="group"
       aria-labelledby={confirmTitleId}
-      className="border-tactical-border-strong rounded-control flex flex-col gap-2 border p-2"
+      data-order-confirmation
+      className="flex flex-wrap items-center gap-1 px-2"
     >
       <p
         id={confirmTitleId}
@@ -184,23 +179,20 @@ function LeaveLocalBattle({
       {routingFailed && (
         <p role="alert">Could not return to Games. Stay here or try again.</p>
       )}
-      <button
+      <BattleAction
         ref={stayButtonRef}
-        type="button"
-        className={ITEM}
+        label="Stay in battle"
+        icon="close"
+        disabled={leaving}
         onClick={stay}
+      />
+      <BattleAction
+        label="Leave battle"
+        icon="sign-out"
+        tone="danger"
         disabled={leaving}
-      >
-        Stay in battle
-      </button>
-      <button
-        type="button"
-        className={DANGER_ITEM}
         onClick={() => void leave()}
-        disabled={leaving}
-      >
-        Leave battle
-      </button>
+      />
     </div>
   ) : (
     <button
@@ -225,10 +217,23 @@ export function BattleMenuPanel({
   const { controls } = view;
   const { surface, openHelp } = panels;
   const { panel } = surface;
+  const messages = useBattleMessages();
   return (
     <div hidden={panel !== 'menu'} className={mapStyles.actions}>
       {/* Filled where the map tools fold into this menu; empty otherwise. */}
       <div ref={panels.setTools} className={mapStyles.phoneTools} />
+      <BattleAction
+        icon="objective"
+        label="Objective"
+        onClick={(event) => panels.show('goal', event.currentTarget)}
+      />
+      {messages.length > 0 && (
+        <BattleAction
+          icon="list"
+          label="Battle messages"
+          onClick={(event) => panels.show('messages', event.currentTarget)}
+        />
+      )}
       <BattleMenu
         additionalActions={
           view.serverBattle && (

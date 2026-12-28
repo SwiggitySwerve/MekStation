@@ -105,7 +105,7 @@ export function PhaseChangeAnnouncer({
           data-stage={stage}
         >
           <span className="font-semibold opacity-80">Round {turn}</span>
-          <span className="font-bold">{getPhaseDisplayName(phase)}</span>
+          <span className="font-semibold">{getPhaseDisplayName(phase)}</span>
           {initiativeLine && <span>{initiativeLine}</span>}
         </div>
       )}

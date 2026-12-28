@@ -11,26 +11,35 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px;
-  border: 1px solid var(--tactical-border-strong);
-  border-top: 3px solid var(--tactical-primary);
-  border-radius: var(--radius-control);
-  background: var(--tactical-surface);
-  color: var(--tactical-text);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
   user-select: none;
 }
-.menu[data-side='own'] {
-  border-top-color: var(--tactical-allied);
+.menu[data-side='own'] p::before {
+  color: var(--tactical-allied);
 }
-.menu[data-side='enemy'] {
-  border-top-color: var(--tactical-opposing);
+.menu[data-side='enemy'] p::before {
+  color: var(--tactical-opposing);
+}
+.menu[data-side] p::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border: 1px solid var(--tactical-surface);
+  background: currentColor;
+}
+.menu[data-side='own'] p::before {
+  border-radius: 50%;
+}
+.menu[data-side='enemy'] p::before {
+  transform: rotate(45deg);
 }
 .menu p {
   overflow: hidden;
   padding: 4px 8px;
   color: var(--tactical-text-strong);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -59,7 +68,6 @@
 .menu button:focus-visible {
   outline: 2px solid var(--tactical-primary);
   outline-offset: -2px;
-  @apply bg-tactical-surface-hover;
 }
 .naming {
   display: grid;
@@ -69,28 +77,28 @@
 }
 .naming label {
   grid-column: 1 / -1;
-  color: var(--tactical-text-secondary);
+  color: var(--tactical-text-strong);
   font-size: 0.75rem;
 }
 /* 16 px: a phone zooms the page in on a smaller field. */
 .naming input {
   display: block;
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   margin-top: 4px;
   padding: 4px 8px;
-  border: 1px solid var(--tactical-border-strong);
+  border: 1px solid var(--edge-press);
   border-radius: var(--control-radius);
-  @apply bg-tactical-surface-hover;
+
   color: var(--tactical-text-strong);
   font-size: 1rem;
 }
 .naming button {
   justify-content: center;
-  border: 1px solid var(--tactical-border-strong);
+  border: 1px solid var(--edge-press);
 }
 .menu small {
-  color: var(--tactical-text-secondary);
+  color: var(--tactical-text-strong);
   font-size: 0.75rem;
 }
 @media (pointer: fine) {

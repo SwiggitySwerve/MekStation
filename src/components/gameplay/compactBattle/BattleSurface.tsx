@@ -1,7 +1,11 @@
 import React, { createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { CommandAvailability, IBudgetOption } from '@/types/gameplay';
+import type {
+  CommandAvailability,
+  IBudgetOption,
+  IHexCoordinate,
+} from '@/types/gameplay';
 
 import type { IServerBattleControls } from '../GameplayLayout.types';
 import type { IBattleFullscreen } from './useBattleFullscreen';
@@ -10,6 +14,8 @@ import type { IBattleShots } from './useBattleShots';
 export const PANEL_TITLES = {
   team: 'Team units',
   roster: 'Turn Order',
+  messages: 'Battle messages',
+  goal: 'Objective',
   unit: 'Unit Details',
   orders: 'Orders',
   checks: 'Piloting rolls',
@@ -36,6 +42,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly historyOpen?: boolean;
   /** The game master corrects units here instead of playing them. */
   readonly gmTools?: boolean;
+  /** Only while the position editor is visible. */
+  readonly correctHex?: React.RefObject<((hex: IHexCoordinate) => void) | null>;
   readonly spectating?: boolean;
   readonly serverMode?: IServerBattleControls['mode'];
   readonly finished?: {
@@ -50,10 +58,7 @@ export interface IBattleSurface extends IBattleShots {
   readonly directSummaryId?: string;
   /** The unit Hold keeps in place, while that button stands on the board. */
   readonly holdFor?: string;
-  readonly feedback?: HTMLElement | null;
   readonly checks?: HTMLElement | null;
-  /** Below what the service says, so neither notice covers the other. */
-  readonly news?: HTMLElement | null;
   /** The route price the player can already see next to Lock In. */
   readonly visibleMoveBudget?: Pick<IBudgetOption, 'mode' | 'ledgerMp'>;
   readonly posture?: HTMLElement | null;
@@ -100,9 +105,7 @@ export function BattleOutlet({
     | 'facing'
     | 'menu'
     | 'commit'
-    | 'feedback'
     | 'checks'
-    | 'news'
     | 'posture'
     | 'systems'
     | 'marks';
@@ -113,7 +116,6 @@ export function BattleOutlet({
   // during the first render must not mount a second copy in the old position.
   if (!surface) return children;
   const host = surface[into];
-  // Declined moves also need a visible notice when Orders is closed.
-  if ((into === 'feedback' || into === 'checks') && !host) return children;
+  if (into === 'checks' && !host) return children;
   return host ? createPortal(children, host) : null;
 }

@@ -82,7 +82,12 @@ function askedOf(selector: string): string[] {
 }
 
 it('reads the rules it guards', () => {
-  expect(selectors.length).toBeGreaterThan(50);
+  const guarded = selectors.map(({ selector }) => selector);
+  expect(guarded).toContain('.roundWindow:has(.phoneMenu)');
+  expect(guarded).toContain(".row .unit:has([aria-pressed='true'])");
+  expect(
+    guarded.some((s) => s.includes('.panel[') && s.includes(':has(')),
+  ).toBe(true);
 });
 
 it('finds what a rule asks :has() of', () => {
@@ -157,7 +162,6 @@ describe('a changed attribute of the battle frame', () => {
     const files = startsAt('panel|shooting').map(({ file }) => file);
     for (const sheet of [
       'CompactBattle',
-      'BattleNotices',
       'BattleRoster',
       'BattleSystems',
       'FinishedBattle',

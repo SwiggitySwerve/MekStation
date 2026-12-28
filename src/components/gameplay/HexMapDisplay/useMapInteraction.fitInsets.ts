@@ -131,7 +131,7 @@ function focusedRecord(root: Element) {
     ?.querySelector(':scope > [data-battle-panel="unit"]');
 }
 
-/** Melee and flight orders must leave the units visible on every screen.
+/** Game Master, melee and flight orders must leave the units visible on every screen.
  * Only the phone's calculation drawer replaces the aiming column. */
 function mapOrderPanel(root: Element) {
   const battle = root.closest('[data-battle-root]');
@@ -142,7 +142,7 @@ function mapOrderPanel(root: Element) {
         : null;
     case 'orders':
       return battle.querySelector(
-        ':scope > [data-battle-panel="orders"]:has([data-testid="physical-attack-panel"], [data-testid="flight-orders"])',
+        ':scope > [data-battle-panel="orders"]:is([data-gm-tools],:has([data-testid="physical-attack-panel"], [data-testid="flight-orders"]))',
       );
     default:
       return null;

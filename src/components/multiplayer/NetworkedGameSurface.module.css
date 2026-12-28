@@ -29,10 +29,10 @@
 }
 .matchDetails [data-testid='network-command-authority-projection'] {
   justify-content: space-between;
-  gap: 2px 6px;
+  gap: 2px 8px;
   border-bottom: 1px solid var(--tactical-border);
   padding-bottom: 8px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
 }
 .matchDetails
@@ -64,7 +64,7 @@
   gap: 8px;
   min-width: 0;
   border-top: 1px solid var(--tactical-border);
-  padding-top: 6px;
+  padding-top: 8px;
 }
 .gmTools [data-testid='networked-gm-rewind-controls'] {
   flex: 1 1 auto;
@@ -80,7 +80,7 @@
   min-width: 0;
   background: transparent;
   border-color: var(--tactical-border-strong);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .gmTools [data-testid='networked-gm-correction'][open] {
   flex-basis: 100%;
@@ -100,14 +100,14 @@
   border: 0;
   padding: 0;
   color: var(--tactical-text-secondary);
-  font-size: 13px;
+  font-size: 14px;
 }
 .quietStatus [data-testid='tactical-lifecycle-state']::before {
   content: '';
   display: inline-block;
   width: 6px;
   height: 6px;
-  margin-right: 6px;
+  margin-right: 8px;
   vertical-align: middle;
   border-radius: 50%;
   background: var(--tactical-success);

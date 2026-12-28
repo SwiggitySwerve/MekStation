@@ -16,7 +16,6 @@ import {
   plannedCorrection,
   useFormInView,
 } from '@/components/gameplay/TacticalActionDock';
-import { Button, Disclosure, Notice } from '@/components/ui';
 import { matchesCanonicalImage } from '@/lib/events/replay/eventValues';
 import { type GmTacticalCommandId } from '@/lib/interventions';
 import {
@@ -33,6 +32,12 @@ import {
 import { UNCHANGED } from '@/utils/gameplay/gmDamageRules';
 import { NOT_UNDONE } from '@/utils/gameplay/gmEquipmentCorrection';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+
+import {
+  BattleSection,
+  BattleAction,
+  BattleRow,
+} from '../gameplay/compactBattle/BattleWindow';
 
 const BATTLE_VALUES: readonly GmTacticalCommandId[] = [
   'gm.set-initiative',
@@ -113,15 +118,17 @@ export function NetworkedGmCorrection(
 ): React.ReactElement {
   const [open, setOpen] = useState(false);
   return (
-    <Disclosure
-      title="Correct a Value"
-      open={open}
-      onOpenChange={setOpen}
-      className="rounded-lg border border-violet-700/60 bg-violet-950/30"
-      data-testid="networked-gm-correction"
-    >
+    <BattleSection data-testid="networked-gm-correction">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex min-h-11 w-full items-center px-2"
+        onClick={() => setOpen(!open)}
+      >
+        Correct a Value
+      </button>
       {open && <CorrectionForm {...props} />}
-    </Disclosure>
+    </BattleSection>
   );
 }
 
@@ -177,10 +184,10 @@ function CorrectionForm({
       className="flex scroll-mt-12 flex-col gap-2 outline-none [&_:is(input,select)]:scroll-mb-24"
     >
       {closed ? (
-        <p className="text-text-theme-secondary text-xs">{closed}</p>
+        <p className="px-2 text-sm">{closed}</p>
       ) : (
         <>
-          <div className="text-text-theme-secondary flex flex-wrap gap-2 text-xs">
+          <div className="text-sm">
             <ChoiceField
               name="correction"
               label="Correction"
@@ -210,21 +217,18 @@ function CorrectionForm({
             }}
           />
           {hidden && toldToAll && (
-            <p className="text-text-theme-secondary text-xs">
-              Every side is told this at once.
-            </p>
+            <p className="px-2 text-sm">Every side is told this at once.</p>
           )}
           {hidden && endsBattle(session, payloads) && (
-            <Notice tone="warning">
+            <BattleRow role="alert">
               This ends the battle: no other side has a unit left. Everybody
               then sees everything that was hidden.
-            </Notice>
+            </BattleRow>
           )}
-          {/* In reach however long the form is. */}
-          <div className="bg-surface-base sticky bottom-0 -mx-3 -mb-3 flex flex-row-reverse items-center justify-end gap-3 border-t border-violet-700/60 px-3 py-2">
+          <BattleRow>
             <p
               role="status"
-              className="text-text-theme-secondary min-w-0 flex-1 text-xs"
+              className="min-w-0 flex-1 text-sm"
               data-testid="gm-correction-status"
             >
               {paused
@@ -241,9 +245,10 @@ function CorrectionForm({
                         ? `${refusal} Use Rewind Battle to go back to before the hit.`
                         : refusal}
             </p>
-            <Button
-              type="button"
-              variant="primary"
+            <BattleAction
+              icon="check"
+              label="Correct"
+              tone="primary"
               disabled={paused || payloads.length === 0}
               onClick={() => {
                 setSent({
@@ -253,10 +258,8 @@ function CorrectionForm({
                 onCorrect(payloads);
               }}
               data-testid="gm-correction-apply"
-            >
-              Correct
-            </Button>
-          </div>
+            />
+          </BattleRow>
         </>
       )}
     </div>

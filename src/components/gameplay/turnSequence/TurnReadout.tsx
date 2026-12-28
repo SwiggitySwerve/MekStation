@@ -1,7 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Button } from '@/components/ui/Button';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import {
   GameEventType,
@@ -17,6 +16,7 @@ import {
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleAction, BattleWindow } from '../compactBattle/BattleWindow';
 import { RollText } from '../RollText';
 import { shotOutcome, ShotOutcomeKind, type IShotOutcome } from './shotOutcome';
 import { attackSentence } from './shotSummary';
@@ -24,8 +24,7 @@ import { initiativeRerolls, initiativeScores } from './turnPresentation';
 import styles from './VolleyEdge.module.css';
 
 type Names = Readonly<Record<string, string>>;
-const strip =
-  'bg-surface-raised text-text-theme-secondary border-border-theme flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm';
+const strip = 'flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1 text-sm';
 interface IInitiativeProps {
   readonly turn: number;
   readonly events: readonly IGameEvent[];
@@ -64,7 +63,12 @@ export function InitiativeDecision({
           : 'Opponent',
     );
   return (
-    <section className={strip} aria-label="Initiative order">
+    <BattleWindow
+      at="orders"
+      role="region"
+      className={strip}
+      aria-label="Initiative order"
+    >
       <div className="min-w-0 flex-auto" role="status">
         <div className="text-text-theme-primary font-semibold">
           {choosing
@@ -85,29 +89,27 @@ export function InitiativeDecision({
       </div>
       {choosing && (
         <>
-          <Button
-            type="button"
-            variant="primary"
+          <BattleAction
+            icon="first"
+            label="Go first"
+            tone="primary"
             aria-describedby={describedBy}
             disabled={busy}
             onClick={() => onChoose(winner)}
-          >
-            Go first
-          </Button>
-          <Button
-            type="button"
+          />
+          <BattleAction
+            icon="skip-forward"
+            label="Let the enemy go first"
             aria-describedby={describedBy}
             disabled={busy}
             onClick={() => onChoose(opposingSide(winner))}
-          >
-            Let the enemy go first
-          </Button>
+          />
           <p className="basis-full text-xs">
             Alternate moves and attack declarations by unit.
           </p>
         </>
       )}
-    </section>
+    </BattleWindow>
   );
 }
 
@@ -178,7 +180,6 @@ export function VolleyReview({
   events,
   names,
   weaponNames,
-  compact = false,
   collapsible = false,
 }: IReviewProps): React.ReactElement | null {
   const surface = useBattleSurface();
@@ -244,32 +245,20 @@ export function VolleyReview({
   );
   const arrows = (
     <>
-      <Button
-        type="button"
+      <BattleAction
         ref={previous}
-        aria-label="Previous Shot"
+        icon="chevron-left"
+        label="Previous Shot"
         disabled={index === 0}
         onClick={(event) => step(event.currentTarget, index - 1)}
-      >
-        {compact || edge ? (
-          <AppIcon name="chevron-left" size="inline" />
-        ) : (
-          'Previous'
-        )}
-      </Button>
-      <Button
-        type="button"
+      />
+      <BattleAction
         ref={next}
-        aria-label="Next Shot"
+        icon="chevron-right"
+        label="Next Shot"
         disabled={index === shots.length - 1}
         onClick={(event) => step(event.currentTarget, index + 1)}
-      >
-        {compact || edge ? (
-          <AppIcon name="chevron-right" size="inline" />
-        ) : (
-          'Next'
-        )}
-      </Button>
+      />
     </>
   );
   return (
@@ -315,7 +304,7 @@ export function VolleyReview({
             <p className="text-xs" {...outcomeMark}>
               {!hit && (
                 <span
-                  className="text-text-theme-primary font-medium"
+                  className="text-text-theme-primary font-normal"
                   data-outcome-label
                 >
                   {outcome.label}
@@ -336,7 +325,7 @@ export function VolleyReview({
               aria-expanded={!collapsed}
               aria-label={toggleLabel}
               title={toggleLabel}
-              className="hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md focus-visible:outline-2"
+              className="focus-visible:outline-accent rounded-control flex min-h-11 min-w-11 items-center justify-center gap-1 focus-visible:outline-2"
               onClick={() => setHiddenTurn(collapsed ? null : state.turn)}
             >
               <AppIcon name={collapsed ? 'swords' : 'close'} size="inline" />

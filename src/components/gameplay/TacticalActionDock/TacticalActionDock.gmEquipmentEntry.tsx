@@ -3,10 +3,8 @@ import React, { useMemo, useState } from 'react';
 import type { IGameSession } from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
-import { Disclosure } from '@/components/ui';
-
+import { ChoiceField } from '../compactBattle/BattleFields';
 import { equipmentChoices, noHitChosen, takenBack } from './gmEquipmentChoices';
-import { ChoiceField } from './TacticalActionDock.gmFields';
 
 /** One critical hit to take back. The preview says why another one stays. */
 export function EquipmentEntry({
@@ -51,15 +49,16 @@ export function EquipmentEntry({
         />
       </div>
       {!hit?.stays && <p className="w-full">What it destroyed works again.</p>}
-      <Disclosure
-        title="What Stays?"
-        className="border-border-theme-subtle w-full rounded border"
-      >
-        A hit stays when a fall, a shutdown, an explosion or a wound has
-        followed from it. A piece that two hits destroyed needs both taken back.
-        Heat stays as it is, and the battle statistics count the original hit. A
-        piloting roll that still waits because of the hit is dropped.
-      </Disclosure>
+      <details className="w-full">
+        <summary>What Stays?</summary>
+        <p className="px-2">
+          A hit stays when a fall, a shutdown, an explosion or a wound has
+          followed from it. A piece that two hits destroyed needs both taken
+          back. Heat stays as it is, and the battle statistics count the
+          original hit. A piloting roll that still waits because of the hit is
+          dropped.
+        </p>
+      </details>
     </>
   );
 }

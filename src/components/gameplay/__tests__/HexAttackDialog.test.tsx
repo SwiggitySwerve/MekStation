@@ -223,7 +223,7 @@ it('strikes a building next door, once the arm holds its fire', () => {
   expect(screen.getByLabelText('Kick (Right Leg)')).toHaveAccessibleDescription(
     'Always hits · Damage 10',
   );
-  fireEvent.click(screen.getByText('Strike Building'));
+  fireEvent.click(screen.getByRole('button', { name: 'Strike Building' }));
   expect(declared(live)[0]?.payload).toMatchObject({
     weaponAttacks: [{ weaponId: 'strike:kick:rightLeg' }],
   });
@@ -279,10 +279,8 @@ it('fires homing rounds when the player picks them', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Homing' }));
   // A chosen answer never looks like the button that fires.
   const filled = (name: string) =>
-    screen
-      .getByRole('button', { name })
-      .className.split(' ')
-      .includes('bg-accent');
+    screen.getByRole('button', { name }).getAttribute('data-battle-action') ===
+    'primary';
   expect(screen.getByRole('button', { name: 'Homing' })).toHaveAttribute(
     'aria-pressed',
     'true',

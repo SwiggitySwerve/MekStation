@@ -62,7 +62,7 @@ export function LocationStatusRow({
       >
         <span
           role="rowheader"
-          className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[13px] font-medium ${SHEET_TONE.text}`}
+          className={`flex min-w-0 flex-wrap items-baseline gap-x-1 text-sm font-normal ${SHEET_TONE.text}`}
         >
           <span
             className={`min-w-0 break-words ${strike ? 'line-through' : ''}`}
@@ -80,7 +80,7 @@ export function LocationStatusRow({
         </span>
         <span
           role="cell"
-          className="text-right text-[13px]"
+          className="text-right text-sm"
           data-testid={`location-armor-${location}`}
         >
           <RemainingPoints
@@ -92,7 +92,7 @@ export function LocationStatusRow({
         {rearArmor !== undefined && maxRearArmor !== undefined ? (
           <span
             role="cell"
-            className="text-right text-[13px]"
+            className="text-right text-sm"
             data-testid={`location-armor-${location}_rear`}
           >
             <RemainingPoints
@@ -105,7 +105,7 @@ export function LocationStatusRow({
           <span
             role="cell"
             aria-label="No rear armor"
-            className={`text-right text-[13px] ${SHEET_TONE.muted}`}
+            className={`text-right text-sm ${SHEET_TONE.muted}`}
           >
             –
           </span>
@@ -113,7 +113,7 @@ export function LocationStatusRow({
         {hasStructure && (
           <span
             role="cell"
-            className="text-right text-[13px]"
+            className="text-right text-sm"
             data-testid={`location-structure-${location}`}
           >
             <RemainingPoints

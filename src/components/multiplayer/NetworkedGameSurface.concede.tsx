@@ -1,9 +1,12 @@
 import React from 'react';
 
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
-import { Button, buttonClasses, Notice } from '@/components/ui';
 import { RECONNECTING_MS } from '@/types/multiplayer/Protocol';
 
+import {
+  BattleAction,
+  BattleMessage,
+} from '../gameplay/compactBattle/BattleWindow';
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
 
 /**
@@ -52,9 +55,9 @@ export function PauseConcession({
     <div
       role="group"
       aria-labelledby={title}
-      className="border-border-theme mt-2 flex w-full max-w-sm flex-wrap items-center justify-between gap-2 border-t pt-2"
+      className="border-edge-box mt-2 flex w-full max-w-sm flex-wrap items-center justify-between gap-2 border-t pt-2"
     >
-      <h3 id={title} className="text-text-theme-secondary text-sm font-medium">
+      <h3 id={title} className="text-text-theme-secondary text-sm font-normal">
         Match Options
       </h3>
       {children}
@@ -124,11 +127,7 @@ export function ConcedeControl({
               ? label
               : 'Concede Match'
       }
-      triggerClassName={
-        step === 'propose'
-          ? buttonClasses('secondary')
-          : `${buttonClasses('danger')} enabled:not-hover:bg-tactical-surface`
-      }
+      icon={step === 'agree' ? 'check' : 'concede'}
       onConfirm={() => {
         onConcede();
         if (step === 'propose') surface?.dismissDetails?.();
@@ -166,48 +165,26 @@ export function ConcessionNotice({
   readonly concession: IConcession;
   readonly onDecline: () => void;
 }): React.ReactElement | null {
-  const inline = useBattleSurface();
   if (concession.kind !== 'open') return null;
   const { agreed, answers, by, open, reconnecting = [] } = concession;
   const complete = agreed && open.length === 0;
   const names = list.format(agreed ? ['You', ...by] : by);
   const decline = (
-    <Button
-      type="button"
-      variant="secondary"
+    <BattleAction
+      icon={agreed ? 'undo' : 'close'}
+      label={agreed ? 'Take Back' : 'Decline'}
       disabled={!enabled}
       onClick={onDecline}
-    >
-      {agreed ? 'Take Back' : 'Decline'}
-    </Button>
+    />
   );
   return (
-    <div
-      className={`bg-tactical-surface w-full rounded-lg text-left ${inline ? 'max-w-lg' : 'max-w-sm'}`}
+    <BattleMessage
+      priority="blocked"
+      data-testid="concession-notice"
+      className="flex-wrap"
     >
-      <Notice
-        tone="warning"
-        title="Team Only"
-        data-testid="concession-notice"
-        className="text-balance"
-        action={
-          answers && (
-            <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-2 has-[[data-order-confirmation]]:ml-7 has-[[data-order-confirmation]]:basis-full [&_[data-order-confirmation]]:border-0 [&_[data-order-confirmation]]:bg-transparent [&_[data-order-confirmation]]:p-0 [&_[data-order-confirmation]_button.text-danger:enabled]:text-red-200">
-              {agreed && open.length > 0 ? (
-                decline
-              ) : (
-                <ConcedeControl
-                  alternative={decline}
-                  step={agreed ? undefined : 'agree'}
-                  enabled={enabled}
-                  authorityKey={authorityKey}
-                  onConcede={onConcede}
-                />
-              )}
-            </div>
-          )
-        }
-      >
+      <div className="w-full">
+        <strong>Team Only</strong>
         {complete && (
           <p>
             {by.length === 0
@@ -234,9 +211,24 @@ export function ConcessionNotice({
           </p>
         )}
         {complete && (
-          <p className="font-medium">Your side loses if you confirm.</p>
+          <p className="font-normal">Your side loses if you confirm.</p>
         )}
-      </Notice>
-    </div>
+      </div>
+      {answers && (
+        <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-1">
+          {agreed && open.length > 0 ? (
+            decline
+          ) : (
+            <ConcedeControl
+              alternative={decline}
+              step={agreed ? undefined : 'agree'}
+              enabled={enabled}
+              authorityKey={authorityKey}
+              onConcede={onConcede}
+            />
+          )}
+        </div>
+      )}
+    </BattleMessage>
   );
 }

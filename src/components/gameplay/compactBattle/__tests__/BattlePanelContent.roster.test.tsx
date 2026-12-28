@@ -9,6 +9,7 @@ import React from 'react';
 import { GamePhase } from '@/types/gameplay';
 
 import { createDemoSession } from '../../__tests__/addInteractiveCombatCoreUI.smoke.test-helpers';
+import { RoundRoster } from '../BattleControls';
 import { BattlePanelContent } from '../BattlePanelContent';
 
 jest.mock('../BattleMenu', () => ({ BattleMenuPanel: () => null }));
@@ -43,12 +44,22 @@ function open(panel: 'roster' | 'unit', compact: boolean) {
     dismiss: jest.fn(),
   };
   const game = { view, inspectSheet: () => <p>Sheet</p> };
+  if (panel === 'roster') {
+    const { container } = render(
+      <RoundRoster
+        panel={panel}
+        view={view as unknown as Props['game']['view']}
+        dismiss={panels.dismiss}
+        roster={<p>Units</p>}
+      />,
+    );
+    return within(container);
+  }
   render(
     <BattlePanelContent
       {...({ game, panels } as unknown as Props)}
       moving={false}
       passReason={null}
-      roster={<p>Units</p>}
     />,
   );
   return within(screen.getByTestId('compact-panel'));
@@ -58,12 +69,18 @@ describe.each([
   ['compact', true],
   ['wide', false],
 ])('the opened panel on a %s screen', (_size, compact) => {
-  it('gives the goal once, the turn instruction and why the control is off', () => {
+  it('keeps the objective in the menu while turn order explains the control', () => {
     const panel = open('roster', compact);
 
-    expect(panel.getAllByTestId('battle-goal-full')).toHaveLength(1);
-    expect(panel.getByText(/Sides alternate moves/)).toBeVisible();
+    expect(panel.queryByTestId('battle-goal-full')).toBeNull();
+    expect(panel.queryByText(/Sides alternate moves/)).toBeNull();
     expect(panel.getByText(REASON)).toBeVisible();
+    const instruction = panel.getByText(REASON);
+    expect(instruction.closest('[data-battle-row]')).toBeTruthy();
+    expect(
+      instruction.compareDocumentPosition(panel.getByText('Units')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('names the record sheet the same way', () => {

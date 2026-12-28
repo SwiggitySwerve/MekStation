@@ -115,7 +115,11 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       within(dialog).getByTestId('gm-intervention-public-effect'),
     ).toHaveTextContent('Atlas armor corrected by the GM.');
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    fireEvent.click(
+      within(screen.getByTestId('order-corner')).getByRole('button', {
+        name: 'Approve',
+      }),
+    );
     expect(approve).toHaveBeenCalledWith(
       expect.objectContaining({
         interventionId: 'gm-layout-preview-1',
@@ -262,7 +266,7 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
         );
         // The title says whose tools they are, so no button repeats it.
         const damage = screen.getByTestId('command-btn-gm.set-damage');
-        expect(damage).toHaveTextContent(/^Set Damage$/);
+        expect(damage).toHaveTextContent(/^Damage$/);
         expect(damage).toHaveAccessibleName('Set Damage (GM)');
         // A tap picks the unit to correct and leaves the player's selection.
         fireEvent.click(screen.getByTestId('unit-token-unit-opponent-1'));
@@ -273,6 +277,7 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
             ctx: expect.objectContaining({ selectedUnitId: 'unit-opponent-1' }),
           }),
         );
+        fireEvent.click(screen.getByTestId('gm-intervention-cancel'));
         // Closed, they open again from the corner, in every phase.
         fireEvent.click(screen.getByTestId('compact-panel-close'));
         expect(panel).not.toBeVisible();

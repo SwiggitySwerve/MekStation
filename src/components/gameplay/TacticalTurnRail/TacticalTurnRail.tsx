@@ -89,6 +89,7 @@ export function TacticalTurnRail({
     const roster = new Set(projection.initiativeOrder);
     const shortNames = shortUnitLabels(
       gameUnits.filter((unit) => roster.has(unit.id)),
+      'pill',
     );
     return projection.initiativeOrder.map((unitId) => {
       const gameUnit = unitMap.get(unitId);
@@ -147,23 +148,11 @@ export function TacticalTurnRail({
     : unassignedUnits.length > 0
       ? 'sm:grid-cols-3'
       : 'sm:grid-cols-2';
-  const moraleReadout = battleMorale ? (
-    <MoraleIndicator
-      battleMorale={battleMorale}
-      sideOrder={forces.map((force) => force.side)}
-      sideLabels={Object.fromEntries(
-        forces.map((force) => [force.side, force.name]),
-      )}
-      className={`border-t pt-1 ${freeForAll ? 'lg:w-[15rem]' : 'lg:w-[7.5rem]'} lg:flex-shrink-0 lg:self-center lg:border-t-0 lg:border-l lg:px-2 lg:pt-0 ${RAIL_HAIRLINE_CLASS}`}
-    />
-  ) : null;
-
   return (
     <div
       className={`${RAIL_SURFACE_CLASS} flex flex-shrink-0 flex-col gap-1 border-b px-2 py-1 ${railHeight} lg:flex-row lg:items-stretch lg:gap-0 lg:px-0 lg:py-0 ${RAIL_HAIRLINE_CLASS} ${className}`}
       data-testid="tactical-turn-rail"
       data-floating-roster
-      data-map-fit-inset=""
       data-phase={phase}
       role="region"
       aria-label={`Turn ${turn} — ${phaseLabel} phase activation rail`}
@@ -183,6 +172,16 @@ export function TacticalTurnRail({
             note={force.note}
             label={`${force.name} Force`}
             units={force.units}
+            side={force.side}
+            morale={
+              battleMorale && (
+                <MoraleIndicator
+                  battleMorale={battleMorale}
+                  sideOrder={[force.side]}
+                  sideLabels={{ [force.side]: force.name }}
+                />
+              )
+            }
             renderUnit={(unit) => renderToken(unit, force.tone)}
           />
         ))}
@@ -196,8 +195,6 @@ export function TacticalTurnRail({
           />
         )}
       </div>
-
-      {moraleReadout}
     </div>
   );
 }

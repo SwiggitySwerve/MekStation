@@ -274,7 +274,7 @@ it('concedes for the side whose board it is', () => {
   fireEvent.click(screen.getByTestId('compact-menu'));
   fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
   const concede = screen.getByTestId('concede-button');
-  expect(concede).toHaveTextContent('Concede for Bravo');
+  expect(concede).toHaveAccessibleName('Concede for Bravo');
   fireEvent.click(concede);
   fireEvent.click(screen.getByTestId('concede-button-confirm'));
   expect(send).toHaveBeenCalledWith(
@@ -394,7 +394,7 @@ it.each([
       alpha ? 'Bea wants to concede' : 'Cal wants to concede',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Agree to Concede' }));
-    const dialog = screen.getByRole('dialog', { name: 'Agree to Concede?' });
+    const dialog = screen.getByRole('group', { name: 'Agree to Concede?' });
     expect(dialog).toHaveAccessibleDescription(/your side loses immediately/);
     fireEvent.click(screen.getByTestId('concede-button-cancel'));
     expect(dialog).not.toBeInTheDocument();

@@ -67,7 +67,7 @@
 .strip [role='status']:not(:empty),
 .strip [data-testid='movement-budget-resolver-none'] {
   max-width: min(205px, 100cqw - 84px);
-  background: var(--hud-surface);
+
   border-radius: var(--control-radius);
   padding: 4px 8px;
   color: var(--tactical-warning);

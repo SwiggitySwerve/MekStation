@@ -110,7 +110,11 @@ export function useServerMelee({
         )
       : null;
   // Quick Game's forecast and grip choice, for one row of the list.
-  const renderPreview = (option: IPhysicalAttackOption, id: string) => {
+  const renderPreview = (
+    option: IPhysicalAttackOption,
+    id: string,
+    legal: boolean,
+  ) => {
     const attackerTonnage = tonnageByUnit.get(actor);
     if (attackerTonnage === undefined) return null;
     const twoHanded = draft?.twoHanded === true;
@@ -140,14 +144,19 @@ export function useServerMelee({
         limb={option.limb}
         targetName={forecastTargetName(targets, id)}
         onDeclare={() => {
-          if (available)
+          if (available && legal)
             send({
               ...physicalAction(actor, id, option),
               ...(twoHanded ? { twoHandedZweihander: true as const } : {}),
             });
         }}
         onClose={() => grip({})}
-        showZweihanderToggle={option.limb !== 'bothArms'}
+        unavailable={!available || !legal}
+        showZweihanderToggle={showZweihanderToggleFor(
+          option.attackType,
+          selected.state.abilities,
+          option.limb,
+        )}
         zweihanderTwoHanded={twoHanded}
         onZweihanderTwoHandedChange={(next) =>
           grip({ preview: rowKey(option), twoHanded: next })
@@ -168,6 +177,7 @@ export function useServerMelee({
       return (
         <fieldset disabled={!available} className="min-w-0">
           <PhysicalAttackPlanView
+            pilotAbilities={selected.state.abilities}
             meleeTargets={targets}
             selectedTargetId={targetId}
             onSelectTarget={(t) => setDraft({ key, targetId: t.id })}
@@ -180,28 +190,36 @@ export function useServerMelee({
               targetId &&
               setDraft({ ...current, key, targetId, hover: undefined })
             }
+            onPreview={(option) => {
+              if (
+                available &&
+                targetId &&
+                legalPhysicalOptions(options).includes(option)
+              )
+                setDraft({
+                  key,
+                  targetId,
+                  preview: previewed === option ? undefined : rowKey(option),
+                });
+            }}
             onDeclare={(option) => {
               if (
-                !available ||
-                !targetId ||
-                !legalPhysicalOptions(options).includes(option)
-              )
-                return;
-              // A grip to choose opens the preview; nothing is sent yet.
-              if (
-                showZweihanderToggleFor(
-                  option.attackType,
-                  selected.state.abilities,
-                  option.limb,
-                )
+                available &&
+                targetId &&
+                legalPhysicalOptions(options).includes(option)
               )
                 setDraft({ key, targetId, preview: rowKey(option) });
-              else send(physicalAction(actor, targetId, option));
             }}
             previewedOption={previewed}
             previewId={PHYSICAL_ATTACK_PREVIEW_ID}
             preview={
-              previewed && targetId && renderPreview(previewed, targetId)
+              previewed &&
+              targetId &&
+              renderPreview(
+                previewed,
+                targetId,
+                legalPhysicalOptions(options).includes(previewed),
+              )
             }
           />
         </fieldset>

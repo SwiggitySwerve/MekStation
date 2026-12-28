@@ -271,12 +271,20 @@ test('Allow moves an away player to a new browser and records the switch for bot
     await picture(host, info, 'browser-transfer', move);
     await move.getByRole('button', { name: 'Allow' }).click();
     for (const page of [host, replacement]) {
+      const unread = page.getByRole('button', {
+        name: /Show .* unread message/,
+      });
+      await expect(unread).toBeVisible({ timeout: 30_000 });
+      await unread.click();
       const notice = page
         .getByRole('status')
         .filter({ hasText: 'Robin switched devices.' });
       await expect(notice).toBeVisible({ timeout: 30_000 });
-      // Unit labels can sit directly under the text on a narrow board.
-      await expect(notice).toHaveCSS('background-color', /^rgb\(/);
+      await expect(notice).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(page.locator('[data-battle-window="round"]')).toContainText(
+        'Robin switched devices.',
+      );
+      await page.keyboard.press('Escape');
     }
     await resumeSeatAfterRestart(replacement);
     const after = await replacement.request.post(identity);

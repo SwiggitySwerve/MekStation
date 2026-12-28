@@ -7,6 +7,7 @@
  * approval.
  */
 
+import type { AppIconName } from '@/components/ui/AppIcon';
 import type { CommandAvailability, ITacticalCommand } from '@/types/gameplay';
 
 import {
@@ -19,24 +20,76 @@ import {
 import { ALL_GAME_PHASES, alwaysAvailable } from './commandDescriptorHelpers';
 
 /** What differs between the commands; `needsUnit` ones correct one unit. */
-const GM_COMMAND_DISPLAY: Readonly<
+export const GM_COMMAND_DISPLAY: Readonly<
   Record<
     GmTacticalCommandId,
-    { readonly label: string; readonly needsUnit?: true }
+    {
+      readonly label: string;
+      readonly title: string;
+      readonly icon: AppIconName;
+      readonly needsUnit?: true;
+      readonly scope: 'unit' | 'battle';
+    }
   >
 > = {
-  'gm.advance-phase': { label: 'Advance Phase (GM)' },
+  'gm.advance-phase': {
+    label: 'Advance Phase (GM)',
+    title: 'Advance',
+    icon: 'end-turn',
+    scope: 'battle',
+  },
   'gm.set-position-facing': {
     label: 'Set Position/Facing (GM)',
+    title: 'Position',
+    icon: 'location',
+    scope: 'unit',
     needsUnit: true,
   },
-  'gm.set-damage': { label: 'Set Damage (GM)', needsUnit: true },
-  'gm.set-heat-ammo': { label: 'Set Heat and Ammo (GM)', needsUnit: true },
-  'gm.set-initiative': { label: 'Set Initiative (GM)' },
-  'gm.set-lifecycle': { label: 'Mark Rescued (GM)', needsUnit: true },
-  'gm.correct-attack': { label: 'Correct Attack (GM)' },
-  'gm.restore-equipment': { label: 'Take Back Critical Hit (GM)' },
-  'gm.set-objective': { label: 'Set Objective (GM)' },
+  'gm.set-damage': {
+    label: 'Set Damage (GM)',
+    title: 'Damage',
+    icon: 'impact',
+    scope: 'unit',
+    needsUnit: true,
+  },
+  'gm.set-heat-ammo': {
+    label: 'Set Heat and Ammo (GM)',
+    title: 'Heat & Ammo',
+    icon: 'ammo',
+    scope: 'unit',
+    needsUnit: true,
+  },
+  'gm.set-initiative': {
+    label: 'Set Initiative (GM)',
+    title: 'Initiative',
+    icon: 'roll',
+    scope: 'battle',
+  },
+  'gm.set-lifecycle': {
+    label: 'Mark Rescued (GM)',
+    title: 'Rescue',
+    icon: 'repair',
+    scope: 'unit',
+    needsUnit: true,
+  },
+  'gm.correct-attack': {
+    label: 'Correct Attack (GM)',
+    title: 'Attack',
+    icon: 'aim',
+    scope: 'battle',
+  },
+  'gm.restore-equipment': {
+    label: 'Take Back Critical Hit (GM)',
+    title: 'Undo Critical',
+    icon: 'undo-critical',
+    scope: 'battle',
+  },
+  'gm.set-objective': {
+    label: 'Set Objective (GM)',
+    title: 'Objective',
+    icon: 'objective',
+    scope: 'battle',
+  },
 };
 
 const GM_COMMANDS: readonly ITacticalCommand[] = GM_TACTICAL_COMMAND_IDS.map(

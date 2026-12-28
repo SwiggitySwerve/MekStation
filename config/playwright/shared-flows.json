@@ -464,7 +464,7 @@
         "src/components/gameplay/battleMovement/useIntentComposerMap.ts",
         "packages/engine/src/lib/battle-session/planning/movementPlan.ts",
         "src/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries.ts",
-        "src/components/gameplay/FacingPicker.tsx",
+        "src/components/gameplay/FacingPicker.model.ts",
         "src/components/gameplay/overlays/FacingPickerOverlay.tsx",
         "src/components/gameplay/MovementIntentComposer/*.tsx",
         "src/components/gameplay/MovementIntentComposer/index.ts",

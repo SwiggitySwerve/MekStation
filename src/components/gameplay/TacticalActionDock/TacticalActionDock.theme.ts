@@ -10,7 +10,7 @@ export const DOCK_SURFACE =
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary/70 focus-visible:ring-offset-1 focus-visible:ring-offset-tactical-surface';
 
-const BUTTON_FRAME = `relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-[13px] font-medium transition-colors ${FOCUS_RING}`;
+const BUTTON_FRAME = `relative inline-flex items-center gap-1 whitespace-nowrap rounded-control border px-2 text-sm font-normal transition-colors ${FOCUS_RING}`;
 
 /** 44px for coarse (and unknown) pointers, the dense 36px for a mouse. */
 const BUTTON_BASE = `${BUTTON_FRAME} min-h-11 lg:pointer-fine:min-h-9`;
@@ -33,9 +33,9 @@ export const QUIET_BUTTON = `${BUTTON_BASE} cursor-pointer border-tactical-borde
 
 /** A phone has no keyboard, and no room for the key. */
 export const HOTKEY_CHIP =
-  'max-sm:hidden rounded border border-tactical-border px-1 font-mono text-[10px] leading-4 text-tactical-text-muted';
+  'max-sm:hidden rounded-tag border border-tactical-border px-1 font-mono text-xs leading-4 text-tactical-text-muted';
 
 export const POPOVER_PANEL =
-  'absolute right-0 bottom-full z-30 mb-2 max-h-[50vh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-tactical-border bg-tactical-surface p-2 text-tactical-text shadow-xl shadow-black/50 focus:outline-none';
+  'absolute right-0 bottom-full z-30 mb-2 max-h-[50vh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-control border border-tactical-border bg-tactical-surface p-2 text-tactical-text shadow-xl shadow-black/50 focus:outline-none';
 
 export const DIVIDER = 'h-5 w-px shrink-0 bg-tactical-border';

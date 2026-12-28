@@ -86,11 +86,11 @@ export const FORCE_DOT_CLASS: Record<ForceTone, string> = {
  * Weights carry `!` because the global unlayered `button` rule sets one.
  */
 export const STATUS_CELL_CLASS: Record<UnitRailStatus, string> = {
-  active: 'text-tactical-text-strong !font-bold',
+  active: 'text-tactical-text-strong !font-semibold',
   upcoming: 'text-tactical-text-strong !font-semibold',
   standby: 'text-tactical-text !font-semibold',
   completed:
-    'bg-transparent border-tactical-border-strong/70 text-tactical-text-secondary !font-medium',
+    'bg-transparent border-tactical-border-strong/70 text-tactical-text-secondary !font-normal',
   skipped:
     'border-dashed bg-transparent border-tactical-border-strong/60 text-tactical-text-muted italic',
   destroyed:

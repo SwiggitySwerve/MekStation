@@ -205,7 +205,7 @@ export function RecordSheetDisplay({
             <div hidden={active !== null && active !== 'armor'}>
               {systems.length > 0 && (
                 <p
-                  className="mt-2 text-xs font-medium"
+                  className="mt-2 text-xs font-normal"
                   data-testid="unit-systems"
                 >
                   {systems.join(' · ')}
@@ -229,7 +229,7 @@ export function RecordSheetDisplay({
                 <>
                   {/* The pilot and heat share one card when the unit tracks heat. */}
                   <div
-                    className={`${active ? '' : 'mt-3'} overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+                    className={`${active ? '' : 'mt-3'} rounded-control overflow-hidden border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
                   >
                     <SheetHeading className="px-3 pt-2">
                       {crew || state.crewType ? 'Crew' : 'Pilot'}

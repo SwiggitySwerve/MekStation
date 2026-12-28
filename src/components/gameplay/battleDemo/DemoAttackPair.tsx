@@ -38,7 +38,7 @@ export function DemoAttackPair({
     return (
       <span
         data-combatant={id}
-        className="inline-flex items-baseline gap-[3px] whitespace-nowrap"
+        className="inline-flex items-baseline gap-1 whitespace-nowrap"
       >
         <DemoCallsign step={step} id={id} />
         {loss && (
@@ -96,7 +96,7 @@ export function DemoAttackFacts({
       )}
       <span>{attack.action}</span>
       {payload && (
-        <span className="inline-flex items-center gap-[3px] whitespace-nowrap">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap">
           <StepIcon kind={DemoStepKind.Initiative} size="control" />
           {resolved ? (
             <span>
@@ -112,7 +112,7 @@ export function DemoAttackFacts({
         </span>
       )}
       {impact && resolved && (!details || impact === DemoImpact.Miss) && (
-        <span className="inline-flex items-center gap-[3px] whitespace-nowrap">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap">
           <StepIcon kind={stepKind(step)} size="control" />
           {impact === DemoImpact.Engine ? (
             <span>
@@ -128,7 +128,7 @@ export function DemoAttackFacts({
       )}
       {review && details && (
         <span
-          className="inline-flex items-center gap-[3px] whitespace-nowrap"
+          className="inline-flex items-center gap-1 whitespace-nowrap"
           title="Shot Review"
         >
           <AppIcon name="list" size="control" />

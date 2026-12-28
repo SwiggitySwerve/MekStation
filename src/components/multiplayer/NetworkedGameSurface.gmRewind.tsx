@@ -141,7 +141,7 @@ export function NetworkedGmRewindControls({
       // Programmatically focusable so focus has somewhere to land when the
       // control the dialog was opened from is gone. Never in the tab order.
       tabIndex={-1}
-      className="flex flex-wrap gap-2 rounded-lg border border-violet-700/60 bg-violet-950/30 p-2"
+      className="rounded-control flex flex-wrap gap-2 border border-violet-700/60 bg-violet-950/30 p-2"
     >
       <Button
         data-match-action

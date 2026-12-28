@@ -19,6 +19,7 @@ import {
   showPad,
   showUnitActions,
 } from './helpers/mobileBattle';
+import { openBattleObjective } from './helpers/sharedBattle';
 import { openOrders, closeBattlePanel, mapTools } from './helpers/sharedBattle';
 
 test.use({ hasTouch: true });
@@ -238,21 +239,13 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     const rolls = await rows('Roll Needed');
     expect(rolls).toHaveLength(2);
     expect(await rows('Damage')).toEqual(rolls);
-    // No half-visible Declare button at the first scroll position.
-    const clipped = await panel.evaluate((el) => {
-      const bounds = el.getBoundingClientRect();
-      return Array.from(
-        el.querySelectorAll('[data-testid^="physical-attack-declare-"]'),
-      )
-        .filter((button) => {
-          const rect = button.getBoundingClientRect();
-          return (
-            rect.top < bounds.bottom - 1 && rect.bottom > bounds.bottom + 1
-          );
-        })
-        .map((button) => button.getAttribute('aria-label'));
-    });
-    expect(clipped, 'Partial melee action at ' + size.width).toEqual([]);
+    // A clipped row is a scroll cue. Only the corner can commit.
+    await expect(
+      panel.getByTestId('physical-forecast-confirm-button'),
+    ).toHaveCount(0);
+    await expect(
+      panel.locator('[data-eligible=true] button').first(),
+    ).toBeInViewport({ ratio: 1 });
     await expect(target).toHaveText(/\d+ attacks/);
     const bases = page.getByTestId('tabletop-mech-base');
     await expect(bases).toHaveCount(2);
@@ -268,12 +261,12 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     // the drawer is only tall enough for the target and first attack.
     await punches.tap();
     const preview = panel.getByTestId('physical-attack-preview');
-    await expect(preview.locator('header')).toBeInViewport({
+    await expect(preview.locator('[data-battle-row]').first()).toBeInViewport({
       ratio: 1,
       timeout: 2500,
     });
     await expect(preview).toBeFocused();
-    const declare = preview.getByTestId('physical-forecast-confirm-button');
+    const declare = page.getByTestId('physical-forecast-confirm-button');
     await declare.scrollIntoViewIfNeeded();
     await expect(declare).toBeInViewport({ ratio: 1 });
     const close = preview.getByRole('button', { name: 'Close Preview' });
@@ -290,7 +283,7 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     await closeBattlePanel(page);
   }
   const hatchet = page
-    .locator('[data-testid^="physical-attack-declare-hatchet-"]')
+    .locator('[data-testid^="physical-attack-preview-toggle-hatchet-"]')
     .first();
   await onBothScreens(page, info, 'hatchet', async () => {
     const panel = await openOrders(page);
@@ -311,7 +304,7 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
   await onBothScreens(page, info, 'both-arms', async () => {
     await openOrders(page);
     await expect(preview.getByTestId('physical-forecast-tn')).toHaveCount(2);
-    await preview
+    await page
       .getByTestId('physical-forecast-confirm-button')
       .scrollIntoViewIfNeeded();
   });
@@ -514,13 +507,12 @@ test('an Archer can read both ammunition orders alongside the heat ledger @game'
         'the phase is cut off',
       )
       .toBeLessThanOrEqual(1);
-    // The one-line bar leaves the goal to its tooltip and the open turn order.
+    // The one-line bar leaves the goal to its tooltip and the Objective menu entry.
     const status = page.getByTestId('compact-status');
     await expect(status.getByTestId('battle-goal')).toHaveCount(0);
     await expect(status).toHaveAttribute('title', /\nGoal: \S/);
     expect((await status.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await status.click();
-    const goal = page.getByTestId('battle-goal-full');
+    const goal = await openBattleObjective(page);
     await goal.scrollIntoViewIfNeeded();
     await expect(goal).toBeInViewport({ ratio: 1 });
     expect(await status.getAttribute('title')).toContain(
@@ -532,7 +524,7 @@ test('an Archer can read both ammunition orders alongside the heat ledger @game'
         'the goal is cut off',
       )
       .toBeLessThanOrEqual(1);
-    await status.click();
+    await closeBattlePanel(page);
     await expect(goal).toBeHidden();
     const prompt = page.getByTestId('compact-targets');
     // The scrolling order column receives taps even between its buttons.
@@ -841,7 +833,7 @@ test('a Hachiwara switches its vibroblade on and swings it @game', async ({
   await expect(chips).toBeInViewport({ ratio: 1 });
   await expectKeyOffBoard(page);
   const blade = page
-    .locator('[data-testid^="physical-attack-declare-vibroblade-"]')
+    .locator('[data-testid^="physical-attack-preview-toggle-vibroblade-"]')
     .first();
   await onBothScreens(page, info, 'vibroblade', async () => {
     const panel = await openOrders(page);
@@ -863,7 +855,7 @@ test('a Kiso is offered the tools in its torsos @game', async ({
     field('kiso-k-3n-kr5-constructionmech', 'Kiso K-3N-KR5'),
   );
   const tools = page.locator(
-    '[data-testid^="physical-attack-declare-backhoe-"], [data-testid^="physical-attack-declare-dual-saw-"]',
+    '[data-testid^="physical-attack-preview-toggle-backhoe-"], [data-testid^="physical-attack-preview-toggle-dual-saw-"]',
   );
   await onBothScreens(page, info, 'tools', async () => {
     const panel = await openOrders(page);

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 
 import type {
   IMatchClosedInfo,
@@ -41,7 +41,6 @@ import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import { turnInstruction } from '@/components/gameplay/turnSequence/turnPresentation';
 import { VolleyReview } from '@/components/gameplay/turnSequence/TurnReadout';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { Notice } from '@/components/ui';
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { useHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
@@ -77,6 +76,7 @@ import { isTokenVisibleToViewer } from '@/utils/gameplay/viewerTokenVisibility';
 import type { ConfirmGmRewind } from './GmRewindPreviewDialog';
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
 
+import { BattleMessage } from '../gameplay/compactBattle/BattleWindow';
 import { GameMasterReveal } from './GameMasterReveal';
 import { knownBoard } from './knownBoard';
 import { MatchResult } from './MatchResult';
@@ -122,7 +122,6 @@ import {
   UnitControlNotice,
   useCrewCommand,
 } from './NetworkedGameSurface.unitControl';
-import { MenuOutlet } from './NetworkedMenuOutlet';
 import { networkedResultControls } from './NetworkedResultControls';
 import {
   PassScreen,
@@ -297,11 +296,7 @@ function DeviceChangeNotice({
   children,
 }: React.PropsWithChildren): React.ReactNode {
   if (useBattleSurface()?.historyOpen) return null;
-  return (
-    <Notice tone="info" className="!bg-surface-base">
-      {children}
-    </Notice>
-  );
+  return <BattleMessage>{children}</BattleMessage>;
 }
 
 /** Match Details displays the live status while open. Keep it available
@@ -312,7 +307,13 @@ function BoardStatus({
 }: React.PropsWithChildren<{ readonly quiet: boolean }>): React.ReactNode {
   const surface = useBattleSurface();
   if (quiet && surface?.panel === 'details') return null;
-  return <div className={quiet ? 'sr-only' : undefined}>{children}</div>;
+  return quiet ? (
+    <div className="sr-only">{children}</div>
+  ) : (
+    <BattleMessage priority="waiting" role="presentation">
+      {children}
+    </BattleMessage>
+  );
 }
 
 function NetworkedBattle({
@@ -354,7 +355,6 @@ function NetworkedBattle({
   readonly rewind: IGmRewindFlow;
   readonly sideNames: Readonly<Partial<Record<GameSide, string>>>;
 }): React.ReactElement {
-  const [voteRow, setVoteRow] = useState<HTMLDivElement | null>(null);
   // Somebody who watches and holds the whole record is the game master of a
   // match with hidden information. For them nothing on the board is hidden.
   const seesAll =
@@ -674,11 +674,7 @@ function NetworkedBattle({
       markedPlayerId={away?.marked.includes(playerId) ? playerId : undefined}
     >
       {deviceNews}
-      {hostNews && (
-        <Notice tone="info" className="mt-2">
-          {hostNews}
-        </Notice>
-      )}
+      {hostNews && <BattleMessage>{hostNews}</BattleMessage>}
       {handoff ??
         (unitOwners ? (
           onAway &&
@@ -853,13 +849,8 @@ function NetworkedBattle({
         }
         inert={Boolean(pauseNotice ?? shared?.onTakeOver)}
         // Nothing of the board may lie above the cover.
-        className={`grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)] ${pauseNotice || handoff ? 'isolate' : ''} ${handoff ? 'invisible' : ''}`}
+        className={`grid h-full grid-cols-1 grid-rows-[minmax(0,1fr)] ${pauseNotice || handoff ? 'isolate' : ''} ${handoff ? 'invisible' : ''}`}
       >
-        {/* Reserve room above the map for presence and handover messages.
-              Movement costs stay on their hexes as the viewport resizes. */}
-        <div className="mx-auto max-h-[25svh] w-full max-w-3xl overflow-y-auto [overflow-wrap:anywhere]">
-          {crewNotice}
-        </div>
         <ServerBattle
           session={mirrorSession}
           activeUnitId={
@@ -957,7 +948,8 @@ function NetworkedBattle({
               <BranchRecoveryInstruction
                 recoveryAction={tacticalLifecycle.recoveryAction}
               />
-              <MenuOutlet host={voteRow}>{openVote}</MenuOutlet>
+              {crewNotice}
+              {openVote}
               {results.notice}
               {/* The board and Match Details share a single description.
                     The live banner announces stream interruptions and the
@@ -971,7 +963,7 @@ function NetworkedBattle({
                     !pauseNotice &&
                     !crew.explained &&
                     !(crew.waitingFor && crew.gate !== commandGate)
-                      ? 'bg-tactical-surface mt-2 rounded-md p-2 text-sm'
+                      ? 'p-2 text-sm'
                       : 'sr-only'
                   }
                 >
@@ -982,12 +974,6 @@ function NetworkedBattle({
               {errorToast}
             </>
           }
-        />
-        {/* Keep the inline decision in the battle context while reserving
-              its own row below the map, clear of units and movement costs. */}
-        <div
-          ref={setVoteRow}
-          className="mx-auto max-h-[40svh] w-full max-w-lg overflow-y-auto"
         />
       </div>
       {pauseOverlay || handoff}

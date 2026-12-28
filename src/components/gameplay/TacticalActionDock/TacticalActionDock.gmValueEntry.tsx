@@ -16,16 +16,19 @@ import {
   correctableAmmoBins,
   tracksHeat,
 } from '@/utils/gameplay/gmCorrectionRules';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IGmTacticalCommandPreviewRequest } from './TacticalActionDock.gmIntervention';
 
+import { ChoiceField, NumberField, whole } from '../compactBattle/BattleFields';
+import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleRow } from '../compactBattle/BattleWindow';
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
 import { numbered } from './gmAttackChoices';
 import { AttackEntry } from './TacticalActionDock.gmAttackEntry';
 import { DamageEntry } from './TacticalActionDock.gmDamageEntry';
 import { EquipmentEntry } from './TacticalActionDock.gmEquipmentEntry';
-import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
 
 type OnChange = (correction: GmCombatInterventionCorrection) => void;
 
@@ -106,8 +109,10 @@ function HeatAmmoEntry({
   const options = bins.map((bin) => ({
     value: bin.binId,
     label: label(
-      ammoBinLabel(bin),
-      `, ${bin.remainingRounds} of ${bin.maxRounds} rounds`,
+      ammoBinLabel(bin)
+        .replace(/ Ammo(?=,|$)/, '')
+        .replace(', ', ' · '),
+      '',
     ),
   }));
   const heated = tracksHeat(unit);
@@ -120,6 +125,7 @@ function HeatAmmoEntry({
           name="heat"
           label="Heat"
           min={0}
+          before={String(unit.heat)}
           value={fields.heat ?? String(unit.heat)}
           onEdit={(heat) => edit({ heat })}
         />
@@ -138,6 +144,7 @@ function HeatAmmoEntry({
             label="Rounds"
             min={0}
             max={bin?.maxRounds}
+            before={roundsLeft(fields.binId)}
             value={fields.rounds ?? roundsLeft(fields.binId)}
             onEdit={(rounds) => edit({ rounds })}
           />
@@ -147,10 +154,18 @@ function HeatAmmoEntry({
   );
 }
 
+function readHex(text: string) {
+  const parts = text.split(',');
+  return {
+    q: whole(parts[0]),
+    r: parts.length === 2 ? whole(parts[1]) : Number.NaN,
+  };
+}
+
 function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
+  const surface = useBattleSurface();
   const [fields, setFields] = useState(() => ({
-    q: String(unit.position.q),
-    r: String(unit.position.r),
+    hex: coordToKey(unit.position),
     facing: unit.facing,
   }));
   const edit = (change: Partial<typeof fields>): void => {
@@ -164,26 +179,32 @@ function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
     onChange({
       family: 'reposition-facing',
       unitId: unit.id,
-      position: { q: whole(next.q), r: whole(next.r) },
+      position: readHex(next.hex),
       facing: next.facing,
       secondaryFacing,
     });
   };
 
+  const picker = surface?.correctHex;
+  const visible = surface?.panel === 'orders' || surface?.panel === 'details';
+  React.useLayoutEffect(() => {
+    if (!picker || !visible) return;
+    picker.current = (hex) => edit({ hex: coordToKey(hex) });
+    return () => {
+      picker.current = null;
+    };
+  });
   return (
     <>
-      <NumberField
-        name="q"
-        label="Hex q"
-        value={fields.q}
-        onEdit={(q) => edit({ q })}
-      />
-      <NumberField
-        name="r"
-        label="Hex r"
-        value={fields.r}
-        onEdit={(r) => edit({ r })}
-      />
+      <BattleRow>
+        <span>Tap a hex</span>
+        <input
+          className="min-h-11 w-24 bg-transparent text-right"
+          aria-label="Hex"
+          value={fields.hex}
+          onChange={(event) => edit({ hex: event.target.value })}
+        />
+      </BattleRow>
       <ChoiceField
         name="facing"
         label="Facing"
@@ -191,6 +212,7 @@ function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
         options={FACING_ORDER.map((facing) => ({
           value: String(facing),
           label: FACING_LABELS[facing],
+          turn: 60 * FACING_ORDER.indexOf(facing),
         }))}
         onEdit={(value) => edit({ facing: Number(value) as Facing })}
       />
@@ -293,6 +315,7 @@ function ObjectiveEntry({
         label="Turns Held"
         min={0}
         max={fields.most}
+        before={at(fields.objectiveId).held}
         value={fields.held}
         onEdit={(held) => edit({ ...fields, held })}
       />
@@ -347,10 +370,7 @@ export function GmValueEntry(
   const entry = entryFor(props);
   return (
     entry && (
-      <div
-        className="text-text-theme-secondary flex flex-wrap gap-2 text-xs"
-        data-testid="gm-value-entry"
-      >
+      <div className="w-full text-sm" data-testid="gm-value-entry">
         {entry}
       </div>
     )

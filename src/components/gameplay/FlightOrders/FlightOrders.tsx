@@ -129,7 +129,7 @@ export function FlightOrders({
       role="group"
       aria-label="Flight Orders"
       data-testid="flight-orders"
-      className="text-tactical-text flex w-full min-w-0 basis-full flex-col gap-2 text-[13px]"
+      className="text-tactical-text flex w-full min-w-0 basis-full flex-col gap-2 text-sm"
     >
       {children}
     </div>
@@ -263,7 +263,7 @@ export function FlightOrders({
             {orders.turns.map((turn, index) => (
               <li
                 key={index}
-                className="border-tactical-border flex items-center gap-1 rounded-md border pl-2"
+                className="border-tactical-border rounded-control flex items-center gap-1 border pl-2"
               >
                 {turn.direction === 'left' ? 'Left' : 'Right'} after{' '}
                 {plural(turn.afterHexes, 'hex', 'hexes')}

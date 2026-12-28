@@ -7,15 +7,14 @@ import React from 'react';
 import type { IGameSession } from '@/types/gameplay';
 
 import { ConfirmedOrder } from '@/components/multiplayer/NetworkedConfirmedOrder';
-import { Button, buttonClasses } from '@/components/ui/Button';
-import { Disclosure } from '@/components/ui/Disclosure';
-import { Notice } from '@/components/ui/Notice';
 import { GameSide, GameStatus } from '@/types/gameplay';
 import {
   customResultEnds,
   customResultRefusal,
   type VictoryWinner,
 } from '@/utils/gameplay/objectives/customVictory';
+
+import { BattleAction, BattleMessage } from './compactBattle/BattleWindow';
 
 /**
  * Who is answering: one person alone, a player whose claim the other side
@@ -81,11 +80,8 @@ export function DeclareResultControl({
       ? 'Propose Result'
       : 'Declare Result';
   return (
-    <Disclosure
-      title={title}
-      className="border-border-theme-subtle [&>summary]:text-text-theme-primary w-full min-w-0 rounded border [&>summary]:min-h-11 [&>summary]:font-semibold"
-      data-testid={ruling ? 'ruling' : 'declare-result'}
-    >
+    <details data-testid={ruling ? 'ruling' : 'declare-result'}>
+      <summary>{title}</summary>
       {state.customVictory.description && (
         <p className="mb-2 text-sm [overflow-wrap:anywhere]">
           {state.customVictory.description}
@@ -115,7 +111,9 @@ export function DeclareResultControl({
             key={winner}
             testId={`${ruling ? 'ruling' : 'declare-result'}-${winner}`}
             label={label}
-            triggerClassName={buttonClasses('secondary')}
+            icon={
+              winner === 'draw' ? 'draw' : winner === own ? 'trophy' : 'concede'
+            }
             harmless={proposal}
             enabled={enabled}
             describedBy={proposal ? guidanceId : undefined}
@@ -131,7 +129,7 @@ export function DeclareResultControl({
           />
         ))}
       </div>
-    </Disclosure>
+    </details>
   );
 }
 
@@ -167,34 +165,32 @@ export function ResultProposalNotice({
         ? 'Your opponent proposes that you win.'
         : 'Your opponent proposes that you lose.';
   return (
-    <div className="bg-tactical-surface rounded-lg">
-      <Notice
-        tone="warning"
-        data-testid="result-proposal"
-        title={own ? 'Awaiting a Reply' : 'Proposed Result'}
-      >
+    <BattleMessage
+      data-testid="result-proposal"
+      priority={own ? 'waiting' : 'blocked'}
+      className="flex-wrap"
+    >
+      <span>
+        <strong>{own ? 'Awaiting a Reply' : 'Proposed Result'}</strong>{' '}
         {proposal} {own ? proposalEffect : 'Accepting ends the battle.'}
-        <div className="bg-surface-deep mt-2 flex w-fit flex-wrap gap-2 rounded-md">
-          <Button
-            variant="secondary"
-            data-testid="result-proposal-refuse"
-            disabled={!enabled}
-            onClick={() => onAnswer(null)}
-          >
-            {own ? 'Withdraw Proposal' : 'Decline'}
-          </Button>
-          {!own && (
-            <Button
-              variant={!draw && !win ? 'danger' : 'secondary'}
-              data-testid="result-proposal-agree"
-              disabled={!enabled}
-              onClick={() => onAnswer(claim.winner)}
-            >
-              Accept {outcome}
-            </Button>
-          )}
-        </div>
-      </Notice>
-    </div>
+      </span>
+      <BattleAction
+        icon={own ? 'undo' : 'close'}
+        label={own ? 'Withdraw Proposal' : 'Decline'}
+        data-testid="result-proposal-refuse"
+        disabled={!enabled}
+        onClick={() => onAnswer(null)}
+      />
+      {!own && (
+        <BattleAction
+          icon="check"
+          tone={!draw && !win ? 'danger' : 'primary'}
+          label={'Accept ' + outcome}
+          data-testid="result-proposal-agree"
+          disabled={!enabled}
+          onClick={() => onAnswer(claim.winner)}
+        />
+      )}
+    </BattleMessage>
   );
 }

@@ -10,7 +10,6 @@
    of the battle's grid it stands in and at which edge of it, beside its opener:
    the area keeps it off the controls. */
 .panel {
-  composes: glass focus from './BattleButton.module.css';
   grid-area: under-bar / rail-start / foot / rail-end;
   place-self: end start;
   position: relative;
@@ -21,7 +20,7 @@
   max-width: 100%;
   max-height: 100%;
   overflow: hidden;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
 }
 .panel:is(
@@ -29,7 +28,7 @@
   [data-battle-panel='map'],
   [data-battle-panel='log']
 ),
-section.panel[data-battle-panel='orders'] {
+[data-battle-window].panel[data-battle-panel='orders'] {
   justify-self: end;
 }
 /* The orders open over the order button, below the map tools. A phone keeps
@@ -115,8 +114,8 @@ section.panel[data-battle-panel='orders'] {
   padding-left: 12px;
 }
 .header h2 {
-  font-size: 15px;
-  font-weight: 680;
+  font-size: 16px;
+  font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--tactical-text-strong);
 }
@@ -192,12 +191,6 @@ section.panel[data-battle-panel='orders'] {
 /* The cards of a record sheet keep their line and lose their ground. */
 .panel [data-testid='record-sheet'],
 .panel [data-testid='record-sheet'] [class~='bg-tactical-surface-raised'] {
-  background: none;
-}
-.orderBody
-  [data-testid='physical-attack-panel']
-  li
-  > :is(button, div):not([aria-checked='true']) {
   background: none;
 }
 /* The melee rows scroll with the sheet, not in a box of their own, and sit in
@@ -310,13 +303,6 @@ section.panel[data-battle-panel='orders'] {
 .panel [data-armor-table] [role='table'] {
   overflow: clip;
 }
-.panel [data-armor-table] [role='rowgroup']:first-child {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--tactical-surface-raised);
-  color: var(--tactical-text);
-}
 @container battle (orientation: landscape) and (width >= 48rem) and (height < 540px) {
   /* The game master's tools need no scrolling: the room this battle came
      from stands below them. */
@@ -358,7 +344,7 @@ section.panel[data-battle-panel='orders'] {
   justify-content: space-between;
   text-align: left;
   width: 100%;
-  font-size: 13px;
+  font-size: 14px;
   border-block: 1px solid var(--tactical-border);
   padding-inline: 8px;
   color: var(--tactical-text-strong);
@@ -374,7 +360,7 @@ section.panel[data-battle-panel='orders'] {
 .battle[data-phone-battle]
   .orderBody
   [data-testid='combat-planning-panel-physical'] {
-  padding: 4px;
+  padding: 0;
 }
 .battle[data-phone-battle] .orderBody [data-testid='physical-attack-panel'] {
   gap: 4px;
@@ -392,32 +378,11 @@ section.panel[data-battle-panel='orders'] {
   h3 {
   display: none;
 }
-.battle[data-phone-battle]
-  .orderBody
-  [data-testid='physical-attack-option-list']
-  [data-eligible] {
-  padding: 2px 4px;
-}
-.battle[data-phone-battle]
-  .orderBody
-  [data-testid^='physical-attack-preview-toggle-'] {
-  padding-block: 0;
-}
-/* Three 14px lines fit in the 44px target even with a punch per arm.
-   Each arm wraps as a unit, with its own roll and damage together. */
-.battle[data-phone-battle]
-  .orderBody
-  [data-testid='physical-attack-option-list']
-  [data-eligible]
-  > :first-child {
-  line-height: 14px;
-  overflow-wrap: anywhere;
-}
 /* Keep a preview or final order in view as the drawer changes size.
    Proximity leaves the longer forecast and flight instructions scrollable. */
 .battle[data-phone-battle]
   .panel[data-battle-panel='orders']
-  > .body:has([data-forecast-actions], [data-flight-actions]) {
+  > .body:has([data-flight-actions]) {
   scroll-snap-type: y proximity;
 }
 .battle[data-phone-battle] .body:has([data-flight-actions]) {
@@ -433,28 +398,6 @@ section.panel[data-battle-panel='orders'] {
 .battle[data-phone-battle] .orderBody [data-flight-actions] {
   scroll-snap-align: center;
 }
-.battle[data-phone-battle] .orderBody [data-forecast-actions] {
-  scroll-snap-align: end;
-  scroll-margin-bottom: 4px;
-  flex-wrap: nowrap;
-}
-.battle[data-phone-battle]
-  .orderBody
-  [data-testid='physical-forecast-confirm-button'] {
-  flex: 1;
-  min-width: 0;
-  padding-inline: 4px;
-  text-wrap: balance;
-  line-height: 1.15;
-}
-@container battle (width >= 560px) or (height >= 560px) {
-  /* The chosen target and each ordinary row take 54px including the gap.
-   Land between actions so a partial Declare button never suggests a tap. */
-  .battle[data-phone-battle]
-    .panel[data-battle-panel='orders']:has([data-attack-chosen]) {
-    max-height: min(100%, round(down, min(26cqmax, 56cqmin), 54px));
-  }
-}
 .battle[data-phone-battle]
   .orderBody
   [data-flight-settings]
@@ -469,34 +412,153 @@ section.panel[data-battle-panel='orders'] {
     .panel[data-battle-panel='orders']:not([data-gm-tools]) {
     max-height: min(100%, max(100px, 20cqmax));
   }
-  .battle[data-phone-battle]
-    .panel[data-battle-panel='orders']:has([data-attack-chosen]) {
-    max-height: min(100%, max(100px, round(down, 20cqmax, 54px)));
-  }
 }
 @container battle (width < 560px) and (height < 560px) {
-  .battle[data-phone-battle]
-    .panel[data-battle-panel='orders']:has([data-attack-chosen]) {
-    max-height: min(100%, 100px);
-  }
-  .battle[data-phone-battle]
-    .orderBody
-    [data-testid='combat-planning-panel-physical'] {
-    padding-block: 1px;
-  }
-  .battle[data-phone-battle] .orderBody [data-testid='physical-attack-panel'] {
-    gap: 2px;
-  }
-  .battle[data-phone-battle]
-    .orderBody
-    [data-testid='physical-attack-option-list']
-    [data-eligible] {
-    padding-block: 0;
-  }
   .battle[data-phone-battle] .orderBody [data-testid='tactical-action-dock'] {
     padding-block: 2px;
   }
   .battle[data-phone-battle] .orderBody [data-flight-settings] {
     row-gap: 2px;
   }
+}
+
+.panel[data-gm-tools] {
+  width: min(20rem, 100%);
+}
+.panel[data-gm-tools] .orderBody [data-testid='tactical-action-dock'] {
+  padding: 0;
+  gap: 0;
+}
+.panel[data-gm-tools] .header {
+  padding: 0;
+}
+.panel[data-gm-tools] .header > button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.panel[data-gm-tools]
+  .orderBody
+  [data-testid='tactical-action-dock']
+  > div:has([data-gm-scope], [data-gm-preview-status]) {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+.panel[data-gm-tools] [data-command-category='gm'] button {
+  font-weight: 400;
+  color: var(--tactical-text-strong);
+}
+.panel[data-gm-tools] [data-command-category='gm'] button:hover:enabled {
+  text-decoration: underline;
+}
+.panel[data-gm-tools] [data-command-category='gm'] button:disabled {
+  opacity: 0.65;
+}
+@container battle (width < 600px) or (height < 540px) {
+  .panel[data-gm-tools] {
+    width: min(18rem, 100%);
+    max-height: min(100%, clamp(132px, 32cqh, 268px));
+  }
+}
+
+.panel[data-gm-tools]:has([data-gm-preview-status]) > .header {
+  display: none;
+}
+.panel[data-gm-tools] [data-gm-scope] [data-refusal] {
+  font-size: 12px;
+}
+.panel[data-gm-tools] [data-gm-scope] button {
+  min-height: var(--battle-tap, 44px);
+}
+@media (pointer: fine) {
+  .battle:not([data-phone-battle]) .panel[data-gm-tools] {
+    --battle-tap: 28px;
+  }
+}
+@container battle (height < 400px) or (width < 360px) {
+  .panel[data-gm-tools] {
+    width: min(16rem, 100%);
+    max-height: min(100%, 112px);
+  }
+}
+
+.panel[data-gm-tools] [data-gm-scope] button {
+  gap: 4px;
+  padding-inline: 8px 4px;
+}
+.panel[data-gm-tools] [data-gm-preview-status] > [data-battle-row] {
+  border-bottom: 1px solid var(--edge-box);
+}
+
+.panel[data-gm-tools]:has([data-gm-preview-status]) {
+  max-height: min(100%, var(--gm-editor-height, 21rem));
+}
+.panel[data-gm-tools] [data-gm-preview-status] {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--gm-editor-height, 21rem);
+}
+.panel[data-gm-tools] [data-gm-preview-status] > [data-battle-scroll] {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+@container battle (width < 600px) or (height < 540px) {
+  .panel[data-gm-tools] {
+    --gm-editor-height: min(32cqh, 268px);
+  }
+}
+@container battle (height < 400px) or (width < 360px) {
+  .panel[data-gm-tools] {
+    --gm-editor-height: 136px;
+  }
+}
+
+.orderBody [data-testid='physical-attack-option-list'] {
+  border-top: 1px solid var(--edge-box);
+}
+.orderBody [data-testid='physical-attack-option-list'] li + li {
+  border-top: 1px solid var(--edge-box);
+}
+.orderBody [data-eligible] > button {
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.orderBody [data-eligible='false'] > button {
+  opacity: 0.8;
+}
+.orderBody [data-selected] > [data-eligible] {
+  border-inline-start: 4px solid var(--tactical-primary);
+}
+.orderBody [data-testid='physical-attack-preview'] {
+  scroll-snap-align: start;
+}
+.battle[data-phone-battle]
+  .panel[data-battle-panel='orders']:has([data-attack-chosen]) {
+  max-height: min(100%, max(112px, min(25cqmax, 54cqmin)));
+}
+@container battle (width < 360px) or (height < 400px) {
+  .panel[data-gm-tools]:has(
+      [data-place-choice] [aria-expanded='true'],
+      [data-testid='gm-value-heat']
+    ) {
+    --gm-editor-height: 112px;
+  }
+}
+
+.battle[data-phone-battle]
+  .panel[data-battle-panel='orders']:has(
+    [data-testid='physical-attack-panel']
+  ) {
+  max-height: min(100%, clamp(100px, 21cqmax, 50cqmin));
+}
+.orderBody [data-eligible] > button > span:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.orderBody [data-eligible] > button > [data-arm-roll] {
+  flex: 0 0 auto;
+  display: grid;
 }

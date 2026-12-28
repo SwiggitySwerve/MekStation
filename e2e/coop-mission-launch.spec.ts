@@ -11,6 +11,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { chooseBattleValue } from './helpers/battleChoices';
 import {
   chooseBoard,
   concede,
@@ -479,8 +480,10 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     const form = host.getByTestId('networked-gm-correction');
     await openGameMasterTools(host);
     await form.getByText('Correct a Value').click();
-    await form.getByLabel('Correction').selectOption({ label: 'Heat or Ammo' });
-    await form.getByLabel('Unit', { exact: true }).selectOption(ally);
+    await chooseBattleValue(form.getByLabel('Correction'), {
+      label: 'Heat or Ammo',
+    });
+    await chooseBattleValue(form.getByLabel('Unit', { exact: true }), ally);
     await form.getByLabel('Heat', { exact: true }).fill('3');
     await form.getByTestId('gm-correction-apply').click();
     await expect(form.getByTestId('gm-correction-status')).toHaveText(

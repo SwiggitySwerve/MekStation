@@ -48,6 +48,7 @@ import {
   BattleShotMarkers,
 } from './compactBattle/BattleShotLayers';
 import { useBattleSurface, BattleOutlet } from './compactBattle/BattleSurface';
+import { BattleMessage } from './compactBattle/BattleWindow';
 import { useMapMenu } from './compactBattle/MapMenu';
 import { RunwayObstacleMark } from './FlightOrders/RunwayOrders';
 import {
@@ -151,13 +152,24 @@ export function GameplayMapPanel({
   // The compact melee composer owns the selected actor. An empty map tap
   // has no melee command and must not reach legacy deselection.
   const picksArrival = controls.arrival?.picking !== undefined;
+  const correctHex = surface?.correctHex;
   const onHexClick =
-    gmTools ||
-    (surface &&
-      !picksArrival &&
-      session.currentState.phase === GamePhase.PhysicalAttack)
-      ? undefined
-      : controls.handleHexClick;
+    correctHex && (surface?.panel === 'orders' || surface?.panel === 'details')
+      ? (hex: IUnitToken['position']) => {
+          if (correctHex.current) correctHex.current(hex);
+          else if (
+            !gmTools &&
+            (picksArrival ||
+              session.currentState.phase !== GamePhase.PhysicalAttack)
+          )
+            controls.handleHexClick(hex);
+        }
+      : gmTools ||
+          (surface &&
+            !picksArrival &&
+            session.currentState.phase === GamePhase.PhysicalAttack)
+        ? undefined
+        : controls.handleHexClick;
   const onUnitClick =
     surface && !gmTools
       ? (id: string) => {
@@ -186,7 +198,8 @@ export function GameplayMapPanel({
   const onTokenClick = (id: string): void => {
     const token = mapTokens.find((each) => each.unitId === id);
     // Who stands there now may be gone when the reinforcement comes.
-    if (token && picksArrival) controls.handleHexClick(token.position);
+    if (token && correctHex?.current) correctHex.current(token.position);
+    else if (token && picksArrival) controls.handleHexClick(token.position);
     else if (controls.picksActor(id)) controls.handleTokenClick(id);
     else if (
       token &&
@@ -514,27 +527,23 @@ export function GameplayMapPanel({
         className="h-full"
       />
       {view3d.notice && (
-        <div
-          className="bg-surface-deep/90 text-text-theme-primary absolute top-2 left-1/2 z-20 max-w-[90%] -translate-x-1/2 rounded px-3 py-2 text-xs shadow"
-          role="status"
+        <BattleMessage
           data-testid="battle-view-3d-notice"
           data-battle-view-3d-status={view3d.status}
         >
           {view3d.notice}
-        </div>
+        </BattleMessage>
       )}
       {session.currentState.fogView && (
-        <BattleOutlet into="news">
-          <RevealNotice
-            key={reader}
-            reader={reader}
-            events={session.events}
-            contacts={session.currentState.fogView.contacts}
-            tokens={mapTokens}
-            locatedUnitIds={controls.locatedUnitIds}
-            onShow={controls.centerOnUnit}
-          />
-        </BattleOutlet>
+        <RevealNotice
+          key={reader}
+          reader={reader}
+          events={session.events}
+          contacts={session.currentState.fogView.contacts}
+          tokens={mapTokens}
+          locatedUnitIds={controls.locatedUnitIds}
+          onShow={controls.centerOnUnit}
+        />
       )}
       <PhaseChangeAnnouncer
         phase={session.currentState.phase}

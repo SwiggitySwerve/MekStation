@@ -24,7 +24,7 @@ export function DemoHeatTable({
       <tbody className="divide-tactical-border divide-y">
         {rows.map((row) => (
           <tr key={row.id}>
-            <th scope="row" className="py-[1px] text-left font-medium">
+            <th scope="row" className="py-0 text-left font-normal">
               {row.name}
             </th>
             <td>{row.start}</td>

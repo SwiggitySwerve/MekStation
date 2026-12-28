@@ -1,3 +1,6 @@
+import React from 'react';
+
+import type { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
 /**
  * RailToken — one selectable cell in the battle header's compact unit grid.
  *
@@ -8,10 +11,6 @@
  * outline, `aria-pressed`) and keyboard focus (strong outline) stay distinct.
  */
 
-import React from 'react';
-
-import type { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
-
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
 import type {
@@ -20,6 +19,8 @@ import type {
   UnitRailStatus,
 } from './TacticalTurnRail.types';
 
+import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { RecordMark } from '../compactBattle/RecordButton';
 import { splitShortLabel } from './TacticalTurnRail.labels';
 import { railStatusLabel } from './TacticalTurnRail.status';
 import {
@@ -75,7 +76,7 @@ function StatusMark({
   } else if (unit.status === 'completed') {
     mark = (
       <span
-        className="flex h-2.5 w-2.5 items-center justify-center rounded-[1px] border border-current"
+        className="rounded-tag flex h-2.5 w-2.5 items-center justify-center border border-current"
         data-testid={`${testId}-check`}
       >
         <AppIcon name="check" className={GLYPH_CLASS} />
@@ -107,6 +108,8 @@ export function RailToken({
   const statusLabel = railStatusLabel(unit, phase);
   const availability = STATUS_AVAILABILITY[unit.status];
   const isInteractive = !!onClick;
+  const battle = useBattleSurface();
+  const record = !!battle?.finished && isInteractive;
   const isActive = unit.status === 'active';
   const owesTurn = isActive || unit.status === 'upcoming';
   const shortName = unit.shortName ?? unit.name;
@@ -153,25 +156,29 @@ export function RailToken({
       type="button"
       disabled={!isInteractive}
       onClick={() => onClick?.(unit.id)}
-      className={[
-        // Override the unlayered button styles. Animating all properties
-        // would briefly clip the focus outline while scrolling to a unit.
-        'relative flex h-6 w-full min-w-0 items-center gap-[3px] border border-l-2 !rounded-[2px] !px-[3px] !py-0 text-left !text-[11px] !leading-none transition-[background-color,border-color,color]! pointer-coarse:h-11',
-        FORCE_RULE_CLASS[tone],
-        availability === 'available'
-          ? (isActive ? FORCE_ACTIVE_CLASS : FORCE_FILL_CLASS)[tone]
-          : '',
-        STATUS_CELL_CLASS[unit.status],
-        isSelected
-          ? 'outline outline-2 outline-offset-1 outline-tactical-primary'
-          : '',
-        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tactical-text-strong',
-        isInteractive
-          ? 'cursor-pointer hover:brightness-125'
-          : 'cursor-default',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      className={
+        battle
+          ? 'relative flex w-full min-w-0 items-center text-left'
+          : [
+              // Override the unlayered button styles. Animating all properties
+              // would briefly clip the focus outline while scrolling to a unit.
+              'relative flex h-6 w-full min-w-0 items-center gap-1 border border-l-2 !rounded-tag !px-1 !py-0 text-left !text-xs !leading-none transition-[background-color,border-color,color]! pointer-coarse:h-11',
+              FORCE_RULE_CLASS[tone],
+              availability === 'available'
+                ? (isActive ? FORCE_ACTIVE_CLASS : FORCE_FILL_CLASS)[tone]
+                : '',
+              STATUS_CELL_CLASS[unit.status],
+              isSelected
+                ? 'outline outline-2 outline-offset-1 outline-tactical-primary'
+                : '',
+              'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tactical-text-strong',
+              isInteractive
+                ? 'cursor-pointer hover:brightness-125'
+                : 'cursor-default',
+            ]
+              .filter(Boolean)
+              .join(' ')
+      }
       data-testid={`rail-unit-${unit.id}`}
       data-status={unit.status}
       data-availability={availability}
@@ -182,7 +189,12 @@ export function RailToken({
       aria-current={isActive ? 'true' : undefined}
       aria-pressed={isSelected ? 'true' : 'false'}
     >
-      {!wreck && (
+      {record && (
+        <span aria-hidden="true">
+          <RecordMark />
+        </span>
+      )}
+      {!wreck && !(record && unit.status === 'completed') && (
         <StatusMark
           unit={unit}
           tone={tone}
@@ -197,7 +209,7 @@ export function RailToken({
           {shortLabel}
           <span
             aria-hidden="true"
-            className="bg-tactical-danger/15 text-tactical-danger self-start rounded-sm px-1.5 text-xs font-semibold"
+            className="bg-tactical-danger/15 text-tactical-danger rounded-tag self-start px-2 text-xs font-semibold"
           >
             Wreck
           </span>

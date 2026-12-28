@@ -142,7 +142,9 @@ describe('Wide battle uses the shared edge controls', () => {
     fireEvent.click(status);
     expect(status).toHaveAttribute('aria-expanded', 'true');
     expect(openPanel()).toBe('roster');
-    // The list it opens has the goal in full, with what decides the battle.
+    expect(screen.queryByTestId('battle-goal-full')).toBeNull();
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByRole('button', { name: 'Objective' }));
     expect(within(panel()).getByTestId('battle-goal-full')).toHaveTextContent(
       goal,
     );
@@ -161,6 +163,7 @@ describe('Wide battle uses the shared edge controls', () => {
         (node) => node.title,
       ),
     ]).toContainEqual(expect.stringContaining(detail));
+    fireEvent.click(status);
     expect(screen.getAllByTestId('tactical-turn-rail')).toHaveLength(1);
     expect(panel()).toContainElement(roster);
     expect(roster).toBeVisible();

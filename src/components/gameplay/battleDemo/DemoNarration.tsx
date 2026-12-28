@@ -64,7 +64,7 @@ export function DemoNarration({
         ref={caption}
         tabIndex={-1}
         aria-label="Current Action"
-        className="focus-visible:ring-tactical-primary flex min-w-0 items-center gap-[4px] px-[8px] py-[4px] focus-visible:ring-2 focus-visible:ring-inset @max-[310px]:flex-col @max-[310px]:items-stretch @max-[310px]:pt-[14px]"
+        className="focus-visible:ring-tactical-primary flex min-w-0 items-center gap-[4px] px-[8px] py-[4px] focus-visible:ring-2 focus-visible:ring-inset @max-[310px]:flex-col @max-[310px]:items-stretch @max-[310px]:pt-3"
       >
         <div
           className="min-w-0 flex-1 [overflow-wrap:anywhere] @max-[310px]:flex-none @max-[310px]:text-center"
@@ -75,7 +75,7 @@ export function DemoNarration({
             {heading}
           </h2>
           <div
-            className={`text-tactical-text-secondary mt-[2px] flex flex-wrap items-center gap-x-[6px] gap-y-[2px] text-[length:min(.875rem,4.45cqi)] leading-tight tabular-nums @max-[310px]:justify-center @max-[310px]:text-[length:min(.9375rem,5.8cqi)] ${attack ? 'justify-center' : ''}`}
+            className={`text-tactical-text-secondary mt-[2px] flex flex-wrap items-center gap-x-1 gap-y-[2px] text-[length:min(.875rem,4.45cqi)] leading-tight tabular-nums @max-[310px]:justify-center @max-[310px]:text-[length:min(.9375rem,5.8cqi)] ${attack ? 'justify-center' : ''}`}
           >
             {attack ? (
               <DemoAttackFacts
@@ -100,16 +100,16 @@ export function DemoNarration({
       aria-label="Current Action"
       aria-live="polite"
       aria-atomic="true"
-      className="border-tactical-border bg-tactical-surface focus-visible:ring-tactical-primary h-full overflow-y-auto overscroll-contain border-t px-3 py-1.5 focus-visible:ring-2 focus-visible:ring-inset lg:px-3 lg:py-1"
+      className="border-tactical-border bg-tactical-surface focus-visible:ring-tactical-primary h-full overflow-y-auto overscroll-contain border-t px-3 py-2 focus-visible:ring-2 focus-visible:ring-inset lg:px-3 lg:py-1"
     >
       {details}
-      <div className="text-tactical-text-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium tabular-nums">
+      <div className="text-tactical-text-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-normal tabular-nums">
         <span className="text-tactical-primary tracking-wider uppercase">
           Turn {step.turn}
         </span>
         <span>{demoReviewLabel(step, resolved) ?? demoStage(step)}</span>
         {review && (
-          <span className="border-tactical-border text-tactical-text-muted rounded border px-1.5">
+          <span className="border-tactical-border text-tactical-text-muted rounded-tag border px-2">
             Volley already settled
           </span>
         )}
@@ -117,7 +117,7 @@ export function DemoNarration({
       </div>
       <h2
         title={shot ? demoActionHeading(step, resolved) : undefined}
-        className="text-tactical-text-strong mt-0.5 text-base leading-tight font-semibold"
+        className="text-tactical-text-strong text-card mt-0.5 leading-tight font-semibold"
       >
         {heading}
       </h2>

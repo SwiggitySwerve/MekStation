@@ -46,7 +46,7 @@ function FriendlyHeader({
       </div>
       {spotterEntry && (
         <div
-          className="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"
+          className="rounded-tag mt-1 inline-block bg-amber-100 px-2 py-0.5 text-xs font-normal text-amber-800"
           data-testid="inspector-spotting-badge"
         >
           Spotting for: {spotterEntry.attackerId}
@@ -90,7 +90,7 @@ function PilotRows({
       <InfoRow
         label="Pilot"
         testId="inspector-pilot-name"
-        valueClassName={`font-medium ${statusColor}`}
+        valueClassName={`font-normal ${statusColor}`}
       >
         {projection.pilotName}
       </InfoRow>
@@ -129,8 +129,8 @@ function CriticalEffects({
   if (effects.length === 0) return null;
 
   return (
-    <div className="rounded bg-red-50 p-1.5">
-      <div className="mb-1 text-xs font-medium text-red-700">
+    <div className="rounded-tag bg-red-50 p-2">
+      <div className="mb-1 text-xs font-normal text-red-700">
         Critical Damage
       </div>
       {effects.map((effect, i) => (
@@ -169,7 +169,7 @@ function WeaponList({
 
   return (
     <div>
-      <div className="text-text-theme-muted mb-1 text-xs font-medium">
+      <div className="text-text-theme-muted mb-1 text-xs font-normal">
         Weapons
       </div>
       {weapons.map((weapon) => (

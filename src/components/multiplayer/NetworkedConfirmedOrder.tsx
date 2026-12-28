@@ -1,12 +1,17 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 
+import type { AppIconName } from '@/components/ui/AppIcon';
 import type { ICommandAmount } from '@/types/gameplay';
 
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { InlineOrderConfirmation } from '@/components/gameplay/compactBattle/InlineOrderConfirmation';
 import { chosenAmount, OrderAmount } from '@/components/gameplay/OrderAmount';
-import { Button } from '@/components/ui/Button';
-import { Dialog } from '@/components/ui/Dialog';
+
+import {
+  BattleAction,
+  BattleDialog,
+  useBlockingWindow,
+} from '../gameplay/compactBattle/BattleWindow';
 
 export interface IConfirmedOrderProps {
   readonly testId: string;
@@ -24,7 +29,7 @@ export interface IConfirmedOrderProps {
   readonly amount?: ICommandAmount;
   readonly onConfirm: (amount?: number) => void;
   /** Bar-specific trigger styling, with a 44px minimum touch target. */
-  readonly triggerClassName?: string;
+  readonly icon?: AppIconName;
   /** Replace the choice row with the inline question until it closes. */
   readonly replaceInline?: boolean;
   readonly alternative?: React.ReactNode;
@@ -49,17 +54,18 @@ export function ConfirmedOrder({
   harmless,
   amount,
   onConfirm,
-  triggerClassName,
+  icon = 'concede',
   replaceInline,
   alternative,
 }: IConfirmedOrderProps): React.ReactElement {
-  const inline = Boolean(useBattleSurface());
+  const blocked = useBlockingWindow();
+  const inline = Boolean(useBattleSurface()) || blocked;
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(1);
   const sent = useRef(false);
   const restoreFocus = useRef(false);
-  const reviewing = inline && open && enabled;
+  const reviewing = open && enabled;
   const replacing = reviewing && replaceInline;
   const bodyId = useId();
   useEffect(() => setOpen(false), [enabled, authorityKey]);
@@ -71,7 +77,7 @@ export function ConfirmedOrder({
     }
   }, [open]);
   const close = () => {
-    restoreFocus.current = inline;
+    restoreFocus.current = true;
     setOpen(false);
   };
   const confirm = () => {
@@ -98,67 +104,42 @@ export function ConfirmedOrder({
       setOpen(true);
     },
   };
+  const question = reviewing && (
+    <InlineOrderConfirmation
+      id={bodyId}
+      title={title}
+      testId={testId}
+      confirmLabel={confirmLabel}
+      harmless={harmless}
+      onConfirm={confirm}
+      onCancel={close}
+      onDismiss={() => setOpen(false)}
+    >
+      {body}
+      {picker}
+    </InlineOrderConfirmation>
+  );
   return (
     <>
       {!replacing && alternative}
-      {triggerClassName ? (
-        <button {...trigger} data-match-action className={triggerClassName}>
-          {label}
-        </button>
-      ) : (
-        <Button {...trigger} variant="ghost">
-          {label}
-        </Button>
-      )}
-      {inline ? (
-        reviewing && (
-          <InlineOrderConfirmation
-            id={bodyId}
-            title={title}
-            testId={testId}
-            confirmLabel={confirmLabel}
-            harmless={harmless}
-            onConfirm={confirm}
-            onCancel={close}
-            onDismiss={() => setOpen(false)}
-          >
-            {body}
-            {picker}
-          </InlineOrderConfirmation>
-        )
-      ) : (
-        // The old standalone bar clips overflow. The shared battle has a scrollable details panel.
-        <Dialog
-          topLayer
-          isOpen={open && enabled}
-          onClose={() => setOpen(false)}
-          title={title}
-          ariaDescribedBy={bodyId}
-        >
-          <p id={bodyId} className="text-text-theme-primary text-sm">
-            {body}
-          </p>
-          {picker}
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              data-testid={testId + '-cancel'}
-              onClick={() => setOpen(false)}
+      <BattleAction
+        {...trigger}
+        icon={icon}
+        label={label}
+        data-match-action
+        tone={harmless ? undefined : 'danger'}
+      />
+      {inline
+        ? question
+        : question && (
+            <BattleDialog
+              label={title}
+              describedBy={bodyId + '-description'}
+              onCancel={close}
             >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant={harmless ? 'primary' : 'danger-confirm'}
-              data-testid={testId + '-confirm'}
-              onClick={confirm}
-            >
-              {confirmLabel}
-            </Button>
-          </div>
-        </Dialog>
-      )}
+              {question}
+            </BattleDialog>
+          )}
     </>
   );
 }

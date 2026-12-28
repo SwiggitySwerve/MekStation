@@ -40,11 +40,11 @@ export function PlaybackControls({
 
   return (
     <div
-      className="border-border-theme bg-surface-base/90 flex items-center gap-4 rounded-lg border px-5 py-3 shadow-lg backdrop-blur-sm"
+      className="border-edge-box bg-surface-base/90 rounded-control flex items-center gap-4 border px-4 py-3 shadow-lg backdrop-blur-sm"
       data-testid="spectator-controls"
     >
-      <div className="border-border-theme mr-2 border-r pr-4">
-        <div className="text-text-theme-muted text-xs font-medium tracking-wider uppercase">
+      <div className="border-edge-box mr-2 border-r pr-4">
+        <div className="text-text-theme-muted text-xs font-normal tracking-wider uppercase">
           Turn {turn}
         </div>
         <div className="text-sm font-semibold text-cyan-400 capitalize">
@@ -69,19 +69,19 @@ export function PlaybackControls({
       <button
         onClick={onStepForward}
         disabled={playing || gameOver}
-        className="border-border-theme text-text-theme-secondary hover:border-border-theme flex h-8 w-8 items-center justify-center rounded-md border transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+        className="border-edge-box text-text-theme-secondary hover:border-edge-box rounded-control flex h-8 w-8 items-center justify-center border transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
         data-testid="spectator-step"
         aria-label="Step Forward"
       >
         <AppIcon name="skip-forward" size="inline" />
       </button>
 
-      <div className="border-border-theme flex items-center gap-1 rounded-md border p-0.5">
+      <div className="border-edge-box rounded-control flex items-center gap-1 border p-0.5">
         {speeds.map((s) => (
           <button
             key={s}
             onClick={() => onSetSpeed(s)}
-            className={`rounded px-2.5 py-1 text-xs font-bold transition-colors ${
+            className={`rounded-tag px-2 py-1 text-xs font-semibold transition-colors ${
               speed === s
                 ? 'bg-cyan-600 text-white'
                 : 'text-text-theme-secondary hover:text-white'
@@ -129,7 +129,7 @@ function SideRoster({
   return (
     <div>
       <h3
-        className={`mb-2 text-xs font-bold tracking-wider uppercase ${rosterHeadingClass(side)}`}
+        className={`mb-2 text-xs font-semibold tracking-wider uppercase ${rosterHeadingClass(side)}`}
       >
         {sideName(side, sides)} Force
       </h3>
@@ -142,7 +142,7 @@ function SideRoster({
             return (
               <div
                 key={unit.id}
-                className={`flex items-center justify-between rounded px-2 py-1.5 text-xs ${
+                className={`rounded-tag flex items-center justify-between px-2 py-2 text-xs ${
                   currentState.units[unit.id]?.destroyed
                     ? 'text-text-theme-muted bg-red-900/30 line-through'
                     : 'bg-surface-base text-text-theme-primary'
@@ -194,8 +194,8 @@ export function ResultsOverlay({
       className="bg-surface-deep/80 absolute inset-0 z-20 flex items-center justify-center backdrop-blur-sm"
       data-testid="spectator-results"
     >
-      <div className="border-border-theme bg-surface-base max-w-md rounded-xl border p-8 text-center shadow-2xl">
-        <div className={`mb-3 text-4xl font-black ${winnerColor}`}>
+      <div className="border-edge-box bg-surface-base rounded-box max-w-md border p-8 text-center shadow-2xl">
+        <div className={`text-page mb-3 font-semibold ${winnerColor}`}>
           {winnerText}
         </div>
         <p className="text-text-theme-secondary mb-6 capitalize">

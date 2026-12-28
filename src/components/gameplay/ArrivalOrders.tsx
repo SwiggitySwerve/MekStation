@@ -18,6 +18,8 @@ import { GameSide } from '@/types/gameplay';
 import { arrivalHexes } from '@/utils/gameplay/arrivalHex';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 
+import { BattleMessage } from './compactBattle/BattleWindow';
+
 /** A unit still on its way that the player at this screen commands. */
 interface IArrivalOrder {
   readonly unitId: string;
@@ -199,10 +201,11 @@ export function ArrivalPickPrompt({
   }, [active, pick]);
   if (!picking) return null;
   return (
-    <div
-      role="status"
+    <BattleMessage
+      priority="waiting"
       data-testid="arrival-pick-prompt"
-      className="bg-tactical-surface text-tactical-text flex items-center justify-between gap-2 rounded-md p-2 text-sm"
+      dismissLabel="Cancel"
+      onDismiss={() => pick(null)}
     >
       <span>
         {picking.hexes.length === 0
@@ -211,9 +214,6 @@ export function ArrivalPickPrompt({
             ? `Choose a marked hex for ${picking.name}.`
             : `Choose a hex at your edge for ${picking.name}. The flat map marks them.`}
       </span>
-      <Button variant="ghost" onClick={() => pick(null)}>
-        Cancel
-      </Button>
-    </div>
+    </BattleMessage>
   );
 }

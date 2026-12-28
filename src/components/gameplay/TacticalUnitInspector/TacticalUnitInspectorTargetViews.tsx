@@ -83,7 +83,7 @@ function DamageBandRow({
     <InfoRow
       label={label}
       testId="inspector-damage-band"
-      valueClassName={`font-medium ${TARGET_BAND_COLOR[projection.damageBand] ?? 'text-text-theme-primary'}`}
+      valueClassName={`font-normal ${TARGET_BAND_COLOR[projection.damageBand] ?? 'text-text-theme-primary'}`}
     >
       {TARGET_BAND_LABEL[projection.damageBand] ?? projection.damageBand}
     </InfoRow>
@@ -119,7 +119,7 @@ export function TargetView({
         : projection.isExact && <ExactStatRows projection={projection} />}
       {!loss && <StatusFlags badges={conditionBadges(projection)} />}
       {statusLines.length > 0 && (
-        <p className="text-xs font-medium" data-testid="inspector-swarm">
+        <p className="text-xs font-normal" data-testid="inspector-swarm">
           {statusLines.join(' · ')}
         </p>
       )}
@@ -134,7 +134,7 @@ export function RedactedView(): React.ReactElement {
       data-testid="inspector-redacted"
       aria-label="Unknown contact — no intelligence available"
     >
-      <div className="text-text-theme-muted text-sm font-medium">
+      <div className="text-text-theme-muted text-sm font-normal">
         Unknown Contact
       </div>
       <div className="text-text-theme-secondary text-xs">

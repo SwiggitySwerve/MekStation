@@ -185,7 +185,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     <div
       ref={logWindow.scrollRef}
       onScroll={logWindow.onScroll}
-      className={`border-border-theme-subtle overflow-y-auto border-t ${LIST_FOCUS_RING_ON_VIEWPORT} ${floating ? drawerStyles.scroller : ''}`}
+      className={`border-edge-box overflow-y-auto border-t ${LIST_FOCUS_RING_ON_VIEWPORT} ${floating ? drawerStyles.scroller : ''}`}
       // The window anchors the rows being read itself (useEventLogWindow).
       style={{
         maxHeight: floating ? undefined : maxHeight,
@@ -315,7 +315,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
 
   return (
     <div
-      className={`border-border-theme-subtle bg-surface-base shrink-0 border-t ${className}`}
+      className={`border-edge-box bg-surface-base shrink-0 border-t ${className}`}
       data-testid="event-log"
     >
       <button
@@ -327,7 +327,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
         data-testid="event-log-toggle"
       >
         <span
-          className="font-medium tabular-nums"
+          className="font-normal tabular-nums"
           data-testid="event-log-count"
         >
           Event Log ({events.length})

@@ -140,10 +140,10 @@ it.each([false, true])(
     );
     expect(panel).toHaveTextContent(/Moon destroyed/i);
     const next = screen.getByRole('button', { name: 'Next Shot' });
-    expect(next.textContent).toBe(compact ? '' : 'Next');
+    expect(next.textContent).toBe('');
     expect(
       screen.getByRole('button', { name: 'Previous Shot' }).textContent,
-    ).toBe(compact ? '' : 'Previous');
+    ).toBe('');
     fireEvent.click(next);
     expect(panel).toHaveTextContent('2 of 2');
     expect(panel).toHaveTextContent(

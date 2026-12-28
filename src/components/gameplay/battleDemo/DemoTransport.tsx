@@ -22,7 +22,7 @@ export interface IDemoTransportProps {
 const SLIDER_MAX = 1000;
 
 const BUTTON_CLASS =
-  'inline-flex size-[44px] [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:size-9 shrink-0 p-0! items-center justify-center rounded-md text-text-theme-secondary transition-colors hover:bg-surface-deep hover:text-text-theme-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
+  'inline-flex size-[44px] [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:size-9 shrink-0 p-0! items-center justify-center rounded-control text-text-theme-secondary transition-colors hover:bg-surface-deep hover:text-text-theme-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
 
 const PRIMARY_CLASS =
   'inline-flex size-[44px] [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:size-9 shrink-0 p-0! items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-raised';
@@ -152,7 +152,7 @@ function extraControls(playback: IDemoPlayback, labelled: boolean) {
           {pressed !== undefined && (
             <span
               aria-hidden="true"
-              className="ml-auto grid size-[20px] shrink-0 place-items-center rounded border border-current"
+              className="rounded-tag ml-auto grid size-[20px] shrink-0 place-items-center border border-current"
             >
               {pressed && <AppIcon name="check" size="inline" />}
             </span>
@@ -186,7 +186,7 @@ function extraControls(playback: IDemoPlayback, labelled: boolean) {
         onChange={(event) =>
           playback.setSpeed(Number(event.currentTarget.value))
         }
-        className="border-border-theme bg-surface-base text-text-theme-primary focus-visible:ring-accent h-[44px] w-[calc(3.75em+32px)] rounded-md border bg-size-[22px] bg-position-[right_4px_center] py-0! pr-[28px]! pl-[4px]! text-sm leading-tight tabular-nums focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:h-9"
+        className="border-edge-box bg-surface-base text-text-theme-primary focus-visible:ring-accent rounded-control h-[44px] w-[calc(3.75em+32px)] border bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-[4px]! text-sm leading-tight tabular-nums focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:h-9"
       >
         {DEMO_SPEEDS.map((speed) => (
           <option key={speed} value={String(speed)}>
@@ -313,7 +313,7 @@ export function DemoTransport({
     <div
       role="group"
       aria-label="Demo Playback"
-      className="border-border-theme-subtle bg-surface-raised text-text-theme-primary flex w-full min-w-0 flex-wrap items-center gap-1 border-t px-2 py-0.5"
+      className="border-edge-box bg-surface-raised text-text-theme-primary flex w-full min-w-0 flex-wrap items-center gap-1 border-t px-2 py-0.5"
     >
       {controls.restart}
       {primary}

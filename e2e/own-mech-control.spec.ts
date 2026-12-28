@@ -14,6 +14,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
+import { chooseBattleValue } from './helpers/battleChoices';
 import {
   connectLobby,
   defer,
@@ -252,13 +253,21 @@ test('each player commands their own unit and the host can take over', async ({
     await fix.getByText('Correct a Value').click();
     // The form comes into view and has the focus, without scrolling to it.
     await expect(fix.getByRole('group')).toBeFocused();
-    await expect(fix.getByLabel('Armor')).toBeInViewport({ ratio: 1 });
+    await expect(fix.getByLabel('Armor', { exact: true })).toBeInViewport({
+      ratio: 1,
+    });
     await dana.screenshot({
       path: info.outputPath('correct-a-value-opened-390.png'),
     });
-    await fix.getByLabel('Unit', { exact: true }).selectOption('bea-locust');
-    await fix.getByLabel('Location').selectOption('left_arm');
-    await fix.getByLabel('Armor').fill('2');
+    await chooseBattleValue(
+      fix.getByLabel('Unit', { exact: true }),
+      'bea-locust',
+    );
+    await chooseBattleValue(
+      fix.getByLabel('Location', { exact: true }),
+      'left_arm',
+    );
+    await fix.getByLabel('Armor', { exact: true }).fill('2');
     await picture(dana, info, 'correct-a-value');
     await fix.getByTestId('gm-correction-apply').click();
     await expect(fix.getByTestId('gm-correction-status')).toHaveText(
@@ -550,22 +559,27 @@ test('the host corrects a shot and a kick at a tank, and the guest still has bot
     await openBattleDetails(dana, 'Match Details');
     const fix = dana.getByTestId('networked-gm-correction');
     await fix.getByText('Correct a Value').click();
-    await fix.getByLabel('Correction').selectOption({ label: 'Attack' });
+    await chooseBattleValue(fix.getByLabel('Correction'), { label: 'Attack' });
     const attacks = fix.getByLabel('Attack', { exact: true });
-    await expect(attacks.locator('option')).toHaveText([
+    await attacks.click();
+    const choices = fix.getByRole('group', { name: 'Attack choices' });
+    await expect(choices.getByRole('button')).toHaveText([
       /kick/i,
       /Medium Laser/,
     ]);
+    await attacks.click();
     for (const made of ['Medium Laser', 'kick']) {
-      const option = attacks.locator('option', { hasText: made });
-      await attacks.selectOption((await option.getAttribute('value'))!);
+      await attacks.click();
+      await choices.getByRole('button').filter({ hasText: made }).click();
       const result = fix.getByLabel('Result');
-      const hit = (await result.inputValue()) === 'hit';
-      await result.selectOption(hit ? 'miss' : 'hit');
+      const hit = (await result.getAttribute('value')) === 'hit';
+      await chooseBattleValue(result, hit ? 'miss' : 'hit');
       // Neither attack does 7, so the two rulings never cancel out.
       if (!hit) {
-        await fix.getByLabel('Location').selectOption({ label: 'Front' });
-        await fix.getByLabel('Points Lost').fill('7');
+        await chooseBattleValue(fix.getByLabel('Location', { exact: true }), {
+          label: 'Front',
+        });
+        await fix.getByLabel('Points Lost', { exact: true }).fill('7');
       }
       await expect(fix.getByTestId('gm-attack-changes')).toContainText('→');
       await picture(dana, info, 'correct-' + made.replace(' ', '-'));

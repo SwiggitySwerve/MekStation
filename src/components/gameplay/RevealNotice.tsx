@@ -9,10 +9,9 @@ import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 import type { IFogViewState } from '@/types/gameplay/FogView';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Button } from '@/components/ui/Button';
-import { IconButton } from '@/components/ui/IconButton';
 import { MAP_TOLD_PAINT } from '@/constants/mapOverlays';
 
+import { BattleAction, BattleMessage } from './compactBattle/BattleWindow';
 import { gameMasterReveals } from './gameMasterReveals';
 import { deriveLabelNames } from './tabletop/labelNames';
 
@@ -81,11 +80,10 @@ export function RevealNotice({
     }
   };
   return (
-    <div
-      role="status"
+    <BattleMessage
       data-testid="reveal-notice"
-      className="bg-surface-deep text-text-theme-primary absolute top-16 left-1/2 z-20 grid w-max max-w-[calc(100%-7rem)] -translate-x-1/2 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg border py-1 pr-1 pl-3 text-sm shadow sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
-      style={{ borderColor: MAP_TOLD_PAINT.fill }}
+      dismissLabel="Close reveal"
+      onDismiss={answer}
     >
       <AppIcon
         name="eye"
@@ -97,23 +95,15 @@ export function RevealNotice({
         {open.length > 1 && ` (1 of ${open.length})`}
       </span>
       {locatedUnitIds.has(unitId) && (
-        <Button
-          className="col-start-2 justify-self-start sm:col-start-3"
+        <BattleAction
+          icon="location"
+          label="Show on Map"
           onClick={() => {
             onShow(unitId);
             answer();
           }}
-        >
-          Show on Map
-        </Button>
+        />
       )}
-      <IconButton
-        icon="close"
-        iconSize="inline"
-        label="Close reveal"
-        onClick={answer}
-        className="col-start-3 row-span-2 row-start-1 sm:col-start-4 sm:row-span-1"
-      />
-    </div>
+    </BattleMessage>
   );
 }

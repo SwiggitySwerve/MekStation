@@ -1,0 +1,394 @@
+import React from 'react';
+import { createPortal } from 'react-dom';
+
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { GameSide } from '@/types/gameplay';
+
+import { sideColor } from '../sideLook';
+import styles from './BattleWindow.module.css';
+
+type Place = 'round' | 'orders' | 'unit' | 'hex' | 'tools' | 'playback';
+
+interface IWindowProps extends React.ComponentPropsWithRef<'div'> {
+  readonly at: Place;
+}
+
+/** Callers own placement and focus. Only the outer frame paints glass. */
+export function BattleWindow({
+  at,
+  className = '',
+  ...props
+}: IWindowProps): React.ReactElement {
+  return (
+    <div
+      {...props}
+      data-battle-window={at}
+      className={`${styles.window} ${className}`}
+    />
+  );
+}
+
+const BlockingWindow = React.createContext(false);
+export function useBlockingWindow(): boolean {
+  return React.useContext(BlockingWindow);
+}
+
+/** The board underneath is inert while a pause or rewind needs an answer. */
+export function BattleBlocker({
+  at,
+  children,
+  ...props
+}: IWindowProps): React.ReactElement {
+  return (
+    <BlockingWindow.Provider value={true}>
+      <BattleWindow
+        at={at}
+        role={at === 'round' ? 'alertdialog' : 'dialog'}
+        aria-modal="true"
+        tabIndex={-1}
+        {...props}
+      >
+        {children}
+      </BattleWindow>
+    </BlockingWindow.Provider>
+  );
+}
+
+export function BattleHeading({
+  icon,
+  label,
+  unit,
+  fullUnit = unit,
+  side,
+  children,
+  id,
+  title = label,
+}: React.PropsWithChildren<{
+  readonly icon: AppIconName;
+  readonly label: string;
+  readonly title?: string;
+  readonly unit?: string;
+  readonly fullUnit?: string;
+  readonly side?: GameSide;
+  readonly id?: string;
+}>): React.ReactElement {
+  return (
+    <BattleRow data-battle-heading="">
+      <AppIcon name={icon} size="inline" />
+      <h3
+        id={id}
+        className="min-w-0 truncate font-semibold"
+        aria-label={title}
+        title={fullUnit ? title + ' · ' + fullUnit : title}
+      >
+        {label}
+        {unit && side && (
+          <>
+            {' '}
+            <span
+              aria-hidden="true"
+              className="mx-1"
+              style={{
+                color: sideColor(
+                  side,
+                  'var(--tactical-allied)',
+                  'var(--tactical-opposing)',
+                ),
+              }}
+            >
+              <AppIcon
+                name={
+                  side === GameSide.Opponent ? 'opposing-mark' : 'allied-mark'
+                }
+                className="size-2"
+              />
+            </span>
+            {unit}
+          </>
+        )}
+      </h3>
+      {children}
+    </BattleRow>
+  );
+}
+
+/** Native top layer for interactions that must keep the board inert.
+ * The caller can still own focus return, hotkeys and the scroll position. */
+export function BattleLayer({
+  at,
+  className = '',
+  ...props
+}: React.ComponentPropsWithRef<'dialog'> & {
+  readonly at: Place;
+}): React.ReactElement {
+  return (
+    <dialog
+      data-battle-window={at}
+      className={[styles.window, styles.layer, className].join(' ')}
+      {...props}
+    />
+  );
+}
+
+/**
+ * A clipped standalone toolbar has no battle panel to hold its question.
+ * Its native top layer uses the same frame, content and controls as the board.
+ */
+export function BattleDialog({
+  label,
+  describedBy,
+  testId,
+  children,
+  onCancel,
+}: {
+  readonly label: string;
+  readonly describedBy?: string;
+  readonly testId?: string;
+  readonly children: React.ReactNode;
+  readonly onCancel: () => void;
+}): React.ReactElement | null {
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  React.useLayoutEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    el.showModal?.();
+    if (!el.open) el.open = true;
+    return () => el.close?.();
+  }, []);
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <BattleLayer
+      at="orders"
+      data-testid={testId}
+      ref={dialog}
+      aria-label={label}
+      aria-describedby={describedBy}
+      aria-modal="true"
+      className={styles.dialog}
+      onCancel={(event) => {
+        event.preventDefault();
+        onCancel();
+      }}
+    >
+      {children}
+    </BattleLayer>,
+    document.body,
+  );
+}
+
+export function BattleQuestion(
+  props: React.ComponentPropsWithRef<'div'>,
+): React.ReactElement {
+  return (
+    <BattleSection
+      role="dialog"
+      aria-modal={false}
+      tabIndex={-1}
+      {...props}
+      data-battle-question=""
+    />
+  );
+}
+
+export function BattleSection({
+  className = '',
+  ...props
+}: React.ComponentPropsWithRef<'div'>): React.ReactElement {
+  return (
+    <div
+      {...props}
+      className={`${styles.section} ${className}`}
+      data-battle-section=""
+    />
+  );
+}
+
+export function BattleRow({
+  className = '',
+  ...props
+}: React.ComponentPropsWithRef<'div'>): React.ReactElement {
+  return (
+    <div
+      {...props}
+      className={`${styles.line} ${className}`}
+      data-battle-row=""
+    />
+  );
+}
+
+interface IActionProps extends React.ComponentPropsWithRef<'button'> {
+  readonly icon: AppIconName;
+  readonly label: string;
+  readonly tone?: 'primary' | 'danger';
+}
+
+export function BattleAction({
+  icon,
+  label,
+  tone,
+  className = '',
+  ...props
+}: IActionProps): React.ReactElement {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      data-battle-action={tone ?? 'quiet'}
+      className={`${styles.action} ${className}`}
+      {...props}
+    >
+      <AppIcon name={icon} size="control" />
+    </button>
+  );
+}
+
+const importance = { blocked: 0, refusal: 1, waiting: 2, news: 3 };
+type Priority = keyof typeof importance;
+interface IEntry {
+  readonly id: string;
+  readonly priority: Priority;
+  readonly mount: (host: HTMLLIElement | null) => void;
+}
+interface IFeed {
+  readonly entries: readonly IEntry[];
+  readonly register: (entry: IEntry) => () => void;
+}
+const Feed = React.createContext<IFeed | null>(null);
+
+/** Keep source state and context (including the viewer) with each publisher.
+ * Only the order and the list item live at the round bar. */
+export function BattleMessageProvider({
+  children,
+}: React.PropsWithChildren): React.ReactElement {
+  const [entries, setEntries] = React.useState<readonly IEntry[]>([]);
+  const register = React.useCallback((entry: IEntry) => {
+    setEntries((current) =>
+      [...current, entry].sort(
+        (a, b) => importance[a.priority] - importance[b.priority],
+      ),
+    );
+    return () =>
+      setEntries((current) => current.filter((item) => item.id !== entry.id));
+  }, []);
+  const feed = React.useMemo(
+    () => ({ entries, register }),
+    [entries, register],
+  );
+  return <Feed.Provider value={feed}>{children}</Feed.Provider>;
+}
+
+/** News waits behind the count. Refusals and questions remain in view.
+ * Keep the same list items mounted when folding, including any active vote. */
+export function useBattleMessages(): readonly IEntry[] {
+  const feed = React.useContext(Feed);
+  return feed?.entries ?? EMPTY_FEED;
+}
+const EMPTY_FEED: readonly IEntry[] = [];
+
+export function MessageToggle({
+  open,
+  onClick,
+  onEmpty,
+}: {
+  readonly open: boolean;
+  readonly onClick: React.MouseEventHandler<HTMLButtonElement>;
+  readonly onEmpty?: () => void;
+}): React.ReactElement | null {
+  const entries = useBattleMessages();
+  const [seen, setSeen] = React.useState<readonly IEntry[]>([]);
+  React.useLayoutEffect(() => {
+    if (open && entries.length === 0) onEmpty?.();
+    if (open || !entries.length) setSeen(entries);
+  }, [open, entries, onEmpty]);
+  const count = entries.filter((entry) => !seen.includes(entry)).length;
+  if (!entries.length || (!open && !count)) return null;
+  const label = open
+    ? 'Close messages'
+    : 'Show ' + count + ' unread message' + (count === 1 ? '' : 's');
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-expanded={open}
+      aria-controls="compact-battle-panel"
+      data-message-toggle=""
+      data-map-fit-inset
+      className={styles.action}
+      onClick={onClick}
+    >
+      <AppIcon
+        name={
+          open
+            ? 'chevron-up'
+            : entries[0].priority === 'news'
+              ? 'info'
+              : 'warning'
+        }
+        size="inline"
+      />
+      {!open && count}
+    </button>
+  );
+}
+
+export function BattleMessages({
+  expanded,
+}: {
+  readonly expanded: boolean;
+}): React.ReactElement | null {
+  const entries = useBattleMessages();
+  if (!entries.length) return null;
+  const folded = !expanded && entries[0].priority === 'news';
+  return (
+    <div
+      className={styles.messages}
+      hidden={folded}
+      data-map-fit-inset={!folded || undefined}
+      data-map-label-inset={!folded || undefined}
+    >
+      <ol aria-label="Battle messages">
+        {entries.map(({ id, mount }, index) => (
+          <li key={id} hidden={!expanded && index > 0} ref={mount} />
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+interface IMessageProps extends React.ComponentPropsWithoutRef<'div'> {
+  readonly priority?: Priority;
+  readonly onDismiss?: () => void;
+  readonly dismissLabel?: string;
+}
+
+export function BattleMessage({
+  priority = 'news',
+  onDismiss,
+  dismissLabel = 'Dismiss message',
+  children,
+  ...props
+}: IMessageProps): React.ReactElement | null {
+  const id = React.useId();
+  const [host, mount] = React.useState<HTMLLIElement | null>(null);
+  const register = React.useContext(Feed)?.register;
+  React.useLayoutEffect(
+    () => register?.({ id, priority, mount }),
+    [register, id, priority],
+  );
+  const row = (
+    <BattleRow
+      role={importance[priority] <= importance.refusal ? 'alert' : 'status'}
+      data-battle-message={priority}
+      {...props}
+    >
+      {children}
+      {onDismiss && (
+        <BattleAction icon="close" label={dismissLabel} onClick={onDismiss} />
+      )}
+    </BattleRow>
+  );
+  // The same publisher can appear in a pre-battle view without a round bar.
+  return !register ? row : host && createPortal(row, host);
+}

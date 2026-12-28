@@ -36,6 +36,7 @@ import { MapPinsContext, useMapPins } from '../HexMapDisplay/MapPins';
 import { isAmmoDumpCommand } from '../TacticalActionDock/commands/facingCommands';
 import { MOVEMENT_CANCEL_COMMAND } from '../TacticalActionDock/commands/movementCommands';
 import { useBattleSurface } from './BattleSurface';
+import { BattleWindow } from './BattleWindow';
 import styles from './MapMenu.module.css';
 import { PinForm, pinItems } from './MapMenuPin';
 import { stackItems } from './MapMenuStack';
@@ -401,7 +402,8 @@ export function MapMenuProvider({
     <MapMenuContext.Provider value={surface ? menu : null}>
       <MapPinsContext.Provider value={pins}>{children}</MapPinsContext.Provider>
       {request && (
-        <div
+        <BattleWindow
+          at="hex"
           ref={root}
           role={naming ? 'dialog' : 'menu'}
           aria-label={`${naming ? 'Pin on' : 'Orders for'} ${title}`}
@@ -440,7 +442,7 @@ export function MapMenuProvider({
               ))}
             </>
           )}
-        </div>
+        </BattleWindow>
       )}
     </MapMenuContext.Provider>
   );

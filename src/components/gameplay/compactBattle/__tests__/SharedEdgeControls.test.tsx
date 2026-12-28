@@ -427,7 +427,6 @@ it.each([
           stay: 'hold',
         }}
         decision={null}
-        setFeedback={jest.fn()}
         setSystems={jest.fn()}
         stepsFolded={false}
       />,
@@ -459,7 +458,6 @@ it('says which of its two orders lands a flying WiGE vehicle', () => {
         stay: 'both',
       }}
       decision={movementDecision(0, [], null)}
-      setFeedback={jest.fn()}
       setSystems={jest.fn()}
       stepsFolded={false}
     />,

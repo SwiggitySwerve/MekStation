@@ -205,7 +205,7 @@ export function EdgeMapControls({
         <div className={styles.orbitRow} data-testid="overlay-toggles">
           {view3dToggle && <View3dToggleButton toggle={view3dToggle} />}
           <OrbitOverlayHint
-            className={`${styles.hint} text-tactical-text-secondary pointer-events-none font-medium`}
+            className={`${styles.hint} text-tactical-text-secondary pointer-events-none font-normal`}
           />
           <OrbitReturnButton
             onReturnToTabletop={() =>

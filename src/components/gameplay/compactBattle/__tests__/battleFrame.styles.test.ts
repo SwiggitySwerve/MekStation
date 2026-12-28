@@ -21,7 +21,7 @@ const rules: { file: string; rule: Rule }[] = fs
 const ofPanel = rules.filter(
   ({ file, rule }) =>
     rule.selectors.some((selector) =>
-      /(^|[\s>])(section)?\.(panel|flyout)(\[[^\]]*\]|:[\w-]+(\((?:[^()]|\([^()]*\))*\))?)*$/.test(
+      /(^|[\s>])(?:\[data-battle-window\])?\.(panel|flyout)(\[[^\]]*\]|:[\w-]+(\((?:[^()]|\([^()]*\))*\))?)*$/.test(
         selector.replace(/\s+/g, ' '),
       ),
     ) && file !== 'MoveTools.module.css',
@@ -36,6 +36,28 @@ const declared = (props: RegExp) =>
     ),
   );
 
+it('keeps message actions at least 44px in both directions', () => {
+  const sizes = rules
+    .filter(
+      ({ file, rule }) =>
+        file === 'BattleWindow.module.css' &&
+        rule.selectors.includes('.action'),
+    )
+    .flatMap(({ rule }) =>
+      rule.nodes.flatMap((node) =>
+        node.type === 'decl' && /^min-(width|height)$/.test(node.prop)
+          ? [node.toString()]
+          : [],
+      ),
+    );
+  expect(sizes).toEqual(
+    expect.arrayContaining(['min-width: 44px', 'min-height: 44px']),
+  );
+  expect(sizes.every((size) => Number.parseInt(size.split(':')[1]) >= 44)).toBe(
+    true,
+  );
+});
+
 it('finds the rules of the panels', () => {
   expect(ofPanel.length).toBeGreaterThan(15);
 });
@@ -44,7 +66,12 @@ it('places every panel by an area of the frame, not by counted pixels', () => {
   expect(
     declared(/^(top|bottom|left|right|inset|transform|translate)$/),
   ).toEqual([]);
-  expect(declared(/^grid-/).length).toBeGreaterThan(5);
+  const placement = declared(/^grid-/).join('\n');
+  expect(placement).toContain(
+    'grid-area: under-bar / rail-start / foot / rail-end',
+  );
+  expect(placement).toContain('grid-row-start: under-rails');
+  expect(placement).toContain('grid-column: between-start / between-end');
 });
 
 it('counts the height of the rails once', () => {
@@ -65,7 +92,13 @@ it('gives every panel the glass of the buttons', () => {
     (line) => line.split(/: background[\w-]*: /)[1],
   );
   // One place gives it, and the sheets of single panels only take it away.
-  expect(declared(/^composes/).join()).toMatch(/\.panel: composes: glass /);
+  expect(declared(/^composes/)).toEqual([]);
+  expect(
+    rules
+      .filter(({ rule }) => rule.selector === '.window')
+      .map(({ rule }) => rule.toString())
+      .join(),
+  ).toContain("composes: frame glass focus from './BattleButton.module.css'");
   expect(new Set(grounds)).toEqual(new Set(['none']));
   expect(
     new Set(

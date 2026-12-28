@@ -163,7 +163,7 @@ export function MapPaintKey({
       data-testid="map-paint-key"
       data-paint-key
       data-map-label-inset={(!battle && !inMovementLegend) || undefined}
-      className={`text-text-theme-secondary pointer-events-none flex flex-col items-start gap-0.5 text-[11px] leading-tight ${
+      className={`text-text-theme-secondary pointer-events-none flex flex-col items-start gap-0.5 text-xs leading-tight ${
         battle
           ? ''
           : inMovementLegend

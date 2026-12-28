@@ -16,31 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOTS = ['src/components/', 'src/pages/', 'src/pages-modules/'];
-const G = 'src/components/gameplay/';
-const M = 'src/components/multiplayer/';
-
-/** Pages and set-up screens that live among the battle files. */
-const PAGE_PARTS = new RegExp(
-  `^${G}(?:GameplayFlowShell|ForceComparisonPanel|GenerateScenarioModal|ScenarioGenerator|ScenarioPreview|PilotPicker|UnitPicker|QuickSim|BattleConditionsControls|HiddenInformationSelect|CoreRuleFolds|MapBoardControl|MvpDisplay|TurnCountHistogram|(?:lobby|encounters|campaignRules|post-battle|quickResolve|soloReview|soloDesk|miniatureWorkshop)/)`,
-);
-
 /** What follows other rules, and why. */
 const OUTSIDE = [
-  [
-    (file) => file.startsWith(G) && !PAGE_PARTS.test(file),
-    'The battle. Step 6 of the battle merge plan brings it in, then this line goes.',
-  ],
-  [
-    (file) =>
-      new RegExp(
-        `^${M}(?:Networked|MatchResult|GameMasterReveal|GmRewind|TacticalLifecycle|sharedScreen)`,
-      ).test(file),
-    'The board of a hosted match. Goes with the battle.',
-  ],
-  [
-    (file) => /\/GuidedBattle(?:Page|Viewer)\b/.test(file),
-    'Shows the battle screen. Goes with the battle.',
-  ],
   [
     (file) =>
       file.startsWith('src/components/unit-card/') ||
@@ -55,6 +32,84 @@ const OUTSIDE = [
 
 /** One class or value in one file that stays off the steps, and why. */
 const EXCEPTIONS = {
+  'src/components/gameplay/battleDemo/DemoActionSheet.tsx': {
+    'text-[length:min(.8125rem,4.75cqi)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/components/gameplay/battleDemo/DemoAttackPair.tsx': {
+    'text-[.85em]':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/components/gameplay/battleDemo/DemoHeatTable.tsx': {
+    'text-[length:min(.875rem,max(13px,4.4cqi))]':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'text-[.9em]':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/components/gameplay/battleDemo/DemoInspector.timeline.tsx': {
+    'text-[length:min(.875rem,5cqi)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'text-[min(0.6875rem,18px)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'text-[min(0.6875rem,14px)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/components/gameplay/battleDemo/DemoInspector.tsx': {
+    'text-[length:min(.875rem,5cqi)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/components/gameplay/battleDemo/DemoNarration.tsx': {
+    'text-[length:min(1.125rem,5.45cqi)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'text-[length:min(1.125rem,6.25cqi)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'text-[length:min(.875rem,4.45cqi)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'text-[length:min(.9375rem,5.8cqi)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'text-[0.8125rem]':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/components/gameplay/battleDemo/DemoPhaseRail.tsx': {
+    'text-[0.8125rem]':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/pages-modules/gameplay/GuidedBattlePage.tsx': {
+    'text-[0.6875rem]':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'text-[length:min(1.125rem,5.3cqi)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'text-[length:min(.875rem,4.6cqi)]':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/components/gameplay/WeaponRow.module.css': {
+    '0.6875rem': 'The readout fits a fixed column in the weapon list.',
+  },
+  'src/components/gameplay/battleDemo/DemoActionLine.module.css': {
+    'min(0.875rem, 4.5cqi)':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'min(0.8125rem, 3.95cqi)':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/components/gameplay/battleDemo/DemoDamageTable.module.css': {
+    'min(0.875rem, max(13px, 4.9cqi))':
+      'The guided battle scales this line to its column so it stays with the action.',
+    '0.9em':
+      'The guided battle scales this line to its column so it stays with the action.',
+    '0.94em':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'min(1rem, 5.6cqi)':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/components/gameplay/battleDemo/DemoSheet.module.css': {
+    'min(1rem, 5.6cqi)':
+      'The guided battle scales this line to its column so it stays with the action.',
+    'min(0.875rem, max(13px, 4.3cqi))':
+      'The guided battle scales this line to its column so it stays with the action.',
+  },
+  'src/components/gameplay/compactBattle/MapTools.module.css': {
+    0: 'The button speaks its name and shows only its icon.',
+  },
   'src/components/audit/replay/PhaseChangeMarkers.tsx': {
     'border-slate-200/80': 'A turn on the time line: a mark, not an edge.',
     'border-slate-400/60': 'A phase on the time line: a mark, not an edge.',

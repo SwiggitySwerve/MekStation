@@ -102,7 +102,7 @@ export function DemoInspector({
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setTab(id)}
                 onKeyDown={onTabKeyDown}
-                className={`focus-visible:ring-tactical-primary inline-flex min-h-8 min-w-[44px] items-center justify-center gap-1 rounded-md px-[8px]! py-0! text-[length:min(.875rem,5cqi)]! leading-tight! font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-[44px] ${
+                className={`focus-visible:ring-tactical-primary rounded-control inline-flex min-h-8 min-w-[44px] items-center justify-center gap-1 px-[8px]! py-0! text-[length:min(.875rem,5cqi)]! leading-tight! font-normal transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-[44px] ${
                   selected
                     ? 'bg-tactical-surface-raised text-tactical-text-strong'
                     : 'text-tactical-text-muted hover:text-tactical-text hover:bg-tactical-surface-hover'

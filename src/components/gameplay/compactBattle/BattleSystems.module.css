@@ -8,7 +8,7 @@
 @container battle (orientation: portrait) and (height < 840px) {
   .battle[data-panel='details'] .crew > .effectsRow,
   .battle[data-panel='details'] .crew > .systems {
-    margin-left: 52px;
+    margin-left: var(--tool-step);
   }
 }
 /* No active order should peek out from behind the record. Its owner and
@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 1px;
+  gap: 0;
 }
 .effectsRow:empty {
   display: none;
@@ -77,7 +77,7 @@
   margin: 0;
   padding: 0 12px;
   color: var(--tactical-text-strong);
-  font-size: 13px;
+  font-size: 14px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -150,7 +150,7 @@
 @container battle (orientation: portrait) and (height >= 560px) {
   /* Three bins and a part of the fourth, which says that more follow. */
   .battle
-    > section.panel[data-battle-panel='equipment'][data-phone-menu]:has(
+    > [data-battle-window].panel[data-battle-panel='equipment'][data-phone-menu]:has(
       details[open]
     ) {
     max-height: 176px;
@@ -159,7 +159,7 @@
 @container battle (orientation: portrait) and (width < 360px) and (height >= 560px) {
   /* The same three bins, no wider than they are: the board stays clear. */
   .battle
-    > section.panel[data-battle-panel='equipment'][data-phone-menu]:has(
+    > [data-battle-window].panel[data-battle-panel='equipment'][data-phone-menu]:has(
       details[open]
     ) {
     width: 210px;

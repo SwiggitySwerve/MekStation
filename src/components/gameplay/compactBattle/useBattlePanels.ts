@@ -88,6 +88,8 @@ export function useBattlePanels(
   const active = queue.activeUnitId;
   // The directional pad is open until the player folds it.
   const [padFolded, setPadFolded] = useState(false);
+  const correctHex =
+    useRef<NonNullable<IBattleSurface['correctHex']>['current']>(null);
   const [asking, setAsking] = useState(false);
   /** The panel the player opened. */
   const [panel, setPanel] = useState<BattlePanel | null>(null);
@@ -188,7 +190,10 @@ export function useBattlePanels(
       return;
     }
     // The Match/Campaign button is hidden as soon as details open.
-    if (panel !== 'menu' || (key !== 'details' && !phone))
+    if (
+      panel !== 'menu' ||
+      (key !== 'details' && key !== 'goal' && key !== 'messages' && !phone)
+    )
       opener.current = button;
     if (key === 'map') setMapSection(section);
     setInspectedUnit(
@@ -308,8 +313,22 @@ export function useBattlePanels(
       listButton('[data-unit-id][tabindex="0"]') ??
       listButton('[aria-current="true"]') ??
       listButton();
+    // Opening Turn Order should show the instruction first. If its first
+    // action is below the fold, start keyboard navigation on the list.
+    if (
+      panel === 'roster' &&
+      body &&
+      focus &&
+      focus.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom
+    ) {
+      body.focus({ preventScroll: true });
+      return;
+    }
+    if (!focus && (panel === 'goal' || panel === 'messages'))
+      body?.focus({ preventScroll: true });
     focus?.focus({ preventScroll: true });
-    if (!closeButton.current) focus?.scrollIntoView?.({ block: 'nearest' });
+    if (!closeButton.current && panel !== 'roster')
+      focus?.scrollIntoView?.({ block: 'nearest' });
   }, [panel, group, paused]);
   useEffect(() => {
     if (!panel || controls.helpOpen) return;
@@ -331,6 +350,7 @@ export function useBattlePanels(
   return {
     surface: {
       historyOpen,
+      correctHex,
       phone,
       tools,
       equipment,

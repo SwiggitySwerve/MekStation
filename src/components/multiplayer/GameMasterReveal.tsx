@@ -101,7 +101,7 @@ export function GameMasterReveal({
         const name = sideNames[learner] ?? 'The Other Side';
         return (
           <div key={learner} className="flex flex-col gap-2">
-            <h4 className="text-text-theme-secondary text-sm font-medium">
+            <h4 className="text-text-theme-secondary text-sm font-normal">
               What {name} Knows
             </h4>
             {units.map((unit) => {

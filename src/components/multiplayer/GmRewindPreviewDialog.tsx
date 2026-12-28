@@ -15,7 +15,6 @@ import type {
 import type { GameSide, IGameEvent } from '@/types/gameplay';
 
 import { battlePlace } from '@/components/gameplay/battleLog/rewindLogRow';
-import { Button, Input, Select } from '@/components/ui';
 import { GmCombatRewindNotSentError } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { trapFocus } from '@/utils/accessibility';
 
@@ -24,6 +23,12 @@ import type {
   IGmRewindArm,
 } from './gmRewindPreviewPhrasing';
 
+import {
+  BattleAction,
+  BattleBlocker,
+  BattleHeading,
+  BattleSection,
+} from '../gameplay/compactBattle/BattleWindow';
 import { rewindPointTurns } from './gmRewindPointLabels';
 import { RewindPreviewBody } from './GmRewindPreviewDialog.body';
 import {
@@ -269,7 +274,7 @@ export function GmRewindPreviewDialog({
     // without clipping its top the way `items-center` would on overflow.
     <div
       data-testid="gm-rewind-preview-overlay"
-      className="fixed inset-0 z-[100] flex overflow-y-auto overscroll-contain bg-black/60 p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-end overflow-auto overscroll-contain p-2"
       onPointerDown={stopAtOverlay}
       onMouseDown={(event) => {
         // A backdrop press must not move focus to the page behind the dialog.
@@ -291,153 +296,159 @@ export function GmRewindPreviewDialog({
         }
       }}
     >
-      <div
+      <BattleBlocker
+        at="orders"
         ref={dialogRef}
         data-testid="gm-rewind-preview-dialog"
-        role="dialog"
-        aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        tabIndex={-1}
-        className="bg-surface-base border-border-theme m-auto w-full max-w-lg rounded-lg border p-4 shadow-xl focus:outline-none"
+        className="relative bottom-12 flex max-h-[min(65svh,26rem)] w-full max-w-sm flex-col focus:outline-none"
       >
-        <h4
+        <BattleHeading
+          icon="restart"
           id={titleId}
-          className="text-text-theme-primary text-sm font-semibold"
+          label="Rewind This Battle?"
+        />
+        <div
+          data-battle-scroll=""
+          className="min-h-0 overflow-auto px-2 text-sm"
         >
-          Rewind This Battle?
-        </h4>
-
-        {target !== undefined && !committed && (
-          <div className="mt-3">
-            <Select
-              label="Go Back To"
-              description={inFull}
-              data-testid="gm-rewind-point"
-              value={target.revision}
-              disabled={committing}
-              onChange={(event) => choosePoint(Number(event.target.value))}
-            >
-              {turns.map((turn) => (
-                <optgroup key={turn.label} label={turn.label}>
-                  {turn.points.map((point) => (
-                    <option key={point.revision} value={point.revision}>
-                      {point.label}
-                    </option>
+          {target !== undefined && !committed && (
+            <>
+              <label className="block">
+                Go Back To
+                <select
+                  className="min-h-11 w-full truncate"
+                  aria-label="Go Back To"
+                  aria-describedby={titleId + '-point'}
+                  data-testid="gm-rewind-point"
+                  value={target.revision}
+                  disabled={committing}
+                  onChange={(event) => choosePoint(Number(event.target.value))}
+                >
+                  {turns.map((turn) => (
+                    <optgroup key={turn.label} label={turn.label}>
+                      {turn.points.map((point) => (
+                        <option key={point.revision} value={point.revision}>
+                          {point.label}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
-                </optgroup>
-              ))}
-            </Select>
-          </div>
-        )}
-
-        {outcome === null && commitResult === null && !commitUnavailable && (
-          <p
-            id={descriptionId}
-            data-testid="gm-rewind-pending"
-            className="text-text-theme-secondary mt-2 text-xs"
-          >
-            Working out what a rewind would touch. Nothing has been changed.
-          </p>
-        )}
-
-        {outcome !== null &&
-          outcome.kind === 'preview' &&
-          commitResult === null &&
-          !commitUnavailable && (
-            <RewindPreviewBody
-              descriptionId={descriptionId}
-              outcome={outcome}
-              place={place}
-              points={points}
-              events={events}
-              sideNames={sideNames}
-              onChoosePoint={choosePoint}
-            />
+                </select>
+              </label>
+              <p id={titleId + '-point'}>{inFull}</p>
+            </>
           )}
 
-        {commitResult?.kind === 'committed' && (
-          <p
-            id={descriptionId}
-            data-testid="gm-rewind-committed"
-            className="mt-2 text-xs text-emerald-200"
-          >
-            {describeRewindCommitted(commitResult)}
-          </p>
-        )}
+          {outcome === null && commitResult === null && !commitUnavailable && (
+            <p
+              id={descriptionId}
+              data-testid="gm-rewind-pending"
+              className="text-tactical-text-strong mt-2 text-xs"
+            >
+              Working out what a rewind would touch. Nothing has been changed.
+            </p>
+          )}
 
-        {refused && (
-          <p
-            ref={refusalRef}
-            id={descriptionId}
-            data-testid="gm-rewind-refusal"
-            tabIndex={-1}
-            className="mt-2 text-xs text-amber-200"
-          >
-            {commitResult?.kind === 'refused'
-              ? describeRewindRefusal(commitResult)
-              : outcome !== null && outcome.kind === 'refused'
-                ? describeRewindRefusal(outcome)
-                : commitFailure === 'unknown'
-                  ? COMMIT_UNKNOWN_PHRASING
-                  : PREVIEW_UNAVAILABLE_PHRASING}
-          </p>
-        )}
+          {outcome !== null &&
+            outcome.kind === 'preview' &&
+            commitResult === null &&
+            !commitUnavailable && (
+              <RewindPreviewBody
+                descriptionId={descriptionId}
+                outcome={outcome}
+                place={place}
+                points={points}
+                events={events}
+                sideNames={sideNames}
+                onChoosePoint={choosePoint}
+              />
+            )}
 
-        {armedForClick.disabledReason !== null && !refused && !committed && (
-          <p
-            id={confirmReasonId}
-            data-testid="gm-rewind-confirm-reason"
-            className="text-text-theme-muted mt-2 text-xs"
-          >
-            {armedForClick.disabledReason}
-          </p>
-        )}
+          {commitResult?.kind === 'committed' && (
+            <p
+              id={descriptionId}
+              data-testid="gm-rewind-committed"
+              className="text-tactical-text-strong mt-2 text-xs"
+            >
+              {describeRewindCommitted(commitResult)}
+            </p>
+          )}
 
-        {target !== undefined && !committed && (
-          <div className="mt-3">
-            <Input
-              label="Private Reason (GM Only)"
-              data-testid="gm-rewind-private-reason"
-              maxLength={PRIVATE_REASON_MAX_LENGTH}
-              disabled={committing}
-              onChange={(event) => {
-                privateReasonRef.current = event.target.value;
-              }}
-            />
-          </div>
-        )}
+          {refused && (
+            <p
+              ref={refusalRef}
+              id={descriptionId}
+              data-testid="gm-rewind-refusal"
+              tabIndex={-1}
+              className="text-tactical-text-strong mt-2 text-xs"
+            >
+              {commitResult?.kind === 'refused'
+                ? describeRewindRefusal(commitResult)
+                : outcome !== null && outcome.kind === 'refused'
+                  ? describeRewindRefusal(outcome)
+                  : commitFailure === 'unknown'
+                    ? COMMIT_UNKNOWN_PHRASING
+                    : PREVIEW_UNAVAILABLE_PHRASING}
+            </p>
+          )}
 
-        <div
+          {armedForClick.disabledReason !== null && !refused && !committed && (
+            <p
+              id={confirmReasonId}
+              data-testid="gm-rewind-confirm-reason"
+              className="text-tactical-text-strong mt-2 text-xs"
+            >
+              {armedForClick.disabledReason}
+            </p>
+          )}
+
+          {target !== undefined && !committed && (
+            <label className="block">
+              Private Reason (GM Only)
+              <input
+                className="block min-h-11 w-full border-b"
+                data-testid="gm-rewind-private-reason"
+                maxLength={PRIVATE_REASON_MAX_LENGTH}
+                disabled={committing}
+                onChange={(event) => {
+                  privateReasonRef.current = event.target.value;
+                }}
+              />
+            </label>
+          )}
+        </div>
+        <BattleSection
           data-testid="gm-rewind-preview-actions"
-          className="mt-4 flex flex-wrap justify-end gap-2"
+          className="flex flex-wrap justify-between gap-2"
         >
-          <Button
+          <BattleAction
+            icon="close"
+            label={refused || committed ? 'Close' : 'Cancel'}
             ref={cancelRef}
             type="button"
             data-testid="gm-rewind-cancel"
             onClick={onCancel}
-          >
-            {refused || committed ? 'Close' : 'Cancel'}
-          </Button>
+          />
 
           {refused ? (
-            <Button
-              type="button"
-              variant="primary"
+            <BattleAction
+              icon="refresh"
+              label="Try Again"
               data-testid="gm-rewind-recovery"
               onClick={() => {
                 if (chosen === null) onRetryPreview();
                 else onChoosePoint(chosen);
               }}
-            >
-              Try Again
-            </Button>
+            />
           ) : committed ? null : (
-            <Button
+            <BattleAction
+              icon="check"
+              label="Rewind Battle"
               ref={confirmRef}
               type="button"
-              variant="danger-confirm"
+              tone="danger"
               data-testid="gm-rewind-confirm"
               disabled={!confirmEnabled}
               aria-describedby={
@@ -454,12 +465,10 @@ export function GmRewindPreviewDialog({
               onClick={() => {
                 void askToConfirm();
               }}
-            >
-              Rewind Battle
-            </Button>
+            />
           )}
-        </div>
-      </div>
+        </BattleSection>
+      </BattleBlocker>
     </div>
   );
 

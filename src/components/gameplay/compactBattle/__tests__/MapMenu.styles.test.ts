@@ -65,10 +65,10 @@ it('paints the full map targets and allows eight pixels between them on tall pho
     /@container battle [^{]*portrait[^{]*height >= 720px[^{]*\{[^}]*\.roundTools[^}]*--tool-step: 52px;/,
   );
   // One flat line at every size, with one text size on it.
-  expect(turnBar).toMatch(/\.plate\s*\{[^}]*height: 28px;/);
+  expect(turnBar).toMatch(/\.turnRow\s*\{[^}]*grid-template-rows: 28px;/);
   // The result of a finished battle is a heading, not a line of the bar.
   const lines = turnBar.replace(
-    /\.controls \.status\.pill strong\s*\{[^}]*\}/,
+    /\.battle\[data-finished\] \.controls \.status strong\s*\{[^}]*\}/,
     '',
   );
   expect(new Set(lines.match(/font-size: [^;]+;/g))).toEqual(
@@ -171,7 +171,7 @@ it('paints the whole phone map target and spaces its rows and rotation pair', ()
   expect(root).toContain('var(--zoom-rows) * var(--map-step)');
   expect(root).toContain('--fullscreen-space: var(--map-step)');
   expect(
-    read('src/components/gameplay/compactBattle/OrderCorner.module.css'),
+    read('src/components/gameplay/compactBattle/TurnBar.module.css'),
   ).toMatch(/\.opponentTurn\s*\{\s*white-space: nowrap;/);
   // The one place that counts the height of the rails.
   expect(root).toMatch(/var\(--tool-rows\) \*\s+var\(--map-step\)/);

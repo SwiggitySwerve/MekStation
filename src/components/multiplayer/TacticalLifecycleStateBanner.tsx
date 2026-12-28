@@ -1,12 +1,14 @@
-/** Persistent lifecycle posture for the networked tactical match surface. */
-
 import React from 'react';
+/** Persistent lifecycle posture for the networked tactical match surface. */
 
 import type { ITacticalLifecyclePosture } from '@/lib/multiplayer/tacticalLifecycleState';
 
-import { Button } from '@/components/ui';
-import { LIFECYCLE_TONE } from '@/lib/lifecycle/lifecycleState';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
+
+import {
+  BattleAction,
+  BattleRow,
+} from '../gameplay/compactBattle/BattleWindow';
 
 export interface TacticalLifecycleStateBannerProps {
   readonly posture: ITacticalLifecyclePosture;
@@ -46,7 +48,7 @@ export function TacticalLifecycleStateBanner({
       aria-live="polite"
       // Read the whole sentence rather than only the changed fragment.
       aria-atomic="true"
-      className={`rounded border px-2 py-1 text-xs ${LIFECYCLE_TONE[posture.state] ?? LIFECYCLE_TONE.behind}`}
+      className="min-w-0 flex-1 text-xs"
     >
       <span data-testid="tactical-lifecycle-message">{posture.message}</span>
       {!tacticalCommandAvailability(posture).available && (
@@ -60,18 +62,11 @@ export function TacticalLifecycleStateBanner({
     </p>
   );
   return (
-    // On a phone the button goes below the text.
-    <div className="bg-surface-deep flex flex-col gap-2 rounded sm:flex-row sm:items-center sm:*:first:min-w-0 sm:*:first:flex-1">
+    <BattleRow>
       {message}
       {onReconnect && (
-        <Button
-          variant="secondary"
-          className="max-sm:self-start"
-          onClick={onReconnect}
-        >
-          Reconnect
-        </Button>
+        <BattleAction icon="refresh" label="Reconnect" onClick={onReconnect} />
       )}
-    </div>
+    </BattleRow>
   );
 }

@@ -21,6 +21,14 @@ export const declineActivation = (page: Page): Locator =>
     name: /^(Pass Activation|Hold Fire|Hold Position\b.*)$/,
   });
 
+export async function openBattleObjective(page: Page): Promise<Locator> {
+  await battleMenu(page).click();
+  await page.getByRole('button', { name: 'Objective', exact: true }).click();
+  const goal = page.getByTestId('battle-goal-full');
+  await expect(goal).toBeVisible();
+  return goal;
+}
+
 /** Only the root name changes when a live battle crosses the breakpoint. */
 export async function expectBattleRoot(
   page: Page,

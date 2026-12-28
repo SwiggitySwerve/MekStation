@@ -29,7 +29,7 @@ export function AmmoDumpShelf({
       <summary
         aria-label="Dump Ammunition"
         title="Dump Ammunition"
-        className="text-tactical-text-strong grid size-11 cursor-pointer list-none place-items-center rounded-(--control-radius)"
+        className="text-tactical-text-strong rounded-control grid size-11 cursor-pointer list-none place-items-center"
       >
         <AppIcon name="trash" className="size-5" />
       </summary>

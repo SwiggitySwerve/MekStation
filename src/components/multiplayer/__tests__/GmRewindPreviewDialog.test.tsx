@@ -234,7 +234,8 @@ describe('GmRewindPreviewDialog — the preview body', () => {
     const actions = screen.getByTestId('gm-rewind-preview-actions');
     expect(actions.className).toContain('flex-wrap');
     for (const button of Array.from(actions.querySelectorAll('button'))) {
-      expect(button.className).toContain('min-h-[44px]');
+      expect(button).toHaveAttribute('data-battle-action');
+      expect(button).toHaveAccessibleName();
     }
   });
 });
@@ -310,7 +311,9 @@ describe('GmRewindPreviewDialog — keyboard completeness', () => {
     await waitFor(() =>
       expect(screen.getByTestId('gm-rewind-cancel')).toHaveFocus(),
     );
-    expect(screen.getByTestId('gm-rewind-cancel')).toHaveTextContent('Close');
+    expect(screen.getByTestId('gm-rewind-cancel')).toHaveAccessibleName(
+      'Close',
+    );
   });
 
   it('moves focus to a commit refusal', async () => {
@@ -436,11 +439,12 @@ describe('GmRewindPreviewDialog — the overlay', () => {
 
   it('scrolls when the dialog is taller than the viewport', () => {
     render(<Harness outcome={PREVIEW} />);
-    expect(screen.getByTestId('gm-rewind-preview-overlay').className).toMatch(
-      /\boverflow-y-auto\b/,
+    const dialog = screen.getByRole('dialog');
+    const list = dialog.querySelector('[data-battle-scroll]');
+    expect(list).toHaveClass('overflow-auto');
+    expect(list).not.toContainElement(
+      screen.getByTestId('gm-rewind-preview-actions'),
     );
-    // `m-auto` keeps the top reachable; `items-center` clips it on overflow.
-    expect(screen.getByRole('dialog').className).toMatch(/\bm-auto\b/);
   });
 
   it('a press on the backdrop neither closes the dialog nor reaches the board', () => {
@@ -578,7 +582,9 @@ describe('GmRewindPreviewDialog — the confirm arm', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     // Nothing is left to confirm: the answer and a way out remain.
     expect(screen.queryByTestId('gm-rewind-confirm')).not.toBeInTheDocument();
-    expect(screen.getByTestId('gm-rewind-cancel')).toHaveTextContent('Close');
+    expect(screen.getByTestId('gm-rewind-cancel')).toHaveAccessibleName(
+      'Close',
+    );
   });
 
   it('hands over the private reason and shows it nowhere', async () => {

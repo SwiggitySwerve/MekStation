@@ -39,7 +39,7 @@ function InfoRow({
 
 function heatStatusColor(heat: number): string {
   if (heat >= 20) return 'font-semibold text-red-600';
-  return heat >= 10 ? 'font-medium text-amber-600' : 'text-text-theme-primary';
+  return heat >= 10 ? 'font-normal text-amber-600' : 'text-text-theme-primary';
 }
 
 /** The badges whose `show` holds, in order; nothing when none does. */

@@ -55,24 +55,44 @@ export function MatchResult({
     { winner, reason, units: session.units, log: session.events },
     banner.result,
   );
+  const replay = `/replay-library?replay=${encodeURIComponent(session.id)}`;
+  if (overBoard)
+    return (
+      <div data-testid="match-result" data-battle-result data-map-fit-inset>
+        <h2 className="sr-only">
+          {side || winner === 'draw' ? banner.label : 'Battle Over'}
+        </h2>
+        <p>
+          <KindSign kind={battleEndKind(why, reason, banner.result)} word="" />{' '}
+          {why}
+        </p>
+        {homeGuest ? (
+          <p>{GUEST_EXIT}</p>
+        ) : (
+          <Link
+            href={replay}
+            prefetch={false}
+            title="Watch Replay"
+            aria-label="Watch Replay"
+          >
+            <AppIcon name="play" size="control" />
+          </Link>
+        )}
+      </div>
+    );
   return (
     <div
       data-testid="match-result"
-      data-battle-result={overBoard || undefined}
-      className={`flex flex-col items-center text-center ${
-        overBoard
-          ? 'bg-tactical-surface mx-auto w-fit rounded-md px-4 py-2'
-          : ''
-      }`}
+      className="flex flex-col items-center text-center"
     >
       <h2
-        className={`${overBoard ? 'text-lg' : 'text-3xl'} font-black tracking-tight ${side || winner === 'draw' ? banner.color : 'text-text-theme-primary'}`}
+        className={`text-page font-semibold tracking-tight ${side || winner === 'draw' ? banner.color : 'text-text-theme-primary'}`}
       >
         {side || winner === 'draw' ? banner.label : 'Battle Over'}
       </h2>
       {/* On the board the phase already names the winning side and round. */}
-      {!overBoard && winner !== 'draw' && (
-        <p className="text-text-theme-primary mt-1 text-base font-semibold">
+      {winner !== 'draw' && (
+        <p className="text-text-theme-primary text-card mt-1 font-semibold">
           <KindSign kind="victory" word="" />{' '}
           {lobbySideName(winner, battleSides(session.units), sideNames)} Wins
         </p>
@@ -80,20 +100,20 @@ export function MatchResult({
       <p className="text-text-theme-secondary mt-1 text-sm">
         <KindSign kind={battleEndKind(why, reason, banner.result)} word="" />{' '}
         {why}
-        {!overBoard && (
+        {
           <>
             {' '}
             &middot; <KindSign kind="turns" word="" /> Turn {turn}
           </>
-        )}
+        }
       </p>
       {homeGuest ? (
         <p className="text-text-theme-primary mt-1 text-sm">{GUEST_EXIT}</p>
       ) : (
         <Link
-          href={`/replay-library?replay=${encodeURIComponent(session.id)}`}
+          href={replay}
           prefetch={false}
-          className={`${overBoard ? 'mt-2' : 'mt-5'} ${buttonClasses(overBoard ? 'primary' : 'secondary')}`}
+          className={`mt-4 ${buttonClasses('secondary')}`}
         >
           <AppIcon name="play" size="inline" aria-hidden="true" />
           Watch Replay

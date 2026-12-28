@@ -13,6 +13,7 @@ import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterf
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IAwayState } from '@/types/multiplayer/Protocol';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   commandsAnyUnit,
   mayCommandUnit,
@@ -33,6 +34,7 @@ import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 
 import type { IConcession } from './NetworkedGameSurface.concede';
 
+import { BattleMessage } from '../gameplay/compactBattle/BattleWindow';
 import { isHere, isReconnecting } from './NetworkedGameSurface.away';
 
 interface ICrewCommandInput {
@@ -203,21 +205,28 @@ export function UnitControlNotice({
     unitName,
     markedAway: away?.marked.includes(playerId),
   });
-  // The live region stays mounted, so a sentence that arrives is announced.
   return (
-    <div
-      data-testid="unit-control-notice"
-      role="status"
-      className="flex flex-col gap-1"
-    >
-      {notices.map(({ text, restored }) => (
-        <p
-          key={text}
-          className={`rounded-md border px-3 py-2 text-sm ${restored ? 'border-emerald-700/60 bg-emerald-950/90 text-emerald-100' : 'border-amber-700/60 bg-amber-950/90 text-amber-100'}`}
-        >
-          {text}
-        </p>
-      ))}
-    </div>
+    <>
+      {notices.length === 0 ? (
+        <span role="status" data-testid="unit-control-notice" />
+      ) : (
+        notices.map(({ text, restored }) => (
+          <BattleMessage
+            priority={restored ? 'news' : 'waiting'}
+            key={text}
+            data-testid="unit-control-notice"
+          >
+            <span>
+              <AppIcon
+                name={restored ? 'check-circle' : 'players'}
+                size="inline"
+                className={restored ? 'text-emerald-300' : 'text-amber-300'}
+              />
+              {text}
+            </span>
+          </BattleMessage>
+        ))
+      )}
+    </>
   );
 }

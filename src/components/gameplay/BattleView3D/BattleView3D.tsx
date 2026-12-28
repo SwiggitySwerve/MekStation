@@ -55,7 +55,7 @@ export interface BattleView3DProps extends BattleView3DBoardProps {
 }
 
 const HEADING_BUTTON_CLASS =
-  'bg-surface-base text-text-theme-primary hover:bg-surface-raised flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-2 shadow';
+  'bg-surface-base text-text-theme-primary hover:bg-surface-raised flex min-h-[44px] min-w-[44px] items-center justify-center rounded-tag p-2 shadow';
 
 export function BattleView3D({
   onContextLost,
@@ -165,7 +165,7 @@ export function BattleView3D({
           <AppIcon name="rotate-right" />
         </button>
         <div
-          className="bg-surface-deep/85 text-text-theme-primary pointer-events-none rounded px-2 py-1 text-[10px] font-semibold shadow"
+          className="bg-surface-deep/85 text-text-theme-primary rounded-tag pointer-events-none px-2 py-1 text-xs font-semibold shadow"
           data-testid="battle-view-3d-heading"
           data-heading-degrees={degrees}
         >
@@ -175,7 +175,7 @@ export function BattleView3D({
           <div
             role="status"
             data-testid="battle-view-3d-route-total"
-            className="bg-surface-deep/85 text-tactical-primary pointer-events-none absolute top-full right-0 mt-1.5 w-max max-w-[min(16rem,calc(100vw-1rem))] rounded-md px-2.5 py-1 text-sm font-semibold tabular-nums shadow"
+            className="bg-surface-deep/85 text-tactical-primary rounded-control pointer-events-none absolute top-full right-0 mt-1 w-max max-w-[min(16rem,calc(100vw-1rem))] px-2 py-1 text-sm font-semibold tabular-nums shadow"
           >
             {waypointRouteDescription(routeTotal)}
           </div>

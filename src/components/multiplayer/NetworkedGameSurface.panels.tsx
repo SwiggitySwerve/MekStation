@@ -47,7 +47,7 @@ export function NetworkedCommandResultFeed({
   const hiddenCount = Math.max(0, results.length - MAX_VISIBLE_COMMAND_RESULTS);
   const visible = results.slice(hiddenCount);
   return (
-    <div className="border-border-theme bg-surface-deep/50 text-text-theme-primary rounded-lg border p-2 text-xs">
+    <div className="border-edge-box bg-surface-deep/50 text-text-theme-primary rounded-control border p-2 text-xs">
       <ul
         data-testid="network-command-result-feed"
         aria-label="Command results"
@@ -108,7 +108,7 @@ export function NetworkedAuthorityStrip({
     >
       <span
         data-testid="network-command-authority-role"
-        className="text-text-theme-primary font-medium"
+        className="text-text-theme-primary font-normal"
       >
         {VIEWER_ROLE_LABELS[projection.viewerRole] ?? 'Player'}
       </span>
@@ -134,7 +134,7 @@ export function NetworkedAuthorityStrip({
       {projection.publicResultOnly && (
         <span
           data-testid="network-command-authority-public-only"
-          className="rounded border border-emerald-700/70 bg-emerald-950/40 px-1.5 py-0.5 text-emerald-200"
+          className="rounded-tag border border-emerald-700/70 bg-emerald-950/40 px-2 py-0.5 text-emerald-200"
         >
           Public results
         </span>
@@ -142,7 +142,7 @@ export function NetworkedAuthorityStrip({
       {projection.canViewPrivateGmMetadata && (
         <span
           data-testid="network-command-authority-private"
-          className="rounded border border-violet-700/70 bg-violet-950/40 px-1.5 py-0.5 text-violet-200"
+          className="rounded-tag border border-violet-700/70 bg-violet-950/40 px-2 py-0.5 text-violet-200"
         >
           GM-private
         </span>
@@ -158,7 +158,7 @@ export function MatchGmTools({
 }: React.PropsWithChildren): React.ReactElement {
   return (
     <fieldset className={`${styles.gmTools} max-sm:!pt-2`}>
-      <legend className="pr-2 text-sm font-medium text-violet-200 max-sm:leading-4">
+      <legend className="pr-2 text-sm font-normal text-violet-200 max-sm:leading-4">
         GM Tools
       </legend>
       {children}

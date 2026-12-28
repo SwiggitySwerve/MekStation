@@ -53,7 +53,7 @@ export function DemoEffectPicker({
           const cue = cues.find((c) => c.stepId === event.target.value);
           if (cue) playback.playStep(cue.index);
         }}
-        className={`border-tactical-border bg-tactical-surface text-tactical-text hover:bg-tactical-surface-hover h-8 w-full min-w-0 cursor-pointer rounded-md border bg-size-[22px] bg-position-[right_4px_center] py-0! pr-[28px]! pl-[6px]! text-[length:min(.875rem,5cqi)]! leading-tight disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-[44px] ${FOCUS_RING}`}
+        className={`border-tactical-border bg-tactical-surface text-tactical-text hover:bg-tactical-surface-hover rounded-control h-8 w-full min-w-0 cursor-pointer border bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-2! text-[length:min(.875rem,5cqi)]! leading-tight disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-[44px] ${FOCUS_RING}`}
       >
         <option value="" disabled>
           Jump to…
@@ -141,7 +141,7 @@ function TurnGroup({
     <div role="group" aria-labelledby={headingId}>
       <h3
         id={headingId}
-        className="bg-tactical-surface-raised border-tactical-border text-tactical-text-muted sticky top-0 z-10 flex h-[clamp(22px,1.375rem,30px)] items-center border-b px-2.5 text-[min(0.6875rem,18px)] font-semibold tracking-wider uppercase"
+        className="bg-tactical-surface-raised border-tactical-border text-tactical-text-muted sticky top-0 z-10 flex h-[clamp(22px,1.375rem,30px)] items-center border-b px-2 text-[min(0.6875rem,18px)] font-semibold tracking-wider uppercase"
       >
         Turn {group.turn}
       </h3>
@@ -240,7 +240,7 @@ function TimelineAction({
       <>
         <DemoAttackPair step={step} attack={attack} timeline />
         <abbr
-          className="text-tactical-text-secondary font-medium whitespace-nowrap no-underline"
+          className="text-tactical-text-secondary font-normal whitespace-nowrap no-underline"
           data-log-weapon={weapon ? '' : undefined}
           title={weapon ?? attack.action}
         >
@@ -304,7 +304,7 @@ function TimelineAction({
         <span className={detail ? undefined : 'col-span-2'}>{right}</span>
       </span>
       {detail && (
-        <span className="text-tactical-text-secondary font-medium">
+        <span className="text-tactical-text-secondary font-normal">
           {detail}
         </span>
       )}

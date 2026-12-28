@@ -86,10 +86,10 @@
 :is(.controls, .phoneEquipment) .markKey {
   display: flex;
   flex-wrap: wrap;
-  gap: 1px 8px;
+  gap: 0 8px;
   padding: 4px 8px;
   border-radius: var(--control-radius);
-  background: var(--hud-surface);
+
   color: var(--tactical-text);
   font-size: 12px;
   font-weight: 400;
@@ -103,7 +103,7 @@
 }
 :is(.controls, .phoneEquipment) .markKey b {
   color: var(--tactical-text-strong);
-  font-weight: 700;
+  font-weight: 600;
 }
 /* Drawn as the mark on the map: dark on a pale tab. */
 :is(.controls, .phoneEquipment) .markKey [data-threshold] {
@@ -142,7 +142,7 @@
 .controls .viewerSide > div {
   padding: 4px 8px;
   border-radius: var(--control-radius);
-  background: var(--tactical-surface);
+
   color: var(--tactical-text-strong);
   pointer-events: none;
 }
@@ -179,10 +179,10 @@
 .controls .unit .unitFocus {
   touch-action: pan-y;
   gap: 4px;
-  padding: 0 11px;
+  padding: 0 12px;
   min-width: 55px;
   width: var(--unit-name-width);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
 }
 .controls .unitFocus::after {
@@ -260,7 +260,7 @@
     height: 44px;
     min-width: 0;
     padding-inline: 12px;
-    font-size: 13px;
+    font-size: 14px;
     touch-action: none;
   }
   .controls .unit .unitSheet {
@@ -326,7 +326,7 @@
   max-width: min(24rem, 50cqw - 10px);
 }
 .battle .controls .unit[data-unit-chip='wide'] .unitFocus {
-  padding-inline: 13px 25px;
+  padding-inline: 12px 24px;
 }
 .battle[data-phone-battle] .controls {
   --phone-name-width: min(120px, 50cqw - 58px);
@@ -371,15 +371,15 @@
 .battle[data-phone-battle] .controls .viewerSide > div > span {
   justify-content: center;
   gap: 4px;
-  font-size: 11px;
-  line-height: 12px;
+  font-size: 12px;
+  line-height: 14px;
 }
 .battle[data-phone-battle]
   .controls
   .captions:has(> .viewerSide)
   + .unit
   .unitFocus {
-  padding-top: 13px;
+  padding-top: 12px;
 }
 .battle[data-phone-battle] .controls .unitFocus strong {
   white-space: normal;
@@ -395,4 +395,25 @@
   .battle[data-phone-battle] .controls .row .unit .unitFocus {
     padding-inline: 4px 12px;
   }
+}
+
+.battle[data-battle-root]
+  .controls
+  .captions:not(:has(> .viewerSide))
+  + .unit
+  .unitFocus[data-force-icon] {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+.battle .controls .row .unit .unitFocus[data-force-icon] svg {
+  display: block;
+  color: var(--tactical-text-strong);
+}
+.controls .unitFocus[data-force-icon]::after {
+  display: none;
+}
+
+.markKey {
+  composes: readout from './BattleButton.module.css';
 }

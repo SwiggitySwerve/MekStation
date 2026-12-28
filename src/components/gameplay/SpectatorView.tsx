@@ -79,7 +79,7 @@ export function SpectatorView(): React.ReactElement {
             className="bg-surface-deep relative flex h-screen flex-col"
             data-testid="spectator-view"
           >
-            <div className="border-border-theme bg-surface-base/90 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 backdrop-blur-sm">
+            <div className="border-edge-box bg-surface-base/90 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 backdrop-blur-sm">
               <div className="flex items-center gap-3">
                 <Link
                   href="/gameplay/games"
@@ -147,7 +147,7 @@ export function SpectatorView(): React.ReactElement {
                 )}
               </div>
 
-              <div className="border-border-theme bg-surface-base/50 max-h-40 overflow-y-auto border-t md:max-h-none md:w-60 md:border-t-0 md:border-l">
+              <div className="border-edge-box bg-surface-base/50 max-h-40 overflow-y-auto border-t md:max-h-none md:w-60 md:border-t-0 md:border-l">
                 <UnitRoster session={session} />
               </div>
             </div>

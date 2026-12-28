@@ -46,7 +46,7 @@ export function SimpleHeatDisplay({
   const effects = getActiveHeatEffects(heat, lifeSupportHits, slowed);
 
   return (
-    <div className="px-3 pt-1 pb-2.5" data-testid="heat-display">
+    <div className="px-3 pt-1 pb-2" data-testid="heat-display">
       <div className="flex items-center gap-3">
         <div className="@container/scale min-w-0 flex-1">
           {/*
@@ -63,7 +63,7 @@ export function SimpleHeatDisplay({
               aria-valuemin={0}
               aria-valuemax={MAX_HEAT}
               aria-valuetext={`${heat} of ${MAX_HEAT}`}
-              className={`relative h-2.5 overflow-hidden rounded-sm ring-1 ring-white/[0.08] ring-inset ${SHEET_TONE.well}`}
+              className={`rounded-tag relative h-2.5 overflow-hidden ring-1 ring-white/[0.08] ring-inset ${SHEET_TONE.well}`}
               data-testid="heat-bar-track"
             >
               <div
@@ -114,7 +114,7 @@ export function SimpleHeatDisplay({
         </div>
         <div className={`shrink-0 text-right leading-none ${SHEET_NUMBER}`}>
           <span
-            className={`text-lg font-semibold ${
+            className={`text-card font-semibold ${
               effects.length > 0 ? SHEET_TONE.amber : SHEET_TONE.textStrong
             }`}
             data-testid="heat-value"

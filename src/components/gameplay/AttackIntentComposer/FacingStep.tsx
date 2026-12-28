@@ -77,15 +77,19 @@ export function FacingStep({
           <button
             type="button"
             className={styles.button}
+            aria-label="Back"
+            title="Back"
             onClick={() => setConfirming(false)}
           >
-            Back
+            <AppIcon name="close" size="inline" />
           </button>
         </>
       ) : (
         <>
           <div className={styles.facingTitle}>
-            <strong>{torso ? 'Torso Facing' : 'Facing'}</strong>
+            <strong className={styles.facingLabel}>
+              {torso ? 'Torso Facing' : 'Facing'}
+            </strong>
             {step.beforeEdit ? (
               <button
                 type="button"
@@ -112,11 +116,10 @@ export function FacingStep({
         disabled={disabled}
         onClick={lock}
         data-testid="lock-facing"
-        aria-label={confirming ? undefined : 'Lock Facing'}
-        title={confirming ? undefined : 'Lock Facing'}
+        aria-label={confirming ? 'Clear and Lock' : 'Lock Facing'}
+        title={confirming ? 'Clear and Lock' : 'Lock Facing'}
       >
         <AppIcon name="lock" />
-        {confirming && 'Clear and Lock'}
       </button>
     </div>
   );

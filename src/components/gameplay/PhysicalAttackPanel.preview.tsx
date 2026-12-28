@@ -16,18 +16,22 @@ import type {
   PhysicalHitTable,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-import { Button, Checkbox, IconButton, Notice } from '@/components/ui';
-import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
 import { blowsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
 import { withDamageOnSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
-import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
+import { BattleOutlet } from './compactBattle/BattleSurface';
 import { useBattleSurface } from './compactBattle/BattleSurface';
+import {
+  BattleAction,
+  BattleRow,
+  BattleSection,
+} from './compactBattle/BattleWindow';
 import { signed } from './MovementIntentComposer/movementConsequences';
 import {
   attackTypeLabel,
+  physicalHitChance,
   dealsNoDamage,
   needsNoRoll,
   spikeDamageText,
@@ -46,6 +50,7 @@ export interface PhysicalAttackPreviewProps {
   limb?: PhysicalOrderLimb | null;
   /** The player pressed Declare. */
   onDeclare: () => void;
+  readonly unavailable?: boolean;
   /** The player closed the preview (button or Escape). */
   onClose: () => void;
   /** Show the two-handed Zweihander choice. */
@@ -70,35 +75,27 @@ function TargetNumberSection({
   readonly toHit: IPhysicalToHitResult;
   readonly title?: string;
 }): React.ReactElement {
-  const probability = getTwoD6HitProbability(
+  const probability = physicalHitChance(
+    blow.attackType,
     toHit.finalToHit,
-    hasPhysicalAptitude(blow.attackType, blow.pilotAbilities),
+    blow.pilotAbilities,
   );
   return (
-    <div
-      className="border-border-theme-subtle border-t pt-2"
-      data-testid="physical-forecast-tn-section"
-    >
+    <div className="py-1" data-testid="physical-forecast-tn-section">
       <div className="flex items-center justify-between">
-        <span className="text-text-theme-primary font-medium">{title}</span>
+        <span className="font-normal">{title}</span>
         <div className="flex items-center gap-3">
-          <span
-            className="text-text-theme-secondary text-sm"
-            data-testid="physical-forecast-tn"
-          >
+          <span className="text-sm" data-testid="physical-forecast-tn">
             <RollText text={`TN ${toHit.finalToHit}+`} />
           </span>
           <span className="sr-only">Hit chance</span>
-          <span
-            className="text-tactical-allied font-semibold"
-            data-testid="physical-forecast-prob"
-          >
+          <span className="font-semibold" data-testid="physical-forecast-prob">
             {probability}%
           </span>
         </div>
       </div>
       <ul
-        className="text-text-theme-muted mt-1 ml-2 text-xs"
+        className="mt-1 ml-2 text-xs"
         data-testid="physical-forecast-modifiers"
       >
         <li className="flex justify-between">
@@ -133,6 +130,7 @@ export function PhysicalAttackPreview({
   limb,
   targetName,
   onDeclare,
+  unavailable,
   onClose,
   showZweihanderToggle = false,
   zweihanderTwoHanded = false,
@@ -156,11 +154,12 @@ export function PhysicalAttackPreview({
   );
 
   return (
-    <section
+    <BattleSection
+      role="region"
       id={PHYSICAL_ATTACK_PREVIEW_ID}
       ref={phone ? showPreview : undefined}
       tabIndex={phone ? -1 : undefined}
-      className="bg-surface-raised border-border-theme-subtle flex flex-col gap-2 rounded border p-2"
+      className="flex flex-col gap-1 px-2 text-sm"
       aria-label="Physical attack preview"
       data-testid="physical-attack-preview"
       onKeyDown={(event) => {
@@ -170,28 +169,35 @@ export function PhysicalAttackPreview({
         onClose();
       }}
     >
-      <header>
-        <h4 className="text-text-theme-primary text-sm font-semibold">
-          {label} Preview
-        </h4>
-        <p className="text-text-theme-muted text-xs">
-          Target: {targetName ?? 'Target'}
-        </p>
-      </header>
-
-      {showZweihanderToggle && (
-        <Checkbox
-          label="Two-handed Zweihander"
-          checked={zweihanderTwoHanded}
-          onChange={(checked) => onZweihanderTwoHandedChange?.(checked)}
-          data-testid="physical-forecast-zweihander-toggle"
+      <BattleRow>
+        <span>
+          {label} · {targetName ?? 'Target'}
+        </span>
+        <BattleAction
+          icon="close"
+          label="Close Preview"
+          onClick={onClose}
+          data-testid="physical-forecast-back-button"
         />
+      </BattleRow>
+      {showZweihanderToggle && (
+        <label className="flex min-h-11 items-center gap-2">
+          <input
+            type="checkbox"
+            checked={zweihanderTwoHanded}
+            onChange={(event) =>
+              onZweihanderTwoHandedChange?.(event.target.checked)
+            }
+            data-testid="physical-forecast-zweihander-toggle"
+          />
+          Two-handed Zweihander
+        </label>
       )}
 
       {!toHit.allowed && (
-        <Notice data-testid="physical-forecast-restriction">
+        <BattleRow role="alert" data-testid="physical-forecast-restriction">
           {toHit.restrictionReason ?? 'Attack not allowed'}
-        </Notice>
+        </BattleRow>
       )}
 
       {toHit.allowed && (
@@ -212,37 +218,32 @@ export function PhysicalAttackPreview({
 
           {!dealsNoDamage(attackInput.attackType) && (
             <div
-              className="border-border-theme-subtle border-t pt-2"
+              className="py-1"
               data-testid="physical-forecast-damage-section"
             >
               <div className="flex items-center justify-between">
-                <span className="text-text-theme-primary font-medium">
-                  Expected Damage
-                </span>
+                <span className="font-normal">Expected Damage</span>
                 <span
-                  className="text-tactical-primary font-semibold"
+                  className="font-semibold"
                   data-testid="physical-forecast-damage"
                 >
                   {blows.map((each) => each.damage.targetDamage).join(' + ')}
                 </span>
               </div>
               <p
-                className="text-text-theme-muted mt-1 text-xs"
+                className="mt-1 text-xs"
                 data-testid="physical-forecast-hit-table"
               >
                 Damage location: {HIT_TABLE_LABELS[damage.hitTable]}
               </p>
               {damage.damageOnSpikes !== undefined && (
-                <p
-                  className="text-text-theme-muted text-xs"
-                  data-testid="physical-forecast-spikes"
-                >
+                <p className="text-xs" data-testid="physical-forecast-spikes">
                   On a location with spikes: {spikeDamageText(damage)} damage
                 </p>
               )}
               {damage.attackerDamage > 0 && (
                 <p
-                  className="mt-1 text-xs text-red-400"
+                  className="mt-1 text-xs font-semibold"
                   data-testid="physical-forecast-self-damage"
                 >
                   Self-risk: {damage.attackerDamage} damage to attacker
@@ -254,26 +255,16 @@ export function PhysicalAttackPreview({
         </>
       )}
 
-      <div
-        className="flex flex-wrap items-center justify-end gap-2"
-        data-forecast-actions
-      >
-        <IconButton
-          icon="close"
-          label="Close Preview"
-          onClick={onClose}
-          data-testid="physical-forecast-back-button"
-        />
-        <Button
-          type="button"
-          variant="primary"
+      <BattleOutlet into="commit">
+        <BattleAction
+          icon="check"
+          tone="primary"
+          label={'Declare ' + label}
           onClick={onDeclare}
-          disabled={!toHit.allowed}
+          disabled={unavailable || !toHit.allowed}
           data-testid="physical-forecast-confirm-button"
-        >
-          Declare {label}
-        </Button>
-      </div>
-    </section>
+        />
+      </BattleOutlet>
+    </BattleSection>
   );
 }

@@ -8,13 +8,7 @@ import type {
 import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import {
-  AppIcon,
-  Button,
-  IconButton,
-  Notice,
-  type NoticeTone,
-} from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { IntentNoticeKind } from '@/hooks/multiplayerNotices';
 import { SIGN_IN_EXPIRED, SIGN_IN_REFUSED } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
@@ -26,6 +20,14 @@ import {
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
 
+import {
+  BattleAction,
+  BattleBlocker,
+  BattleHeading,
+  BattleSection,
+  BattleMessage,
+  BattleWindow,
+} from '../gameplay/compactBattle/BattleWindow';
 import { PauseRecoveryHost } from './NetworkedMenuOutlet';
 
 // =============================================================================
@@ -47,19 +49,20 @@ export function MatchLoadingState({
   readonly onReconnect?: (() => void) | null;
 }): React.ReactElement {
   return (
-    <section
+    <BattleWindow
+      at="round"
       data-testid="networked-game-loading"
-      className="border-border-theme bg-surface-deep/40 flex min-h-[480px] flex-col items-center justify-center rounded-lg border p-8 text-center"
+      className="mx-auto flex max-w-sm flex-col items-center p-4 text-center"
     >
       <AppIcon
         name="loader"
         size="feature"
         className="text-accent animate-spin"
       />
-      <h2 className="text-text-theme-primary mt-4 text-lg font-semibold">
+      <h2 className="text-text-theme-primary text-card mt-4 font-semibold">
         Loading match…
       </h2>
-      <p className="text-text-theme-secondary mt-1 text-xs">
+      <p className="text-tactical-text-strong mt-1 text-xs">
         {loadFailed
           ? MATCH_LOAD_FAILED_TEXTS[loadFailed]
           : onReconnect
@@ -67,11 +70,9 @@ export function MatchLoadingState({
             : 'Rebuilding the board from the match event stream.'}
       </p>
       {onReconnect && (
-        <Button variant="secondary" className="mt-4" onClick={onReconnect}>
-          Reconnect
-        </Button>
+        <BattleAction icon="refresh" label="Reconnect" onClick={onReconnect} />
       )}
-    </section>
+    </BattleWindow>
   );
 }
 
@@ -99,13 +100,9 @@ export function SpectatorIndicator({
     <span
       data-testid="spectator-indicator"
       role="status"
-      className={
-        compact
-          ? 'flex items-center gap-2 text-sm text-sky-200'
-          : 'flex items-center gap-2 rounded border border-sky-700/60 bg-sky-900/20 px-3 py-2 text-sm text-sky-200'
-      }
+      className="flex items-center gap-1 text-sm"
     >
-      <span className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" />
+      <AppIcon name={gameMaster ? 'edit' : 'players'} size="inline" />
       {gameMaster ? 'Game Master' : watching}
     </span>
   );
@@ -216,64 +213,78 @@ export function MatchPauseOverlay({
   const hosted = seatsPending && teammates === 0;
   const counting = seatsPending && info.graceRemainingMs > 0;
   return (
-    <div
+    <BattleBlocker
+      at="round"
       ref={notice}
-      tabIndex={-1}
       data-testid="match-pause-overlay"
-      role="alertdialog"
-      aria-modal="true"
       aria-label="Match Paused"
-      className="bg-surface-deep/80 absolute inset-0 z-20 flex flex-col items-center justify-center-safe overflow-y-auto p-3 text-center [overflow-wrap:anywhere] backdrop-blur-sm focus-visible:outline-none [&:focus-visible>h2]:underline [&:focus-visible>h2]:underline-offset-4 [&>*]:shrink-0"
+      className="absolute top-2 left-1/2 z-20 flex w-[min(22rem,100%-16px)] -translate-x-1/2 flex-col [overflow-wrap:anywhere] focus:outline-none"
+      data-pause-window=""
     >
-      <h2 className="text-xl font-semibold text-amber-200">Match Paused</h2>
-      {rejoin && <div className="contents" ref={setRecovery} />}
-      {info.reason !== 'peer-pending' && (
-        <p
-          data-testid="match-pause-reason"
-          className="text-text-theme-secondary mt-2 max-w-sm text-sm"
-        >
-          {MATCH_PAUSE_MESSAGES[info.reason]}
-        </p>
-      )}
-      {markedPlayerId !== undefined && (
-        <p className="text-text-theme-primary mt-2 max-w-sm text-sm">
-          You are marked as away.
-        </p>
-      )}
-      {(others.length > 0 ||
-        (!seatsPending && info.reason === 'peer-pending')) && (
-        <p className="text-text-theme-primary mt-2 max-w-sm text-sm font-medium [overflow-wrap:anywhere]">
-          Waiting for{' '}
-          <span className="font-semibold text-amber-300">{slotLabel}</span> to
-          {hosted ? ' come back' : ' reconnect'}.
-        </p>
-      )}
-      {counting && (
-        <p
-          data-testid="match-pause-countdown"
-          className="mt-3 font-mono text-2xl text-amber-100"
-        >
-          {seconds}s
-        </p>
-      )}
-      {counting && teammates > 0 && (
-        <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-          If they are not back by then, a connected teammate commands their
-          units until they return.
-        </p>
-      )}
-      {children}
-      {hosted && (
-        <p className="text-text-theme-secondary my-2 max-w-sm text-sm text-balance">
-          There is no time limit, and nobody loses for being away.
-        </p>
-      )}
-      {matchOptions}
-      <PauseRecoveryHost.Provider value={recovery}>
-        {rejoin}
-      </PauseRecoveryHost.Provider>
-      {footer && <div className="w-full max-w-sm text-left">{footer}</div>}
-    </div>
+      <BattleHeading icon="pause" label="Match Paused">
+        {counting && (
+          <span data-testid="match-pause-countdown">{seconds}s</span>
+        )}
+      </BattleHeading>
+      <div
+        data-battle-scroll=""
+        className="min-h-0 overflow-auto overscroll-contain"
+      >
+        <BattleSection className="px-2 py-1">
+          {rejoin && <div className="contents" ref={setRecovery} />}
+          {info.reason !== 'peer-pending' && (
+            <p
+              data-testid="match-pause-reason"
+              className="text-tactical-text-strong max-w-sm text-sm"
+            >
+              {MATCH_PAUSE_MESSAGES[info.reason]}
+            </p>
+          )}
+          {markedPlayerId !== undefined && (
+            <p className="text-text-theme-primary max-w-sm text-sm">
+              You are marked as away.
+            </p>
+          )}
+          {(others.length > 0 ||
+            (!seatsPending && info.reason === 'peer-pending')) && (
+            <p className="text-text-theme-primary max-w-sm text-sm font-normal [overflow-wrap:anywhere]">
+              Waiting for{' '}
+              <span className="text-tactical-text-strong font-semibold">
+                {slotLabel}
+              </span>{' '}
+              to
+              {hosted ? ' come back' : ' reconnect'}.
+            </p>
+          )}
+          {counting && teammates > 0 && (
+            <p className="text-tactical-text-strong max-w-sm text-sm">
+              If they are not back by then, a connected teammate commands their
+              units until they return.
+            </p>
+          )}
+        </BattleSection>
+        <BattleSection className="px-2 py-1">
+          {children}
+          {hosted && (
+            <p className="text-tactical-text-strong max-w-sm text-sm text-balance">
+              No time limit
+              <span className="sr-only">
+                , and nobody loses for being away.
+              </span>
+            </p>
+          )}
+        </BattleSection>
+        <BattleSection className="px-2">{matchOptions}</BattleSection>
+        <PauseRecoveryHost.Provider value={recovery}>
+          {rejoin}
+        </PauseRecoveryHost.Provider>
+        {footer && (
+          <BattleSection className="w-full max-w-sm px-2">
+            {footer}
+          </BattleSection>
+        )}
+      </div>
+    </BattleBlocker>
   );
 }
 
@@ -315,16 +326,17 @@ export function MissionTakeOver({
   return (
     <div className="my-3 flex max-w-sm flex-col items-center gap-2">
       {awaited.map(({ slotId, label }) => (
-        <Button
+        <button
           key={slotId}
           type="button"
-          variant="primary"
+          className="flex min-h-11 w-full items-center gap-2 text-left"
           onClick={() => onTakeOver(slotId)}
         >
+          <AppIcon name="players" size="inline" />
           {label}
-        </Button>
+        </button>
       ))}
-      <p className="text-text-theme-secondary text-xs">
+      <p className="text-tactical-text-strong text-xs">
         Take over, and they get their unit back when they return.
       </p>
     </div>
@@ -391,30 +403,31 @@ export function MatchClosedPanel({
 }: IMatchClosedPanelProps): React.ReactElement {
   const { title, text } = closedText(info);
   return (
-    <section
+    <BattleWindow
+      at="round"
       data-testid="match-closed-panel"
-      className="border-border-theme bg-surface-deep/60 flex min-h-[480px] flex-col items-center justify-center rounded-lg border p-8 text-center"
+      className="mx-auto flex max-w-sm flex-col items-center p-4 text-center"
     >
       {result ?? (
         <>
-          <h2 className="text-text-theme-primary text-xl font-semibold">
+          <h2 className="text-text-theme-primary text-section font-semibold">
             {title}
           </h2>
-          <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
-            {text}
-          </p>
+          <p className="text-tactical-text-strong max-w-sm text-sm">{text}</p>
         </>
       )}
       {showHubLink && (
         <Link
           href="/multiplayer"
           data-testid="match-closed-hub-link"
-          className="mt-5 inline-block rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+          className="flex size-11 items-center justify-center"
+          aria-label="Back to Multiplayer"
+          title="Back to Multiplayer"
         >
-          Back to Multiplayer
+          <AppIcon name="players" size="control" />
         </Link>
       )}
-    </section>
+    </BattleWindow>
   );
 }
 
@@ -457,15 +470,6 @@ const REFUSAL_WORDS: Readonly<Record<string, string>> = {
 };
 
 /** A refusal has no kind of its own. */
-const NOTICE_TONES: Partial<Record<IntentNoticeKind, NoticeTone>> = {
-  [IntentNoticeKind.HostChanged]: 'info',
-  [IntentNoticeKind.PendingOrdersCleared]: 'warning',
-  [IntentNoticeKind.LastOrderUnconfirmed]: 'warning',
-  [IntentNoticeKind.LastOrderAccepted]: 'success',
-  [IntentNoticeKind.LastOrderMissed]: 'warning',
-  [IntentNoticeKind.LastOrderUndone]: 'warning',
-};
-
 /** What became of the last order; without a kind it was refused. */
 function lastOrderSentence(
   kind: IntentNoticeKind | undefined,
@@ -520,38 +524,42 @@ export function IntentErrorToast({
   const informational =
     kind !== undefined && kind !== IntentNoticeKind.Rejection;
   return (
-    // The board lies under this notice.
-    <div className="bg-tactical-surface rounded-lg" data-intent-message>
-      <Notice
-        tone={(kind && NOTICE_TONES[kind]) ?? 'error'}
-        data-testid={
-          informational ? 'intent-notice-toast' : 'intent-error-toast'
+    <BattleMessage
+      data-intent-message
+      priority={informational ? 'news' : 'refusal'}
+      data-testid={informational ? 'intent-notice-toast' : 'intent-error-toast'}
+      onDismiss={onDismiss}
+      dismissLabel={
+        informational ? 'Dismiss notice' : 'Dismiss rejected action'
+      }
+    >
+      <AppIcon
+        name={
+          !informational
+            ? 'warning'
+            : kind === IntentNoticeKind.LastOrderAccepted
+              ? 'check-circle'
+              : kind === IntentNoticeKind.HostChanged
+                ? 'network'
+                : 'info'
         }
-        className="!gap-x-2 !py-1"
-        action={
-          <IconButton
-            icon="close"
-            iconSize="inline"
-            label={informational ? 'Dismiss notice' : 'Dismiss rejected action'}
-            onClick={onDismiss}
-            // 44px touch target (WCAG 2.5.5) with any pointer.
-            className="-my-1 -mr-2 min-h-11 min-w-11"
-          />
+        className={
+          kind === IntentNoticeKind.HostChanged ? 'text-sky-200' : undefined
         }
-      >
-        <span data-code={code}>
-          {order && lastOrderSentence(kind, order, gmTools, completed)}
-          {informational ? (
-            reason
-          ) : (
-            <>
-              {(code && REFUSAL_WORDS[code]) ??
-                reason ??
-                'The server refused that order.'}
-            </>
-          )}
-        </span>
-      </Notice>
-    </div>
+        size="control"
+      />
+      <span data-code={code}>
+        {order && lastOrderSentence(kind, order, gmTools, completed)}
+        {informational ? (
+          reason
+        ) : (
+          <>
+            {(code && REFUSAL_WORDS[code]) ??
+              reason ??
+              'The server refused that order.'}
+          </>
+        )}
+      </span>
+    </BattleMessage>
   );
 }

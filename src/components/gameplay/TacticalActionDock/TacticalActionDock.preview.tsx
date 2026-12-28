@@ -40,7 +40,7 @@ function MovementCommandPreview({
     .map(([name, cost]) => `${name} +${cost}`);
   return (
     <div
-      className="border-border-theme bg-surface-raised text-text-theme-primary min-w-48 rounded border px-3 py-2 text-xs shadow"
+      className="border-edge-box bg-surface-raised text-text-theme-primary rounded-tag min-w-48 border px-3 py-2 text-xs shadow"
       data-testid="command-preview-movement"
       data-command-preview-kind="movement"
       data-command-preview-mp-cost={preview.mpCost}
@@ -79,7 +79,7 @@ function WeaponAttackCommandPreview({
   const ammoEntries = Object.entries(preview.ammoUsage);
   return (
     <div
-      className="border-border-theme bg-surface-raised text-text-theme-primary min-w-56 rounded border px-3 py-2 text-xs shadow"
+      className="border-edge-box bg-surface-raised text-text-theme-primary rounded-tag min-w-56 border px-3 py-2 text-xs shadow"
       data-testid="command-preview-weapon"
       data-command-preview-kind="weapon-attack"
       data-command-preview-target={preview.targetUnitId}
@@ -140,7 +140,7 @@ function PhysicalAttackCommandPreview({
 }): React.ReactElement {
   return (
     <div
-      className="border-border-theme bg-surface-raised text-text-theme-primary min-w-48 rounded border px-3 py-2 text-xs shadow"
+      className="border-edge-box bg-surface-raised text-text-theme-primary rounded-tag min-w-48 border px-3 py-2 text-xs shadow"
       data-testid="command-preview-physical"
       data-command-preview-kind="physical-attack"
       data-command-preview-target={preview.targetUnitId}

@@ -169,7 +169,7 @@ export function Minimap({
       // stays in flow so the observer keeps measuring and restores the
       // minimap the moment it fits clear of the toolbar again.
       ref={containerRef}
-      className={`bg-tactical-surface/60 absolute overflow-hidden rounded-lg shadow-md shadow-black/30 backdrop-blur-sm ${
+      className={`bg-tactical-surface/60 rounded-control absolute overflow-hidden shadow-md shadow-black/30 backdrop-blur-sm ${
         yielded ? 'pointer-events-none invisible' : ''
       }`}
       style={{

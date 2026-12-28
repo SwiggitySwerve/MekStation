@@ -4,6 +4,7 @@ import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
 
 import { TerrainArtLayer } from '@/components/gameplay/terrain/TerrainArtLayer';
 import { MAP_HEX_PAINT, type IMapPaint } from '@/constants/mapOverlays';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { SvgDataAttributes } from './HexCell.overlayAttributes';
 import type { IsometricTerrainOccluderInfo } from './projection';
@@ -250,7 +251,7 @@ export function HexCellCoordinateLabel({
   if (!showCoordinate) return null;
   return (
     <text x={x} y={y + 4} textAnchor="middle" fontSize={10} fill="#64748b">
-      {hex.q},{hex.r}
+      {coordToKey(hex)}
     </text>
   );
 }

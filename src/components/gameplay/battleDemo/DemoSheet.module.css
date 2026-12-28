@@ -9,7 +9,7 @@
   padding: 0 env(safe-area-inset-right, 0px)
     max(8px, env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px);
   border-width: 1px 0 0;
-  border-radius: 14px 14px 0 0;
+  border-radius: 12px 12px 0 0;
 }
 .title {
   min-width: 0;
@@ -43,9 +43,7 @@
   display: flex;
   flex-direction: column;
 }
-.sheet::backdrop {
-  background-color: rgb(0 0 0 / 55%);
-}
+
 .body,
 .inspector {
   min-height: 0;
@@ -56,7 +54,7 @@
   overflow-y: auto;
 }
 .inspector {
-  height: min(70dvh, 42rem);
+  height: min(42dvh, 26rem);
 }
 @media (orientation: landscape) and (height < 37.5rem) {
   .details {

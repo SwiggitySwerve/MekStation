@@ -92,7 +92,7 @@ function WeaponStatusBadges({
     <>
       {weapon.destroyed && (
         <span
-          className="border-tactical-danger/50 bg-tactical-danger/15 text-tactical-danger rounded-sm border px-1.5 py-px text-[10px] font-semibold tracking-wide uppercase"
+          className="border-tactical-danger/50 bg-tactical-danger/15 text-tactical-danger rounded-tag border px-2 py-px text-xs font-semibold tracking-wide uppercase"
           data-testid={`weapon-destroyed-${weapon.id}`}
         >
           Destroyed
@@ -100,7 +100,7 @@ function WeaponStatusBadges({
       )}
       {weapon.jammed && !weapon.destroyed && (
         <span
-          className="border-tactical-primary/50 bg-tactical-primary/15 text-tactical-primary rounded-sm border px-1.5 py-px text-[10px] font-semibold tracking-wide uppercase"
+          className="border-tactical-primary/50 bg-tactical-primary/15 text-tactical-primary rounded-tag border px-2 py-px text-xs font-semibold tracking-wide uppercase"
           data-testid={`weapon-jammed-${weapon.id}`}
         >
           Jammed

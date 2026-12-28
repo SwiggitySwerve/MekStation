@@ -1,0 +1,337 @@
+import React from 'react';
+import { createPortal } from 'react-dom';
+
+import { AppIcon } from '@/components/ui/AppIcon';
+
+import { BattleAction, BattleRow, BattleSection } from './BattleWindow';
+import styles from './BattleWindow.module.css';
+
+/** The number typed, or NaN for an empty field. */
+export const whole = (text: string): number =>
+  text.trim() === '' ? Number.NaN : Number(text);
+
+interface IField {
+  readonly name: string;
+  readonly label: string;
+  readonly hideLabel?: boolean;
+  readonly value: string;
+  readonly onEdit: (value: string) => void;
+}
+
+/** A short press steps on click. After a hold, consume the release click. */
+function Step({
+  label,
+  up,
+  disabled,
+  onStep,
+}: {
+  readonly label: string;
+  readonly up: boolean;
+  readonly disabled: boolean;
+  readonly onStep: () => void;
+}): React.ReactElement {
+  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const repeated = React.useRef(false);
+  const latest = React.useRef(onStep);
+  React.useLayoutEffect(() => {
+    latest.current = onStep;
+  });
+  const stop = React.useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+  }, []);
+  React.useEffect(() => {
+    if (disabled) stop();
+    window.addEventListener('blur', stop);
+    return () => {
+      stop();
+      window.removeEventListener('blur', stop);
+    };
+  }, [disabled, stop]);
+  return (
+    <BattleAction
+      label={(up ? 'Increase ' : 'Decrease ') + label}
+      icon={up ? 'add' : 'remove'}
+      disabled={disabled}
+      onPointerDown={(event) => {
+        if (event.button !== 0 || !event.isPrimary) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        stop();
+        repeated.current = false;
+        const repeat = () => {
+          repeated.current = true;
+          latest.current();
+          timer.current = setTimeout(repeat, 110);
+        };
+        timer.current = setTimeout(repeat, 420);
+      }}
+      onLostPointerCapture={stop}
+      onPointerCancel={stop}
+      onPointerUp={stop}
+      onClick={(event) => {
+        if (!repeated.current || event.detail === 0) onStep();
+        repeated.current = false;
+      }}
+    />
+  );
+}
+
+export function NumberField({
+  name,
+  label,
+  value,
+  min,
+  max,
+  hideLabel,
+  onEdit,
+  before,
+}: IField & {
+  readonly min?: number;
+  readonly max?: number;
+  readonly before?: string;
+}): React.ReactElement {
+  const step = (direction: number) =>
+    onEdit(
+      String(
+        Math.max(
+          min ?? -Infinity,
+          Math.min(max ?? Infinity, (Number(value) || 0) + direction),
+        ),
+      ),
+    );
+  return (
+    <BattleRow className={styles.number}>
+      {!hideLabel && <span>{label}</span>}
+      {before !== undefined && (
+        <output
+          data-testid={'gm-before-' + name}
+          aria-label={label + ' before'}
+        >
+          {before}
+          <AppIcon name="arrow-right" size="inline" />
+        </output>
+      )}
+      <Step
+        label={label}
+        up={false}
+        disabled={min !== undefined && whole(value) <= min}
+        onStep={() => step(-1)}
+      />
+      <input
+        type="number"
+        inputMode={min !== undefined && min >= 0 ? 'numeric' : 'text'}
+        step={1}
+        min={min}
+        max={max}
+        aria-label={label}
+        value={value}
+        onChange={(event) => onEdit(event.target.value)}
+        data-testid={'gm-value-' + name}
+      />
+      <Step
+        label={label}
+        up
+        disabled={max !== undefined && whole(value) >= max}
+        onStep={() => step(1)}
+      />
+    </BattleRow>
+  );
+}
+
+export const LocationHost = React.createContext<HTMLDivElement | null>(null);
+
+/** Keep choices in the window and return focus to the changed row. */
+export function ChoiceField({
+  name,
+  label,
+  value,
+  options,
+  hideLabel,
+  onEdit,
+  testId,
+}: IField & {
+  readonly options: ReadonlyArray<{
+    value: string;
+    label: string;
+    turn?: number;
+  }>;
+  readonly wide?: boolean;
+  readonly testId?: string;
+}): React.ReactElement {
+  const choicesId = React.useId();
+  const [open, setOpen] = React.useState(false);
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  const host = React.useContext(LocationHost);
+  const inHeading = name === 'location' && host;
+  const chosen = options.find((option) => option.value === value);
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  const render = (option: typeof chosen) => (
+    <>
+      {option?.turn !== undefined && (
+        <AppIcon
+          name="arrow-up"
+          size="inline"
+          style={{ transform: 'rotate(' + option.turn + 'deg)' }}
+        />
+      )}
+      {option?.label}
+    </>
+  );
+  const button = (
+    <button
+      type="button"
+      ref={trigger}
+      aria-label={label}
+      title={chosen?.label ?? label}
+      data-testid={testId ?? 'gm-value-' + name}
+      aria-expanded={open}
+      aria-controls={open ? choicesId : undefined}
+      value={value}
+      onClick={() => {
+        setOpen(!open);
+        if (inHeading)
+          trigger.current
+            ?.closest('[data-battle-question]')
+            ?.querySelector('[data-battle-scroll]')
+            ?.scrollTo?.(0, 0);
+      }}
+    >
+      {!hideLabel && !inHeading && <span>{label}</span>}
+      <strong>{render(chosen)}</strong>
+      <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size="inline" />
+    </button>
+  );
+  return (
+    <div
+      className={styles.choice}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.stopPropagation();
+          event.preventDefault();
+          close();
+        }
+      }}
+    >
+      {inHeading ? createPortal(button, inHeading) : button}
+      {open && (
+        <BattleSection
+          id={choicesId}
+          role="group"
+          aria-label={label + ' choices'}
+        >
+          {options.map((option) => (
+            <button
+              type="button"
+              key={option.value}
+              value={option.value}
+              aria-pressed={option.value === value}
+              onClick={() => {
+                onEdit(option.value);
+                close();
+              }}
+            >
+              {option.value === value && <AppIcon name="check" size="inline" />}
+              {render(option)}
+            </button>
+          ))}
+        </BattleSection>
+      )}
+    </div>
+  );
+}
+
+export function BattleCheck({
+  label,
+  description,
+  checked,
+  disabled,
+  onChange,
+}: {
+  readonly label: string;
+  readonly description?: React.ReactNode;
+  readonly checked: boolean;
+  readonly disabled?: boolean;
+  readonly onChange: (value: boolean) => void;
+}): React.ReactElement {
+  const id = React.useId();
+  return (
+    <label className="flex min-h-11 items-center gap-2 py-1 text-sm">
+      <input
+        type="checkbox"
+        aria-label={label}
+        aria-describedby={description ? id : undefined}
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span>
+        {label}
+        {description && (
+          <small id={id} className="block text-xs">
+            {description}
+          </small>
+        )}
+      </span>
+    </label>
+  );
+}
+
+export function BattleSelect({
+  label,
+  options,
+  ...props
+}: React.ComponentPropsWithoutRef<'select'> & {
+  readonly label: string;
+  readonly options: readonly { value: string; label: string }[];
+}): React.ReactElement {
+  return (
+    <label className="flex min-h-11 w-full items-center gap-2 text-sm">
+      <span className="shrink-0">{label}</span>
+      <select
+        aria-label={label}
+        className="min-h-11 flex-1 truncate text-right"
+        {...props}
+      >
+        {options.map((option) => (
+          <option value={option.value} key={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function BattleCount({
+  label,
+  min,
+  max,
+  value,
+  onChange,
+}: {
+  readonly label: string;
+  readonly min: number;
+  readonly max: number;
+  readonly value: number;
+  readonly onChange: (count: number) => void;
+}): React.ReactElement {
+  return (
+    <NumberField
+      name={React.useId()}
+      label={label}
+      min={min}
+      max={max}
+      value={String(value)}
+      onEdit={(text) => {
+        const count = whole(text);
+        if (Number.isInteger(count) && count >= min && count <= max)
+          onChange(count);
+      }}
+    />
+  );
+}

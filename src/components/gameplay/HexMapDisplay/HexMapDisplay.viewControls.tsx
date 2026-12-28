@@ -146,7 +146,7 @@ export function CameraRotationControls({
         // Phones under 360px drop the compass so both turns, zoom and reset
         // fit beside one whole scroll-strip control; the turn buttons'
         // labels still carry the heading.
-        className={`text-tactical-text-muted pointer-events-none items-center justify-center gap-1 text-center text-[10px] font-semibold tracking-wide tabular-nums lg:col-span-2 ${tabletop ? 'hidden px-1 min-[360px]:flex' : 'hidden lg:flex'}`}
+        className={`text-tactical-text-muted pointer-events-none items-center justify-center gap-1 text-center text-xs font-semibold tracking-wide tabular-nums lg:col-span-2 ${tabletop ? 'hidden px-1 min-[360px]:flex' : 'hidden lg:flex'}`}
         role="img"
         aria-label={`${cameraTitle} camera heading ${degrees} degrees`}
         data-testid="isometric-rotation-heading"

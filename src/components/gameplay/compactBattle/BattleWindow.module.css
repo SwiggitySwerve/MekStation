@@ -1,0 +1,329 @@
+.window {
+  composes: frame glass focus from './BattleButton.module.css';
+  --control-radius: var(--radius-control);
+  min-width: 0;
+  color: var(--tactical-text-strong);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0 2px var(--tactical-surface),
+    0 1px 2px var(--tactical-surface);
+}
+.window svg {
+  flex: none;
+  filter: drop-shadow(0 0 1px var(--tactical-surface));
+}
+.section {
+  min-width: 0;
+  flex: none;
+}
+.section + .section,
+.messages {
+  border-top: 1px solid var(--edge-box);
+}
+.line,
+.messages {
+  min-width: 0;
+}
+.line,
+.action,
+.messages {
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+}
+.line {
+  gap: 8px;
+  padding: 4px 8px;
+  min-height: 28px;
+  flex: none;
+  overflow-wrap: anywhere;
+  color: var(--tactical-text-strong);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+.line:has(> button, > a) {
+  padding-block: 0;
+  padding-right: 0;
+}
+.line > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.action {
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: var(--radius-control);
+  touch-action: manipulation;
+}
+.action[data-battle-action='primary'] {
+  color: var(--tactical-surface);
+  background: var(--tactical-primary);
+}
+.action[data-battle-action='danger'] {
+  color: var(--tactical-danger);
+}
+.action:disabled {
+  opacity: 0.55;
+}
+.action:focus-visible {
+  outline: 2px solid var(--tactical-primary);
+  outline-offset: -2px;
+}
+.messages {
+  width: 100%;
+  min-height: 0;
+  align-items: flex-start;
+}
+.messages ol {
+  flex: 1;
+  min-width: 0;
+}
+.messages li[hidden] {
+  display: none;
+}
+.messages li + li {
+  border-top: 1px solid var(--edge-box);
+}
+.messages .line > :last-child:is(button) {
+  margin-left: auto;
+}
+.window [data-battle-row] > svg:first-child {
+  width: 16px;
+  height: 16px;
+}
+.window [data-battle-panel],
+.window [data-battle-scroll] {
+  scrollbar-color: color-mix(in srgb, currentColor 36%, transparent) transparent;
+  scrollbar-width: thin;
+}
+@supports selector(::-webkit-scrollbar) {
+  .window [data-battle-panel],
+  .window [data-battle-scroll] {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+    --scrollbar-width: 4px;
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: color-mix(in srgb, currentColor 36%, transparent);
+  }
+  .window ::-webkit-scrollbar-button {
+    display: none;
+  }
+}
+
+[data-pointer] .window :is(button, [data-battle-scroll]):focus {
+  outline: none;
+}
+
+.number.line {
+  gap: 0;
+}
+.number input,
+.number output,
+.choice button,
+.choice strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+}
+.number input {
+  min-height: 44px;
+  width: 44px;
+  text-align: center;
+  appearance: textfield;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--edge-box);
+}
+.number input::-webkit-inner-spin-button,
+.number input::-webkit-outer-spin-button {
+  appearance: none;
+}
+.choice {
+  min-width: 0;
+  width: 100%;
+}
+.choice button {
+  width: 100%;
+  min-height: 44px;
+  text-align: start;
+  padding: 4px 8px;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.choice strong {
+  margin-left: auto;
+  justify-content: end;
+  text-align: end;
+  font-weight: 600;
+}
+.choice [role='group'] button {
+  justify-content: start;
+  position: relative;
+  padding-left: 32px;
+}
+.choice [aria-pressed='true'] svg:first-child {
+  position: absolute;
+  left: 8px;
+}
+.line[data-battle-heading] {
+  gap: 4px;
+}
+.line[data-battle-heading] > h3 {
+  flex: 1 1 auto;
+}
+.line[data-battle-heading] > svg {
+  margin-right: 4px;
+}
+.line[data-battle-heading] > button {
+  margin-inline-start: auto;
+}
+.line[data-battle-heading] [data-place-choice] {
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 44%;
+}
+.line[data-battle-heading] [data-place-choice] button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  width: 100%;
+  text-align: right;
+}
+.line[data-battle-heading] [data-place-choice] strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.line:global(.sr-only) {
+  min-height: 0;
+  padding: 0;
+}
+.window summary {
+  min-height: 44px;
+  padding: 12px 8px;
+}
+
+@container battle (width < 360px) or (height < 400px) {
+  .line[data-battle-heading]:has([data-place-choice]) {
+    padding-left: 4px;
+    gap: 0;
+    font-size: 12px;
+  }
+  .line[data-battle-heading] [data-place-choice] {
+    flex: 0 0 auto;
+    max-width: 40%;
+  }
+  .line[data-battle-heading] [data-place-choice] button {
+    padding: 0;
+    font-size: 12px;
+    gap: 0;
+  }
+  .line[data-battle-heading] [data-place-choice] svg {
+    width: 16px;
+  }
+}
+
+.layer {
+  border: 0;
+  padding: 0;
+  pointer-events: auto;
+}
+.layer::backdrop {
+  background: transparent;
+}
+.dialog[open] {
+  margin: auto 8px max(60px, env(safe-area-inset-bottom)) auto;
+  display: flex;
+  flex-direction: column;
+  width: min(21rem, calc(100% - 16px));
+  max-height: min(calc(100% - 80px), 26rem);
+}
+.dialog > [data-battle-scroll] {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px;
+  border-block: 1px solid var(--edge-box);
+}
+.dialog label {
+  min-width: 0;
+}
+.dialog input,
+.dialog select {
+  color: inherit;
+  min-width: 0;
+}
+@media (max-width: 600px), (max-height: 540px) {
+  .dialog[open] {
+    width: min(18rem, calc(100% - 16px));
+    max-height: min(calc(100% - 72px), max(160px, 28svh));
+  }
+}
+.window [data-order-confirmation] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  width: 100%;
+  pointer-events: auto;
+  color: var(--tactical-text-strong);
+}
+.window [data-order-confirmation] > div:first-child {
+  flex: 1 1 10rem;
+  overflow-wrap: anywhere;
+}
+.window [data-order-confirmation] strong {
+  display: block;
+  font-weight: 600;
+}
+.window [data-order-confirmation] > div:last-child {
+  margin-left: auto;
+}
+.window [data-battle-action]:hover:enabled {
+  color: var(--tactical-text-strong);
+}
+.window [data-battle-action='danger']:hover:enabled {
+  color: var(--tactical-danger);
+}
+
+.line[data-battle-heading] h3 svg {
+  width: 8px;
+  height: 8px;
+}
+
+.window[data-pause-window] {
+  max-height: min(calc(100% - 16px), max(144px, 28svh));
+  width: min(22rem, calc(100% - 16px), 52svh);
+}
+.window[data-pause-window] [data-order-confirmation] {
+  scroll-margin-block: 8px;
+}
+.messages[hidden] {
+  display: none;
+}
+
+/* A menu paints one pane. The controls inside it share its glass. */
+.window[data-phone-menu][data-battle-window]
+  :is(button, a):not([data-battle-action='primary']) {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.window[data-phone-menu]
+  :is(button, a):is([aria-pressed='true'], :focus-visible) {
+  outline: 1px solid var(--tactical-primary);
+  outline-offset: -1px;
+}

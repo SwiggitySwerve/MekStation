@@ -563,9 +563,10 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
 
     // Morale rides in the turn order as one short line per side.
     const { panel } = await openBattleRoster(page);
-    const morale = panel.getByTestId('morale-indicator');
-    await expect(morale).toBeInViewport({ ratio: 1 });
-    expect((await morale.boundingBox())?.height).toBeLessThanOrEqual(48);
+    for (const meter of await panel.getByRole('meter').all()) {
+      await expect(meter).toBeInViewport({ ratio: 1 });
+      expect((await meter.boundingBox())?.height).toBeLessThanOrEqual(28);
+    }
     await expect(panel.getByRole('meter')).toHaveCount(2);
     await closeBattleRoster(page);
 

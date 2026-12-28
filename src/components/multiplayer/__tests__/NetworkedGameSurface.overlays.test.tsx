@@ -35,8 +35,7 @@ describe('IntentErrorToast notice kinds', () => {
     const dismiss = within(notice).getByRole('button', {
       name: 'Dismiss notice',
     });
-    expect(dismiss.className).toMatch(/\bmin-h-11\b/);
-    expect(dismiss.className).toMatch(/\bmin-w-11\b/);
+    expect(dismiss).toHaveAttribute('data-battle-action', 'quiet');
     fireEvent.click(dismiss);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
@@ -53,7 +52,7 @@ describe('IntentErrorToast notice kinds', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     const notice = screen.getByRole('status');
     expect(notice).toHaveTextContent('Theo is now the host.');
-    expect(notice.className).toMatch(/sky/);
+    expect(notice.querySelector('svg')).toHaveClass('text-sky-200');
   });
 
   it.each([undefined, IntentNoticeKind.Rejection])(

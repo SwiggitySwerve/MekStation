@@ -107,7 +107,7 @@ export function DemoUnitsPanel({
           onReview={onReview}
         />
       )}
-      <p className="text-tactical-text-secondary px-3 py-1.5 text-xs">
+      <p className="text-tactical-text-secondary px-3 py-2 text-xs">
         Fictional units. Models illustrate roles.
       </p>
     </div>
@@ -136,7 +136,7 @@ function VolleyBreakdown({
       data-testid="demo-volley-breakdown"
       className="border-tactical-border mt-1 border-t"
     >
-      <h3 className="text-tactical-text-muted px-3 py-1 text-[11px] font-semibold tracking-wide uppercase">
+      <h3 className="text-tactical-text-muted px-3 py-1 text-xs font-semibold tracking-wide uppercase">
         Review Shots
       </h3>
       {volley.map((shot) => {
@@ -168,7 +168,7 @@ function VolleyBreakdown({
                 {impactLabel(shot.impact)}
               </span>
             </span>
-            <span className="text-tactical-text-muted block text-[11px] tabular-nums">
+            <span className="text-tactical-text-muted block text-xs tabular-nums">
               Needed {toHitNumber}+ · Rolled {roll}
             </span>
           </button>
@@ -199,7 +199,7 @@ function TeamSection({
   const down = members.filter(isDemoUnitDestroyed).length;
   return (
     <div role="group" aria-labelledby={headingId}>
-      <div className="bg-tactical-surface-raised border-tactical-border text-tactical-text-muted sticky top-0 z-10 flex h-[1.375rem] items-center gap-2 border-b px-3 text-[11px] font-semibold tracking-wider uppercase">
+      <div className="bg-tactical-surface-raised border-tactical-border text-tactical-text-muted sticky top-0 z-10 flex h-[1.375rem] items-center gap-2 border-b px-3 text-xs font-semibold tracking-wider uppercase">
         <span
           aria-hidden="true"
           className={`size-2 rounded-full ${dotClass}`}
@@ -255,7 +255,7 @@ function UnitCard({
     >
       <span className="flex w-full flex-wrap items-baseline gap-x-2">
         <span
-          className={`text-sm font-medium [overflow-wrap:anywhere] ${
+          className={`text-sm font-normal [overflow-wrap:anywhere] ${
             destroyed
               ? 'text-tactical-text-muted line-through'
               : 'text-tactical-text-strong'
@@ -263,18 +263,18 @@ function UnitCard({
         >
           {token.name}
         </span>
-        <span className="text-tactical-text-muted shrink-0 text-[11px]">
+        <span className="text-tactical-text-muted shrink-0 text-xs">
           {token.designation}
         </span>
         <span className="ml-auto">
           {destroyed ? (
-            <span className="text-tactical-danger text-[11px] font-semibold tracking-wide uppercase">
+            <span className="text-tactical-danger text-xs font-semibold tracking-wide uppercase">
               <span>Destroyed</span>
               {token.armorPipState?.locations.centerTorso === 'destroyed' &&
                 ' · Center Torso'}
             </span>
           ) : (
-            <span className="text-tactical-text-secondary inline-flex items-center gap-1 text-[11px] tabular-nums">
+            <span className="text-tactical-text-secondary inline-flex items-center gap-1 text-xs tabular-nums">
               <AppIcon
                 name="flame"
                 size="inline"
@@ -318,7 +318,7 @@ function Delta({
   if (value === 0) return null;
   const tone = value < 0 ? 'text-tactical-danger' : 'text-tactical-warning';
   return (
-    <span className={`${tone} font-medium tabular-nums`}>
+    <span className={`${tone} font-normal tabular-nums`}>
       {value > 0 ? `+${value}` : `\u2212${Math.abs(value)}`}
     </span>
   );
@@ -339,7 +339,7 @@ function Gauge({
 }): React.ReactElement {
   const percent = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   return (
-    <span className="grid w-full grid-cols-[3.75rem_1fr_auto] items-center gap-2 text-[11px]">
+    <span className="grid w-full grid-cols-[3.75rem_1fr_auto] items-center gap-2 text-xs">
       <span className="text-tactical-text-muted">{label}</span>
       <span
         aria-hidden="true"

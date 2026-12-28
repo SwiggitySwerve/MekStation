@@ -10,7 +10,6 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IAwayState, IIntent } from '@/types/multiplayer/Protocol';
 
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
-import { Button, Notice } from '@/components/ui';
 import {
   oneSeatPerPlayer,
   playerLabel,
@@ -28,6 +27,12 @@ import {
   AWAY_QUESTION_MS,
   RECONNECTING_MS,
 } from '@/types/multiplayer/Protocol';
+
+import {
+  BattleAction,
+  BattleMessage,
+  BattleSection,
+} from '../gameplay/compactBattle/BattleWindow';
 
 export interface IAwayProps {
   readonly seats: readonly IMatchSeat[];
@@ -141,15 +146,15 @@ function MarkAwayButton({
   return (
     <>
       {!describedBy && (
-        <p id={checkId} className="text-text-theme-secondary text-sm">
+        <p id={checkId} className="text-tactical-text-strong text-sm">
           The check asks if {playerLabel(seat.occupant)} is here. Once asked,
           they have {AWAY_QUESTION_MS / 1000} seconds to reply before they’re
           marked as away.
         </p>
       )}
-      <Button
-        type="button"
-        variant="secondary"
+      <BattleAction
+        icon="help"
+        label={'Check on ' + playerLabel(seat.occupant)}
         data-match-action
         aria-describedby={describedBy ?? checkId}
         className="max-w-full [overflow-wrap:anywhere]"
@@ -157,9 +162,7 @@ function MarkAwayButton({
           props.onAway?.({ kind: 'MarkAway', slotId: seat.slotId });
           surface?.dismissDetails?.();
         }}
-      >
-        Check on {playerLabel(seat.occupant)}
-      </Button>
+      />
     </>
   );
 }
@@ -197,17 +200,18 @@ function AwaitedPlayer({
           : `Let The Computer Play For ${name}`
         : `Let ${nameOf(props, standIn)} Play For ${name}`;
   return (
-    <section
+    <BattleSection
+      role="region"
       aria-label={name}
-      className="mt-2 flex w-full max-w-sm flex-col items-center gap-2"
+      className="flex w-full max-w-sm flex-col gap-1 text-sm"
     >
       {own && others.length > 0 && (
-        <p className="text-sm font-medium text-amber-200">
+        <p className="text-tactical-text-strong text-sm font-normal">
           Waiting for {list.format(others.map((id) => nameOf(props, id)))} to
           agree.
         </p>
       )}
-      <p className="text-text-theme-primary text-sm font-medium text-balance">
+      <p className="text-tactical-text-strong text-sm font-normal text-balance">
         {reconnecting && `${name} lost the connection. `}
         {deciders.length === 0 ? (
           `Nobody here can decide who plays for ${name}.`
@@ -217,7 +221,7 @@ function AwaitedPlayer({
           decides ? (
             `You can wait or choose who plays for ${name}.`
           ) : (
-            <strong className="text-amber-200">
+            <strong className="text-tactical-text-strong">
               {sentenceStart(whoDecides)} decides who plays for {name}.
             </strong>
           )
@@ -226,7 +230,7 @@ function AwaitedPlayer({
         )}
       </p>
       {votes.map(({ by, standIn }) => (
-        <p key={by} className="text-text-theme-secondary text-sm">
+        <p key={by} className="text-tactical-text-strong text-sm">
           {sentenceStart(nameOf(props, by))}{' '}
           {standIn === null
             ? `marked ${name} as away.`
@@ -234,7 +238,7 @@ function AwaitedPlayer({
         </p>
       ))}
       {canChoose && confirmComputer && (
-        <p className="text-sm font-medium text-amber-200">
+        <p className="text-tactical-text-strong text-sm font-normal">
           To keep waiting, do nothing.
         </p>
       )}
@@ -245,15 +249,10 @@ function AwaitedPlayer({
             (standIn) => standIn !== own?.standIn || unanswered.length === 0,
           )
           .map((standIn) => (
-            <Button
+            <button
               key={standIn}
-              className="w-full [overflow-wrap:anywhere]"
               type="button"
-              variant={
-                confirmComputer && standIn === COMPUTER_CONTROLLER
-                  ? 'primary'
-                  : 'secondary'
-              }
+              className="min-h-11 w-full px-2 text-left text-sm wrap-anywhere"
               onClick={() =>
                 onAway(
                   standIn === COMPUTER_CONTROLLER
@@ -263,7 +262,7 @@ function AwaitedPlayer({
               }
             >
               {label(standIn)}
-            </Button>
+            </button>
           ))}
       {own &&
         seatsAskedAbout(seats)
@@ -271,7 +270,7 @@ function AwaitedPlayer({
           .map((each) => (
             <MarkAwayButton key={each.slotId} {...props} seat={each} />
           ))}
-    </section>
+    </BattleSection>
   );
 }
 
@@ -298,14 +297,16 @@ export function AwaitedPlayers({
     <>
       {props.playerId !== props.hostPlayerId &&
         isSpectatorPlayer(props.seats, props.playerId) && (
-          <p className="mt-2 text-sm font-medium text-sky-200">Spectating</p>
+          <p className="text-tactical-text-strong mt-2 text-sm font-normal">
+            Spectating
+          </p>
         )}
       <AwayNotices {...props} />
       {asked.map((seat) => (
         <AwaitedPlayer key={seat.slotId} {...props} seat={seat} />
       ))}
       {asked.length > 0 && (
-        <p className="text-text-theme-secondary my-3 max-w-sm text-sm text-balance [overflow-wrap:anywhere]">
+        <p className="text-tactical-text-strong my-3 max-w-sm text-sm text-balance [overflow-wrap:anywhere]">
           {asked.length === 1
             ? seatPlayerLabel(asked[0], props.seats)
             : 'Each player'}{' '}
@@ -325,14 +326,12 @@ function BackButton({
   readonly className?: string;
 }): React.ReactElement | null {
   return onAway ? (
-    <Button
-      type="button"
-      variant="primary"
+    <BattleAction
+      icon="check"
+      label={label}
       className={className}
       onClick={() => onAway({ kind: 'EndAway' })}
-    >
-      {label}
-    </Button>
+    />
   ) : null;
 }
 
@@ -376,11 +375,10 @@ function BoardNotice({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div data-away-notice className="bg-tactical-surface rounded-lg text-left">
-      <Notice tone="warning" className="text-balance" action={action}>
-        {children}
-      </Notice>
-    </div>
+    <BattleMessage data-away-notice priority="blocked">
+      <span>{children}</span>
+      {action}
+    </BattleMessage>
   );
 }
 
@@ -441,11 +439,11 @@ export function MarkAwayList(props: IAwayProps): React.ReactElement | null {
   );
   if (asked.length === 0) return null;
   return (
-    <section className="border-border-theme flex flex-col items-start gap-2 border-b pb-2">
-      <h3 className="text-text-theme-primary text-sm font-semibold">
+    <section className="border-edge-box flex flex-col items-start gap-2 border-b pb-2">
+      <h3 className="text-tactical-text-strong text-sm font-semibold">
         If a Player Stops Responding
       </h3>
-      <p id={description} className="text-text-theme-secondary text-sm">
+      <p id={description} className="text-tactical-text-strong text-sm">
         We’ll ask if they’re here. If they don’t answer within{' '}
         {AWAY_QUESTION_MS / 1000} seconds, the battle pauses.
       </p>

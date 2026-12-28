@@ -61,7 +61,7 @@ export function controlButtonClass(
   extra: string = '',
 ): string {
   return [
-    'flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-control px-2 max-lg:px-[8px]! text-xs font-medium transition-colors',
+    'flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-control px-2 max-lg:px-[8px]! text-xs font-normal transition-colors',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary/70',
     TONE_CLASS[tone],
     extra,

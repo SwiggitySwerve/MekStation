@@ -29,6 +29,13 @@
 /* The glass has no border: it fills the whole touch target, and the rim is
    drawn inside it. */
 .glass,
+.readout,
+.effort::before,
+.moveOrders [role='status']:not(:empty),
+.moveOrders [data-testid='movement-budget-resolver-none'],
+.volley [aria-live] > *,
+.volley button,
+.receipt [aria-live],
 .button,
 .buttons button,
 .commands :is([data-command-id], summary),
@@ -124,4 +131,19 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+
+.readout {
+  color: var(--tactical-text-strong);
+  padding: 4px 8px;
+  text-shadow:
+    0 0 2px var(--tactical-surface),
+    0 1px 2px var(--tactical-surface);
+}
+.effort::before {
+  border-radius: 50%;
+}
+.effort[aria-pressed='true']::before,
+.effort[data-effort-preview='true']::before {
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }

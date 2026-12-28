@@ -184,7 +184,7 @@ function MapMovementKey({
       className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 ${
         inMapKey
           ? ''
-          : 'bg-surface-base/80 text-text-theme-secondary rounded-tag pointer-events-none absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 text-[11px] leading-tight shadow lg:bottom-2 lg:max-w-none'
+          : 'bg-surface-base/80 text-text-theme-secondary rounded-tag pointer-events-none absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 text-xs leading-tight shadow lg:bottom-2 lg:max-w-none'
       }`}
       data-testid="mp-legend"
       data-legend-presentation="key"
@@ -320,7 +320,7 @@ export function MapMovementPointLegend({
         <span>Blocked</span>
       </div>
       <div
-        className="text-text-theme-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 text-[11px] leading-tight"
+        className="text-text-theme-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 text-xs leading-tight"
         data-testid="mp-legend-consequences"
       >
         <EvasionKeyItem />

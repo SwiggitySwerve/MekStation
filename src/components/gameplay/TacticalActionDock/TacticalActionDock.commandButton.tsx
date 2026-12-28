@@ -12,6 +12,7 @@ import type {
 } from '@/types/gameplay';
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { isGmTacticalCommandId } from '@/lib/interventions';
 import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
@@ -21,6 +22,7 @@ import {
   SWITCH_EQUIPMENT_COMMAND,
   UNIT_ORDER_COMMAND,
 } from './commands/facingCommands';
+import { GM_COMMAND_DISPLAY } from './commands/gmReferralCommands';
 import { CommandTooltip } from './CommandTooltip';
 import {
   ADVANCE_BUTTON,
@@ -31,14 +33,7 @@ import {
 } from './TacticalActionDock.theme';
 
 /** A refusal or a note in view under its button, on the board's own ground. */
-const LINE_BELOW =
-  'bg-tactical-surface/90 text-tactical-text mt-1 block w-max max-w-60 rounded-md px-2 py-0.5 text-xs';
-
-/**
- * Every game master order ends with it. The corner panel says it once in its
- * title, and a phone has no room to repeat it.
- */
-const GM_SUFFIX = ' (GM)';
+const LINE_BELOW = 'text-tactical-text-strong block px-2 pb-1 text-xs';
 
 export type CommandButtonVariant = 'order' | 'advance' | 'risky';
 
@@ -56,12 +51,12 @@ interface CommandButtonProps {
 const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
   [`${UNIT_ORDER_COMMAND}.shut-down`]: 'power',
   [`${UNIT_ORDER_COMMAND}.start-up`]: 'power',
-  'utility.eject': 'upload',
-  'utility.withdraw': 'undo',
-  'utility.concede': 'stop',
+  'utility.eject': 'ejected',
+  'utility.withdraw': 'sign-out',
+  'utility.concede': 'concede',
   'movement.cancel': 'close',
   'movement.activate-masc': 'chevrons-right',
-  'movement.activate-supercharger': 'flame',
+  'movement.activate-supercharger': 'speed',
   'movement.altitudeUp': 'arrow-up',
   'movement.altitudeDown': 'arrow-down',
   'movement.convert.mek': 'mech',
@@ -143,6 +138,9 @@ export function CommandButton({
   const picture = orderPicture(command);
   // Off the battle surface the words stay beside the picture.
   const words = picture !== undefined && surface === null;
+  const gm = isGmTacticalCommandId(command.id)
+    ? GM_COMMAND_DISPLAY[command.id]
+    : undefined;
   const dump = dumpRow(command);
   const tone = danger ? 'risky' : variant;
   const className = disabled
@@ -166,7 +164,11 @@ export function CommandButton({
         type="button"
         disabled={disabled}
         onClick={(event) => onActivate(event.currentTarget)}
-        className={className}
+        className={
+          gm
+            ? 'flex min-h-11 w-full items-center gap-2 px-2 text-sm'
+            : className
+        }
         data-testid={`command-btn-${command.id}`}
         data-command-id={command.id}
         data-command-category={command.category}
@@ -181,7 +183,11 @@ export function CommandButton({
         aria-label={
           danger ? `${command.label} (requires confirmation)` : command.label
         }
-        title={command.label}
+        title={
+          gm && !availability.available
+            ? command.label + ' — ' + availability.reason
+            : command.label
+        }
       >
         {picture && (
           <AppIcon
@@ -204,13 +210,11 @@ export function CommandButton({
             {dump.keep && <AppIcon name="undo" size="inline" />}
             <span className="min-w-0 truncate">{dump.bin}</span>
           </>
-        ) : command.category === 'gm' ? (
-          <span>
-            {command.label.replace(GM_SUFFIX, '')}
-            {!surface?.gmTools && (
-              <span className="max-sm:hidden">{GM_SUFFIX}</span>
-            )}
-          </span>
+        ) : gm ? (
+          <>
+            <AppIcon name={gm.icon} size="inline" />
+            <span>{gm.title}</span>
+          </>
         ) : (
           command.label
         )}
@@ -247,7 +251,7 @@ export function CommandButton({
           {command.note}
         </span>
       )}
-      {hover && !icon && !(disabled && showReason) && (
+      {hover && !gm && !icon && !(disabled && showReason) && (
         <CommandTooltip command={command} availability={availability} />
       )}
     </div>

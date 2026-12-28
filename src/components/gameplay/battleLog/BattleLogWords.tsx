@@ -287,7 +287,7 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   'captured an objective': LOG_KINDS.objective,
   scored: { icon: 'trophy', when: 'scored(?= \\d)' },
 };
-export const MARKED = 'bg-tactical-primary text-tactical-surface rounded-sm';
+export const MARKED = 'bg-tactical-primary text-tactical-surface rounded-tag';
 // Longest first, so a phrase wins over a word inside it.
 const SIGN_WORDS = new RegExp(
   `(?<![\\w-])(${Object.keys(SIGNS)

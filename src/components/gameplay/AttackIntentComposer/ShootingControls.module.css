@@ -12,7 +12,7 @@
 .docked,
 .details {
   color: var(--tactical-text-strong);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -170,11 +170,6 @@
 .settings select {
   max-width: 100%;
 }
-/* The list a browser opens does not take the glass behind the control. */
-.settings select option {
-  color: var(--tactical-text-strong);
-  background: var(--tactical-surface);
-}
 /* On a phone the details fill a panel: the figures pair up. */
 [data-phone-menu] .details {
   display: grid;
@@ -206,7 +201,7 @@
 .turret > span {
   grid-column: 1 / -1;
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 15px;
   text-shadow: 0 1px 2px #0007;
 }
@@ -317,14 +312,14 @@
 }
 .heat small {
   color: var(--tactical-warning);
-  font-weight: 700;
+  font-weight: 600;
 }
 .fire {
   composes: button;
   composes: button from '../compactBattle/BattleButton.module.css';
   min-width: 56px;
   font-size: 16px;
-  font-weight: 750;
+  font-weight: 600;
 }
 .fire:enabled,
 .lock:enabled {
@@ -416,4 +411,8 @@
     color: var(--tactical-surface);
     filter: brightness(1.1);
   }
+}
+
+.facingLabel {
+  composes: readout from '../compactBattle/BattleButton.module.css';
 }

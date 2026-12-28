@@ -1,15 +1,18 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { GameStatus } from '@/types/gameplay';
 
 import type { BattlePanelHost } from './useBattlePanels';
 
+import { ArrivalOrders } from '../ArrivalOrders';
 import { AttackIntentComposer } from '../AttackIntentComposer';
 import { VolleyReview } from '../turnSequence/TurnReadout';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
 import { BattleTopControls } from './BattleTopControls';
 import { BattleUnitChip } from './BattleUnitChip';
+import { BattleRow, BattleSection } from './BattleWindow';
 import { BesideUnit } from './BesideUnit';
 import { FocusedMovementEffects } from './FocusedMovementEffects';
 import {
@@ -22,12 +25,14 @@ import { useOrderClearance } from './useOrderClearance';
 
 /** What floats over the board: the turn bar, the unit and its orders. */
 export function BattleControls({
-  setFeedback,
+  roster,
+  passReason,
   setSystems,
   stepsFolded,
   ...corner
 }: IOrderCornerProps & {
-  readonly setFeedback: BattlePanelHost;
+  readonly roster?: React.ReactNode;
+  readonly passReason?: string;
   readonly setSystems: BattlePanelHost;
   /** The strip of automatic steps stands folded beside the map key. */
   readonly stepsFolded: boolean;
@@ -120,7 +125,21 @@ export function BattleControls({
       data-testid="compact-controls"
       data-steps-folded={stepsFolded || undefined}
     >
-      <BattleTopControls view={view} panel={panel} show={show} />
+      <BattleTopControls
+        view={view}
+        panel={panel}
+        show={show}
+        scrollBody={panels.scrollBody}
+        passControl={corner.passControl}
+      >
+        <RoundRoster
+          view={view}
+          panel={panel}
+          dismiss={panels.dismiss}
+          passReason={passReason}
+          roster={roster}
+        />
+      </BattleTopControls>
       <div className={`${styles.row} ${styles.bottom}`}>
         <div className={styles.crew} data-testid="compact-unit-controls">
           {secondary}
@@ -159,7 +178,47 @@ export function BattleControls({
           compact
         />
       )}
-      <div data-map-fit-inset className={styles.moveNotice} ref={setFeedback} />
     </div>
+  );
+}
+
+export function RoundRoster({
+  view,
+  panel,
+  dismiss,
+  roster,
+  passReason,
+}: {
+  readonly view: IOrderCornerProps['view'];
+  readonly panel: IOrderCornerProps['panels']['surface']['panel'];
+  readonly dismiss: () => void;
+  readonly roster: React.ReactNode;
+  readonly passReason?: string;
+}): React.ReactElement {
+  const {
+    controls,
+    session: { currentState },
+  } = view;
+  const finished = currentState.status === GameStatus.Completed;
+  return (
+    <BattleSection hidden={panel !== 'roster'} className={styles.roster}>
+      {!finished && panel === 'roster' && passReason && (
+        <BattleRow>
+          <AppIcon name="info" size="inline" />
+          <span>{passReason}</span>
+        </BattleRow>
+      )}
+      {view.phaseAdvanceControl?.disabledReason && (
+        <BattleRow>
+          <AppIcon name="warning" size="inline" />
+          <span>{view.phaseAdvanceControl.disabledReason}</span>
+        </BattleRow>
+      )}
+      {roster}
+
+      {controls.arrival && (
+        <ArrivalOrders arrival={controls.arrival} onPick={dismiss} />
+      )}
+    </BattleSection>
   );
 }

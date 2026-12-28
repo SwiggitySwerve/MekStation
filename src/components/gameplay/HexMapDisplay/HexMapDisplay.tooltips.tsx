@@ -177,7 +177,7 @@ function UnreachableHoverTooltip({
 }): React.ReactElement {
   return (
     <div
-      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[260px] -translate-x-1/2 px-2 py-1 text-xs font-medium shadow"
+      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[260px] -translate-x-1/2 px-2 py-1 text-xs font-normal shadow"
       data-testid="hex-unreachable-tooltip"
       role="tooltip"
     >
