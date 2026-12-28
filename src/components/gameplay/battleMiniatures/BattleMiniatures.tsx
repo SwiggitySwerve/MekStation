@@ -23,7 +23,7 @@ import {
 export { useBattleMiniatures } from './BattleMiniatureContext';
 
 type Parts = IBattleMiniature['parts'];
-type Loaded = ReadonlyMap<string, Parts | undefined>;
+type Loaded = ReadonlyMap<string, Parts>;
 
 /** Max time to hold ready models while sibling fetches are still in flight,
  * so concurrent loads commit together instead of stalling each other's fetches
@@ -84,9 +84,16 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
       const ready = new Map(batch);
       batch.clear();
       setLoaded((current) => {
-        const next = new Map(current);
-        for (const [k, v] of ready) next.set(k, v);
-        return next;
+        // A retry can withdraw a queued fallback before the board ever saw it.
+        // Only publish changes to the parts actually on the board.
+        let next: Map<string, Parts> | undefined;
+        for (const [key, parts] of ready) {
+          if (current.get(key) === parts) continue;
+          next ??= new Map(current);
+          if (parts) next.set(key, parts);
+          else next.delete(key);
+        }
+        return next ?? current;
       });
     };
     const maybeFlush = () => {
@@ -102,7 +109,7 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
       const controller = new AbortController();
       jobs.set(key, controller);
       const { signal } = controller;
-      let drawn = false;
+      let hadParts = false;
       let loading = false;
       let arrived = false;
       const retry = () => {
@@ -133,13 +140,9 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
           maybeFlush();
           return;
         }
-        // Every piece on the board reads this map. A result with nothing to
-        // draw changes no picture, so it must not replace the map.
         const next = parts?.length ? parts : undefined;
-        if (next || drawn) {
-          drawn = next !== undefined;
-          batch.set(key, next);
-        }
+        if (next || hadParts) batch.set(key, next);
+        hadParts = next !== undefined;
         loading = false;
         if (parts && !unavailable) {
           window.removeEventListener('online', retry);

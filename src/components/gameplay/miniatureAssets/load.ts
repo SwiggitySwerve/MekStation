@@ -4,7 +4,11 @@
  */
 import { sha256 } from '@/utils/events/hashUtils';
 
-import type { IMiniatureSurface, MiniatureLevel } from './format';
+import type {
+  IMiniatureIdentity,
+  IMiniatureSurface,
+  MiniatureLevel,
+} from './format';
 import type { IAssetDigest, IMiniatureAsset, IMountBodyFiles } from './pack';
 import type { IPieceLibrary } from './pieceLibrary';
 
@@ -273,11 +277,12 @@ export function createModelLoader(
     };
   }
 
-  async function readCompleteSurfaces(
+  async function readCompleteModel<T>(
     asset: IMiniatureAsset,
     level: MiniatureLevel,
     signal: AbortSignal,
-  ): Promise<readonly IMiniatureSurface[]> {
+    decode: (bytes: ArrayBuffer, identity: IMiniatureIdentity) => T,
+  ): Promise<T> {
     const bytes = await fetchVerifiedBytes(
       get,
       assetUrl(asset, level),
@@ -285,7 +290,7 @@ export function createModelLoader(
       'miniature ' + asset.id,
       signal,
     );
-    return decodeSurfaces(bytes, assetIdentity(asset, level));
+    return decode(bytes, assetIdentity(asset, level));
   }
 
   function loadAssetSurfacesImpl(
@@ -300,7 +305,7 @@ export function createModelLoader(
             await resolveAssembledPartsInputs(asset, level, innerSignal),
           )
       : (innerSignal: AbortSignal) =>
-          readCompleteSurfaces(asset, level, innerSignal);
+          readCompleteModel(asset, level, innerSignal, decodeSurfaces);
     return assetSurfaceCache(key, level, read, signal);
   }
 
@@ -315,16 +320,8 @@ export function createModelLoader(
           assembleMount(
             await resolveAssembledPartsInputs(asset, level, innerSignal),
           )
-      : async (innerSignal: AbortSignal) => {
-          const bytes = await fetchVerifiedBytes(
-            get,
-            assetUrl(asset, level),
-            asset[level],
-            'miniature ' + asset.id,
-            innerSignal,
-          );
-          return decodeMiniature(bytes, assetIdentity(asset, level));
-        };
+      : (innerSignal: AbortSignal) =>
+          readCompleteModel(asset, level, innerSignal, decodeMiniature);
     return models(key, level, read, signal);
   } as IModelLoader;
 

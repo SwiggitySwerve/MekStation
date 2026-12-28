@@ -259,25 +259,33 @@ it('withdraws recorded equipment immediately when only the construction proof is
   await waitFor(() => expect(result()).toContain('first/weaponOnly'));
   expect(load.mock.calls[1][0].fittings).toBeUndefined();
 });
-it('commits nothing when a load ends with nothing to draw', async () => {
-  load.mockReset().mockResolvedValue(undefined);
-  const seen: unknown[] = [];
-  function Probe() {
-    seen.push(useBattleMiniatures());
-    return null;
-  }
-  render(
-    <BattleMiniatures roster={open} tokens={[token]}>
-      <Probe />
-    </BattleMiniatures>,
-  );
-  await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  // Every piece on the board reads this value, so a new one re-renders them all.
-  expect(new Set(seen).size).toBe(1);
-});
+it.each([false, true])(
+  'keeps the empty context when a load ends with nothing to draw (queued fallback: %s)',
+  async (fallback) => {
+    load.mockResolvedValue(undefined);
+    if (fallback) {
+      load.mockImplementationOnce(async (_request, _signal, unavailable) => {
+        unavailable?.();
+        window.dispatchEvent(new Event('mekstation:miniatures-ready'));
+        return [part];
+      });
+    }
+    const seen: unknown[] = [];
+    function Probe() {
+      seen.push(useBattleMiniatures());
+      return null;
+    }
+    render(
+      <BattleMiniatures roster={open} tokens={[token]}>
+        <Probe />
+      </BattleMiniatures>,
+    );
+    await act(async () => {});
+    expect(load).toHaveBeenCalledTimes(fallback ? 2 : 1);
+    // Every piece on the board reads this value, so a new one re-renders them all.
+    expect(new Set(seen).size).toBe(1);
+  },
+);
 it('withdraws a fallback when the reload after reconnect ends with nothing to draw', async () => {
   load
     .mockReset()
@@ -443,7 +451,7 @@ it('retries an unresolved model when the last arrival races the failed request',
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-it('batches concurrent model arrivals into one context update once in-flight loads settle', async () => {
+function deferModelLoads() {
   const resolvers: Array<(value: readonly IMechPart[]) => void> = [];
   load.mockImplementation(
     () =>
@@ -451,6 +459,11 @@ it('batches concurrent model arrivals into one context update once in-flight loa
         resolvers.push(resolve);
       }),
   );
+  return resolvers;
+}
+
+it('batches concurrent model arrivals into one context update once in-flight loads settle', async () => {
+  const resolvers = deferModelLoads();
   const sizes: number[] = [];
   function Counted() {
     const models = useBattleMiniatures();
@@ -490,23 +503,46 @@ it('batches concurrent model arrivals into one context update once in-flight loa
   expect(sizes.filter((n) => n > 0)).toEqual([3]);
 });
 
+const secondToken = { ...token, unitId: 'second' };
+const twoDesigns: IBattleRoster = {
+  ...open,
+  units: [unit, { ...unit, id: 'second', unitRef: 'jenner-jr7-d' }],
+  weapons: { first: [weapon], second: [weapon] },
+};
+
+it('keeps a replacement load active when the cancelled load for the same design settles', async () => {
+  jest.useFakeTimers();
+  try {
+    const resolvers = deferModelLoads();
+    const both = () => board([token, secondToken], twoDesigns);
+    const { rerender } = render(both());
+    await act(async () => {});
+    rerender(board([secondToken], twoDesigns));
+    expect(load.mock.calls[0][1].aborted).toBe(true);
+    rerender(both());
+    await act(async () => {});
+    expect(resolvers).toHaveLength(3);
+    await act(async () => {
+      resolvers[0]([{ ...part, id: 'cancelled' }]);
+      resolvers[1]([part]);
+    });
+    expect(result()).toBe('');
+    await act(async () => {
+      resolvers[2]([{ ...part, id: 'replacement' }]);
+    });
+    expect(result()).toBe(
+      'first/replacement/0/0/standing second/shell/0/0/standing',
+    );
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 it('flushes ready models after the bounded wait even if a sibling load stays pending', async () => {
   jest.useFakeTimers();
   try {
-    const resolvers: Array<(value: readonly IMechPart[]) => void> = [];
-    load.mockImplementation(
-      () =>
-        new Promise<readonly IMechPart[]>((resolve) => {
-          resolvers.push(resolve);
-        }),
-    );
-    const second = { ...token, unitId: 'second' };
-    const roster: IBattleRoster = {
-      ...open,
-      units: [unit, { ...unit, id: 'second', unitRef: 'jenner-jr7-d' }],
-      weapons: { first: [weapon], second: [weapon] },
-    };
-    render(board([token, second], roster));
+    const resolvers = deferModelLoads();
+    render(board([token, secondToken], twoDesigns));
     await act(async () => {
       await Promise.resolve();
     });

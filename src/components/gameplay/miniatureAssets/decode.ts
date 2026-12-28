@@ -156,12 +156,12 @@ function buildPart(
   sourcePositions: Float32Array,
   sourceNormals: Float32Array,
   source: Uint16Array | Uint32Array,
-  inPlace = false,
+  inPlace: boolean,
 ): IAuthoredPart {
   if (sourcePositions.length !== sourceNormals.length || source.length % 3)
     throw Error('Incomplete miniature triangles');
   // Looked up once: Jest's test environments make each global read dear.
-  const { abs, max } = Math,
+  const { abs, max, min } = Math,
     { isFinite } = Number;
   let lo0 = Infinity,
     lo1 = Infinity,
@@ -182,12 +182,13 @@ function buildPart(
       abs(z) > 100
     )
       throw Error('Vertex outside the miniature coordinate system');
-    if (x < lo0) lo0 = x;
-    if (x > hi0) hi0 = x;
-    if (y < lo1) lo1 = y;
-    if (y > hi1) hi1 = y;
-    if (z < lo2) lo2 = z;
-    if (z > hi2) hi2 = z;
+    // A flat face can mix -0 and +0. Keep both signs when finding its bounds.
+    lo0 = min(lo0, x);
+    hi0 = max(hi0, x);
+    lo1 = min(lo1, y);
+    hi1 = max(hi1, y);
+    lo2 = min(lo2, z);
+    hi2 = max(hi2, z);
     const nx = sourceNormals[i],
       ny = sourceNormals[i + 1],
       nz = sourceNormals[i + 2];
@@ -342,10 +343,10 @@ export function decodeBody(
   return { surfaces, points: meta.points };
 }
 
-/** Copies before normalising; never mutates its input. */
-export function partsFromSurfaces(
+function buildParts(
   id: string,
   surfaces: readonly IMiniatureSurface[],
+  inPlace: boolean,
 ): IAuthoredPart[] {
   return surfaces.map((s) =>
     buildPart(
@@ -356,8 +357,17 @@ export function partsFromSurfaces(
       s.positions,
       s.normals,
       s.indices,
+      inPlace,
     ),
   );
+}
+
+/** Copy before normalising so cached surfaces stay reusable. */
+export function partsFromSurfaces(
+  id: string,
+  surfaces: readonly IMiniatureSurface[],
+): IAuthoredPart[] {
+  return buildParts(id, surfaces, false);
 }
 
 export function decodeMiniature(
@@ -365,16 +375,5 @@ export function decodeMiniature(
   expected: IMiniatureIdentity,
 ): readonly IAuthoredPart[] {
   // Freshly allocated surfaces owned exclusively by this call: normalize in place.
-  return decodeSurfaces(bytes, expected).map((s) =>
-    buildPart(
-      expected.id,
-      'model/' + expected.id + '/' + s.group + '/' + s.material,
-      s.group,
-      s.material,
-      s.positions,
-      s.normals,
-      s.indices,
-      true,
-    ),
-  );
+  return buildParts(expected.id, decodeSurfaces(bytes, expected), true);
 }

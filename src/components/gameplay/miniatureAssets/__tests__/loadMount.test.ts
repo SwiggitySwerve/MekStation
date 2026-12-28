@@ -303,8 +303,10 @@ describe('createModelLoader assembled weapon mounts', () => {
     expect(partsB).toBeDefined();
     expect(partsB!.every((p) => p.assetId === 'trial-wasp-b')).toBe(true);
   });
+});
 
-  it('uses WebCrypto SHA-256 when available and falls back when subtle is absent', async () => {
+describe('complete miniature files', () => {
+  function galleryModel() {
     const lower = tri(G.Lower, M.Frame, 1);
     const glbBuf = encodeMiniature([lower], {
       id: 'gallery-probe',
@@ -329,6 +331,32 @@ describe('createModelLoader assembled weapon mounts', () => {
       thumbnail: { sha256: expectedSha, bytes: bytes.byteLength },
     };
 
+    return { asset, bytes };
+  }
+
+  it('verifies the same bytes for raw surfaces and drawn parts and retries a bad file', async () => {
+    const { asset, bytes } = galleryModel();
+    const bad = bytes.slice();
+    bad[bad.length - 1] ^= 1;
+    let current = bad;
+    const loader = createModelLoader(async () => ({
+      ok: true,
+      arrayBuffer: async () => current.buffer,
+    }));
+    await expect(loader(asset, 'board')).rejects.toThrow('integrity mismatch');
+    await expect(loader.loadAssetSurfaces(asset, 'board')).rejects.toThrow(
+      'integrity mismatch',
+    );
+    current = bytes;
+    const raw = await loader.loadAssetSurfaces(asset, 'board');
+    const parts = await loader(asset, 'board');
+    expect(parts?.[0].skin.indices).toEqual(new Uint32Array([0, 2, 1]));
+    expect(raw?.[0].indices).toEqual(new Uint32Array([0, 1, 2]));
+    expect(sha256(bytes)).toBe(asset.board.sha256);
+  });
+
+  it('uses WebCrypto SHA-256 when available and falls back when subtle is absent', async () => {
+    const { asset, bytes } = galleryModel();
     const get = jest.fn(async () => ({
       ok: true,
       arrayBuffer: async () => bytes.slice().buffer,
