@@ -703,6 +703,9 @@ function NetworkedBattle({
 
   // A campaign mission has no result card and keeps the plain side names.
   const wonBy = unitOwners ? undefined : sideNames;
+  // Viewers without orders need the way out before the match readouts.
+  const watchingOnly = spectator && !runsBattle && !crew.leadsMission;
+  const roomNavigation = !paused && roomHeader;
   const guidance =
     alternating &&
     state.status === GameStatus.Active &&
@@ -891,6 +894,7 @@ function NetworkedBattle({
             >
               <div className={styles.otherTopics}>
                 {presenceCheck}
+                {watchingOnly && roomNavigation}
                 {authority}
                 {!shared && localSide && wonBy?.[localSide] && (
                   <ViewerSideLabel side={localSide} name={wonBy[localSide]} />
@@ -924,7 +928,7 @@ function NetworkedBattle({
                 <NetworkedCommandResultFeed results={commandResults} />
 
                 {guidance && <p>{guidance}</p>}
-                {!paused && roomHeader}
+                {!watchingOnly && roomNavigation}
                 {quiet && showStatus && (
                   <div className={styles.quietStatus}>{lifecycle}</div>
                 )}

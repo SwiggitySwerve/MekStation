@@ -142,11 +142,10 @@ export function EventLogDrawer({
             onClick={onJumpToLatest}
             aria-label="Jump to latest"
             title="Jump to latest"
-            className={`text-text-theme-primary rounded-tag inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 text-sm font-normal ${FOCUS_RING_INSET_CLASSES}`}
+            className={`text-text-theme-primary rounded-tag grid size-11 shrink-0 place-items-center ${FOCUS_RING_INSET_CLASSES}`}
             data-testid="event-log-jump-latest"
           >
             <AppIcon name="arrow-up" size="inline" aria-hidden="true" />
-            <span>Latest</span>
           </button>
         )}
         <button

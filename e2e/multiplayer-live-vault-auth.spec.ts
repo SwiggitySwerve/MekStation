@@ -431,6 +431,9 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
     animations: 'disabled',
     path: info.outputPath('hosted-history-after-volley.png'),
   });
+  await expect
+    .soft(drawer.getByTestId('event-log-turn'))
+    .toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   // On short screens the title and search share a row.
   expect.soft((await list.boundingBox())!.height).toBeGreaterThanOrEqual(286);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -550,7 +553,9 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
     path: info.outputPath('hosted-history-end.png'),
   });
   await expect(search).toBeInViewport({ ratio: 1 });
-  await drawer.getByTestId('event-log-jump-latest').tap();
+  const latest = drawer.getByRole('button', { name: 'Jump to latest' });
+  await expect.soft(latest).toHaveText('');
+  await latest.tap();
   await expect(history).toBeFocused();
   await expect(history.locator('[aria-posinset="1"]')).toBeInViewport({
     ratio: 1,

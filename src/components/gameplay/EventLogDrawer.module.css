@@ -97,6 +97,9 @@
   color: var(--text-primary);
   opacity: 1;
 }
+.drawer h3 {
+  background: transparent;
+}
 .drawer h3,
 .drawer [data-testid='event-row'] {
   font-size: 0.875rem;
@@ -190,7 +193,7 @@
   }
   .drawer [data-testid='event-log-search-bar'] {
     grid-area: 1 / 2;
-    padding: 8px 0.5rem;
+    padding: 4px 8px;
   }
   .drawer [data-testid='event-log-jump-latest'] {
     grid-area: 1 / 3;
