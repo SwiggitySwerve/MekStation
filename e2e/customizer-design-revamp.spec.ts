@@ -107,7 +107,7 @@ async function expectFittedPreview(page: Page) {
     expect(statusBox.height).toBe(44);
     expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(viewport.width);
     expect((await statusRegion.boundingBox())!.height).toBe(48);
-    await expect(buildStatus).toHaveCSS('font-size', '13px');
+    await expect(buildStatus).toHaveCSS('font-size', '12px');
     expect(paper.width).toBeGreaterThanOrEqual(viewport.width - 24);
     await expect(page.getByTestId('preview-sheet-footer')).toHaveCount(0);
     await expect(

@@ -10,7 +10,7 @@ import {
   pass,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { closeDoor, fillHomeAddress, openDoor } from './helpers/homeDoor';
-import { battlePhase } from './helpers/sharedBattle';
+import { battlePhase, phaseLine } from './helpers/sharedBattle';
 import { playHidden } from './hidden-play';
 import {
   checkResult,
@@ -407,7 +407,7 @@ async function run() {
           action,
           actor === phone && openingWalkPending(before),
         );
-      const phase = await battlePhase(host).innerText();
+      const phase = await phaseLine(host);
       const label = await action
         .filter({ visible: true })
         .evaluateAll((nodes) => nodes[0]?.textContent);

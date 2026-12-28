@@ -10,6 +10,9 @@ export const battleMenu = (page: Page): Locator =>
   page.getByTestId('compact-menu');
 export const battlePhase = (page: Page): Locator =>
   page.getByTestId('compact-status');
+/** "Round 2 Movement" while the battle runs, however the bar draws it. */
+export const phaseLine = async (page: Page): Promise<string> =>
+  ((await battlePhase(page).textContent()) ?? '').replace(/\s+/g, ' ').trim();
 export const battleAdvance = (page: Page): Locator =>
   page.getByTestId('sp-advance-phase-button');
 /**

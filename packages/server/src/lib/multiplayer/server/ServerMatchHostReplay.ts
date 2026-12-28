@@ -228,7 +228,12 @@ function stampReplayDeliveries(
   originals: readonly IGameEvent[],
   frames: IReplayStreamFrames,
 ): IReplayStreamFrames {
-  const authorityById = authoritiesById(originals);
+  const authorityById = new Map<string, number>();
+  for (const event of originals) {
+    if (typeof event.id === 'string') {
+      authorityById.set(event.id, event.sequence);
+    }
+  }
   let minDelivery: number | null = null;
   let maxDelivery: number | null = null;
   const chunks: IServerMessage[] = [];
@@ -268,64 +273,6 @@ function stampReplayDeliveries(
     chunks,
     end: { ...frames.end, toDeliverySequence: maxDelivery },
   };
-}
-
-function authoritiesById(
-  originals: readonly IGameEvent[],
-): ReadonlyMap<string, number> {
-  return new Map(
-    originals
-      .filter(({ id }) => typeof id === 'string')
-      .map(({ id, sequence }) => [id, sequence]),
-  );
-}
-
-/**
- * Whether the numbers this player's stream was stored under count an event it
- * no longer holds. False when they cannot be read or sent: the join then
- * refuses for that reason itself.
- */
-export async function storedNumbersAreStale(
-  ctx: IServerMatchHostReplayContext,
-  playerId: string,
-): Promise<boolean> {
-  if (!ctx.deliveryCursors.mustCheckRestored(playerId)) return false;
-  const resolution = await resolveJoinViewer(ctx, playerId);
-  if (
-    resolution.kind !== 'viewer' ||
-    (await socketRefusal(ctx.store, ctx.matchId))
-  )
-    return false;
-  const events = await getReplayEventsForPlayer(ctx, resolution.viewer, 0);
-  const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardReplayFrames(
-    resolution.viewer,
-    streamReplay(ctx.matchId, events, 0),
-    await sealedChoiceAudienceContext(ctx),
-  );
-  return (
-    guarded.kind !== 'failure' &&
-    ctx.deliveryCursors.restoredNumbersOutside(
-      playerId,
-      replayedAuthorities(events, guarded.frames),
-    )
-  );
-}
-
-/** The authority sequences behind the events that pass the boundary. */
-function replayedAuthorities(
-  originals: readonly IGameEvent[],
-  frames: IReplayStreamFrames,
-): ReadonlySet<number | null> {
-  const byId = authoritiesById(originals);
-  return new Set(
-    frames.chunks.flatMap((chunk) =>
-      chunk.kind === 'ReplayChunk'
-        ? chunk.events.map((event) =>
-            authoritySequenceForReplayItem(event, byId),
-          )
-        : [],
-    ),
-  );
 }
 
 function authoritySequenceForReplayItem(

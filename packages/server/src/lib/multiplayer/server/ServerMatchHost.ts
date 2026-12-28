@@ -116,7 +116,6 @@ import {
   handleReconnectRequest,
   handleSessionJoin,
   sendReplay,
-  storedNumbersAreStale,
 } from '@/lib/multiplayer/server/ServerMatchHostReplay';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
 import { sideAssignmentsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
@@ -636,6 +635,7 @@ export class ServerMatchHost {
    * receipts leave only that viewer's restored slots unacked.
    */
   restorePersistedViewerDeliveries = async (): Promise<void> => {
+    if (this.startOldBattleAgain()) return;
     if (!hasViewerDeliveryStore(this.store)) return;
     try {
       const rows = await this.store.listViewerDeliveryRecords(this.matchId);
@@ -676,6 +676,21 @@ export class ServerMatchHost {
         error,
       );
     }
+  };
+
+  /**
+   * After a restart, number every viewer of a battle from before units took
+   * turns from zero, so each of their tabs is sent the whole battle. False
+   * for a later battle, which this leaves alone.
+   *
+   * Release v2.1.3 also numbered refused moves for the enemy. They are no
+   * longer sent, so a client would wait for such a number. Doing this only
+   * for those who were numbered one would tell them of a hidden action.
+   */
+  startOldBattleAgain = (): boolean => {
+    if (this.session.getSession().currentState.sequencedTurns) return false;
+    this.deliveryCursors.startAgain();
+    return true;
   };
 
   /**
@@ -1751,12 +1766,8 @@ export class ServerMatchHost {
       await this.retryPendingPublication();
       const streamNoted = this.fogStreamChanges.last(playerId) !== undefined;
       const otherStream =
-        ((await this.fogStreamChanges.changed(playerId)) &&
-          this.deliveryCursors.issued(playerId) > 0) ||
-        (await storedNumbersAreStale(
-          buildReplayContext(this.internals()),
-          playerId,
-        ));
+        (await this.fogStreamChanges.changed(playerId)) &&
+        this.deliveryCursors.issued(playerId) > 0;
       if (otherStream) {
         this.deliveryCursors.forget(playerId);
         // Only this join noticed: tabs that got the old stream start again too.
