@@ -212,6 +212,7 @@
   "packages/engine/src/engine/__tests__/catalogSpecialArmor.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogSpikes.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogSplitWeapons.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogSquadHitKinds.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogSquadVspLaser.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogStealthSecondary.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogStealthSwitch.scenario.test.ts",
