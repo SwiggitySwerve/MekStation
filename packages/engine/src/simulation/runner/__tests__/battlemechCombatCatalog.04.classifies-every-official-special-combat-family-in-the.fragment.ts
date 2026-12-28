@@ -34,12 +34,12 @@ it('classifies every official special combat family in the catalog', () => {
     /\bArtemis\b/i.test(itemText(item)),
   );
 
-  expect(ultraACs).toHaveLength(8);
-  expect(rotaryACs).toHaveLength(4);
+  expect(ultraACs).toHaveLength(11);
+  expect(rotaryACs).toHaveLength(6);
   expectJavaCatalogAddition(
     lbxACs.find((item) => item.id === 'battle-armor-lb-x-ac-registry'),
   );
-  expect(lbxACs).toHaveLength(9);
+  expect(lbxACs).toHaveLength(12);
   expect(streakLaunchers).toHaveLength(67);
   expect(mmlLaunchers).toHaveLength(4);
   expect(narcLaunchers).toHaveLength(12);

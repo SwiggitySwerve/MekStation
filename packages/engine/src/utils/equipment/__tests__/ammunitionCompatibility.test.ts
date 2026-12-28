@@ -112,23 +112,4 @@ it('leaves only rounds without a launcher out of the picker of a BattleMech', ()
 });
 
 /** The catalog has none of the launchers MegaMek has for these. */
-const NO_LAUNCHER = [
-  'ammo-ac-15',
-  'ammo-gac-2',
-  'ammo-gac-4',
-  'ammo-gac-6',
-  'ammo-gac-8',
-  'ammo-lac-10',
-  'ammo-lac-20',
-  'lb-2-x-ac-ammo-thb',
-  'lb-2-x-cluster-ammo-thb',
-  'lb-20-x-ac-ammo-thb',
-  'lb-20-x-cluster-ammo-thb',
-  'lb-5-x-ac-ammo-thb',
-  'lb-5-x-cluster-ammo-thb',
-  'rotaryac10',
-  'rotaryac20',
-  'ultra-ac-10-ammo-thb',
-  'ultra-ac-2-ammo-thb',
-  'ultra-ac-20-ammo-thb',
-];
+const NO_LAUNCHER = ['rotaryac10', 'rotaryac20'];
