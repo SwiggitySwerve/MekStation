@@ -309,6 +309,7 @@ export class UnitLoaderService {
               frankenStructure: configuration.frankenStructure,
               equipment,
               bvContext: { sourceOnlySlots },
+              tonnage: configuration.tonnage,
             },
             configuration.jumpMP,
           ),
