@@ -73,7 +73,10 @@ import {
   isFwsFuelPointCount,
 } from '@/utils/construction/aerospace/fixedWingSupportInputs';
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
-import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
+import {
+  isAmmunitionEquipmentId,
+  isSavedAmmoBin,
+} from '@/utils/construction/equipmentBV/catalogLoader';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
 import { writtenJumpMP } from '@/utils/construction/frankenJump';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
@@ -722,6 +725,11 @@ export function serializeCustomAerospaceState(
     equipment: state.equipment.map((mount) => ({
       id: mount.equipmentId,
       name: mount.name,
+      // Marked, as for other units, only where the id does not say it is a bin.
+      ...(!isAmmunitionEquipmentId(mount.equipmentId) &&
+      isSavedAmmoBin(mount.equipmentId, mount.name)
+        ? { isAmmo: true }
+        : {}),
       location: arc(mount.location),
       isRearMounted: mount.isRearMounted,
     })),

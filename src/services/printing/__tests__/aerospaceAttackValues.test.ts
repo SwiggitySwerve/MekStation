@@ -71,3 +71,19 @@ it.each([
   } as Parameters<typeof extractAerospaceData>[0]);
   expect(equipment.map((row) => row.attackValues)).toEqual([values]);
 });
+
+// A design saved without `isAmmo`, its round with the launcher's id.
+it('prints no second launcher for an MRM bin saved without its mark', () => {
+  const { equipment } = extractAerospaceData({
+    id: 'a',
+    name: 'Test',
+    chassis: 'Test',
+    model: '',
+    tonnage: 50,
+    techBase: 'Inner Sphere',
+    rulesLevel: 'Standard',
+    era: '',
+    equipment: [mount('mrm-20', 'MRM 20'), mount('mrm-20', 'MRM 20 Ammo')],
+  } as Parameters<typeof extractAerospaceData>[0]);
+  expect(equipment.map((row) => row.isWeapon)).toEqual([true, false]);
+});

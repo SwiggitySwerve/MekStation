@@ -19,6 +19,7 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBVArcs';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnitAdapter';
+import { isSavedAmmoBin } from '@/utils/construction/equipmentBV/catalogLoader';
 import { isOneShotMissileBVWeapon } from '@/utils/construction/equipmentBV/weaponHeat';
 import { PHYSICAL_WEAPON_IDS } from '@/utils/construction/equipmentBVCatalogData';
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
@@ -112,9 +113,11 @@ export function extractWeapons(
 
     // Custom/saved units list ammo bins and heat sinks in the same equipment
     // array as weapons; they are not weapons, so skip them without warning.
-    // Some ammunition has its weapon's id (`rotaryac2`): a save marks it.
+    // Some ammunition has its weapon's id (`mrm-20`): a save marks it, and an
+    // older one says so by the record's name.
     if (
       item.isAmmo === true ||
+      isSavedAmmoBin(sourceWeaponId, stringField(item, 'name')) ||
       isNonWeaponMount(sourceWeaponId) ||
       podName(sourceWeaponId)
     )
