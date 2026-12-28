@@ -1,7 +1,7 @@
 /**
  * A squad carried off by the unit it swarmed (`exitReason: 'captured'`). Its
  * owner has it back only by holding the field (MekHQ e7adc2c,
- * ResolveScenarioTracker.java:610-665), and its people are in enemy hands
+ * ResolveScenarioTracker.java:610-680), and its people are in enemy hands
  * without a search.
  */
 import { deriveCoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
