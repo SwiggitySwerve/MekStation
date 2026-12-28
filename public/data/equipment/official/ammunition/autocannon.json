@@ -475,7 +475,7 @@
       "costPerTon": 2000,
       "battleValue": 4,
       "isExplosive": true,
-      "introductionYear": 3068,
+      "introductionYear": 3057,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -508,7 +508,7 @@
       "costPerTon": 5000,
       "battleValue": 8,
       "isExplosive": true,
-      "introductionYear": 3068,
+      "introductionYear": 3057,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1516,7 +1516,7 @@
       "costPerTon": 3000,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1549,7 +1549,7 @@
       "costPerTon": 15000,
       "battleValue": 11,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1582,7 +1582,7 @@
       "costPerTon": 30000,
       "battleValue": 26,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1615,7 +1615,7 @@
       "costPerTon": 4950,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1641,7 +1641,7 @@
       "costPerTon": 25000,
       "battleValue": 11,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1667,7 +1667,7 @@
       "costPerTon": 51000,
       "battleValue": 26,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1693,7 +1693,7 @@
       "costPerTon": 2000,
       "battleValue": 8,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1726,7 +1726,7 @@
       "costPerTon": 15000,
       "battleValue": 31,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1759,7 +1759,7 @@
       "costPerTon": 30000,
       "battleValue": 42,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1858,7 +1858,7 @@
       "costPerTon": 10000,
       "battleValue": 9,
       "isExplosive": true,
-      "introductionYear": 3068,
+      "introductionYear": 3057,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1891,7 +1891,7 @@
       "costPerTon": 20000,
       "battleValue": 15,
       "isExplosive": true,
-      "introductionYear": 3068,
+      "introductionYear": 3057,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1924,7 +1924,7 @@
       "costPerTon": 1000,
       "battleValue": 12,
       "isExplosive": true,
-      "introductionYear": 3062,
+      "introductionYear": 3055,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1957,7 +1957,7 @@
       "costPerTon": 1000,
       "battleValue": 22,
       "isExplosive": true,
-      "introductionYear": 3062,
+      "introductionYear": 3055,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1990,7 +1990,7 @@
       "costPerTon": 1000,
       "battleValue": 40,
       "isExplosive": true,
-      "introductionYear": 3062,
+      "introductionYear": 3055,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -2023,7 +2023,7 @@
       "costPerTon": 1000,
       "battleValue": 53,
       "isExplosive": true,
-      "introductionYear": 3062,
+      "introductionYear": 3055,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",

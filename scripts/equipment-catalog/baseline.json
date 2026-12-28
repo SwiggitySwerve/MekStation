@@ -23002,7 +23002,7 @@
     "file": "ammunition/autocannon.json",
     "index": 17,
     "id": "ammo-lac-2",
-    "sha256": "aaa3e5c05481dcf82d3de0f0e96bfa76caffb7113e59960489db45480e711e2a",
+    "sha256": "6f4153b8a16617cb504f895988c877428557373c78610ea2c86316d2d3d87a2a",
     "item": {
       "id": "ammo-lac-2",
       "name": "LAC/2 Ammo",
@@ -23017,7 +23017,7 @@
       "costPerTon": 2000,
       "battleValue": 4,
       "isExplosive": true,
-      "introductionYear": 3068,
+      "introductionYear": 3057,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -23041,7 +23041,7 @@
     "file": "ammunition/autocannon.json",
     "index": 18,
     "id": "ammo-lac-5",
-    "sha256": "3ee0b03f9fb4c28e7a224d05c9e05d55f096332d731303ae94ef766a8f6fa182",
+    "sha256": "f3f9d44384382037c379bf82bfc13f5dee444a8d18a3e966d124b253385c2fe9",
     "item": {
       "id": "ammo-lac-5",
       "name": "LAC/5 Ammo",
@@ -23056,7 +23056,7 @@
       "costPerTon": 5000,
       "battleValue": 8,
       "isExplosive": true,
-      "introductionYear": 3068,
+      "introductionYear": 3057,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24223,7 +24223,7 @@
     "file": "ammunition/autocannon.json",
     "index": 47,
     "id": "lb-2-x-ac-ammo-thb",
-    "sha256": "625ca4e517c6fe18bbbdfec5cc861eb02bfd0e0d3df359d9d4a7c87e4b54e6a7",
+    "sha256": "2162feae370871a0f7a23eddf7fe7173884f534c2c01e941a51fb51e8e55264f",
     "item": {
       "id": "lb-2-x-ac-ammo-thb",
       "name": "LB 2-X AC Ammo (THB)",
@@ -24238,7 +24238,7 @@
       "costPerTon": 3000,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24262,7 +24262,7 @@
     "file": "ammunition/autocannon.json",
     "index": 48,
     "id": "lb-5-x-ac-ammo-thb",
-    "sha256": "d1070c4e899d1a4fc1b2f5ec59afd13487e3081b225d00dfb47b047e72b0c3ca",
+    "sha256": "be1416ce4b3fb2e82b30d06e62e09d5d6679af98052463d95c498a8f123a22fb",
     "item": {
       "id": "lb-5-x-ac-ammo-thb",
       "name": "LB 5-X AC Ammo (THB)",
@@ -24277,7 +24277,7 @@
       "costPerTon": 15000,
       "battleValue": 11,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24301,7 +24301,7 @@
     "file": "ammunition/autocannon.json",
     "index": 49,
     "id": "lb-20-x-ac-ammo-thb",
-    "sha256": "c97e21387af0c6c04008860d14cab79a780e310cf22fef701a1241074fd1b33e",
+    "sha256": "d90f2772007fd496cdae055071f5a69cec498db85c1545fda2ba802cd386cc7d",
     "item": {
       "id": "lb-20-x-ac-ammo-thb",
       "name": "LB 20-X AC Ammo (THB)",
@@ -24316,7 +24316,7 @@
       "costPerTon": 30000,
       "battleValue": 26,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24340,7 +24340,7 @@
     "file": "ammunition/autocannon.json",
     "index": 50,
     "id": "lb-2-x-cluster-ammo-thb",
-    "sha256": "fc2528b357dc4cd2b0fe97ddd27f546b2cd416fe6f71066e565c7bdfffc3278b",
+    "sha256": "a7023a79727635a8d5a7fddb93058ba81a2fe3330c5dbb534a992c78bb7a14cc",
     "item": {
       "id": "lb-2-x-cluster-ammo-thb",
       "name": "LB 2-X Cluster Ammo (THB)",
@@ -24355,7 +24355,7 @@
       "costPerTon": 4950,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24372,7 +24372,7 @@
     "file": "ammunition/autocannon.json",
     "index": 51,
     "id": "lb-5-x-cluster-ammo-thb",
-    "sha256": "0a4cde82639a334bd1372162ecfc43de463bb1252516ed51d17aa2b0a617b009",
+    "sha256": "a92710c0243f56a16916db6d21e1c99c868a3b52612e6361f1f1263494783663",
     "item": {
       "id": "lb-5-x-cluster-ammo-thb",
       "name": "LB 5-X Cluster Ammo (THB)",
@@ -24387,7 +24387,7 @@
       "costPerTon": 25000,
       "battleValue": 11,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24404,7 +24404,7 @@
     "file": "ammunition/autocannon.json",
     "index": 52,
     "id": "lb-20-x-cluster-ammo-thb",
-    "sha256": "be1ba09790adf7b5608342fd9a5979919bd38ed04195d465df37d3297967c723",
+    "sha256": "b4d0cfb61dc6a7c8c9def1880705a5cc7be1011a2e0c4b3cc9614c9c0047d7b3",
     "item": {
       "id": "lb-20-x-cluster-ammo-thb",
       "name": "LB 20-X Cluster Ammo (THB)",
@@ -24419,7 +24419,7 @@
       "costPerTon": 51000,
       "battleValue": 26,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24436,7 +24436,7 @@
     "file": "ammunition/autocannon.json",
     "index": 53,
     "id": "ultra-ac-2-ammo-thb",
-    "sha256": "ef416c3b92ecc19d563ee6a36a414eba24302e09fcfc97e4d15b50299ad491ef",
+    "sha256": "1f8651913c977efb0a8ed21e1e7361dce1ad40699c2e65518a8dbac4607aa04e",
     "item": {
       "id": "ultra-ac-2-ammo-thb",
       "name": "Ultra AC/2 Ammo (THB)",
@@ -24451,7 +24451,7 @@
       "costPerTon": 2000,
       "battleValue": 8,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24475,7 +24475,7 @@
     "file": "ammunition/autocannon.json",
     "index": 54,
     "id": "ultra-ac-10-ammo-thb",
-    "sha256": "a69aa10a234b9b01853c2bde85ad7cb73c26650c6b97a772b763b7eb7ccca03d",
+    "sha256": "114eab2a57405840409d0e30089af17ca94ba7ea19f159c033944fde42f1296f",
     "item": {
       "id": "ultra-ac-10-ammo-thb",
       "name": "Ultra AC/10 Ammo (THB)",
@@ -24490,7 +24490,7 @@
       "costPerTon": 15000,
       "battleValue": 31,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24514,7 +24514,7 @@
     "file": "ammunition/autocannon.json",
     "index": 55,
     "id": "ultra-ac-20-ammo-thb",
-    "sha256": "b7d889f617f4e68267f6ebdd0aa8299e519aa879f11866546e1f95aac3a3517b",
+    "sha256": "841da57fb69951fe7c502bf12b9700283def53b7c5d87392ca17da53f21ca0ca",
     "item": {
       "id": "ultra-ac-20-ammo-thb",
       "name": "Ultra AC/20 Ammo (THB)",
@@ -24529,7 +24529,7 @@
       "costPerTon": 30000,
       "battleValue": 42,
       "isExplosive": true,
-      "introductionYear": 3058,
+      "introductionYear": 3050,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24631,7 +24631,7 @@
     "file": "ammunition/autocannon.json",
     "index": 58,
     "id": "ammo-lac-10",
-    "sha256": "af88178f506ec33c51ed32e7782be300fe850a0bc8256f1a613f611954d5ef27",
+    "sha256": "605935436d45899d53b13f86d66f783c1bb796576c26d840d5230c67d1b2554d",
     "item": {
       "id": "ammo-lac-10",
       "name": "LAC/10 Ammo",
@@ -24646,7 +24646,7 @@
       "costPerTon": 10000,
       "battleValue": 9,
       "isExplosive": true,
-      "introductionYear": 3068,
+      "introductionYear": 3057,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24670,7 +24670,7 @@
     "file": "ammunition/autocannon.json",
     "index": 59,
     "id": "ammo-lac-20",
-    "sha256": "c2be4c0d065c5bd4dec78b2a227b5d81703b030829f09a17d3ef761aa0b9285b",
+    "sha256": "4b0987039c7246b626c9dba5e77381435fa1eafef5f2147ace9c4623afd642db",
     "item": {
       "id": "ammo-lac-20",
       "name": "LAC/20 Ammo",
@@ -24685,7 +24685,7 @@
       "costPerTon": 20000,
       "battleValue": 15,
       "isExplosive": true,
-      "introductionYear": 3068,
+      "introductionYear": 3057,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24709,7 +24709,7 @@
     "file": "ammunition/autocannon.json",
     "index": 60,
     "id": "ammo-gac-2",
-    "sha256": "040b6143d52aa9db9c3170752803721f6f512f8b46750198b12a45fe439c2b5b",
+    "sha256": "d30505dbd4d714a4cb9d366627881927d841073737d6243ab297a00134e810ce",
     "item": {
       "id": "ammo-gac-2",
       "name": "GAC/2 Ammo",
@@ -24724,7 +24724,7 @@
       "costPerTon": 1000,
       "battleValue": 12,
       "isExplosive": true,
-      "introductionYear": 3062,
+      "introductionYear": 3055,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24748,7 +24748,7 @@
     "file": "ammunition/autocannon.json",
     "index": 61,
     "id": "ammo-gac-4",
-    "sha256": "e83a10e88d2c5a09513023529b991ef63f7ec375f860d8dc23d5dfe47c0f9099",
+    "sha256": "7ab3fec972cfa0744de9c8b8600444bb4ed3c41f436a8e20d555ae05663fe20e",
     "item": {
       "id": "ammo-gac-4",
       "name": "GAC/4 Ammo",
@@ -24763,7 +24763,7 @@
       "costPerTon": 1000,
       "battleValue": 22,
       "isExplosive": true,
-      "introductionYear": 3062,
+      "introductionYear": 3055,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24787,7 +24787,7 @@
     "file": "ammunition/autocannon.json",
     "index": 62,
     "id": "ammo-gac-6",
-    "sha256": "93ee435cd2e0c2e3b323b266d6549397faf1adaa5d475af8fe780cbd1d05585e",
+    "sha256": "4e48628183e659120411247b09ae0b8ea056e6e2b8862830f77bdec9588d8432",
     "item": {
       "id": "ammo-gac-6",
       "name": "GAC/6 Ammo",
@@ -24802,7 +24802,7 @@
       "costPerTon": 1000,
       "battleValue": 40,
       "isExplosive": true,
-      "introductionYear": 3062,
+      "introductionYear": 3055,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -24826,7 +24826,7 @@
     "file": "ammunition/autocannon.json",
     "index": 63,
     "id": "ammo-gac-8",
-    "sha256": "cd1b20fbc128cffdc1b66bc3bae3f34a42164f5accd9e6f633b41f5350dd5878",
+    "sha256": "f8fdf90758b6404db772851514a0e23027160450b7c84ac62c6b3bd213b388df",
     "item": {
       "id": "ammo-gac-8",
       "name": "GAC/8 Ammo",
@@ -24841,7 +24841,7 @@
       "costPerTon": 1000,
       "battleValue": 53,
       "isExplosive": true,
-      "introductionYear": 3062,
+      "introductionYear": 3055,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",

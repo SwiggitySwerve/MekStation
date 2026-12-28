@@ -74,6 +74,44 @@ it('offers Unofficial on the Options page', () => {
   expect(field?.choices).toContainEqual({ value: 4, label: 'Unofficial' });
 });
 
+// MegaMek 48fcb2f64 gives a gun and its rounds the prototype year, five years
+// earlier where it is approximate (TechAdvancement.java:720-735): ISGAC2.java,
+// ISLAC10.java, ISTHBLB2XAC.java, ISTHBUAC2.java, ISTHBUAC20.java,
+// ISRailGun.java, and their `create...Ammo` in AmmoType.java. The rounds of the
+// Ultra AC/20 (THB) come two years before the gun.
+it.each([
+  ['gac-2', 'ammo-gac-2', 3055, 3055],
+  ['gac-4', 'ammo-gac-4', 3055, 3055],
+  ['gac-6', 'ammo-gac-6', 3055, 3055],
+  ['gac-8', 'ammo-gac-8', 3055, 3055],
+  ['lac-2', 'ammo-lac-2', 3057, 3057],
+  ['lac-5', 'ammo-lac-5', 3057, 3057],
+  ['lac-10', 'ammo-lac-10', 3057, 3057],
+  ['lac-20', 'ammo-lac-20', 3057, 3057],
+  ['lb-2-x-ac-thb', 'lb-2-x-ac-ammo-thb', 3050, 3050],
+  ['lb-2-x-ac-thb', 'lb-2-x-cluster-ammo-thb', 3050, 3050],
+  ['lb-5-x-ac-thb', 'lb-5-x-ac-ammo-thb', 3050, 3050],
+  ['lb-5-x-ac-thb', 'lb-5-x-cluster-ammo-thb', 3050, 3050],
+  ['lb-20-x-ac-thb', 'lb-20-x-ac-ammo-thb', 3050, 3050],
+  ['lb-20-x-ac-thb', 'lb-20-x-cluster-ammo-thb', 3050, 3050],
+  ['ultra-ac-2-thb', 'ultra-ac-2-ammo-thb', 3050, 3050],
+  ['ultra-ac-10-thb', 'ultra-ac-10-ammo-thb', 3050, 3050],
+  ['ultra-ac-20-thb', 'ultra-ac-20-ammo-thb', 3052, 3050],
+  ['rail-gun', 'rail-gun-ammo', 3046, 3046],
+])(
+  'sells %s and %s from their years on, limited by year',
+  (gun, round, gunYear, roundYear) => {
+    const limited = { techLevel: 4, limitByYear: true };
+    for (const [part, first] of [
+      [gun, gunYear],
+      [`ammo-stores-0-${round}`, roundYear],
+    ] as const) {
+      expect(ids(limited, first - 1)).not.toContain(part);
+      expect(ids(limited, first)).toContain(part);
+    }
+  },
+);
+
 describe('introduction years by faction', () => {
   const on = { factionIntroductionYears: true };
   const liao = (options: typeof on | object, year: number) => ({
