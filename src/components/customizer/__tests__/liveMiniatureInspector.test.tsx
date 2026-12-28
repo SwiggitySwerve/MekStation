@@ -272,7 +272,7 @@ it('follows a switch to another unit without saving', async () => {
   ).toMatchObject({ isRearMounted: true });
 });
 
-it('credits the model it shows, under the model, and nothing without one', async () => {
+it('credits the model it shows, in the panel, and nothing without one', async () => {
   const store = makeStore('cicada', 'Cicada', 40);
   render(editor(store, 'overview'));
   await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));

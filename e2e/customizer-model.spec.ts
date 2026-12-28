@@ -25,6 +25,10 @@ test('the customizer model panel tracks rotation, edits, collapse and narrow scr
   expect(await storedEquipment(page)).toEqual(before);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(toggle).toBeInViewport();
+  // The credit must not push the controls off a phone's panel.
+  await expect(
+    panel.getByRole('checkbox', { name: 'Show Internals' }),
+  ).toBeInViewport({ ratio: 1 });
   await panel.getByRole('button', { name: 'Collapse Model' }).click();
   await panel.getByRole('button', { name: 'Expand Model' }).click();
   await licence.scrollIntoViewIfNeeded();

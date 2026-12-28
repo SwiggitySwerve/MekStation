@@ -243,11 +243,6 @@ function MiniatureInspector({
               </Suspense>
             </ErrorBoundary>
           </div>
-          {credit && (
-            <p className={styles.credit}>
-              <CreditLine credit={credit} />
-            </p>
-          )}
           <p className={styles.selection}>
             {selection ?? 'Select an item in the loadout to highlight it.'}
           </p>
@@ -308,6 +303,12 @@ function MiniatureInspector({
               </label>
             </div>
           </div>
+          {/* Last, so that it never pushes a control off a phone's panel. */}
+          {credit && (
+            <p className={styles.credit}>
+              <CreditLine credit={credit} />
+            </p>
+          )}
         </div>
       )}
     </section>
