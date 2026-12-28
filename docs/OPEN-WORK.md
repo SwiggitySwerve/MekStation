@@ -277,7 +277,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 - **Close units lose their names.** Of four units in neighbouring hexes at 390 px one or two keep only the direction mark. _Where:_ `layoutTabletopScene` in `src/components/gameplay/tabletop/labelLayout.ts`.
 - **The customizer's model panel covers the field being edited.** On a phone the open panel cuts through it, and at 320 px no rotation control is in view. Wanted: a compact preview that keeps the active field in view. _Where:_ `.panel` in `src/components/customizer/miniature/MiniatureInspector.module.css`.
 - **The customizer turns the model with a bare slider.** The Workshop has outlined rotation arrows and shows the angle; use the same there. _Where:_ `rotateRow` in `src/components/customizer/miniature/MiniatureInspector.tsx`.
-- **The Workshop's model picker is far below the model on a phone.** Three rows of view tools come first. Put the picker right below the rotation and the rarely used view tools in a menu. _Where:_ `src/components/gameplay/miniatureWorkshop/ModelComparison.tsx`.
+- **The Workshop shows every view tool at once.** On a phone they fill three rows. Put the rarely used ones in a menu. _Where:_ `src/components/gameplay/miniatureWorkshop/ModelComparison.tsx`.
 
 ## Desktop app and data
 

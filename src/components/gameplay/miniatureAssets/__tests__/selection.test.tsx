@@ -342,3 +342,19 @@ it('names the original designer beside the adapter of a print in the picker', ()
     }),
   ).toBeInTheDocument();
 });
+it('says under the choice that a print with guns has fixed weapons', () => {
+  render(<AppearanceSelect designId="atlas-as7-d" />);
+  expect(
+    screen.getByRole('combobox', { name: 'Battle miniature' }),
+  ).toHaveAccessibleDescription(
+    'R3 has fixed weapons. Equipment stays the same.',
+  );
+});
+it('shows a short label and still names the unit to a screen reader', () => {
+  render(<AppearanceSelect designId="atlas-as7-d" unit="Atlas AS7-D" />);
+  expect(
+    screen.getByRole('combobox', { name: 'Battle miniature for Atlas AS7-D' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Battle Miniature')).toBeVisible();
+  expect(screen.queryByText(/for Atlas/)).not.toBeInTheDocument();
+});

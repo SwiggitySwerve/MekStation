@@ -296,6 +296,14 @@ export function ModelComparison({
             <AppIcon name="chevron-right" />
           </button>
         </div>
+        <AppearanceSelect
+          designId={variant.id}
+          onChange={() => {
+            setPreviewing(undefined);
+            setPicked(undefined);
+            setShowInternals(false);
+          }}
+        />
         <div className="flex flex-wrap gap-2">
           <select
             className={
@@ -364,14 +372,6 @@ export function ModelComparison({
             Reset view
           </button>
         </div>
-        <AppearanceSelect
-          designId={variant.id}
-          onChange={() => {
-            setPreviewing(undefined);
-            setPicked(undefined);
-            setShowInternals(false);
-          }}
-        />
         {asset && <ModelSource asset={asset} designId={variant.id} />}
         {(studio.loading || board.loading || original.loading) && (
           <p role="status" className="text-tactical-text-secondary text-xs">

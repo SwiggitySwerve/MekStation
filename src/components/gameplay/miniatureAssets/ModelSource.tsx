@@ -62,7 +62,7 @@ export function ModelSource({
               ? ' This model is assembled in the app from shared parts.'
               : ''}{' '}
             To show the original for this design on this device, choose it under
-            Battle miniature.
+            Battle Miniature.
           </p>
           {notes}
         </>

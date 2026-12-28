@@ -191,7 +191,7 @@ export function UnitSelectionStep(): React.ReactElement {
                       designId={unit.sourceUnitId}
                       tonnage={unit.tonnage}
                       preview
-                      label={'Battle miniature for ' + unit.name}
+                      unit={unit.name}
                     />
                   )}
                 </div>

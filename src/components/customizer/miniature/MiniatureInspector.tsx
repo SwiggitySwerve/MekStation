@@ -271,6 +271,7 @@ function MiniatureInspector({
                 <button
                   type="button"
                   className={styles.creditToggle}
+                  aria-label="Model Credit"
                   aria-expanded={showCredit}
                   aria-controls={showCredit ? creditId : undefined}
                   // Or the stage would take the press as the start of a turn.
@@ -278,7 +279,9 @@ function MiniatureInspector({
                   onClick={() => setCreditOpen((value) => !value)}
                   onKeyDown={closeOnEscape}
                 >
-                  Model Credit
+                  <span>
+                    <span className={styles.creditModel}>Model </span>Credit
+                  </span>
                   <AppIcon
                     name={showCredit ? 'chevron-down' : 'chevron-up'}
                     size="control"
