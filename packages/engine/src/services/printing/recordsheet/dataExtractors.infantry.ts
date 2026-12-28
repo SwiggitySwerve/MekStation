@@ -306,11 +306,10 @@ function resolveFieldGuns(
     );
     const mount = { id: weaponId, name };
     const entry = resolveMountedFieldGunEntry(mount);
-    // The catalog gives these two 5/9/15 hexes where MegaMek has 1/2/8 and
-    // 1/2/9 map sheets, so their ranges print as a dash (docs/OPEN-WORK.md).
-    const wrongRanges = /^(clan-)?arrow-iv-launcher$/.test(entry?.id ?? '');
+    // A piece's ranges are map sheets and print as they are
+    // (PrintInfantry.java:419-421, MegaMekLab 62bf19360382).
     const range = (value: number | string | undefined): number | undefined =>
-      typeof value === 'number' && !wrongRanges ? value : undefined;
+      typeof value === 'number' ? value : undefined;
     // PrintInfantry.writeFieldGuns (MegaMekLab 62bf19360382).
     const kind = fieldArtilleryKind(mount);
     const code = kind === 'cannon' ? '[DB,AE]' : '[AE,S,F]';

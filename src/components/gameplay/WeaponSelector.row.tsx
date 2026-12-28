@@ -3,6 +3,7 @@ import React from 'react';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { Badge } from '@/components/ui/Badge';
+import { mapSheetRangeText } from '@/utils/gameplay/artillery/artilleryWeapons';
 
 import { HeatSign } from './HeatSign';
 import { unaimedMount } from './unaimedMount';
@@ -49,6 +50,7 @@ function WeaponRow({
 
   // Listed with its ammunition, but it chooses its own targets.
   const automatic = unaimedMount(weapon.id, weapon.name);
+  const sheets = mapSheetRangeText(weapon.id, weapon.name);
   const disabled = automatic !== undefined || destroyed || noAmmo || outOfRange;
 
   return (
@@ -76,27 +78,33 @@ function WeaponRow({
         </span>
       </label>
       <div className="ml-6 flex flex-wrap items-center gap-1.5">
-        <RangeBadge
-          label="S"
-          range={weapon.shortRange}
-          active={activeBracket === 'S'}
-        />
-        <RangeBadge
-          label="M"
-          range={weapon.mediumRange}
-          active={activeBracket === 'M'}
-        />
-        <RangeBadge
-          label="L"
-          range={weapon.longRange}
-          active={activeBracket === 'L'}
-        />
-        {weapon.extremeRange !== undefined && (
-          <RangeBadge
-            label="E"
-            range={weapon.extremeRange}
-            active={activeBracket === 'E'}
-          />
+        {sheets ? (
+          <span className="text-text-theme-muted text-xs">Range: {sheets}</span>
+        ) : (
+          <>
+            <RangeBadge
+              label="S"
+              range={weapon.shortRange}
+              active={activeBracket === 'S'}
+            />
+            <RangeBadge
+              label="M"
+              range={weapon.mediumRange}
+              active={activeBracket === 'M'}
+            />
+            <RangeBadge
+              label="L"
+              range={weapon.longRange}
+              active={activeBracket === 'L'}
+            />
+            {weapon.extremeRange !== undefined && (
+              <RangeBadge
+                label="E"
+                range={weapon.extremeRange}
+                active={activeBracket === 'E'}
+              />
+            )}
+          </>
         )}
         {ammoRemaining >= 0 && (
           <span

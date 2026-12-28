@@ -235,8 +235,8 @@ it('a platoon keeps a gun the list does not offer', () => {
 it.each([
   ['islongtom-registry', '25 [AE,S,F]', 1, 2, 30],
   ['thumper-cannon', '5 [DB,AE]', 4, 9, 14],
-  ['arrow-iv-launcher', '20 [AE,S,F]', undefined, undefined, undefined],
-  ['clan-arrow-iv-launcher', '20 [AE,S,F]', undefined, undefined, undefined],
+  ['arrow-iv-launcher', '20 [AE,S,F]', 1, 2, 8],
+  ['clan-arrow-iv-launcher', '20 [AE,S,F]', 1, 2, 9],
 ])(
   'prints %s as artillery',
   (id, damage, shortRange, mediumRange, longRange) => {

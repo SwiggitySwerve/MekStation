@@ -6,13 +6,14 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
-import type { RangeBracket } from '@/types/gameplay';
 import type { classifyLOS } from '@/utils/overlays/losClassifier';
 
+import { RangeBracket } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import type { determineArc } from './firingArcs';
 
+import { mapSheetRangeText } from './artillery/artilleryWeapons';
 import { attackerStateRefusal } from './gameSessionAttackResolutionValidation';
 import { coordToKey } from './hexMath';
 import { formatLOSBlockedDetails } from './lineOfSight';
@@ -71,6 +72,8 @@ export function weaponBracketAtDistance(
   weapon: IWeaponStatus,
   distance: number,
 ): RangeBracket {
+  // A piece has no gun brackets: it fires at hexes (RULES.md).
+  if (mapSheetRangeText(weapon.id, weapon.name)) return RangeBracket.OutOfRange;
   return getWeaponRangeBracket(distance, weapon.ranges);
 }
 

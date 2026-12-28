@@ -272,6 +272,7 @@ export function CompactShotStats({
               </b>
             </span>
           )}
+          {stats?.sheets && <span>Range {stats.sheets}</span>}
           {status?.ranges.minimum ? (
             <ShotReading
               symbol="minimum_range"

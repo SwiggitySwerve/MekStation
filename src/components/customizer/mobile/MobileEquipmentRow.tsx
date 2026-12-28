@@ -12,6 +12,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { TechBaseBadge } from '@/components/ui/Badge';
 import { getCategoryIndicatorClass } from '@/utils/colors/equipmentColors';
 import { equipmentRowName } from '@/utils/equipment/equipmentTechSide';
+import { mapSheetRangeText } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { getLocationShorthand } from '@/utils/mech/locationUtils';
 import { formatTonnage } from '@/utils/physical/tonnage';
 
@@ -180,14 +181,17 @@ function LocationCell({
 }
 
 function RangeCell({
+  name,
   ranges,
 }: {
+  readonly name: string;
   readonly ranges: MobileEquipmentItem['ranges'];
 }): React.ReactElement {
   return (
     <div className="border-border-theme-subtle/20 text-text-theme-secondary w-[44px] flex-shrink-0 border-l text-center font-mono text-[9px]">
       {ranges
-        ? `${ranges.short}/${ranges.medium}/${ranges.long}`
+        ? (mapSheetRangeText(name, name) ??
+          `${ranges.short}/${ranges.medium}/${ranges.long}`)
         : DISPLAY_DASH}
     </div>
   );
@@ -389,7 +393,7 @@ export function MobileEquipmentRow({
         )}
       </button>
       <LocationCell item={item} />
-      <RangeCell ranges={item.ranges} />
+      <RangeCell name={item.name} ranges={item.ranges} />
       <HeatCell heat={item.heat} />
       <NumberCell value={item.criticalSlots} widthClass="w-[20px]" />
       <NumberCell value={formatTonnage(item.weight, 1)} widthClass="w-[28px]" />

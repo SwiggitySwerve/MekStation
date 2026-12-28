@@ -13,6 +13,10 @@ a hosted battle, the computer and the simulator use these same functions.
   and a falloff of 2 for each trooper, one ring of hexes, up to 2 map sheets
   (`ISBATubeArtillery.java`, `AreaEffectHelper.java:839-845`). A shell in the
   air keeps the damage it was fired with.
+- The catalog ranges of a piece and a cruise missile are map sheets of 17
+  hexes, as MegaMek's are (Arrow IV 1/2/8, Clan 1/2/9). Screens say map
+  sheets, record sheets print the numbers as MegaMekLab does, and no range
+  bracket is read from them.
 - Artillery is fired at a hex, never at a unit
   (`ComputeToHitIsImpossible.java:1113-1119`).
 - A piece (Arrow IV, Long Tom, Sniper, Thumper) fires directly at 7 to 17 hexes

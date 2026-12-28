@@ -1854,6 +1854,7 @@
   "packages/engine/src/utils/gameplay/aerospace/__tests__/spheroidGuns.test.ts",
   "packages/engine/src/utils/gameplay/artillery/__tests__/artillery.test.ts",
   "packages/engine/src/utils/gameplay/artillery/__tests__/indirectFire.test.ts",
+  "packages/engine/src/utils/gameplay/artillery/__tests__/mapSheetRanges.test.ts",
   "packages/engine/src/utils/gameplay/battlearmor/__tests__/baCombat.state.test.ts",
   "packages/engine/src/utils/gameplay/battlearmor/__tests__/squadFire.test.ts",
   "packages/engine/src/utils/gameplay/battlearmor/__tests__/state.test.ts",

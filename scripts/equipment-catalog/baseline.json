@@ -4972,7 +4972,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 55,
     "id": "arrow-iv-launcher",
-    "sha256": "b39ecc3ee93861a64e732349a73c89ee9687b104cdf07475f9e61fcf4c7f23db",
+    "sha256": "2aa01dc723a9f5b8aa135e048e2beec3addddfb02729de42608fdfde2a2eefb0",
     "item": {
       "id": "arrow-iv-launcher",
       "name": "Arrow IV Launcher",
@@ -4984,9 +4984,9 @@
       "heat": 10,
       "ranges": {
         "minimum": 0,
-        "short": 5,
-        "medium": 9,
-        "long": 15
+        "short": 1,
+        "medium": 2,
+        "long": 8
       },
       "weight": 15,
       "criticalSlots": 15,
@@ -5022,7 +5022,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 56,
     "id": "clan-arrow-iv-launcher",
-    "sha256": "444ae350d5245250d40afcbead1938312b150d9d795f3d60f2acfe7249c7acd6",
+    "sha256": "0137e0f741fc8298c76b75b544ab8d7e3328e5b9503ee8fc969022afefb54877",
     "item": {
       "id": "clan-arrow-iv-launcher",
       "name": "Arrow IV Launcher (Clan)",
@@ -5034,9 +5034,9 @@
       "heat": 10,
       "ranges": {
         "minimum": 0,
-        "short": 5,
-        "medium": 9,
-        "long": 15
+        "short": 1,
+        "medium": 2,
+        "long": 9
       },
       "weight": 12,
       "criticalSlots": 12,

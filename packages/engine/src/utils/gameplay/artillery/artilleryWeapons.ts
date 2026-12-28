@@ -94,6 +94,19 @@ export function artilleryWeapon(
   return weapon ?? undefined;
 }
 
+/**
+ * How a screen says the range of a piece or a cruise missile: their catalog
+ * ranges count map sheets, never hexes (ISArrowIV.java:56-59, LongTom.java:57-60).
+ * Undefined for a weapon with ranges in hexes, a cannon among them.
+ */
+export function mapSheetRangeText(
+  weaponId: string,
+  weaponName: string | undefined,
+): string | undefined {
+  const mapSheets = artilleryWeapon(weaponId, weaponName)?.mapSheets;
+  return mapSheets ? `${mapSheets} map sheets` : undefined;
+}
+
 /** The damage of a shot now: a squad fires one shell with all its tubes. */
 export function shotDamage(
   shell: IArtilleryWeapon,

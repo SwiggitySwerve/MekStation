@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { IWeaponStatus } from '@/types/gameplay';
+import { mapSheetRangeText } from '@/utils/gameplay/artillery/artilleryWeapons';
 
 import { recordSheetWeaponLocationLabels } from './recordSheetLiveFacts';
 
@@ -135,6 +136,7 @@ export function WeaponRow({
         ? 'bg-tactical-primary/[0.08]'
         : '';
   const strike = weapon.destroyed ? 'line-through' : '';
+  const sheets = mapSheetRangeText(weapon.id, weapon.name);
 
   return (
     <div
@@ -168,8 +170,9 @@ export function WeaponRow({
             {weapon.damage}D
           </span>
           <span>
-            S/M/L: {weapon.ranges.short}/{weapon.ranges.medium}/
-            {weapon.ranges.long}
+            {sheets
+              ? `Range: ${sheets}`
+              : `S/M/L: ${weapon.ranges.short}/${weapon.ranges.medium}/${weapon.ranges.long}`}
           </span>
           <InlineAmmoCounter weapon={weapon} testIdSuffix="-mobile" />
         </div>
@@ -205,7 +208,8 @@ export function WeaponRow({
           {weapon.damage}D
         </span>
         <span className="text-text-theme-secondary w-20 text-xs">
-          {weapon.ranges.short}/{weapon.ranges.medium}/{weapon.ranges.long}
+          {sheets ??
+            `${weapon.ranges.short}/${weapon.ranges.medium}/${weapon.ranges.long}`}
         </span>
         <span className="w-20 text-right">
           <InlineAmmoCounter weapon={weapon} testIdSuffix="" />
