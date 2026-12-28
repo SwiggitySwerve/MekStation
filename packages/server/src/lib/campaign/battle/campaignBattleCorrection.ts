@@ -32,6 +32,7 @@ import {
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/campaignMigration';
 import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampaign';
 import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
+import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   dropBattleSaves,
@@ -51,8 +52,6 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { GameSide } from '@/types/gameplay';
 
-import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
-
 import { checkCampaign } from '../authority/campaignHealth';
 import {
   getOrCreateHostInstanceId,
@@ -60,6 +59,10 @@ import {
 } from '../authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '../authority/campaignRecordJournalSave';
 import { readCombatOutcomeReceipt } from '../sync/campaignCombatOutcomeInbox';
+import {
+  CAMPAIGN_STREAM_TYPE,
+  type ICampaignJournalEnvelope,
+} from '../sync/JournalCampaignEventStore';
 import { battleConsequences } from './countedBattles';
 import {
   completeBattleResult,
@@ -158,6 +161,38 @@ export function correctableBattles(
 }
 
 /**
+ * Whether the count that took in this battle alone paid salvage for it. A
+ * count of several battles does not say which of them it paid for.
+ */
+function wasPaidSalvage(
+  db: Database.Database,
+  campaignId: string,
+  battleId: string,
+): boolean {
+  const receipt = readCombatOutcomeReceipt(db, battleId);
+  if (receipt?.campaignId !== campaignId) return false;
+  const paid = db
+    .prepare(
+      `SELECT 1 FROM event_journal_events
+        WHERE stream_type = ? AND stream_id = ? AND branch_id = ?
+          AND stream_revision BETWEEN ? AND ?
+          AND json_extract(payload_json, '$.campaignEvent.type') = 'SalvageAllocated'
+          AND (SELECT COUNT(*) FROM campaign_combat_outcome_inbox
+                WHERE campaign_id = ? AND command_id = ?) = 1`,
+    )
+    .get(
+      CAMPAIGN_STREAM_TYPE,
+      campaignId,
+      ROOT_EVENT_BRANCH_ID,
+      receipt.firstStreamRevision,
+      receipt.lastStreamRevision,
+      campaignId,
+      receipt.commandId,
+    );
+  return paid !== undefined;
+}
+
+/**
  * A receipted result will not pay again when it is counted. Bring its
  * salvage into the restored pool now, less what that save already holds.
  * A journal revision is meaningful only in the stream that wrote it. A
@@ -180,8 +215,16 @@ export function salvageAtSave(
     if (receipt?.campaignId !== campaignId) return 'none';
     return receipt.lastStreamRevision <= revision ? 'held' : 'due';
   };
+  // Co-op once paid an interception by its winner alone. One it paid then is
+  // valued that way still: without the missions no battle reads as one.
   const salvageOf = (outcome: ICombatOutcome): number =>
-    battleConsequences(campaignId, body, outcome).salvageValue;
+    battleConsequences(
+      campaignId,
+      wasPaidSalvage(db, campaignId, outcome.matchId)
+        ? { ...body, missions: [] }
+        : body,
+      outcome,
+    ).salvageValue;
   const resultOf = (id: string, from: ICampaignBattleSave | null) =>
     from?.outcomes.find(({ matchId }) => matchId === id) ??
     from?.record.body.pendingBattleOutcomes?.find(

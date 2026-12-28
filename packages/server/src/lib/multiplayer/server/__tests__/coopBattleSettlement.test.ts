@@ -11,6 +11,7 @@ import type {
   IBattleCorrection,
   ICorrectableBattlesResponse,
 } from '@/types/campaign/BattleCorrection';
+import type { IContract } from '@/types/campaign/Mission';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
@@ -22,6 +23,7 @@ import {
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { readSharedRuleSource } from '@/lib/campaign/authority/sharedCampaignRules';
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import { enemyKeepsField } from '@/lib/campaign/contracts/interception';
 import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import {
   deriveCoopBattleConsequences,
@@ -68,6 +70,12 @@ import {
   post,
 } from './coopMissionCreate.harness';
 
+jest.mock('@/lib/campaign/contracts/interception', () => {
+  const actual = jest.requireActual<
+    typeof import('@/lib/campaign/contracts/interception')
+  >('@/lib/campaign/contracts/interception');
+  return { ...actual, enemyKeepsField: jest.fn(actual.enemyKeepsField) };
+});
 jest.mock('../coopMissionOutcome', () => {
   const actual = jest.requireActual<typeof import('../coopMissionOutcome')>(
     '../coopMissionOutcome',
@@ -681,6 +689,89 @@ describe('the game master corrects a counted battle', () => {
       SECOND,
     ]);
     expect(salvagePool()).toBe(both / 2);
+  });
+
+  /** The battle now being fought is an interception, and the players win it. */
+  async function winAnInterception(): Promise<void> {
+    const [[, contract]] = record().body.missions;
+    const intercepted = {
+      id: 'own',
+      encounterId: 'own',
+      matchId: missionMatch,
+      interceptedFrom: { battleId: 'main', unitIds: [] },
+    };
+    await saveBody({
+      missions: [
+        [
+          'mission-1',
+          { ...contract, battles: [intercepted] } as unknown as IContract,
+        ],
+      ],
+    });
+    const { readCoopMissionOutcome: read } = jest.requireActual<
+      typeof import('../coopMissionOutcome')
+    >('../coopMissionOutcome');
+    jest
+      .mocked(readCoopMissionOutcome)
+      .mockImplementation(async (store, meta) => {
+        const fought = await read(store, meta);
+        const wreck = fought?.unitDeltas.find(
+          ({ side }) => side === GameSide.Opponent,
+        );
+        return (
+          fought && {
+            ...fought,
+            report: { ...fought.report, winner: GameSide.Player },
+            unitDeltas: fought.unitDeltas.map((delta) =>
+              delta === wreck ? destroyed(delta) : delta,
+            ),
+          }
+        );
+      });
+  }
+  const correct = async (correction: IBattleCorrection) =>
+    call('POST', request(missionMatch, (await list()).version, correction));
+
+  it('pays nothing for an interception when it is corrected', async () => {
+    await winAnInterception();
+    await finish();
+    expect(salvagePool()).toBe(0);
+    expect(await correct({ pilotHits: { 'unit-guest': 1 } })).toMatchObject({
+      status: 200,
+    });
+    expect(salvagePool()).toBe(0);
+  });
+
+  // Co-op paid the winner before it asked whether the battle was intercepted.
+  it('keeps what an interception was paid when the battle is corrected', async () => {
+    await winAnInterception();
+    // The count pays by the winner alone, as it used to.
+    jest.mocked(enemyKeepsField).mockReturnValue(false);
+    await finish();
+    jest
+      .mocked(enemyKeepsField)
+      .mockImplementation(
+        jest.requireActual<
+          typeof import('@/lib/campaign/contracts/interception')
+        >('@/lib/campaign/contracts/interception').enemyKeepsField,
+      );
+    const paid = salvagePool();
+    // 50,000 for each enemy unit left on the field.
+    expect(paid).toBeGreaterThan(50_000);
+
+    expect(await correct({ pilotHits: { 'unit-guest': 1 } })).toMatchObject({
+      status: 200,
+    });
+    expect(salvagePool()).toBe(paid);
+
+    // A second correction values the battle as the first did.
+    const [battle] = (await list()).battles;
+    const wreck = battle.units.find((unit) => !unit.company && unit.destroyed);
+    assert.ok(wreck);
+    expect(
+      await correct({ units: { [wreck.unitId]: 'spared' } }),
+    ).toMatchObject({ status: 200 });
+    expect(salvagePool()).toBe(paid - 50_000);
   });
 
   it('gives the battle after a lost one a match of its own', async () => {
