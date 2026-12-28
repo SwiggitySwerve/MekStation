@@ -7,7 +7,11 @@ import type {
   StockKind,
 } from '@/types/campaign/CampaignOptions';
 
-import { ALL_RULES_LEVELS, RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
+import {
+  ALL_RULES_LEVELS,
+  RULES_LEVEL_ORDER,
+  UNOFFICIAL_LEVEL_ORDER,
+} from '@/types/enums/RulesLevel';
 
 import type {
   IOptionSection,
@@ -236,10 +240,13 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         key: 'techLevel',
         about: PARTS,
         ...on.searches,
-        choices: ALL_RULES_LEVELS.map((level) => ({
-          value: RULES_LEVEL_ORDER[level],
-          label: level,
-        })),
+        choices: [
+          ...ALL_RULES_LEVELS.map((level) => ({
+            value: RULES_LEVEL_ORDER[level],
+            label: level,
+          })),
+          { value: UNOFFICIAL_LEVEL_ORDER, label: 'Unofficial' },
+        ],
       },
       { key: 'variableTechLevel', about: PARTS, ...on.searches },
       { key: 'limitByYear', about: PARTS, ...on.searches },

@@ -23,7 +23,7 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: 'Parts above this level cannot be ordered.',
     type: 'number',
     min: 0,
-    max: 3,
+    max: 4,
     step: 1,
     defaultValue: defaults.techLevel,
   },

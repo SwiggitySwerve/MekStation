@@ -1,7 +1,10 @@
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
-import { campaignOptionsWith } from '@/types/campaign/options/workingOptions';
+import {
+  campaignOptionSections,
+  campaignOptionsWith,
+} from '@/types/campaign/options/workingOptions';
 
 import {
   orderableParts,
@@ -42,6 +45,33 @@ it('takes a part level from MegaMek, not from the catalog mark', () => {
   expect(standard).not.toContain('risclaserpulsemodule');
   expect(ids({ techLevel: 0 }, 3140)).not.toContain('case');
   expect(ids({ techLevel: 3 }, 3140)).toContain('risclaserpulsemodule');
+});
+
+// MekHQ e7adc2c6f Campaign.java:4853, CampaignOptions.java:76-77: Unofficial is
+// a level of its own, above the Experimental a campaign starts with.
+it('keeps unofficial parts and rounds from a campaign below Unofficial', () => {
+  const unofficial = [
+    'gac-2',
+    'ac-10i',
+    'ac-15',
+    'ammo-stores-0-ammo-gac-2',
+    'thbangelecmsuite',
+  ];
+  const listed = ids({}, 3140);
+  const chosen = ids({ techLevel: 4 }, 3140);
+  for (const id of unofficial) expect(chosen).toContain(id);
+  expect(listed.filter((id) => unofficial.includes(id))).toEqual([]);
+  // A save from before the limits counted reads as the default.
+  const old = ids({ partLimitsCount: false, techLevel: 0 }, 3140);
+  expect(old.filter((id) => unofficial.includes(id))).toEqual([]);
+  expect(old).toContain('er-large-laser');
+});
+
+it('offers Unofficial on the Options page', () => {
+  const field = campaignOptionSections(campaign().options)
+    .flatMap((section) => section.fields)
+    .find(({ id }) => id === 'techLevel');
+  expect(field?.choices).toContainEqual({ value: 4, label: 'Unofficial' });
 });
 
 describe('introduction years by faction', () => {

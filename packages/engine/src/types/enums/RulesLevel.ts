@@ -51,6 +51,12 @@ export const RULES_LEVEL_ORDER: Readonly<Record<RulesLevel, number>> =
   });
 
 /**
+ * MegaMek's Unofficial, above every `RulesLevel`. Only a campaign's technology
+ * level goes by it (MekHQ CampaignOptions.java:76-77).
+ */
+export const UNOFFICIAL_LEVEL_ORDER = 4;
+
+/**
  * Compare two rules levels.
  * @returns negative if a < b, 0 if equal, positive if a > b
  */
