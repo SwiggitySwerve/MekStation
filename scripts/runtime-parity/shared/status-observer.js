@@ -34,6 +34,7 @@ import { useUnitLoadDiagnostics } from '@/hooks/useUnitLoadDiagnostics';
 import { useUnitValidation } from '@/hooks/useUnitValidation';
 import { useMechValidationInput } from '@/hooks/validation/useMechValidationInput';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { megaMekRefusals } from '@/services/validation/rules/battlemech/BattleMechIntroductionYear';
 import { clearAllStores } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { useUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
@@ -291,7 +292,11 @@ function create({ repoRoot }) {
       return {
         observed: {
           bv,
-          validity: status.validation.isValid ? 'valid' : 'invalid',
+          // MegaMek's verdict: the editor's errors, and a part from after the design's year, which only warns there.
+          validity:
+            status.validation.isValid && megaMekRefusals(native).length === 0
+              ? 'valid'
+              : 'invalid',
           weight: unitStats.weightUsed,
           allocatedWeight: status.allocatedWeight,
           mp: {

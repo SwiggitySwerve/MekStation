@@ -19,6 +19,8 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
   type IValidatableUnit,
+  type IUnitValidationError,
+  type IUnitValidationResult,
   type IUnitValidationRuleDefinition,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
@@ -150,6 +152,21 @@ function getMechComponentIntroductionDates(
     });
   }
   return components;
+}
+
+/**
+ * What MegaMek refuses the design for: every error, and this rule's year
+ * warnings (TestMek.java:769-771). The editor saves a design that has only the
+ * warnings; the comparisons with MegaMek count them.
+ */
+export function megaMekRefusals(
+  result: IUnitValidationResult,
+): readonly IUnitValidationError[] {
+  return result.results.flatMap((rule) =>
+    rule.ruleId === BattleMechIntroductionYear.id
+      ? [...rule.errors, ...rule.warnings]
+      : rule.errors,
+  );
 }
 
 // MegaMek 48fcb2f64 TestEntity.java:1471-1622. The verifier's margin is
