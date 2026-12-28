@@ -45,6 +45,7 @@ import {
   committedMovementPlanReservedCost,
 } from '@/utils/gameplay/movement/commitValidationContext';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
+import { ownHexOrderStaysDown } from '@/utils/gameplay/movement/proneTurn';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
@@ -276,12 +277,14 @@ export function previewNetworkedMove(
       facing: oppositeFacing(draft.facing),
     });
   }
+  const stayProne = ownHexOrderStaysDown(context.unit, draft) || undefined;
   const validated = validateCommittedMovement({
     grid: context.grid,
     unit: context.unit,
     to: draft.to,
     facing: draft.facing,
     movementType: draft.movementType,
+    stayProne,
     capability: context.capability,
     hasJustStood: context.hasJustStood,
     environmentalConditions: session.config.environmentalConditions,
@@ -305,12 +308,14 @@ export function previewNetworkedMove(
     hasJustStood: context.hasJustStood,
     environmentalConditions: session.config.environmentalConditions,
   });
-  const reservedMp = commit
-    ? committedMovementPlanReservedCost(
-        { unit: context.unit, movementType: draft.movementType },
-        commit,
-      )
-    : 0;
+  // A unit that stays down reserves nothing for getting up.
+  const reservedMp =
+    commit && !stayProne
+      ? committedMovementPlanReservedCost(
+          { unit: context.unit, movementType: draft.movementType },
+          commit,
+        )
+      : 0;
   const path = hexEquals(validated.path[0] ?? draft.to, context.unit.position)
     ? validated.path
     : [context.unit.position, ...validated.path];
@@ -322,6 +327,7 @@ export function previewNetworkedMove(
     facing: draft.facing,
     movementType: draft.movementType,
     to: draft.to,
+    stayProne,
     validated,
   });
   if ('blockedReason' in forecast) {

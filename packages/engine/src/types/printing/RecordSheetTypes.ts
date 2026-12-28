@@ -71,6 +71,8 @@ export interface IRecordSheetMovement {
   readonly walkMP: number;
   readonly runMP: number;
   readonly jumpMP: number;
+  /** The jets alone, where a partial wing makes `jumpMP` more than them. */
+  readonly jumpJets?: number;
   readonly jumpJetType?: string;
   readonly hasMASC: boolean;
   readonly hasTSM: boolean;

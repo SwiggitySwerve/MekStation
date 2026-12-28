@@ -26,6 +26,7 @@ import {
 } from '../infantry/smallUnitLocations';
 import { hasSPA } from '../spaModifiers/canonicalize';
 import { thinAirDamage } from '../thinAir';
+import { unitsPresent } from '../transport/passengers';
 import { swarmHostId } from './swarm';
 
 function livingTroopers(log: ICombatLog, squadId: string): string[] {
@@ -129,7 +130,8 @@ export function hitPlatoon<Log extends ICombatLog>(
   d6Roller: D6Roller,
   byAir = false,
 ): Log {
-  const unit = session.currentState.units[platoonId];
+  // The air also reaches a platoon aboard a vehicle.
+  const unit = unitsPresent(session.currentState)[platoonId];
   if (unit?.combatState?.kind !== 'platoon') return session;
   const alive = unit.structure[PLATOON_LOCATION] ?? 0;
   const losses = Math.min(

@@ -23,14 +23,14 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
-import {
-  canUnitGoProne,
-  getGoProneMpCost,
-} from '@/utils/gameplay/gameSessionProne';
+import { canUnitGoProne } from '@/utils/gameplay/gameSessionProne';
 import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
-import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
+import {
+  getHullDownExitCost,
+  getGoProneMpCost,
+} from '@/utils/gameplay/movement/hullDownExit';
 import { mayStandAfterFall } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';

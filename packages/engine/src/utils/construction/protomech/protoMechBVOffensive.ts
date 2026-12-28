@@ -13,8 +13,13 @@ import {
 } from '../battleValueAmmo';
 import { calculateOffensiveSpeedFactor } from '../battleValueMovement';
 import {
+  isAmmunitionEquipmentId,
+  isSavedAmmoBin,
+} from '../equipmentBV/catalogLoader';
+import {
   normalizeEquipmentId,
   resolveEquipmentBV,
+  resolveAmmoBV,
 } from '../equipmentBVResolver';
 import { resolveProtoAmmoBV } from './protoMechAmmo';
 import {
@@ -121,7 +126,13 @@ function calculateProtoOffensive(unit: IProtoMechUnit): OffensivePieces {
       }
       continue;
     }
-    const resolved = resolveEquipmentBV(equipmentId);
+    // A bin with its launcher's id has its own value in the ammunition catalog;
+    // by the general lookup it would read as the launcher.
+    const resolved =
+      !isAmmunitionEquipmentId(equipmentId) &&
+      isSavedAmmoBin(equipmentId, mount.name)
+        ? resolveAmmoBV(equipmentId)
+        : resolveEquipmentBV(equipmentId);
     if (resolved.resolved) {
       const weaponType = normalizeEquipmentId(equipmentId)
         .replace(/-ammo$/, '')

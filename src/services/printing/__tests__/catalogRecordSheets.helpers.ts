@@ -663,10 +663,17 @@ export function verifyCatalogUnit(
         data.header.battleValue,
         getCalculationService().calculateBattleValue(projection.editableMech),
       );
+      // A partial wing adds 2 to a jump up to 55 tons, 1 above
+      // (Mek.java:1854-1862); MegaMekLab prints the total.
+      const winged = /partial[- ]?wing/i.test(
+        JSON.stringify([source.equipment, source.criticalSlots]),
+      );
+      const wingMP =
+        winged && state.jumpMP > 0 ? (state.tonnage <= 55 ? 2 : 1) : 0;
       check(
         'movement',
         [data.movement.walkMP, data.movement.runMP, data.movement.jumpMP],
-        [projection.walkMP, projection.runMP, state.jumpMP],
+        [projection.walkMP, projection.runMP, state.jumpMP + wingMP],
       );
       const expectedLocations = configurationRegistry.getLocationDefinitions(
         state.configuration,
@@ -778,7 +785,10 @@ function checkEquipment(
         w.id === mount.equipmentId ||
         (isLegacyEquipmentId(w.id) && w.name === mount.name),
     );
-    const weapon = mount.isAmmo
+    // A mount MegaMek names "... Ammo" is a bin, also where a launcher shares
+    // its catalog id.
+    const bin = mount.isAmmo || /\bammo\b/i.test(mount.name);
+    const weapon = bin
       ? undefined
       : ((added ? weapons.find((w) => w.id === entry?.id) : undefined) ??
         exact ??
@@ -786,6 +796,7 @@ function checkEquipment(
     const printed = equipment[index];
     check(`equipmentLocation.${index}`, printed?.location, mount.location);
     check(`equipmentName.${index}`, printed?.name, mount.name);
+    if (bin) check(`equipmentBin.${index}`, printed?.isWeapon === true, false);
     if (weapon) {
       // A catalog 0 of a cluster weapon prints the weapon's size instead.
       const damage =

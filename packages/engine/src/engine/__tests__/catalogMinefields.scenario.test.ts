@@ -13,8 +13,14 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { mineBlow } from '@/utils/gameplay/minefields/vehicleMineEvents';
 
-import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import {
+  catalogBattle,
+  readCatalogUnit,
+  type CatalogUnitFile,
+  type ICatalogBattle,
+} from './catalogBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
@@ -31,7 +37,7 @@ const CONVENTIONAL: IRepresentedMinefieldState = {
  * Movement phase. Deployment is fixed, so a first battle tells where that is.
  */
 function minedBattle(
-  attacker: string,
+  attacker: string | CatalogUnitFile,
   minefield: IRepresentedMinefieldState = CONVENTIONAL,
 ) {
   const at = (battle: ICatalogBattle) =>
@@ -293,6 +299,55 @@ describe('vehicles in a minefield', () => {
     expect(of(events, GameEventType.MovementDeclared)).toHaveLength(1);
     expect(of(events, GameEventType.DamageApplied)).toEqual([]);
     expectReplayMatches(battle);
+  });
+
+  // A mine's hit has no damage type (TWGameManager.java:8155-8163).
+  it('costs reflective armor no more than the mine does', () => {
+    const tank = readCatalogUnit(TRACKED);
+    const { battle, walkIn, state } = minedBattle({
+      ...tank,
+      armor: { ...(tank.armor as object), type: 'REFLECTIVE' },
+    } as unknown as CatalogUnitFile);
+    const total = () => {
+      const unit = state().units[battle.attacker.id];
+      return unit.combatState?.kind === 'vehicle'
+        ? Object.values(unit.combatState.state.armor).reduce(
+            (sum, points) => sum + points,
+            0,
+          )
+        : 0;
+    };
+    const before = total();
+    walkIn([6, 3]);
+    expect(before - total()).toBe(6);
+  });
+
+  // Only a punch or a fall spares a rotor the division (TWDamageManager.java).
+  it('does a tenth to a rotor it strikes', () => {
+    const { battle, state } = minedBattle(VTOL);
+    const unit = state().units[battle.attacker.id];
+    const events = mineBlow(
+      {
+        gameId: battle.session.getSession().id,
+        turn: 1,
+        phase: GamePhase.Movement,
+        history: battle.session.getSession().events,
+        unit,
+        // Two sixes on the front table strike the rotor.
+        d6Roller: () => 6,
+      },
+      5,
+    );
+    const hit = of(events, GameEventType.DamageApplied)[0]!
+      .payload as IDamageAppliedPayload;
+    const rotor =
+      unit.combatState?.kind === 'vehicle'
+        ? (unit.combatState.state.armor as Readonly<Record<string, number>>)[
+            'Rotor'
+          ]!
+        : 0;
+    expect(hit.location).toBe('Rotor');
+    expect(rotor - hit.armorRemaining).toBe(1);
   });
 
   it('is the same mine in the simulator', () => {

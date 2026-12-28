@@ -82,6 +82,7 @@ export function extractMovement(unit: IUnitConfig): IRecordSheetMovement {
     walkMP: unit.movement.walkMP,
     runMP: unit.movement.runMP,
     jumpMP: unit.movement.jumpMP,
+    jumpJets: unit.movement.jumpJets,
     hasMASC: enhancements.includes('MASC'),
     hasTSM: enhancements.includes('TSM'),
     hasSupercharger: enhancements.includes('Supercharger'),

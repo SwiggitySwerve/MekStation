@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IFogFramePayload } from '@/types/gameplay/FogView';
 
+import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
@@ -42,6 +43,10 @@ import {
   type IIntent,
   type IServerMessage,
 } from '@/types/multiplayer/Protocol';
+import {
+  createGoProneMovementDeclaredEvent,
+  createMovementLockedEvent,
+} from '@/utils/gameplay/gameEvents';
 import {
   canAdvancePhase,
   getActivePhaseUnitId,
@@ -1498,9 +1503,31 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
         expect(getActivePhaseUnitId(host!.getSessionForTests())).toBe(
           'opponent',
         );
-        await serverOwned('setup-opponent-prone', (scratch) =>
-          scratch.goProne('opponent'),
-        );
+        // A drop at no cost: a paid one makes heat, whose events would move
+        // the computer's command ids and so the public digest dice below.
+        await serverOwned('setup-opponent-prone', (scratch) => {
+          const { position, facing } =
+            scratch.getSession().currentState.units.opponent;
+          recordEvent(scratch, (game, sequence) =>
+            createGoProneMovementDeclaredEvent(
+              game.id,
+              sequence,
+              game.currentState.turn,
+              'opponent',
+              position,
+              facing,
+              0,
+            ),
+          );
+          recordEvent(scratch, (game, sequence) =>
+            createMovementLockedEvent(
+              game.id,
+              sequence,
+              game.currentState.turn,
+              'opponent',
+            ),
+          );
+        });
         expect((await guestMove()).filter((m) => m.kind === 'Error')).toEqual(
           [],
         );

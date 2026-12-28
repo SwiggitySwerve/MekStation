@@ -658,11 +658,13 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
     ),
   ).toBe('rgba(0, 0, 0, 0)');
   await expect(rows.filter({ hasText: /\+\d+(\.\d)? t over/ })).toHaveCount(0);
-  // Names sort naturally; orphan AC/15 ammunition has no catalog weapon.
+  // Names sort naturally, with each gun's rounds behind it.
   const visibleNames = await Promise.all(
     (await rows.all()).map((candidate) => rowName(candidate)),
   );
-  expect(visibleNames).not.toContain('AC/15 Ammo');
+  expect(visibleNames.slice(visibleNames.indexOf('AC/15')).slice(0, 2)).toEqual(
+    ['AC/15', 'AC/15 Ammo'],
+  );
   const acOrder = ['AC/2', 'AC/5', 'AC/10', 'AC/20'].map((name) =>
     visibleNames.indexOf(name),
   );

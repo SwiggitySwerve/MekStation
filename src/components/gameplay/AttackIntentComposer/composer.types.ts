@@ -34,6 +34,8 @@ export interface IListedWeaponStats {
     readonly medium: number;
     readonly long: number;
   } | null;
+  /** In place of the brackets for artillery: its range in map sheets. */
+  readonly sheets?: string;
 }
 
 /**

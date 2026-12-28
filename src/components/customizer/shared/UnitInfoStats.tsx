@@ -95,6 +95,8 @@ interface MovementStatProps {
   /** Top run speed with a movement enhancement, when above `run`. */
   runPlus?: number;
   jump: number;
+  /** A winged 'Mech's jump jets, which jump less far than `jump`. */
+  jumpJets?: number;
 }
 
 const slash = <span className={`${styles.muted} font-normal`}>/</span>;
@@ -122,10 +124,15 @@ export function MovementStat({
   run,
   runPlus,
   jump,
+  jumpJets,
 }: MovementStatProps): React.ReactElement {
+  const jets =
+    jumpJets === undefined
+      ? ''
+      : `${jumpJets} ${jumpJets === 1 ? 'Jet' : 'Jets'}`;
   const label = `Movement: walk ${walk}, run ${run}${
     runPlus ? ` (${runPlus} with enhancement)` : ''
-  }, jump ${jump} MP`;
+  }, jump ${jump} MP${jets && ` from ${jets.toLowerCase()} and a partial wing`}`;
   return (
     <div
       className={styles.box}
@@ -161,7 +168,15 @@ export function MovementStat({
           </span>
           {slash}
           <span>
-            <span data-testid="unit-info-stat-jump">{jump}</span>
+            <span data-testid="unit-info-stat-jump">
+              {jump}
+              {jets ? (
+                <span className={`${styles.muted} ml-0.5 font-normal`}>
+                  {' '}
+                  ({jets})
+                </span>
+              ) : null}
+            </span>
             <Qualifier word="jump" />
           </span>
         </span>

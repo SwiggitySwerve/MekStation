@@ -660,6 +660,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
       lockedMode,
       unitState.position,
       unitState.facing,
+      unitState,
     );
     const declaration = order
       ? moveWithOrder(composed, unitState, lockedMode)

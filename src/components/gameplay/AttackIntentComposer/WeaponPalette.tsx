@@ -101,13 +101,14 @@ function ListedWeaponStats({
 }): React.ReactElement | null {
   const stats = row.listedStats;
   if (!stats) return null;
-  const { heat, damage, ranges } = stats;
+  const { heat, damage, ranges, sheets } = stats;
   const spoken = [
     heat !== null ? `heat ${heat}` : null,
     damage !== null ? `damage ${damage}` : null,
     ranges !== null
       ? `range ${ranges.short}/${ranges.medium}/${ranges.long} hexes (short/medium/long)`
       : null,
+    sheets ? `range ${sheets}` : null,
   ].filter(Boolean);
   return (
     <div
@@ -146,6 +147,16 @@ function ListedWeaponStats({
           <span className={STAT_CAPTION}>Rng</span> {ranges.short}/
           {ranges.medium}/{ranges.long}
           <span className="text-tactical-text-muted text-[10px]"> hex</span>
+        </span>
+      )}
+      {sheets && (
+        <span
+          aria-hidden="true"
+          className="flex-none"
+          title={`Range: ${sheets}`}
+          data-testid={`weapon-stat-range-${row.weaponId}`}
+        >
+          <span className={STAT_CAPTION}>Rng</span> {sheets}
         </span>
       )}
     </div>

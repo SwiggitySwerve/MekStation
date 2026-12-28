@@ -36,6 +36,8 @@ An `ok` row's block is family-shaped: the two sections below are the `battlemech
   on every unit: the summary compares them exactly and counts a difference as a finding (a second weight owner), never a tolerance.
   `weightRemaining` is not a validity term (the status bar subtracts from `tonnage`, validation from `getMechValidationTonnage`).
   The reopen measure reads the same `weightUsed`, with `allocatedWeight` as the cross-check.
+  `validity` is MegaMek's verdict (`megaMekRefusals`): `invalid` on any error the editor shows and on a part from after
+  the design's year, which in the editor only warns and does not stop a save.
 - `terms`: exactly `numericTerms(mechBVTerms(breakdown))`, names unchanged (Java-comparable: `structureBV` includes the gyro,
   `defensiveEquipmentBV` = `defEquipBV` + `armoredComponentBV`, `weapon.<n>.<LOC>.<id>` per mount).
 - `issues[]`: every validation issue `{ruleId, channel (errors|warnings|infos), severity, field, message}`; `field` is the raw field.

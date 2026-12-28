@@ -25,6 +25,10 @@ import type {
   AerospaceEditorVerifier,
 } from './editorMassTypes';
 
+import {
+  isAmmunitionEquipmentId,
+  isSavedAmmoBin,
+} from '../equipmentBV/catalogLoader';
 import { isSmallCraftZeroQuartersProven } from './smallCraftQuarters';
 
 // Aero.java:106-109 (48fcb2f64)
@@ -130,7 +134,13 @@ export function buildEquipmentByLocation(
   const byLocation: Record<string, string[]> = {};
   for (const mount of equipment) {
     const loc = mapEquipmentLocation(mount.location, kind);
-    const baseToken = mount.equipmentId.trim() || mount.name.trim();
+    // A bin can have its launcher's id. Its name is what the mass rules read as
+    // a bin.
+    const sharedIdBin =
+      !isAmmunitionEquipmentId(mount.equipmentId) &&
+      isSavedAmmoBin(mount.equipmentId, mount.name);
+    const baseToken =
+      (sharedIdBin ? '' : mount.equipmentId.trim()) || mount.name.trim();
     const token =
       mount.isRearMounted && !/^\(R\)\s+/i.test(baseToken)
         ? `(R) ${baseToken}`

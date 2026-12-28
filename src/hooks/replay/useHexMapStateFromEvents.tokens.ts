@@ -50,6 +50,9 @@ export interface UnitAccumulator {
   carrierId?: string;
   isDestroyed: boolean;
   prone: boolean;
+  hullDown?: boolean;
+  /** A move that ends by going prone is under way. */
+  goingProne?: boolean;
   damagedLocations: ReadonlySet<string>;
   armorPipState?: ArmorPipState;
   turrets?: Pick<IVehicleToken, 'turretFacing' | 'frontTurretFacing'>;

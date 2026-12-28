@@ -422,6 +422,11 @@ export interface IUnitRetreatedPayload {
   readonly unitId: string;
   readonly retreatEdge: MapEdge;
   readonly turn: number;
+  /**
+   * The fleeing unit that carried this squad off the map while it swarmed it:
+   * the squad is captured (MegaMek 48fcb2f64, TWGameManager.java:6411-6432).
+   */
+  readonly capturedBy?: string;
 }
 
 /** The hex a reinforcement is to arrive in; null leaves it to the rule. */

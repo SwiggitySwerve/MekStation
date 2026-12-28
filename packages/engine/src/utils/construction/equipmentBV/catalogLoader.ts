@@ -170,6 +170,12 @@ function toCatalogEntry(
     ...(typeof item.introductionYear === 'number'
       ? { introductionYear: item.introductionYear }
       : {}),
+    ...(typeof item.extinctionYear === 'number'
+      ? { extinctionYear: item.extinctionYear }
+      : {}),
+    ...(typeof item.reintroductionYear === 'number'
+      ? { reintroductionYear: item.reintroductionYear }
+      : {}),
     ...(typeof item.clanIntroductionYear === 'number' ||
     item.clanIntroductionYear === null
       ? { clanIntroductionYear: item.clanIntroductionYear }
@@ -340,6 +346,20 @@ export const isAmmunitionEquipmentId = memoizeEquipmentLookup(
     );
   },
 );
+
+/**
+ * Whether a mount is a bin, for a design saved without `isAmmo`: by its id, or
+ * by an ammunition record with that id. Where a launcher has the same id, the
+ * mount must carry the record's name.
+ */
+export function isSavedAmmoBin(equipmentId: string, name?: string): boolean {
+  if (isAmmunitionEquipmentId(equipmentId)) return true;
+  const record = loadAmmunitionCatalog().get(equipmentId);
+  return (
+    record !== undefined &&
+    (record.name === name || !loadEquipmentCatalog().has(equipmentId))
+  );
+}
 
 /**
  * A saved miscellaneous item can have a native ammunition counterpart.

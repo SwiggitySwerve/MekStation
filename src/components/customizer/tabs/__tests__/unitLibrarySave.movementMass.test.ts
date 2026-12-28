@@ -99,7 +99,7 @@ it.each([
 
 // MegaMek 48fcb2f64 Mek.java:1938-1983 and MiscType.java:867-890,1924-1933.
 it.each([
-  ['jade-hawk-jhk-03', 4, 3, 3],
+  ['jade-hawk-jhk-03', 3, 3, 3],
   ['nova-cat-f', 6, 12, 12],
   ['hatamoto-kaeru-htm-35x', 0, 0, 0],
 ] as const)(

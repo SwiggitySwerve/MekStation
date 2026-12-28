@@ -8,6 +8,7 @@ import {
 } from '@/utils/construction/infantry/infantryMounts';
 import {
   hasTroopersAntiMekGear,
+  platoonFieldGunLines,
   unknownFieldGunLines,
 } from '@/utils/construction/infantry/infantrySourceMounts';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
@@ -16,7 +17,7 @@ import type { IUnitCost } from './mechCost';
 import type { IMechCostUnit } from './mechCostSlots';
 import type { EquipmentPriceLookup } from './priceLookup';
 
-import { AMMUNITION, catalogItem } from './mechEquipmentCost';
+import { catalogItem } from './mechEquipmentCost';
 import { wholeCents } from './mounts';
 
 /** The parts of a canonical infantry file that its price is made from. */
@@ -160,6 +161,15 @@ function motionMultiplier(
   return multiplier ?? 1;
 }
 
+/**
+ * The field gun lines of a platoon that name nothing in the catalog; none for
+ * any other unit. Its price is short of them.
+ */
+export function unknownPlatoonGuns(design: object): string[] {
+  const { guns, bins } = platoonFieldGunLines(design as IInfantryCostUnit);
+  return unknownFieldGunLines([...guns, ...bins]);
+}
+
 /** Price a platoon; `priceOf` supplies the equipment catalog's prices. */
 export function calculateInfantryCost(
   design: object,
@@ -191,16 +201,11 @@ export function calculateInfantryCost(
       1,
     );
   // Field guns cost their price, outside the multiplier; ammunition is free.
-  const fieldGuns = (unit.fieldGuns ?? [])
-    .filter(({ name }) => !AMMUNITION.test(name.toLowerCase()))
-    .reduce((sum, { name }) => sum + price(name), 0);
-  // A file may list a gun among its equipment rows alone.
-  for (const name of unknownFieldGunLines(
-    (unit.equipment ?? [])
-      .filter(({ location }) => location === 'FIELD_GUNS')
-      .map((row) => row.name),
-  ))
-    unpriced.add(name);
+  const fieldGuns = platoonFieldGunLines(unit).guns.reduce(
+    (sum, name) => sum + price(name),
+    0,
+  );
+  for (const name of unknownPlatoonGuns(unit)) unpriced.add(name);
   const augmentations = (unit.augmentations ?? []).reduce((sum, id) => {
     if (!AUGMENTATION_COST[id]) unpriced.add(`augmentation ${id}`);
     return sum + (AUGMENTATION_COST[id] ?? 0);

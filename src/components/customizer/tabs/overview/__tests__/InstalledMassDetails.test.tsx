@@ -72,6 +72,7 @@ function makeSummaryData(
       walkMP: 5,
       runMP: 8,
       jumpMP: 3,
+      totalJumpMP: 3,
       installedMass: overrides.installedMass,
     },
     equipmentWeight,

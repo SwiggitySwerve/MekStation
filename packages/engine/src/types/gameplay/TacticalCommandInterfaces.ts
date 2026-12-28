@@ -230,6 +230,11 @@ export interface ITacticalCommandContext {
   readonly activeUnitHeat?: number;
   /** MP used before a fall the active unit is moving on from. */
   readonly activeUnitMpSpentBeforeFall?: number;
+  /** Why the battle refuses a hull down or drop ordered where the unit is. */
+  readonly activeUnitPostureRefusals?: {
+    readonly hullDown?: string;
+    readonly goProne?: string;
+  };
   /** True when the active unit already has a movement preview/plan queued. */
   readonly activeUnitHasPlannedMovement?: boolean;
   /**

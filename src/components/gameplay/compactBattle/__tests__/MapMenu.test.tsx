@@ -151,6 +151,7 @@ describe.each(MODES)('%s movement', (mode) => {
     expect(offered()).toEqual([
       'walk-backwards',
       'posture.HULL_DOWN',
+      'posture.GO_PRONE',
       'posture.EVADE',
       'facing.order.shut-down',
       'inspect',

@@ -1,3 +1,4 @@
+import { isReactiveArmorSlotName } from '@/utils/equipment/unhittableSlots';
 import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
 
 import type {
@@ -59,7 +60,12 @@ export function applyCriticalHitEffect(
       ...(effectResolution.representedExplosionDamage !== undefined
         ? { explosionDamage: effectResolution.representedExplosionDamage }
         : {}),
-      effect: describeEffect(effectResolution.effect),
+      // A critical hit resolves on a Reactive armor slot only when it sets
+      // the armor off; the blast follows from this event.
+      effect:
+        !goneWithLimb && isReactiveArmorSlotName(componentName)
+          ? 'Reactive armor explodes'
+          : describeEffect(effectResolution.effect),
       destroyed: effectResolution.destroyed,
       ...(goneWithLimb ? { missing: true } : {}),
       ...(effectResolution.breached === true ? { breached: true } : {}),

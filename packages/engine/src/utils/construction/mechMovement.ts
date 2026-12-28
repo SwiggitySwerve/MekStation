@@ -7,6 +7,17 @@ export function getPartialWingJumpWeightClassBonus(tonnage: number): number {
   return tonnage <= 55 ? 2 : 1;
 }
 
+/** Whether a stated jump MP is `jets` plus what a partial wing adds to them. */
+export function jumpCountsWing(
+  jets: number,
+  stated: number,
+  tonnage: number,
+): boolean {
+  return (
+    jets > 0 && jets + getPartialWingJumpWeightClassBonus(tonnage) === stated
+  );
+}
+
 /** True for hardened armor, in catalog or display spelling. */
 export function isHardenedArmor(armorType?: string): boolean {
   return armorType?.toLowerCase() === 'hardened';

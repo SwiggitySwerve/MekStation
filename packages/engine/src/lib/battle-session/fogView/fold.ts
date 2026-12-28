@@ -88,6 +88,8 @@ export class FogViewFold {
   private view: IFogView | null = null;
   private shown = 0;
   private lastTold: readonly IGameEvent[] = [];
+  /** What was in sight before the exits now being recorded, one after another. */
+  private beforeExits: SideKnowledge | null = null;
 
   public constructor(private readonly options: IFogFoldOptions) {
     this.state = createInitialGameState(options.gameId);
@@ -121,6 +123,11 @@ export class FogViewFold {
       this.createdAt = event.timestamp;
     }
     const before = contactsOf(this.knowledge, this.options.audience);
+    // Exits recorded together happen at once: a squad clinging to a fleeing
+    // 'Mech, or a side's last unit, takes its own sight along with it.
+    const leaving = event.type === GameEventType.UnitRetreated;
+    const sawLeaving = leaving ? (this.beforeExits ?? before) : before;
+    this.beforeExits = leaving ? sawLeaving : null;
     const released = this.fold(event);
     if (!this.opening) return null;
     this.knowledge = knowledgeAfter(
@@ -131,7 +138,7 @@ export class FogViewFold {
       this.options.audience !== 'watcher',
     );
     const source = this.source(this.opening);
-    const audience = this.eventAudience(source, inSight(before));
+    const audience = this.eventAudience(source, inSight(sawLeaving));
     this.flights.after(this.state.units, audience);
     const view = buildFogView(source, this.copy);
     const changes = viewChanges(this.view ?? {}, view);

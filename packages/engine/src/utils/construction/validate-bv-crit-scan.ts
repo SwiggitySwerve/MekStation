@@ -361,6 +361,7 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
           (lo.includes('gauss') ||
             lo.includes('magshot') ||
             /^hag\d/.test(normalizeCritName(clean)) ||
+            normalizeCritName(clean).includes('railgun') ||
             lo.includes('sbg')) &&
           !lo.includes('ammo')
         ) {
@@ -376,6 +377,13 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
             parts.push(part);
             gaussCriticals.set(identity, parts);
           }
+        }
+
+        // A Gatling autocannon explodes, at the full penalty per slot
+        // (ISGAC4.java sets explosive; HeatTrackingBVCalculator spares only the
+        // other autocannons).
+        if (/^(?:is)?gac\d/.test(normalizeCritName(clean))) {
+          addExplosive('standard');
         }
 
         // Improved Heavy Lasers: 1 BV per slot (reduced penalty) per MekBVCalculator

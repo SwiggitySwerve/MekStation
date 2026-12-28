@@ -77,9 +77,10 @@ after them.
   20 damage in a phase still waits for the end of the phase.
 - A mover that falls stops in the mined hex and may move on, as after any fall.
 - One still up walks the rest of its route (`md.clear()` empties the path, but
-  the loop runs over a copy). If the blast came before its last step and it
-  used less than its run MP, it acts again: `MovementInterrupted` with the cause
-  `mine`. A vehicle that then fails to back over a level stays put, but acts
+  the loop runs over a copy), the drop of a Go Prone order included
+  (`../gameState/movementPosture.ts`). If the blast came before its last step
+  and it used less than its run MP, it acts again: `MovementInterrupted` with
+  the cause `mine`, after any swarm shake-off roll the drop owes. A vehicle that then fails to back over a level stays put, but acts
   again all the same.
 - With the advanced probe rule the unit searches for hidden mines from every hex
   it enters, before the mines of that hex. A find does not stop it either: it

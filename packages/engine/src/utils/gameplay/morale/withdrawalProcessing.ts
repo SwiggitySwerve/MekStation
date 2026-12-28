@@ -181,7 +181,10 @@ export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
   return updated;
 }
 
-/** Takes every unit a conceding side has left off the field, by its nearest edge. */
+/**
+ * Takes every unit a conceding side has left off the field, by its nearest edge.
+ * A squad of another side that swarms one stays.
+ */
 export function withdrawSide<Log extends ICombatLog>(
   session: Log,
   side: GameSide,
@@ -193,6 +196,8 @@ export function withdrawSide<Log extends ICombatLog>(
       updated,
       unitId,
       nearestEdge(updated, unit) ?? 'south',
+      updated.currentState.phase,
+      'concedes',
     );
   }
   return updated;

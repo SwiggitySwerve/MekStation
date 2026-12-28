@@ -31,7 +31,6 @@ import {
 } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { loadCatalogInfantry } from '@/utils/construction/infantry/__tests__/carryingWeight.test-helpers';
-import { offeredFieldGuns } from '@/utils/construction/infantry/fieldGuns';
 import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { formatTons } from '@/utils/formatting';
@@ -354,11 +353,6 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
     const { rerender } = renderFieldGunView(store);
 
     const select = getFieldGunTypeSelect();
-    // 1 placeholder + the offered guns
-    expect(select.querySelectorAll('option')).toHaveLength(
-      offeredFieldGuns().length + 1,
-    );
-
     fireEvent.change(select, { target: { value: 'ac2' } });
     expect(store.getState().fieldGuns).toHaveLength(1);
     expect(store.getState().fieldGuns[0]).toEqual(

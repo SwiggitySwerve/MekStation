@@ -1,4 +1,6 @@
-import type { D6Roller } from '../hitLocation';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
+import { isReactiveArmorSlotName } from '@/utils/equipment/unhittableSlots';
+
 import type {
   CombatLocation,
   CriticalSlotManifest,
@@ -10,6 +12,8 @@ import type {
   ICriticalSlotEntry,
 } from './types';
 
+import { structureLoss } from '../damage/structureTypes';
+import { type D6Roller, roll2d6 } from '../hitLocation';
 import { criticalRollModifier } from './criticalRollModifier';
 import { applyCriticalHitEffect } from './effects';
 import { fatalHeadWoundEvents } from './engineEffects';
@@ -20,6 +24,7 @@ import {
   criticalHitLocation,
   getSlotsForLocation,
   type ICriticalResolutionState,
+  isSlotHittable,
   isSlotIntact,
   markLocationSlotsDestroyed,
   markResolvedSlotDestroyed,
@@ -235,6 +240,12 @@ function resolveSelectedCriticalHits(
   let critCount = initialCritCount;
   // One Edge reroll for a location's critical hits (TWGameManager.java:23468).
   let edgeUsed = false;
+  const front = getFrontCombatLocation(input.location);
+  const { armor, structure } = input.edgeOptions.target;
+  // Reactive armor's slots can be found while the location has front armor
+  // (Entity.java:6250-6270).
+  let reactive = (armor[front] ?? 0) > 0;
+  let pickedAgain = 0;
   for (let i = 0; i < critCount; i++) {
     const selection = selectCriticalSlotWithEdge(
       state.currentManifest,
@@ -245,9 +256,26 @@ function resolveSelectedCriticalHits(
         edgePointsRemaining: edgeUsed ? 0 : state.currentEdgePointsRemaining,
         unitId: input.unitId,
       },
+      reactive,
     );
     if (!selection.slot) break;
     edgeUsed ||= selection.edgePointsRemaining !== undefined;
+
+    const explodes =
+      reactive && isReactiveArmorSlotName(selection.slot.componentName);
+    // A 2 sets the armor off. Otherwise another slot is picked, or the hit is
+    // absorbed when no other can be found (TWGameManager.java:23538-23590).
+    if (explodes && roll2d6(input.diceRoller).total !== 2) {
+      state.currentEdgePointsRemaining =
+        selection.edgePointsRemaining ?? state.currentEdgePointsRemaining;
+      const another = getSlotsForLocation(
+        state.currentManifest,
+        input.location,
+      ).some(isSlotHittable);
+      // The bound ends a roller that names the same slot for ever.
+      if (another && pickedAgain++ < 36) i--;
+      continue;
+    }
 
     const result = resolveSelectedCriticalSlot(
       input,
@@ -255,6 +283,16 @@ function resolveSelectedCriticalHits(
       selection.slot,
       selection.edgePointsRemaining,
     );
+    if (explodes) {
+      reactive = false;
+      // The blast's point takes a location with no more left than that costs it
+      // (composite structure loses 2).
+      const cost = structureLoss(
+        input.edgeOptions.target.structureTypeByLocation?.[front],
+        1,
+      );
+      if ((structure?.[front] ?? Infinity) <= cost) break;
+    }
     if (result.secondaryCriticals !== undefined) {
       critCount += result.secondaryCriticals;
     }

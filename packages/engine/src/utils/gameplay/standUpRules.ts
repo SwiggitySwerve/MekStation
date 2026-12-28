@@ -124,10 +124,7 @@ export function projectStandUpPsr({
     ...playtest2Modifiers,
     ...representedStandUpModifiers,
   ];
-  const carefulStandModifier = shouldApplyCarefulStandModifier(
-    movementCapability,
-    standUpMode,
-  )
+  const carefulStandModifier = isCarefulStand(movementCapability, standUpMode)
     ? -2
     : 0;
   const modifier =
@@ -178,7 +175,8 @@ function tryingToStandModifiers(
     : [];
 }
 
-function shouldApplyCarefulStandModifier(
+/** Walk MP of 2 or less makes it an ordinary stand (CarefulStandStep.java:61-66). */
+export function isCarefulStand(
   movementCapability: IMovementCapability | undefined,
   standUpMode: StandUpMode,
 ): boolean {

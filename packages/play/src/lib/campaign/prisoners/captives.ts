@@ -13,6 +13,7 @@ import type {
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
 
+import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import { statusForWounds } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -118,10 +119,12 @@ function lostForGood(
 }
 
 /**
- * Our people the enemy takes in this battle. Needs a contract, a defeat and
- * both prisoner options on. Whoever is left on the field is searched for, in the
- * cockpit too (CapturePrisoners.java:449-469); our rule: those not found walk
- * home. Not in co-op, where people belong to several players. The rolls follow
+ * Our people the enemy takes in this battle. Needs a contract and both
+ * prisoner options on. After a defeat, whoever is left on the field is searched
+ * for, in the cockpit too (CapturePrisoners.java:449-469); our rule: those not
+ * found walk home. A squad that was carried off needs no search and is taken
+ * unless the company `holdsField`, win or draw. Not in co-op, where people
+ * belong to several players. The rolls follow
  * the day and the place on the roster: match and pilot ids differ when the
  * same campaign is played again. Someone taken is held, or lost for good on
  * dice of their own, so that who is taken rolls as before. `crewDeltas` says
@@ -131,7 +134,8 @@ export function captureOwnPeople(
   campaign: ICampaign,
   outcome: ICombatOutcome,
   roster: readonly ICampaignRosterEntry[],
-  crewDeltas: readonly IUnitCombatDelta[] = [],
+  crewDeltas: readonly IUnitCombatDelta[],
+  holdsField: boolean,
 ): {
   readonly held: readonly ICapturedPerson[];
   readonly lost: readonly ILostPerson[];
@@ -140,10 +144,10 @@ export function captureOwnPeople(
   if (
     !contract ||
     campaign.options.allowPilotCapture === false ||
-    campaign.coopSession ||
-    outcome.report.winner !== GameSide.Opponent
+    campaign.coopSession
   )
     return { held: [], lost: [] };
+  const beaten = outcome.report.winner === GameSide.Opponent;
   const already = campaign.capturedPeople ?? [];
   const lost: ILostPerson[] = [];
   const held = [...outcome.unitDeltas, ...crewDeltas].flatMap(
@@ -155,12 +159,21 @@ export function captureOwnPeople(
         place < 0 ||
         itemAt(roster, place).status === CampaignPilotStatus.KIA ||
         already.some((one) => one.pilotId === pilotId) ||
-        !leftOnField(outcome, delta) ||
-        !isFound(
-          createDailyRandom(campaign, campaign.currentDate, `captive:${place}`),
-        )
+        !leftOnField(outcome, delta)
       )
         return [];
+      const taken =
+        readDeltaExitReason(outcome, delta) === 'captured'
+          ? !holdsField
+          : beaten &&
+            isFound(
+              createDailyRandom(
+                campaign,
+                campaign.currentDate,
+                `captive:${place}`,
+              ),
+            );
+      if (!taken) return [];
       const gone = lostForGood(
         campaign,
         itemAt(roster, place),

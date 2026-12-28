@@ -5,6 +5,7 @@ import {
   type IAmmoSlotState,
   type IGameSession,
 } from '@/types/gameplay';
+import { isReactiveArmorSlotName } from '@/utils/equipment/unhittableSlots';
 import { entryAt } from '@/utils/indexed';
 
 import type { CriticalHitEvent } from './criticalHitResolution';
@@ -38,6 +39,7 @@ import {
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { appendReactiveArmorBlast } from './gameSessionPhysicalLocationDamage';
 import { dumpingBinsHit } from './gameState/ammoDump';
 import { isRiscPulseModuleName } from './riscPulseModule';
 
@@ -369,6 +371,20 @@ export function appendCritInducedAmmoExplosionEvents<
     const unit = session.currentState.units[input.targetId];
     if (!unit || unit.destroyed) break;
     if (wentWithLimb(criticalEvent)) continue;
+
+    if (
+      criticalEvent.type === 'critical_hit_resolved' &&
+      isReactiveArmorSlotName(criticalEvent.payload.componentName)
+    ) {
+      session = appendReactiveArmorBlast(
+        session,
+        input.targetId,
+        criticalEvent.payload.location,
+        input.phase ?? GamePhase.WeaponAttack,
+        input.d6Roller,
+      );
+      continue;
+    }
 
     // Equipment explodes like ammunition (TWGameManager.java:24495-24690).
     if (

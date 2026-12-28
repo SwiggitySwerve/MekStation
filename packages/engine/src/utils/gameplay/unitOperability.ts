@@ -8,10 +8,11 @@ import { clearingTakesAttacks } from './movement/jamClearingMove';
 
 /**
  * How a unit left the battle without being destroyed. MegaMek removes an
- * ejected unit as a salvageable wreck (`REMOVE_EJECTED`) and a retreated
- * unit with `REMOVE_IN_RETREAT`; destruction is tracked by `destroyed`.
+ * ejected unit as a salvageable wreck (`REMOVE_EJECTED`), a retreated unit
+ * with `REMOVE_IN_RETREAT` and a squad carried off by a fleeing unit with
+ * `REMOVE_CAPTURED`; destruction is tracked by `destroyed`.
  */
-export type UnitExitReason = 'ejected' | 'retreated';
+export type UnitExitReason = 'ejected' | 'retreated' | 'captured';
 
 /**
  * One read of a unit's operability flags. The call sites differ on purpose,
@@ -30,11 +31,11 @@ interface IUnitOperability {
 }
 
 export function getUnitExitReason(
-  unit: Pick<IUnitGameState, 'hasEjected' | 'hasRetreated'>,
+  unit: Pick<IUnitGameState, 'hasEjected' | 'hasRetreated' | 'capturedBy'>,
 ): UnitExitReason | null {
   if (unit.hasEjected === true) return 'ejected';
-  if (unit.hasRetreated === true) return 'retreated';
-  return null;
+  if (unit.hasRetreated !== true) return null;
+  return unit.capturedBy === undefined ? 'retreated' : 'captured';
 }
 
 /**

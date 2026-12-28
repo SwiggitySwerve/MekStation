@@ -47,6 +47,8 @@ export interface UnitStats {
   walkMP: number;
   runMP: number;
   jumpMP: number;
+  /** A winged 'Mech's jump jets, which jump less far than `jumpMP`. */
+  jumpJets?: number;
   maxRunMP?: number;
   weightUsed: number;
   weightRemaining: number;
@@ -184,6 +186,7 @@ export function UnitInfoBanner({
             run={stats.runMP}
             runPlus={hasRunPlus ? stats.maxRunMP : undefined}
             jump={stats.jumpMP}
+            jumpJets={stats.jumpJets}
           />
           <SimpleStat label="Engine" value={stats.engineRating} />
         </div>
@@ -246,6 +249,8 @@ export function UnitInfoBanner({
           <span className="tabular-nums">
             {formatTons(stats.tonnage)} {'\u00b7'} {stats.walkMP} /{' '}
             {stats.runMP} / {stats.jumpMP} MP
+            {stats.jumpJets !== undefined &&
+              ` (${stats.jumpJets} ${stats.jumpJets === 1 ? 'Jet' : 'Jets'})`}
           </span>
           <span>
             {showReadouts ? 'Hide Readouts' : 'Show Readouts'}{' '}

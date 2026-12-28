@@ -251,7 +251,8 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expect(payload).toMatchObject({
       attackType: 'grapple',
       roll: 12,
-      toHitNumber: 1,
+      // Piloting 1, one weight class above the target.
+      toHitNumber: 0,
       hit: true,
       damage: 0,
     });

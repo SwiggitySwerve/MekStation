@@ -19,6 +19,7 @@ import {
   movementAnimationModeForType,
   normalizeMovementEventPath,
 } from '@/utils/gameplay/movement/eventPath';
+import { calculateMovementHeat } from '@/utils/gameplay/movement/modifiers';
 
 import type { IGameplayEventContext } from './eventContext';
 
@@ -56,6 +57,8 @@ export interface IMovementDeclaredEventOptions {
   readonly afterFall?: true;
   readonly hullDownEntryAttempt?: boolean;
   readonly goProneAttempt?: boolean;
+  /** MP the drop takes, part of the move's MP. */
+  readonly goProneMpCost?: number;
   readonly conversionStepCount?: number;
   readonly conversionMpCost?: number;
   readonly altitudeControlStepCount?: number;
@@ -143,11 +146,39 @@ export function movementDeclaredPayload(
       ...conversionSteps,
       { kind, index: conversionSteps.length, at: from, mpCost },
     ],
-    hexesMoved: 0,
+    // The hexes of an order cut short earlier in the turn stay
+    // (MovePathHandler.java:1070).
+    hexesMoved: options?.hexesMoved ?? 0,
     straightHexes: 0,
     turningMpCost: 0,
     netDisplacement: 0,
   });
+  // Going prone is the last step (GoProneStep.java:55-59). A move that leaves
+  // its hex keeps its own distance figures; otherwise the MP left over is the
+  // turn's.
+  const goProneFigures = () => {
+    const mpCost = options?.goProneMpCost ?? 0;
+    if ((path?.length ?? 0) > 1) {
+      return {
+        steps: [
+          ...conversionSteps,
+          {
+            kind: 'goProne' as const,
+            index: conversionSteps.length,
+            at: to,
+            mpCost,
+          },
+        ],
+      };
+    }
+    return {
+      ...inPlace('goProne', mpCost),
+      turningMpCost: Math.max(
+        0,
+        mpUsed - mpCost - conversionMpCost - altitudeControlMpCost,
+      ),
+    };
+  };
   return {
     unitId,
     from,
@@ -194,7 +225,7 @@ export function movementDeclaredPayload(
         }
       : {}),
     ...(options?.goProneAttempt
-      ? { goProneAttempt: true, ...inPlace('goProne', 0) }
+      ? { goProneAttempt: true, ...goProneFigures() }
       : {}),
   };
 }
@@ -208,6 +239,8 @@ export function createGoProneMovementDeclaredEvent(
   facing: Facing,
   mpCost = 1,
 ): IGameEvent {
+  // From its feet the drop is 1 MP walked, with a walk's heat.
+  const walked = mpCost > 0;
   const step: IGoProneStep = {
     kind: 'goProne',
     index: 0,
@@ -219,14 +252,14 @@ export function createGoProneMovementDeclaredEvent(
     from: { q: at.q, r: at.r },
     to: { q: at.q, r: at.r },
     facing,
-    movementType: MovementType.Stationary,
+    movementType: walked ? MovementType.Walk : MovementType.Stationary,
     path: [{ q: at.q, r: at.r }],
     mpUsed: mpCost,
-    heatGenerated: 0,
+    heatGenerated: walked ? calculateMovementHeat(MovementType.Walk, 0) : 0,
     goProneAttempt: true,
     hexesMoved: 0,
     straightHexes: 0,
-    turningMpCost: mpCost,
+    turningMpCost: 0,
     netDisplacement: 0,
     steps: [step],
   };

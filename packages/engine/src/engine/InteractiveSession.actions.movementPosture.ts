@@ -1,103 +1,13 @@
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
-import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   type Facing,
-  MovementType,
+  type MovementType,
   type IHexCoordinate,
-  type IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
-import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
-import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
-import {
-  getHullDownEntryCost,
-  getMaxMP,
-  hullDownSupportDestroyedReason,
-  isMekStyleHullDownExitCapability,
-} from '@/utils/gameplay/movement';
-
-export function hullDownEntryInvalidDetails(input: {
-  readonly unit: IGameSession['currentState']['units'][string];
-  readonly movementCapability?: IMovementCapability;
-  /** The unit goes somewhere or turns before it goes hull down. */
-  readonly movesFirst: boolean;
-  readonly movementType: MovementType;
-  readonly optionalRules?: readonly string[];
-}): string | null {
-  if (!input.movesFirst && input.movementType !== MovementType.Walk) {
-    return 'Enter hull-down is a same-hex walk posture action';
-  }
-  if (input.unit.hullDown === true) {
-    return 'Unit is already hull-down';
-  }
-  if (
-    !input.movementCapability ||
-    !isMekStyleHullDownExitCapability(input.movementCapability)
-  ) {
-    return 'Hull-down entry is only available for Mek-style movement';
-  }
-  if (
-    isGyroDestroyedForType(
-      input.unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
-      input.unit.gyroType,
-      { optionalRules: input.optionalRules },
-    )
-  ) {
-    return 'Cannot enter hull-down with a destroyed gyro';
-  }
-
-  const destroyedSupportReason = hullDownSupportDestroyedReason(
-    input.unit,
-    input.movementCapability,
-  );
-  if (destroyedSupportReason) {
-    return destroyedSupportReason;
-  }
-
-  const hullDownEntryCost = getHullDownEntryCost(
-    input.unit,
-    input.movementCapability,
-  );
-  const heatPenalty = getHeatMovementPenalty(input.unit.heat);
-  const effectiveWalkMP = getMaxMP(
-    input.movementCapability,
-    MovementType.Walk,
-    heatPenalty,
-  );
-  if (effectiveWalkMP < hullDownEntryCost) {
-    return heatPenalty > 0
-      ? `Needs ${hullDownEntryCost} MP to enter hull-down after heat penalty`
-      : `Needs ${hullDownEntryCost} MP to enter hull-down`;
-  }
-
-  return null;
-}
-
-export function hullDownGoProneInvalidDetails(input: {
-  readonly unit: IGameSession['currentState']['units'][string];
-  readonly movementCapability?: IMovementCapability;
-  readonly movementType: MovementType;
-}): string | null {
-  if (input.movementType !== MovementType.Stationary) {
-    return 'Go Prone from hull-down is a stationary posture action';
-  }
-  if (input.unit.prone === true) {
-    return 'Unit is already prone';
-  }
-  if (input.unit.hullDown !== true) {
-    return 'Unit must be hull-down before going prone';
-  }
-  if (
-    !input.movementCapability ||
-    !isMekStyleHullDownExitCapability(input.movementCapability)
-  ) {
-    return 'Hull-down go-prone is only available for Mek-style movement';
-  }
-  return null;
-}
 
 export function appendInteractiveMovementInvalid(input: {
   readonly session: IGameSession;

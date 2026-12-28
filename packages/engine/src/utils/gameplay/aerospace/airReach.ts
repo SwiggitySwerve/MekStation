@@ -30,6 +30,16 @@ const OWN_REACH: Readonly<Record<string, AirReach>> = {
   'sniper-cannon': 'medium',
   'thumper-cannon': 'medium',
   'fusillade-registry': 'medium',
+  // ISGAC2.java and the three larger have an extreme value and reach long.
+  'gac-2': 'long',
+  'gac-4': 'long',
+  'gac-6': 'long',
+  'gac-8': 'long',
+  // ISTHBLB2XAC.java, ISTHBLB5XAC.java, ISTHBLB20XAC.java name none, so their
+  // values count in the short bracket only.
+  'lb-2-x-ac-thb': 'short',
+  'lb-5-x-ac-thb': 'short',
+  'lb-20-x-ac-thb': 'short',
   // These have a bracket and no attack value: ISTSEMPCannon.java and its two
   // variants, ISCenturionWeaponSystem.java.
   'tsemp-cannon': 'medium',

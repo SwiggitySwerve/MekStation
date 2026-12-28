@@ -186,12 +186,8 @@ function CombatStatsGrid({
           titleColor="emerald"
         >
           <StatList>
-            {ranges.map(({ label, hexes }) => (
-              <StatRow
-                key={label}
-                label={label}
-                value={hexes === 1 ? '1 hex' : `${hexes} hexes`}
-              />
+            {ranges.map(({ label, distance }) => (
+              <StatRow key={label} label={label} value={distance} />
             ))}
           </StatList>
         </CardSection>

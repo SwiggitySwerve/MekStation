@@ -130,11 +130,12 @@ export function projectMechArmor(
     >,
 ): ArmorValidationData {
   const tonnage = getMechValidationTonnage(state.tonnage);
-  const sourceArmorType =
+  const sourceArmor =
     state.armorType !== undefined &&
     state.armorType === state.bvContext?.types.armorType
-      ? state.bvContext?.source.armor?.type
+      ? state.bvContext?.source.armor
       : undefined;
+  const sourceArmorType = sourceArmor?.type;
   const hasPatchworkArmor =
     state.armorType === ArmorTypeEnum.PATCHWORK ||
     sourceArmorType?.trim().toUpperCase() === 'PATCHWORK';
@@ -161,7 +162,9 @@ export function projectMechArmor(
       ? { armorTonnage: state.armorTonnage }
       : {}),
     ...(sourceArmorType !== undefined ? { sourceArmorType } : {}),
-    ...(hasPatchworkArmor ? { hasPatchworkArmor: true } : {}),
+    ...(hasPatchworkArmor
+      ? { hasPatchworkArmor: true, patchworkArmor: sourceArmor }
+      : {}),
     ...(state.frankenStructure !== undefined
       ? { frankenStructure: state.frankenStructure }
       : {}),

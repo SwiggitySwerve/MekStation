@@ -1,8 +1,9 @@
 import type { ILocationDamage } from '@/types/gameplay';
 /**
- * Hardened, Ferro-Lamellor, Impact-Resistant and Reflective armor: the one
- * owner of what they do to a hit, for BattleMechs, vehicles and aircraft, and
- * of what reflective and reactive suits do for battle armor.
+ * Hardened, Ferro-Lamellor, Impact-Resistant, Reflective, Reactive and
+ * Ballistic-Reinforced armor: the one owner of what they do to a hit, for
+ * BattleMechs, vehicles and aircraft, and of what reflective and reactive suits
+ * do for battle armor.
  * Impact resistance works on 'Mechs alone (:3237-3238). ProtoMechs get none of
  * it (:3228-3249). MegaMek 48fcb2f64 TWDamageManager.java:3482-3745
  * (applyEntityArmorDamage). The heat
@@ -15,8 +16,12 @@ import type { ILocationDamage } from '@/types/gameplay';
  * Armor-piercing autocannon rounds and tandem charges are not reduced by hardened or
  * Ferro-Lamellor armor (:3485-3490,3615-3619). Anti-armor missiles do 3 to
  * the armor their acid eats, which then reduces nothing (:3313-3328,3486-3490).
+ * Reactive armor halves missiles and area effects, tandem charges included
+ * (:3560-3575); Ballistic-Reinforced armor missiles and ballistic weapons,
+ * armor-piercing and anti-armor rounds included (:3502-3513).
  */
-import type { IAmmoSlotState } from '@/types/gameplay';
+import type { IAmmoSlotState, IUnitGameState } from '@/types/gameplay';
+import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 
 import { isEnergyWeapon } from '../ammoTracking/weapons';
 import { isSingleMissileWeapon } from '../amsEligibilityAssignment';
@@ -26,9 +31,11 @@ import {
   isAntiArmorBin,
 } from '../antiArmorMissiles';
 import { isArmorPiercingBin } from '../armorPiercing';
+import { isAutocannon } from '../autocannonModes';
 import { isPopUpMineLauncher } from '../battlearmor/popUpMines';
 import { isMissileClusterWeapon } from '../clusterWeapons/missileRack';
 import { isMortar } from '../indirectFire';
+import { isDirectFireBallisticWeapon } from '../specialWeaponMechanics/missileMechanics';
 import { isTandemChargeBin } from '../tandemCharge';
 import { weaponTypeText } from '../weaponTypeText';
 import { isPlasmaCannon, isPlasmaRifle } from './plasmaCannon';
@@ -37,17 +44,26 @@ type SpecialArmor = 'hardened' | 'ferrolamellor';
 
 /**
  * What a hit is, where armor cares: a hit of an energy or heat weapon, an
- * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), an
- * armor-piercing round (ACAPHandler.java:66) or tandem-charge missile
+ * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), a
+ * missile or mortar shell (MissileWeaponHandler.java:90,
+ * MekMortarHandler.java:65), a ballistic weapon (AmmoWeaponHandler.java:70), an
+ * armor-piercing round (ACAPHandler.java:66), a tandem-charge missile
  * (SRMTandemChargeHandler.java:71), an anti-armor missile
- * (SRMAXHandler.java:60) or an artillery blast. Every other hit has no kind.
+ * (SRMAXHandler.java:60) or an area effect. Every other hit has no kind.
  */
 export type ArmorHitKind =
   | 'energy'
   | 'physical'
+  | 'missile'
+  | 'ballistic'
   | 'armor-piercing'
+  | 'tandem-charge'
   | 'anti-armor'
   | 'area-effect';
+
+/** Ballistic weapons that are neither autocannons, rifle cannons, Gauss nor machine guns. */
+const OTHER_BALLISTIC =
+  /(?<![a-z])hag(?![a-z])|magshot|recoilless|rivet|nail gun|(?<![a-z])m[\s-]?pod/i;
 
 /** Armor type names per location, in catalog or display spelling. */
 export type ArmorTypeByLocation = Readonly<Record<string, string>>;
@@ -88,26 +104,68 @@ export function hitKindArmorFor(
 }
 
 /**
- * The kind of a weapon's hit: armor-piercing or anti-armor by the bin its round came from,
- * energy for weapons that fire without ammunition and for plasma weapons. A
- * re-engineered laser ignores armor reductions
- * (ReengineeredLaserWeaponHandler.java:54), so it has no kind.
+ * The kind of a weapon's hit: armor-piercing, tandem-charge or anti-armor by
+ * the bin its round came from, energy for lasers, PPCs, flamers and plasma,
+ * then missile or ballistic by the weapon. A re-engineered laser ignores armor
+ * reductions (ReengineeredLaserWeaponHandler.java:54), and the hit of an
+ * infantry weapon has no type (InfantryWeaponHandler.java:502), so neither has
+ * a kind.
+ *
+ * A battle armor squad's guns, mortars, LB-X and plasma rifle fire through a
+ * plain WeaponHandler, BAMGHandler or BALBXHandler, which set no type
+ * (WeaponHandler.java:140), so they have no kind either. Its pop-up mine is
+ * ballistic (PopUpMineLauncherHandler extends AmmoWeaponHandler).
  */
 export function weaponHitKind(
   weaponId: string,
   weaponName: string | undefined,
   bin?: Pick<IAmmoSlotState, 'munition'> | null,
+  /** The shooter's facts on this weapon, which tell infantry and battle armor. */
+  facts?: Pick<ISmallUnitWeaponFacts, 'damagePerTrooper' | 'carriedBy'>,
 ): ArmorHitKind | undefined {
-  if (isArmorPiercingBin(bin) || isTandemChargeBin(bin))
-    return 'armor-piercing';
+  if (facts?.damagePerTrooper !== undefined) return undefined;
+  if (isTandemChargeBin(bin)) return 'tandem-charge';
+  if (isArmorPiercingBin(bin)) return 'armor-piercing';
   if (isAntiArmorBin(bin)) return 'anti-armor';
   const text = weaponTypeText(weaponId, weaponName);
   if (/re-?engineered/i.test(text)) return undefined;
-  return isEnergyWeapon(text) ||
-    isPlasmaRifle(weaponId, text) ||
-    isPlasmaCannon(weaponId, text)
-    ? 'energy'
+  const squad =
+    facts !== undefined &&
+    facts.carriedBy !== 'platoon' &&
+    facts.carriedBy !== 'fieldGun';
+  if (isPlasmaRifle(weaponId, text)) return squad ? undefined : 'energy';
+  if (isEnergyWeapon(text) || isPlasmaCannon(weaponId, text)) return 'energy';
+  if (isMortar(weaponId, text)) return squad ? undefined : 'missile';
+  if (
+    isMissileClusterWeapon(weaponId, text) ||
+    isSingleMissileWeapon(weaponId, text)
+  )
+    return 'missile';
+  if (isPopUpMineLauncher(weaponId, text)) return 'ballistic';
+  return !squad &&
+    (isAutocannon(weaponId, text) ||
+      isDirectFireBallisticWeapon(text) ||
+      OTHER_BALLISTIC.test(text))
+    ? 'ballistic'
     : undefined;
+}
+
+/** Whether armor of this type halves a hit of this kind (:3502-3575). */
+export function armorHalves(
+  armorType: string | undefined,
+  hitKind: ArmorHitKind | undefined,
+): boolean {
+  const name = armorType?.toLowerCase().replace(/[^a-z]/g, '') ?? '';
+  if (name.includes('reflective')) return hitKind === 'energy';
+  const missile = hitKind === 'missile' || hitKind === 'tandem-charge';
+  if (name.includes('reactive')) return missile || hitKind === 'area-effect';
+  return (
+    name.includes('ballisticreinforced') &&
+    (missile ||
+      hitKind === 'ballistic' ||
+      hitKind === 'armor-piercing' ||
+      hitKind === 'anti-armor')
+  );
 }
 
 /** Half a hit, one point staying one (:3548-3575). */
@@ -116,28 +174,90 @@ function halfDamage(damage: number): number {
 }
 
 /**
- * What a weapon's hit does to a trooper in a suit of this armor: a reflective
- * suit halves energy and heat, a reactive one missiles (:3548-3575). Unlike
- * other units' reflective armor it takes nothing extra from a blow or a blast
- * (:3521,3535), and artillery reaches a squad unflagged as area damage, so
- * reactive armor does not halve it (AreaEffectHelper.java:688-689).
+ * What a hit does to a trooper with `armor` left in a suit of this type: a
+ * reflective suit halves energy and heat, a reactive one missiles
+ * (:3560-3575), and an anti-armor missile does 3 to either, or the armor left
+ * (:3313-3328). Unlike other units' reflective armor it takes nothing extra
+ * from a blow or a blast (:3521,3535). Artillery and bombs reach a squad
+ * unflagged as area damage (AreaEffectHelper.java:688-689), so only an
+ * explosion's hit arrives as `area-effect`.
  */
 export function battleArmorDamage(
   damage: number,
   armorType: string | undefined,
-  { weaponId, weaponName }: { weaponId: string; weaponName: string },
-  bin?: Pick<IAmmoSlotState, 'munition'> | null,
+  hitKind: ArmorHitKind | undefined,
+  armor: number,
 ): number {
-  const kind = weaponHitKind(weaponId, weaponName, bin);
-  if (hitKindArmorFor(armorType) === 'reflective')
-    return kind === 'energy' ? halfDamage(damage) : damage;
-  const halved =
-    armorType?.toLowerCase() === 'reactive' &&
-    kind !== 'anti-armor' &&
-    (isMissileClusterWeapon(weaponId, weaponName) ||
-      isSingleMissileWeapon(weaponId, weaponName) ||
-      isMortar(weaponId, weaponName));
-  return halved ? halfDamage(damage) : damage;
+  if (hitKind === 'anti-armor' && armor > 0)
+    return antiArmorRaisesDamage(armorType, false)
+      ? Math.min(armor, ANTI_ARMOR_MISSILE_DAMAGE)
+      : damage;
+  return armorHalves(armorType, hitKind) ? halfDamage(damage) : damage;
+}
+
+/**
+ * What a hit of the weapon counts against this target on average, for previews
+ * and the computer player: reduced by each armored location through the same
+ * `absorbWithArmor` / `armorHalves` rule the battle uses, averaged over the
+ * target's locations or, for a squad, its living troopers. Undefined when no
+ * armor of the target reduces the weapon.
+ */
+export function damagePastArmor(
+  target: Partial<
+    Pick<
+      IUnitGameState,
+      'armor' | 'armorTypeByLocation' | 'structure' | 'combatState'
+    >
+  >,
+  weapon: { readonly id: string; readonly name: string },
+  bin?: Pick<IAmmoSlotState, 'munition'> | null,
+  facts?: Pick<ISmallUnitWeaponFacts, 'damagePerTrooper' | 'carriedBy'>,
+): ((damage: number) => number) | undefined {
+  const hitKind = weaponHitKind(weapon.id, weapon.name, bin, facts);
+  const squad = target.combatState?.kind === 'squad';
+  const isMek = !target.combatState;
+  const combatArmor: Readonly<Record<string, number>> | undefined =
+    target.combatState?.kind === 'vehicle'
+      ? (target.combatState.state.armor as
+          | Readonly<Record<string, number>>
+          | undefined)
+      : target.combatState?.kind === 'aero'
+        ? (target.combatState.state.armorByArc as unknown as
+            | Readonly<Record<string, number>>
+            | undefined)
+        : undefined;
+  const locations = Object.entries(target.armorTypeByLocation ?? {})
+    .filter(([location]) => !squad || (target.structure?.[location] ?? 1) > 0)
+    .map(([location, type]) => ({
+      armor: combatArmor?.[location] ?? target.armor?.[location] ?? Infinity,
+      type,
+    }));
+  // Anti-armor's damage increase is accounted for by `antiArmorShare`; here we
+  // apply only reductions so acid is neither double-counted nor reduced on
+  // Ferro-Lamellor (TWDamageManager.java:3313-3328,3486-3490).
+  const past = (armor: number, type: string | undefined, damage: number) => {
+    if (!(armor > 0) || !(damage > 0)) return damage;
+    if (squad) return armorHalves(type, hitKind) ? halfDamage(damage) : damage;
+    if (hitKind === 'anti-armor' && antiArmorRaisesDamage(type, isMek)) {
+      return damage;
+    }
+    const { armorDamage, remainingDamage } = absorbWithArmor(
+      armor,
+      damage,
+      type,
+      hitKind,
+      isMek,
+    );
+    return armorDamage + remainingDamage;
+  };
+  if (!locations.some(({ armor, type }) => past(armor, type, 2) < 2)) {
+    return undefined;
+  }
+  return (damage) =>
+    locations.reduce(
+      (sum, { armor, type }) => sum + past(armor, type, damage),
+      0,
+    ) / locations.length;
 }
 
 /** Take `damage` on `armor` points of the given type. */
@@ -162,7 +282,10 @@ export function absorbWithArmor(
   }
 
   const special = specialArmorFor(armorType);
-  if (special !== undefined && hitKind === 'armor-piercing') {
+  if (
+    special !== undefined &&
+    (hitKind === 'armor-piercing' || hitKind === 'tandem-charge')
+  ) {
     // Point for point; a half point of hardened armor stops a whole one
     // (:3692-3694).
     const absorbed = Math.min(Math.ceil(armor), damage);
@@ -217,8 +340,8 @@ export function absorbWithArmor(
     };
   }
 
-  // Half of an energy hit, one point staying one (:3548-3559).
-  const halved = hitKind === 'energy' && resistance === 'reflective';
+  // One point stays one (:3502-3575).
+  const halved = armorHalves(armorType, hitKind);
   let reduced = damage;
   if (special === 'ferrolamellor') reduced = Math.floor((damage * 4) / 5);
   else if (halved) reduced = halfDamage(damage);

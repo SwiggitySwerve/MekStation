@@ -225,8 +225,8 @@ export function createRetreatTriggeredEvent(
 }
 
 /**
- * A retreating unit's movement reached its locked `retreatTargetEdge`. Pairs
- * with a `MovementDeclared` event in the same turn.
+ * A unit leaves the map over `retreatEdge`, or is carried off over it by
+ * `capturedBy`.
  */
 export function createUnitRetreatedEvent(
   gameId: string,
@@ -235,8 +235,14 @@ export function createUnitRetreatedEvent(
   phase: GamePhase,
   unitId: string,
   retreatEdge: 'north' | 'south' | 'east' | 'west',
+  capturedBy?: string,
 ): IGameEvent {
-  const payload: IUnitRetreatedPayload = { unitId, retreatEdge, turn };
+  const payload: IUnitRetreatedPayload = {
+    unitId,
+    retreatEdge,
+    turn,
+    ...(capturedBy !== undefined ? { capturedBy } : {}),
+  };
   return {
     ...createEventBase(
       gameId,

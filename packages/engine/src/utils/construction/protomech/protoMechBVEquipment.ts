@@ -8,6 +8,7 @@ import {
   ProtoLocation,
 } from '@/types/unit/ProtoMechInterfaces';
 
+import { isSavedAmmoBin } from '../equipmentBV/catalogLoader';
 import {
   normalizeEquipmentId,
   resolveEquipmentBV,
@@ -111,7 +112,9 @@ function classifyEquipment(
 ): 'weapon' | 'defensive' | 'offensive' | 'ammo' | 'other' {
   const id = mount.equipmentId.toLowerCase();
 
-  if (id.includes('ammo')) return 'ammo';
+  // Some bins have their launcher's id.
+  if (id.includes('ammo') || isSavedAmmoBin(mount.equipmentId, mount.name))
+    return 'ammo';
   if (isProtoQuadMeleeMount(mount.equipmentId)) return 'offensive';
 
   for (const hint of DEFENSIVE_EQUIPMENT_HINTS) {

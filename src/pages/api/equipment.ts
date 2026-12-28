@@ -68,6 +68,9 @@ export default async function handler(
   if (rejectEquipmentNonGet(req, res)) return;
 
   try {
+    // Without this, a request before the first visit to the list finds only the built-in fallback records.
+    await getEquipmentLookupService().initialize();
+
     const {
       id,
       category,
