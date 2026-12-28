@@ -123,7 +123,7 @@ export function downloadProblem(error: unknown): string {
   if (/Could not download/.test(message))
     return 'The download failed. Check your internet connection and try again.';
   if (/EACCES|EPERM|EROFS|EBUSY/.test(message))
-    return 'MekStation cannot write to the miniature folder. Check its permissions.';
+    return 'Check write permissions for the miniature-pack folder in MekStation’s data folder, then retry.';
   return 'MekStation could not verify the miniature files. Try the download again.';
 }
 
@@ -189,6 +189,9 @@ export async function createDownload({
     total,
     installedBytes,
     notices: false,
+    // electron-builder sets this variable only for the portable executable.
+    uninstallRemovesModels:
+      process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_DIR,
   };
   let state = absent;
   async function installedNotice(which: MiniatureNotice) {
@@ -199,10 +202,11 @@ export async function createDownload({
     );
   }
   const present = await runFetch({ ...options, source: local });
-  if (!present.ok) throw new Error(present.failures.join(' '));
-  await cache.save();
-  if (!present.bytes) await prunePartials(partials, []);
-  if (marked) await removeWithRetry(repair);
+  if (present.ok) {
+    await cache.save();
+    if (!present.bytes) await prunePartials(partials, []);
+    if (marked) await removeWithRetry(repair);
+  }
   const notices = await Promise.all([
     installedNotice('credits'),
     installedNotice('license'),
@@ -221,6 +225,14 @@ export async function createDownload({
           ? 'paused'
           : 'absent',
   };
+  // A locked or damaged file must not take Retry and Remove down with it.
+  if (!present.ok)
+    state = {
+      ...absent,
+      notices,
+      phase: 'failed',
+      error: downloadProblem(new Error(present.failures.join(' '))),
+    };
   return {
     status: () => state,
     notice: async (which) => originals[which],
@@ -235,14 +247,17 @@ export async function createDownload({
         state = {
           ...state,
           phase: 'failed',
+          removalFailed: true,
           error:
             'Could not remove the miniatures. Check that the folder is writable.',
         };
       }
     },
     async start(signal, onBundle, verify = false, checkOnly = false) {
+      const previous = state;
       state = {
         ...state,
+        removalFailed: false,
         phase: 'checking',
         error: undefined,
         retryable: false,
@@ -331,7 +346,9 @@ export async function createDownload({
         state = { ...state, phase: 'ready', remaining: 0 };
       } catch (error) {
         state = signal.aborted
-          ? { ...state, phase: 'paused' }
+          ? verify && state.phase === 'checking'
+            ? previous
+            : { ...state, phase: 'paused' }
           : error instanceof NetworkError
             ? {
                 ...state,

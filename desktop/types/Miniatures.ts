@@ -12,8 +12,10 @@ export interface IMiniatureStatus {
   readonly total: number;
   readonly installedBytes: number;
   readonly notices: boolean;
+  readonly uninstallRemovesModels?: boolean;
   readonly error?: string;
   readonly retryable?: boolean;
+  readonly removalFailed?: boolean;
   readonly checked?: number;
   readonly files?: number;
 }
@@ -22,6 +24,7 @@ export type MiniatureAction =
   | 'status'
   | 'start'
   | 'stop'
+  | 'cancel-check'
   | 'remove'
   | 'verify'
   | 'wake';

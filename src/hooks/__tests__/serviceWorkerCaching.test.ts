@@ -449,21 +449,36 @@ describe('API GETs are network-only', () => {
     },
   );
 
-  it('does not retain a no-store response or intercept a downloaded model', async () => {
-    const worker = workerHarness(null, 'build-A');
-    worker.network.mockResolvedValueOnce(
-      Object.assign(assetResponse('private'), {
-        headers: { get: () => 'private, no-store' },
-      }),
-    );
-    await worker.dispatch('/manifest.json', '');
-    worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
-    await expect(worker.dispatch('/manifest.json', '')).rejects.toThrow(
-      'OFFLINE',
-    );
-    for (const path of ['/miniatures/a.board.glb', '/miniature-mounts/b.webp'])
-      expect(await worker.dispatch(path, '')).toBeUndefined();
-  });
+  it.each([
+    ['/miniatures/a.board.glb', ''],
+    ['/miniature-mounts/b.webp', 'image'],
+  ])(
+    'retains web %s offline but respects desktop no-store',
+    async (path, destination) => {
+      const web = workerHarness(null, 'build-A');
+      web.network.mockResolvedValueOnce(assetResponse('model'));
+      expect(await (await web.dispatch(path, destination))?.text()).toBe(
+        'model',
+      );
+      web.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      expect(await (await web.dispatch(path, destination))?.text()).toBe(
+        'model',
+      );
+      const desktop = workerHarness(null, 'build-A');
+      desktop.network.mockResolvedValueOnce(
+        Object.assign(assetResponse('local'), {
+          headers: { get: () => 'private, no-store' },
+        }),
+      );
+      expect(await (await desktop.dispatch(path, destination))?.text()).toBe(
+        'local',
+      );
+      desktop.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      await expect(desktop.dispatch(path, destination)).rejects.toThrow(
+        'OFFLINE',
+      );
+    },
+  );
 
   it('Remove clears old miniature cache entries but keeps other assets', async () => {
     const origin = 'http://127.0.0.1:3642';

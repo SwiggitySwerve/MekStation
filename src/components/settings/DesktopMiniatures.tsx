@@ -91,7 +91,11 @@ export function DesktopMiniatures({
   }, [busy, state, command]);
 
   if (!api?.miniatures) return null;
-  if (summary && state?.phase !== 'downloading') return null;
+  if (
+    summary &&
+    (state?.phase !== 'downloading' || state.remaining === state.total)
+  )
+    return null;
   if (!state) return error ? <Notice>{error}</Notice> : null;
   const { phase, remaining, total, installedBytes } = state;
   const ready = phase === 'ready';
@@ -101,7 +105,7 @@ export function DesktopMiniatures({
       role="progressbar"
       aria-label="Miniature download"
       aria-valuenow={percent}
-      className={`bg-surface-raised overflow-hidden rounded-full ${summary ? 'h-1' : 'h-1.5'}`}
+      className="bg-surface-raised h-1.5 overflow-hidden rounded-full"
     >
       <div
         className={
@@ -118,7 +122,7 @@ export function DesktopMiniatures({
       <Link
         prefetch={false}
         href="/settings#appearance"
-        className={`${CONTROL_HEIGHT} bg-surface-base/40 border-border-theme-subtle hover:border-accent mb-4 flex flex-col justify-center gap-1 rounded-md border px-3 text-sm leading-4`}
+        className={`${CONTROL_HEIGHT} bg-surface-base/40 border-border-theme-subtle hover:border-accent mb-4 flex flex-col justify-center gap-1 rounded-md border px-3 py-1 text-sm leading-4`}
       >
         <span className="flex flex-wrap justify-between gap-x-1 gap-y-1 tabular-nums">
           <span>
@@ -153,7 +157,7 @@ export function DesktopMiniatures({
       { label: 'View License', onSelect: () => void showNotice('license') },
     );
   }
-  if (state.notices || remaining < total)
+  if (state.notices || remaining < total || phase === 'failed')
     menu.push({
       label: 'Remove Miniatures',
       danger: true,
@@ -233,7 +237,7 @@ export function DesktopMiniatures({
           Full set · {size(installedBytes)} on disk
         </p>
       )}
-      {ready && (
+      {state.notices && !removing && !state.uninstallRemovesModels && (
         <p className="text-xs">
           Before uninstalling, choose Remove Miniatures from the menu above.
         </p>
@@ -257,7 +261,7 @@ export function DesktopMiniatures({
           {(busy || phase === 'offline') && (
             <Button
               className="max-sm:flex-1"
-              onClick={() => void command('stop')}
+              onClick={() => void command(checking ? 'cancel-check' : 'stop')}
             >
               {checking ? 'Stop Check' : 'Pause'}
             </Button>
@@ -266,13 +270,17 @@ export function DesktopMiniatures({
             <Button
               variant="primary"
               className="max-sm:flex-1"
-              onClick={() => void command('start')}
+              onClick={() =>
+                state.removalFailed ? setConfirm(true) : void command('start')
+              }
             >
-              {absent
-                ? 'Download Miniatures'
-                : phase === 'failed'
-                  ? 'Retry'
-                  : 'Resume'}
+              {state.removalFailed
+                ? 'Retry Removal'
+                : absent
+                  ? 'Download Miniatures'
+                  : phase === 'failed'
+                    ? 'Retry'
+                    : 'Resume'}
             </Button>
           )}
         </div>
@@ -288,8 +296,7 @@ export function DesktopMiniatures({
         confirmLabel="Remove Miniatures"
       >
         This deletes downloaded models and previews. Saved designs and battles
-        stay here. Remove these files before uninstalling to free the space. You
-        can download them again.
+        stay here. You can download the files again.
       </ConfirmDialog>
       {notice && (
         <Dialog

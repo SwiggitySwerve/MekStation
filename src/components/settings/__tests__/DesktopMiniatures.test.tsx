@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, act, within } from '@testing-library/react';
 import React from 'react';
 
 import type {
@@ -55,7 +55,13 @@ test('the whole progress row links to Settings and gives the remaining size', as
   render(
     <DesktopMiniatures
       summary
-      api={{ miniatures: async () => ({ ...initial, phase: 'downloading' }) }}
+      api={{
+        miniatures: async () => ({
+          ...initial,
+          phase: 'downloading',
+          remaining: initial.total - 1024,
+        }),
+      }}
     />,
   );
   const link = await screen.findByRole('link', { name: /Downloading/i });
@@ -113,3 +119,39 @@ test('grouped credits keep original and adapted works and their terms separate',
   expect(screen.getByText(/Original artist/)).toBeVisible();
   expect(screen.getByText(/changes only: CC BY-SA/)).toBeVisible();
 });
+
+test('a pending connection with no bytes never announces a download', async () => {
+  const miniatures = jest.fn(async () => ({
+    ...initial,
+    phase: 'downloading' as const,
+  }));
+  render(<DesktopMiniatures summary api={{ miniatures }} />);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(miniatures).toHaveBeenCalled();
+  expect(screen.queryByRole('link')).toBeNull();
+});
+
+test.each([false, true])(
+  'uninstall advice follows automatic cleanup (%s)',
+  async (uninstallRemovesModels) => {
+    render(
+      <DesktopMiniatures
+        api={{
+          miniatures: async () => ({
+            ...initial,
+            phase: 'ready',
+            notices: true,
+            remaining: 0,
+            uninstallRemovesModels,
+          }),
+        }}
+      />,
+    );
+    await screen.findByText(/Ready for new battles/);
+    expect(Boolean(screen.queryByText(/Before uninstalling/))).toBe(
+      !uninstallRemovesModels,
+    );
+  },
+);

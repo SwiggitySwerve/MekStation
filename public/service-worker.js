@@ -137,7 +137,7 @@ self.addEventListener('fetch', (event) => {
 
   // API responses are user data (campaigns, units, sessions) and the app keeps
   // its own local copies, so they never go into or come out of a worker cache.
-  if (url.pathname.startsWith('/api/') || isMiniature(url.pathname)) {
+  if (url.pathname.startsWith('/api/')) {
     return;
   }
 

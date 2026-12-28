@@ -59,7 +59,15 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
       jobs.set(key, controller);
       const { signal } = controller;
       let drawn = false;
+      let loading = false;
+      let arrived = false;
+      const retry = () => {
+        if (loading) arrived = true;
+        else void load();
+      };
       const load = async () => {
+        loading = true;
+        arrived = false;
         let parts: Parts | undefined;
         let unavailable = false;
         try {
@@ -82,20 +90,16 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
           drawn = next !== undefined;
           setLoaded((current) => new Map(current).set(key, next));
         }
-        // Retain the fallback while offline. Removing a request aborts both
-        // its fetch and its listener, including after permission is revoked.
-        if (!parts || unavailable) {
-          const retry = () => {
-            window.removeEventListener('online', retry);
-            window.removeEventListener('mekstation:miniatures-ready', retry);
-            void load();
-          };
-          window.addEventListener('online', retry, { signal });
-          window.addEventListener('mekstation:miniatures-ready', retry, {
-            signal,
-          });
-        }
+        loading = false;
+        if (parts && !unavailable) {
+          window.removeEventListener('online', retry);
+          window.removeEventListener('mekstation:miniatures-ready', retry);
+        } else if (arrived) void load();
       };
+      // An arrival can race a failing request. Coalesce it into one retry,
+      // and stop listening as soon as all the visible parts are available.
+      window.addEventListener('online', retry, { signal });
+      window.addEventListener('mekstation:miniatures-ready', retry, { signal });
       void load();
     }
   }, [disclosed, loaded]);

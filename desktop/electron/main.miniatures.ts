@@ -52,7 +52,9 @@ export function installMiniatures(origin: string, userData: string) {
             pending.get(id)?.(value);
             pending.delete(id);
           });
-          worker.once('error', () => console.warn('Miniature worker stopped'));
+          worker.once('error', (error) =>
+            console.warn('Miniature worker stopped', error),
+          );
           worker.once('exit', () => {
             worker = undefined;
             for (const reply of pending.values()) reply();
@@ -91,6 +93,7 @@ export function registerMiniatures(
       case 'status':
       case 'start':
       case 'stop':
+      case 'cancel-check':
       case 'remove':
       case 'wake':
       case 'verify':

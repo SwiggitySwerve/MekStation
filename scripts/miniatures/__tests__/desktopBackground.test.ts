@@ -157,3 +157,45 @@ test('a wake signal retries immediately, and checking files leaves a deliberate 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('Pause aborts before recording intent, even while an active writer drains', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'pause-'));
+  const calls: string[] = [];
+  let finish: () => void = () => {};
+  const active = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  try {
+    const job = await background(
+      join(root, 'pack'),
+      {
+        start: async (signal) => {
+          signal.addEventListener('abort', () => calls.push('abort'));
+          await active;
+        },
+        status: () => ({
+          phase: 'downloading',
+          remaining: 1,
+          total: 1,
+          installedBytes: 2,
+          notices: false,
+        }),
+        remove: async () => {},
+        notice: async () => '',
+      },
+      {
+        savePause: async () => {
+          calls.push('marker');
+        },
+      },
+    );
+    const stopped = job.command('stop');
+    const early = calls.slice();
+    finish();
+    await stopped;
+    expect(early).toEqual(['abort', 'marker']);
+  } finally {
+    finish();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

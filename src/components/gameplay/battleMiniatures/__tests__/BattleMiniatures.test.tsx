@@ -432,3 +432,13 @@ describe('the device mount switch', () => {
     }
   });
 });
+
+it('retries an unresolved model when the last arrival races the failed request', async () => {
+  load.mockImplementationOnce(async () => {
+    window.dispatchEvent(new Event('mekstation:miniatures-ready'));
+    throw new Error('not installed yet');
+  });
+  render(board([token]));
+  await waitFor(() => expect(result()).toContain('shell'));
+  expect(load).toHaveBeenCalledTimes(2);
+});

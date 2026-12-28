@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
+import { background } from '../desktopBackground';
 import { createDownload, modelReader, prepareIndex } from '../desktopModels';
 import { makeFixture, writePack } from './fetchFixture.test-support';
 
@@ -251,6 +252,34 @@ test('a packaged app carries the notices from the pinned tag before any model do
         readFileSync(join(f.dest, 'miniature-notices', name), 'utf8'),
       ).toBe(text);
     }
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test('an unreadable model leaves the service available for retry and removal', async () => {
+  const { f, options } = setup();
+  try {
+    mkdirSync(join(f.dest, f.files[0].path), { recursive: true });
+    const models = await createDownload(options);
+    expect(models.status().phase).toBe('failed');
+    await models.remove();
+    expect(models.status().phase).toBe('absent');
+    expect(existsSync(f.dest)).toBe(false);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test('stopping a check restores a ready install without pausing future updates', async () => {
+  const { f, options } = setup();
+  try {
+    const models = await createDownload(options);
+    await models.start(new AbortController().signal);
+    const job = await background(f.dest, models);
+    expect((await job.command('verify')).phase).toBe('checking');
+    expect((await job.command('cancel-check')).phase).toBe('ready');
+    expect(existsSync(f.dest + '.paused')).toBe(false);
   } finally {
     rmSync(f.root, { recursive: true, force: true });
   }

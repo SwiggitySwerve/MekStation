@@ -78,6 +78,11 @@ export async function background(
         failures = 0;
         start(true);
       }
+      if (action === 'cancel-check' && models.status().phase === 'checking') {
+        await stop();
+        // Resume only a transfer that was automatic before the check.
+        if (models.status().phase === 'paused') start();
+      }
       if (action === 'start') {
         await removeWithRetry(marker);
         automatic = true;
@@ -86,9 +91,20 @@ export async function background(
       }
       if (action === 'stop' || action === 'remove') {
         automatic = false;
-        await stop();
-        if (action === 'remove') await models.remove();
-        await savePause(marker);
+        // Signal cancellation immediately. Pause persists while outstanding
+        // writes drain. Remove must first free space even on a full disk.
+        const draining = stop();
+        if (action === 'remove') {
+          await draining;
+          await models.remove();
+          await savePause(marker);
+        } else {
+          try {
+            await savePause(marker);
+          } finally {
+            await draining;
+          }
+        }
       }
       const state = models.status();
       return !automatic && state.phase === 'offline'

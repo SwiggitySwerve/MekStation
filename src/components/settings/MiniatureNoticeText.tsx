@@ -12,6 +12,8 @@ function inline(text: string) {
     .replaceAll('LICENSE.md', 'Miniature License')
     .replaceAll('CREDITS.md', 'Miniature Credits')
     .replace('in this repository', 'in this collection')
+    .replace('pack-1 and pack-2', 'the first two model packs')
+    .replace('model ids', 'model names')
     .replace(
       'The changes are stated in the manifest as follows:',
       'The following changes apply:',
@@ -63,7 +65,7 @@ function paragraphs(text: string) {
               <tr>
                 {header.map((cell, j) => (
                   <th key={j} className="first:text-left">
-                    {cell}
+                    {inline(cell)}
                   </th>
                 ))}
               </tr>
@@ -121,11 +123,15 @@ export function MiniatureNoticeText({
       ),
     }))
     .filter((group) => group.entries.length);
+  const count = matches.reduce((sum, group) => sum + group.entries.length, 0);
   return (
     <div className="text-text-theme-secondary space-y-3 text-sm leading-relaxed [overflow-wrap:anywhere]">
       {!sections.length && paragraphs(intro)}
       {sections.length > 0 && (
         <>
+          <Disclosure title="About these models">
+            {paragraphs(intro.replace(/^\d+ sources\.$/m, ''))}
+          </Disclosure>
           <input
             type="search"
             aria-label="Find a model or creator"
@@ -134,7 +140,18 @@ export function MiniatureNoticeText({
             onChange={(e) => setQuery(e.target.value)}
             className="border-border-theme bg-surface-deep text-text-theme-primary min-h-11 w-full rounded-md border px-3"
           />
-          {paragraphs(intro)}
+          {matches.length > 0 && (
+            <p role="status">
+              {count.toLocaleString()}{' '}
+              {query.trim()
+                ? count === 1
+                  ? 'match'
+                  : 'matches'
+                : count === 1
+                  ? 'source'
+                  : 'sources'}
+            </p>
+          )}
           {matches.length === 0 && (
             <p>No matching credits. Try another name.</p>
           )}
