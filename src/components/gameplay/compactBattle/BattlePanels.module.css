@@ -469,6 +469,10 @@ section.panel[data-battle-panel='orders'] {
     .panel[data-battle-panel='orders']:not([data-gm-tools]) {
     max-height: min(100%, max(100px, 20cqmax));
   }
+  .battle[data-phone-battle]
+    .panel[data-battle-panel='orders']:has([data-attack-chosen]) {
+    max-height: min(100%, max(100px, round(down, 20cqmax, 54px)));
+  }
 }
 @container battle (width < 560px) and (height < 560px) {
   .battle[data-phone-battle]

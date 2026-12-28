@@ -255,7 +255,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Targeting',
     find: id('compact-targeting'),
     name: 'Targeting',
-    icon: 'encounter',
+    icon: 'aim',
     fold: TOOLS,
   },
   {
@@ -529,6 +529,14 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     fold: ORDERS,
     phases: ['Drafted'],
     rows: true,
+  },
+  {
+    control: 'Go Prone',
+    find: id('posture-action-GO_PRONE'),
+    name: 'Go Prone, 1 MP',
+    icon: 'go-prone',
+    fold: ORDERS,
+    phases: MOVING,
   },
   {
     control: 'Hull Down',

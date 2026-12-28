@@ -130,9 +130,10 @@ export const CAMPAIGN_NAV_OVERLAP_TARGETS: readonly CheckTarget[] = [
   CAMPAIGN_NAV_COMMAND_GROUP,
 ];
 
-export const COMBAT_TACTICAL_TURN_RAIL_TARGET = affordance({
-  label: 'tactical turn rail',
-  testId: 'tactical-turn-rail',
+/** The turn rail itself is folded behind this button at every size. */
+export const COMBAT_FORCES_BUTTON_TARGET = affordance({
+  label: 'forces button',
+  testId: 'compact-focus',
 });
 export const COMBAT_HEX_MAP_CANVAS_TARGET = affordance({
   label: 'hex map canvas',

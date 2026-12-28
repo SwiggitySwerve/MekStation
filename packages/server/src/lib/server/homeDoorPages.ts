@@ -39,8 +39,9 @@ const OUTLINED = `:is(
   .alternative a,
   .choice a:not(.quiet)
 )`;
-/** The typeface of the app: body in src/styles/globals.css. */
-const FACE = 'Arial, Helvetica, sans-serif';
+/** `--font-app` in src/styles/globals.css. The door serves no font file, so a
+    guest without IBM Plex Sans installed reads the next one. */
+const FACE = "'IBM Plex Sans', Arial, Helvetica, sans-serif";
 const STYLE = `
 body{font:16px/1.5 ${FACE};background:#0c0f11;color:#f6f4ed;max-width:24rem;margin:3rem auto;padding:0 1rem;overflow-wrap:anywhere}
 h1{font-size:1.875rem;line-height:1.2;margin:0 0 .5rem}

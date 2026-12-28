@@ -9,13 +9,8 @@ import { useCallback, useMemo, useState } from 'react';
 
 import type { GameSide, IGameSession } from '@/types/gameplay';
 
-import { hasPhaseQueue } from '@/hooks/gameplay/phaseQueueProjection';
+import { openOrders } from '@/hooks/gameplay/phaseQueueProjection';
 import { activeSideFromSession } from '@/lib/multiplayer/turnOwnership';
-import { GameStatus } from '@/types/gameplay';
-import {
-  getPhaseActivationOrder,
-  isActivationComplete,
-} from '@/utils/gameplay/gameSessionActivation';
 
 export interface IFreeOrder {
   /** The unit that takes the orders now, or none. */
@@ -27,25 +22,6 @@ export interface IFreeOrder {
   readonly choose: (unitId: string) => void;
   /** Goes on to the next unit without telling the server anything. */
   readonly setAside: (unitId: string) => void;
-}
-
-/** The player's units that still owe an order, while their side is up. */
-export function openOrders(
-  session: IGameSession,
-  side: GameSide,
-  commands: (unitId: string) => boolean,
-): readonly string[] {
-  const { status, phase, units } = session.currentState;
-  if (
-    status !== GameStatus.Active ||
-    !hasPhaseQueue(phase) ||
-    activeSideFromSession(session) !== side
-  )
-    return [];
-  return getPhaseActivationOrder(session).filter((id) => {
-    const unit = units[id];
-    return unit?.side === side && !isActivationComplete(unit) && commands(id);
-  });
 }
 
 /** Undefined for a watcher and for a battle in which units take turns. */

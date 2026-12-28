@@ -3,8 +3,14 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IUnitGameState } from '@/types/gameplay/GameSessionStateTypes';
 import type { UnitId } from '@/types/gameplay/TacticalShellInterfaces';
 
+import { activeSideFromSession } from '@/lib/multiplayer/turnOwnership';
+import {
+  GameStatus,
+  type GameSide,
+} from '@/types/gameplay/GameSessionCoreTypes';
 import {
   getActivePhaseUnitId,
+  getPhaseActivationOrder,
   isActivationComplete,
   PHASE_LOCK_EVENTS,
 } from '@/utils/gameplay/gameSessionActivation';
@@ -37,4 +43,23 @@ export function mayActNow(
     (!session.currentState.sequencedTurns ||
       projectActiveUnitId(session) === unit.id)
   );
+}
+
+/** The player's units that still owe an order, while their side is up. */
+export function openOrders(
+  session: IGameSession,
+  side: GameSide,
+  commands: (unitId: string) => boolean,
+): readonly string[] {
+  const { status, phase, units } = session.currentState;
+  if (
+    status !== GameStatus.Active ||
+    !hasPhaseQueue(phase) ||
+    activeSideFromSession(session) !== side
+  )
+    return [];
+  return getPhaseActivationOrder(session).filter((id) => {
+    const unit = units[id];
+    return unit?.side === side && !isActivationComplete(unit) && commands(id);
+  });
 }

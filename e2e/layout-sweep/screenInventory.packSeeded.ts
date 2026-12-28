@@ -2,7 +2,7 @@ import {
   CAMPAIGN_NAV_OVERLAP_TARGETS,
   CAMPAIGN_NAV_PRIMARY_AFFORDANCE,
   COMBAT_HEX_MAP_CANVAS_TARGET,
-  COMBAT_TACTICAL_TURN_RAIL_TARGET,
+  COMBAT_FORCES_BUTTON_TARGET,
 } from './screenInventory.chrome';
 import {
   affordance,
@@ -179,8 +179,8 @@ export const packSeededEntries: readonly PackSeededScreenEntry[] = [
     pack: 'combat',
     navigation: 'direct-goto',
     routeTemplate: '/gameplay/games/{id}',
-    primaryAffordances: [COMBAT_TACTICAL_TURN_RAIL_TARGET],
-    overlapTargets: [COMBAT_TACTICAL_TURN_RAIL_TARGET],
+    primaryAffordances: [COMBAT_FORCES_BUTTON_TARGET],
+    overlapTargets: [COMBAT_FORCES_BUTTON_TARGET],
     canvasLocator: COMBAT_HEX_MAP_CANVAS_TARGET,
     quarantine: [],
     note: "Match id sourced from the combat-pack loader's post-navigation URL (design D5).",
