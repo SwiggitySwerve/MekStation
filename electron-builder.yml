@@ -27,8 +27,9 @@ files:
 
 # Extra resources to include (outside of app.asar)
 extraResources:
-  - from: .tmp/licenses
+  - from: '..'
     to: licenses
+    filter: ['LICENSE', 'LICENSE.assets', 'LICENSE.code']
   # The hydrated standalone server, which already includes `.next/static`
   # (checked by desktop/scripts/rebuild-next-standalone.js). Plain Node and
   # Electron load the same SQLite binary, so it is packed as `npm run build` left it.

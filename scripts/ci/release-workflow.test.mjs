@@ -109,44 +109,22 @@ git remote add origin "$PWD"
   });
 }
 
-test('desktop releases and hosted packs prepare the model files and notices before packing', () => {
-  const { scripts } = JSON.parse(
-    fs.readFileSync('desktop/package.json', 'utf8'),
-  );
-  for (const [file, job] of [
-    ['release', 'build'],
-    ['desktop-packs', 'pack'],
-  ]) {
-    const { steps } = parse(
-      fs.readFileSync(`.github/workflows/${file}.yml`, 'utf8'),
-    ).jobs[job];
-    const prepare = steps.findIndex(
-      (step) =>
-        step.run === 'npm run prepare:release' &&
-        step['working-directory'] === 'desktop' &&
-        !step.if,
-    );
-    assert.ok(
-      prepare >= 0 &&
-        prepare <
-          steps.findIndex((step) => step.run?.includes('electron-builder --')),
-      file,
-    );
-  }
-  assert.match(
-    scripts['prepare:release'],
-    /miniatures:fetch && .*desktopNotices.* && npm run rebuild:next-standalone$/,
-  );
-  for (const target of ['dist', 'pack'])
-    assert.match(scripts[target], /^npm run prepare:release &&/);
+test('the desktop ships project licences without fetching optional models', () => {
   const { extraResources } = parse(
     fs.readFileSync('electron-builder.yml', 'utf8'),
   );
-  assert.ok(
-    extraResources.some(
-      ({ from, to }) => from === '.tmp/licenses' && to === 'licenses',
-    ),
-  );
+  const licenses = extraResources.find(({ to }) => to === 'licenses');
+  assert.deepEqual(licenses, {
+    from: '..',
+    to: 'licenses',
+    filter: ['LICENSE', 'LICENSE.assets', 'LICENSE.code'],
+  });
+  for (const file of [
+    '.github/workflows/release.yml',
+    '.github/workflows/desktop-packs.yml',
+    'desktop/package.json',
+  ])
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /miniatures:fetch/);
 });
 
 test('the installer targets use the MekStation artwork', () => {

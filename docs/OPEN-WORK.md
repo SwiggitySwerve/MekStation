@@ -297,7 +297,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 
 This work moves to its own repository. Until then its records stay where its scripts read them.
 
-- **Docker has no models.** The Docker build does not fetch them, and there is no in-app download. It draws the simple built-in pieces.
+- **Packaged apps have no models.** The release, desktop-pack and Docker builds do not fetch them, and there is no in-app download. Those builds draw the simple built-in pieces.
 - **More bodies and mounts.** Panther and Wasp are covered; Catapult is partly done; the rest need work. _Where:_ [connection plan and open tasks](miniature-weapon-mounts.md), [classic list](audits/2026-12-20-classic-miniatures.md), [wish list](audits/2026-12-17-miniature-wishlist.md).
 - **Smaller gaps.** The Wasp WSP-3S does not draw its TAG. Quick Game has no switch for fitted mounts. Orbit's frame rate is not measured on a real graphics card. Details: [19 December record](audits/2026-12-19-miniatures-ship.md#what-is-not-done).
 - **Leftovers in the 3D board.** The name labels of small vehicles can stand one hex row above them (seen in a picture of a convoy battle). Unused: the tone `glass` in `BattleView3D/`. _Where:_ `src/components/gameplay/BattleView3D/` and `labelLayout.ts` in `src/components/gameplay/tabletop/`.

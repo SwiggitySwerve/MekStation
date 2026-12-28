@@ -276,10 +276,10 @@ jobs:
           test -d public/record-sheets || { echo "Missing public/record-sheets"; exit 1; }
           test -f public/record-sheets/mm-data-version.json || { echo "Missing mm-data-version.json"; exit 1; }
 
-      - name: Prepare the standalone server, miniatures and licences for Electron
+      - name: Prepare the standalone server for Electron
         working-directory: desktop
         shell: bash
-        run: npm run prepare:release
+        run: npm run rebuild:next-standalone
 
       - name: Build Electron application (Linux)
         if: matrix.platform == 'linux'

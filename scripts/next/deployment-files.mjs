@@ -107,3 +107,12 @@ export function pruneDeploymentFiles(root) {
   visit(root);
   return removed;
 }
+
+/** A developer's downloaded models must never travel with a desktop update.
+ * The two committed manifests still ship, along with the rest of public/.
+ */
+export function isDesktopPublicFile(relative) {
+  return !/^miniature(?:s|-mounts)\/(?!manifest\.json$)/.test(
+    relative.replaceAll('\\', '/'),
+  );
+}
