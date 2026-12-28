@@ -48,7 +48,7 @@ export interface IHttpOptions {
   readonly sleep?: (ms: number) => Promise<void>;
   readonly tries?: number;
   readonly firstWaitMs?: number;
-  /** Time limit for each try, covering the response and its body. */
+  /** Time limit per index or notice request, or per stall for streamed bundles. */
   readonly timeoutMs?: number;
 }
 
@@ -73,12 +73,12 @@ const wait = (ms: number) =>
   });
 
 /** Statuses worth another try; any other failure status is final. */
-const retryable = (status: number): boolean =>
+export const retryable = (status: number): boolean =>
   status === 408 || status === 429 || status >= 500;
 
 export class PackUnavailableError extends PackCheckError {}
 export class NetworkError extends PackCheckError {}
-class FinalHttpError extends PackCheckError {}
+export class FinalHttpError extends PackCheckError {}
 
 export function httpSource(
   baseUrl: string,
