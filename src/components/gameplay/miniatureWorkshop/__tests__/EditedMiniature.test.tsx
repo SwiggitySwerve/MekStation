@@ -16,7 +16,11 @@ import type { IMiniatureSurface } from '../../miniatureAssets/format';
 import type { IMountBodyFiles } from '../../miniatureAssets/pack';
 import type { IAuthoredPart } from '../sculpture/surface';
 
-import { mountBodyForBase } from '../../miniatureAssets/catalog';
+import {
+  modelCredit,
+  mountBodyForBase,
+  stockModel,
+} from '../../miniatureAssets/catalog';
 import { loadBodySurfaces } from '../../miniatureAssets/load';
 import { useSelectedModel } from '../../miniatureAssets/useSelectedModel';
 import {
@@ -224,4 +228,53 @@ it('shows a clean unavailable placeholder with zero blocky procedural fallback w
     container.querySelector('[data-tactical-placeholder="true"]'),
   ).toBeTruthy();
   expect(screen.queryByText(/Custom frame/i)).toBeNull();
+});
+
+/** Draws a chassis and returns the credit reported for what is drawn. */
+async function reportedCredit(chassis: string, tonnage: number, drawn: string) {
+  const onCredit = jest.fn();
+  const { container } = render(
+    <EditedMiniature
+      chassis={chassis}
+      tonnage={tonnage}
+      configuration={MechConfiguration.BIPED}
+      angle={30}
+      loadout={loadout}
+      onCredit={onCredit}
+    />,
+  );
+  await waitFor(() =>
+    expect(
+      container.querySelector('svg[data-miniature-asset="' + drawn + '"]'),
+    ).toBeTruthy(),
+  );
+  return onCredit.mock.calls[onCredit.mock.calls.length - 1][0];
+}
+
+const creditOf = (design: string, tonnage: number) =>
+  modelCredit(stockModel(design, undefined, tonnage)!);
+
+it('reports the credit of the print it draws', async () => {
+  jest.mocked(useSelectedModel).mockImplementation((asset) => ({
+    parts: asset ? [{ ...artistPart, assetId: asset.id }] : undefined,
+    loading: false,
+    failed: false,
+    retry: jest.fn(),
+  }));
+  const credit = await reportedCredit('Cicada', 40, 'cicada-original');
+  expect(credit).toBe(creditOf('cicada-cda-2a', 40));
+  expect(credit.author).toBe('JediMaveriC');
+});
+
+it('reports the credit of the print a live body was made from', async () => {
+  jest.mocked(mountBodyForBase).mockReturnValue(bareBody);
+  jest.mocked(loadBodySurfaces).mockResolvedValue(bareSurfaces());
+  const credit = await reportedCredit(
+    'Panther',
+    35,
+    'panther-alley-cat-1-bare',
+  );
+  expect(credit).toBe(
+    modelCredit(stockModel('panther-pnt-9r', 'panther-alley-cat-1')!),
+  );
 });

@@ -11,7 +11,11 @@ import type {
  */
 import manifest from '../../../../public/miniatures/manifest.json';
 
-const pack: IMiniaturePack = manifest;
+// A JSON import types `licenseCovers` as any string. The recipes allow one.
+const pack: IMiniaturePack = {
+  ...manifest,
+  sources: manifest.sources as IMiniaturePack['sources'],
+};
 const byDesign = new Map<string, IMiniatureBody>();
 for (const body of pack.bodies) {
   for (const id of body.variantIds) {

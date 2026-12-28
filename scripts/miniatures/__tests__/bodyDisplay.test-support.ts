@@ -8,14 +8,8 @@ import type { SectionId } from '@/components/gameplay/miniatureHierarchy/section
 
 import { decodeBody } from '@/components/gameplay/miniatureAssets/decode';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import {
-  defaultBipedSectionCuts,
-  segmentBodySurfaces,
-} from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { ChassisSource } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 
-import type { GalleryTable } from '../gallery/refine';
 import type { IBodyUnderTest } from './bodyFiles.test-support';
 
 import { isSolid, weldCorners } from '../bodies/measure';
@@ -30,7 +24,7 @@ import {
 import { TRIANGLE_TARGETS } from '../convert';
 import { encodeMiniature } from '../encode';
 import { tallyEdges } from '../gallery/edgeTally';
-import { finalizeLimbCuts } from '../gallery/finalizeLimbCuts';
+import { measureBodyCuts } from '../gallery/measureBodyCuts';
 import { createGalleryVerifier } from '../gallery/verify';
 import { modelTreatment } from '../recipes';
 import { bodyRecipe, converted } from './bodyConversion.test-support';
@@ -44,32 +38,6 @@ interface IDisplayBody {
 export interface IDisplayChecks {
   readonly tonnage: number;
   readonly tests: (read: () => IDisplayBody) => void;
-}
-
-export function bodyCuts(
-  surfaces: readonly IMiniatureSurface[],
-  chassisId: string,
-  missing: readonly SectionId[],
-): GalleryTable {
-  const sectionCuts = defaultBipedSectionCuts(surfaces).filter(
-    (c) => !missing.includes(c.section),
-  );
-  return finalizeLimbCuts(
-    {
-      version: 1,
-      source: ChassisSource.GALLERY_CANDIDATE,
-      configuration: MechConfiguration.BIPED,
-      chassisId,
-      sections: sectionCuts.map((c) => c.section),
-      joints: [],
-      hardpoints: [],
-      sectionCuts,
-    },
-    surfaces,
-    [],
-    [],
-    () => [],
-  ).table;
 }
 
 interface IFaceHit {
@@ -115,7 +83,6 @@ export function describeDisplay(
   loaded: IBodyUnderTest,
   id: string,
   waist: number,
-  missing: readonly SectionId[],
   { tonnage, tests }: IDisplayChecks,
 ): void {
   const { original, sha256 } = loaded.body;
@@ -133,7 +100,7 @@ export function describeDisplay(
         profile,
       );
       const identity = { id, sourceHash: sha256, level };
-      const table = bodyCuts(surfaces, id, missing);
+      const table = measureBodyCuts(surfaces, id);
       const bytes = encodeMiniature(surfaces, {
         ...identity,
         credit: id,

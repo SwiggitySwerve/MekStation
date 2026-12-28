@@ -273,6 +273,11 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 - **No way back to Solo Operations from the pre-battle page.** It offers only "Back to Encounter". A Solo operation with a map of its own also ended in a dead end in the morning of 25 December 2026; that may be the same fault, so confirm it first. _Where:_ `src/pages/gameplay/encounters/[id]/pre-battle.tsx`.
 - **A second weapon at the same target.** In a played battle the target list needed two taps for it: the first only took the focus off the target. _Where:_ `focusTargetReducer`, used in `src/stores/useGameplayStore.ts`.
 - **The help text of "Confirm Before Closing" is wrong.** It says that closing with the setting off discards the changes, but the draft stays in the browser. _Where:_ `src/components/settings/UIBehaviorSettings.tsx`.
+- **Facing arrows cover the pieces on a phone.** On the 3D battle map the white arrows lie over the models, most over the Atlas and the Zeus. Put them on the base rim, inside the hex. Seen on 28 December 2026. _Where:_ `FrontMarker`, placed by `src/components/gameplay/tabletop/TabletopMech.tsx`.
+- **Close units lose their names.** Of four units in neighbouring hexes at 390 px one or two keep only the direction mark. _Where:_ `layoutTabletopScene` in `src/components/gameplay/tabletop/labelLayout.ts`.
+- **The customizer's model panel covers the field being edited.** On a phone the open panel cuts through it, and at 320 px no rotation control is in view. Wanted: a compact preview that keeps the active field in view. _Where:_ `.panel` in `src/components/customizer/miniature/MiniatureInspector.module.css`.
+- **The customizer turns the model with a bare slider.** The Workshop has outlined rotation arrows and shows the angle; use the same there. _Where:_ `rotateRow` in `src/components/customizer/miniature/MiniatureInspector.tsx`.
+- **The Workshop shows every view tool at once.** On a phone they fill three rows. Put the rarely used ones in a menu. _Where:_ `src/components/gameplay/miniatureWorkshop/ModelComparison.tsx`.
 
 ## Desktop app and data
 
@@ -298,6 +303,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 This work moves to its own repository. Until then its records stay where its scripts read them.
 
 - **Docker has no models.** The image draws the simple built-in pieces. Desktop downloads the models in the background.
+- **Bodies without guns.** 21 finished bodies are in the model list and show no guns, whatever the design carries. Fitting weapons to these bodies is paused. Before the Banshee is fitted: its helmet stands in front of the head laser's seat. _Where:_ [bodies shown without guns](../scripts/miniatures/README.md#bodies-shown-without-guns).
 - **More bodies and mounts.** Panther and Wasp are covered; Catapult is partly done; the rest need work. _Where:_ [connection plan and open tasks](miniature-weapon-mounts.md), [classic list](audits/2026-12-20-classic-miniatures.md), [wish list](audits/2026-12-17-miniature-wishlist.md).
 - **Smaller gaps.** The Wasp WSP-3S does not draw its TAG. Quick Game has no switch for fitted mounts. Orbit's frame rate is not measured on a real graphics card. Details: [19 December record](audits/2026-12-19-miniatures-ship.md#what-is-not-done).
 - **Leftovers in the 3D board.** The name labels of small vehicles can stand one hex row above them (seen in a picture of a convoy battle). Unused: the tone `glass` in `BattleView3D/`. _Where:_ `src/components/gameplay/BattleView3D/` and `labelLayout.ts` in `src/components/gameplay/tabletop/`.

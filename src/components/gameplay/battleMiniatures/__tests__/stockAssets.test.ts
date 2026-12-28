@@ -8,6 +8,7 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { GameSide, FiringArc } from '@/types/gameplay';
 
+import type { IMechPart } from '../../tabletop/mechKitParts';
 import type { IBodyRequest } from '../requests';
 
 import {
@@ -16,8 +17,13 @@ import {
 } from '../../BattleView3D/BattleView3D.sculptGeometry';
 import { projectTabletopVertex } from '../../HexMapDisplay/tabletopProjection';
 import { itWithModels } from '../../miniatureAssets/__tests__/modelFiles.test-support';
-import { stockModel } from '../../miniatureAssets/catalog';
+import {
+  availableModels,
+  modelBody,
+  stockModel,
+} from '../../miniatureAssets/catalog';
 import { assetFile, assetUrl } from '../../miniatureAssets/pack';
+import { omittedSectionsForLocations } from '../../miniatureHierarchy/sectionHierarchy';
 import { workshopRoster } from '../../miniatureWorkshop/catalog';
 import { loadStockMounts } from '../../miniatureWorkshop/stockLoadout';
 import { measureMechModelBounds } from '../../tabletop/mechMesh';
@@ -26,6 +32,7 @@ import { sculptPalette } from '../../tabletop/mechPalette';
 import { paintMiniature } from '../../tabletop/miniatureRendering/paintMiniature';
 import { roundedSurfaces } from '../../tabletop/miniatureRendering/roundedSurface';
 import { loadBattleParts } from '../loadBattleParts';
+import { omittedParts } from '../omittedParts';
 import { resolveBody, resolveCustomBody } from '../resolveBody';
 
 jest.mock('../resolveBody', () => ({
@@ -216,5 +223,151 @@ itWithModels(
         expected,
       );
     }
+  },
+);
+
+/** Names every corner by where it is on the board, so that the same corner
+ * keeps its name after a cut, whose parts store it with other rounding. */
+function cornerNames() {
+  const cells = new Map<string, { at: number[]; name: number }[]>();
+  let count = 0;
+  return (at: number[]): number => {
+    const cell = at.map((v) => Math.floor(v * 10));
+    for (const dx of [-1, 0, 1])
+      for (const dy of [-1, 0, 1])
+        for (const dz of [-1, 0, 1]) {
+          const near = cells
+            .get([cell[0] + dx, cell[1] + dy, cell[2] + dz].join())
+            ?.find((c) => c.at.every((v, j) => Math.abs(v - at[j]) < 1e-3));
+          if (near) return near.name;
+        }
+    const key = cell.join();
+    cells.set(key, [...(cells.get(key) ?? []), { at, name: count }]);
+    return count++;
+  };
+}
+
+/** Every triangle of the parts, by the names of its corners. */
+function faces(
+  parts: readonly IMechPart[],
+  name: (at: number[]) => number,
+): Set<string> {
+  const out = new Set<string>();
+  for (const { skin, center, size } of parts) {
+    const { positions, indices } = skin!;
+    const corner = (i: number) =>
+      name([0, 1, 2].map((j) => positions[3 * i + j] * size[j] + center[j]));
+    for (let i = 0; i < indices.length; i += 3)
+      out.add(
+        [indices[i], indices[i + 1], indices[i + 2]].map(corner).sort().join(),
+      );
+  }
+  return out;
+}
+
+// One version of each 'Mech with a body modelled for MekStation.
+itWithModels.each([
+  ['awesome-aws-8q', 'awesome-original', 80],
+  ['banshee-bnc-3e', 'banshee-original', 95],
+  ['battlemaster-blr-1g', 'battlemaster-original', 85],
+  ['centurion-cn9-a', 'centurion-original', 50],
+  ['cicada-cda-2a', 'cicada-original', 40],
+  ['commando-com-2d', 'commando-original', 25],
+  ['crusader-crd-3r', 'crusader-original', 65],
+  ['dragon-drg-1n', 'dragon-original', 60],
+  ['enforcer-enf-4r', 'enforcer-original', 50],
+  ['grasshopper-ghr-5h', 'grasshopper-original', 70],
+  ['griffin-grf-1n', 'griffin-original', 55],
+  ['hatchetman-hct-3f', 'hatchetman-original', 45],
+  ['hunchback-hbk-4g', 'hunchback-original', 50],
+  ['phoenix-hawk-pxh-1', 'phoenix-hawk-original', 45],
+  ['quickdraw-qkd-4g', 'quickdraw-original', 60],
+  ['rifleman-rfl-3n', 'rifleman-original', 60],
+  ['spider-sdr-5v', 'spider-original', 30],
+  ['stalker-stk-3f', 'stalker-original', 85],
+  ['valkyrie-vlk-qa', 'valkyrie-original', 30],
+  ['vindicator-vnd-1r', 'vindicator-original', 45],
+  ['zeus-zeu-6s', 'zeus-original', 80],
+] as const)(
+  'takes a lost arm, leg, torso side or head off %s in whole parts',
+  async (design, body, tonnage) => {
+    const asset = availableModels(design, tonnage).find((m) => m.id === body)!;
+    const data = readFileSync('public/miniatures/' + assetFile(body, 'board'));
+    get.mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new Uint8Array(data).buffer,
+    });
+    jest.mocked(resolveBody).mockResolvedValue({
+      id: design,
+      tonnage,
+      recipe: workshopRoster.find(
+        (r) => r.referenceId === modelBody(design)!.referenceId,
+      )!,
+    });
+    const parts = (await loadBattleParts(
+      {
+        reference: design,
+        tonnage,
+        weapons: [weapon],
+        appearance: asset.id,
+        sectionLoss: true,
+      },
+      signal,
+    ))!;
+    const name = cornerNames();
+    const intact = faces(parts, name);
+    // A side torso takes its arm with it, so it has to leave less than the
+    // arm alone does, or the torso itself stayed.
+    const left = new Map<string, number>();
+    for (const lost of [
+      'left_arm',
+      'right_arm',
+      'left_leg',
+      'right_leg',
+      'left_torso',
+      'right_torso',
+      'head',
+    ]) {
+      const rest = faces(
+        omittedParts(parts, omittedSectionsForLocations([lost])),
+        name,
+      );
+      const whole = left.get(lost.replace('torso', 'arm')) ?? intact.size;
+      expect([lost, rest.size < whole]).toEqual([lost, true]);
+      left.set(lost, rest.size);
+      // A plain plane slices a fitting and draws a cut face over the slice.
+      const made = [...rest].filter((face) => !intact.has(face));
+      expect([lost, made.length]).toEqual([lost, 0]);
+    }
+  },
+  30000,
+);
+
+// A design of the player's own has no print, so it takes the default model of
+// its chassis and weight.
+itWithModels.each([
+  ['Zeus', 80, 'zeus-zeu-6s', 'zeus-original'],
+  ['Centurion', 50, 'centurion-cn9-a', 'centurion-original'],
+] as const)(
+  'stands a custom %s on the unarmed body',
+  async (chassis, tonnage, referenceId, body) => {
+    const data = readFileSync('public/miniatures/' + assetFile(body, 'board'));
+    get.mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new Uint8Array(data).buffer,
+    });
+    jest
+      .mocked(resolveCustomBody)
+      .mockResolvedValue(
+        workshopRoster.find((r) => r.referenceId === referenceId)!,
+      );
+    const parts = await loadBattleParts(
+      {
+        reference: 'custom-design',
+        custom: { chassis, tonnage, configuration: 'Biped', equipment: [] },
+      },
+      signal,
+    );
+    expect([...new Set(parts?.map((part) => part.assetId))]).toEqual([body]);
   },
 );

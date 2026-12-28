@@ -250,6 +250,24 @@ describe('workshop stock controls', () => {
     await act(async () => undefined);
     expect(
       screen.getByRole('region', { name: 'Model comparison' }),
-    ).toHaveTextContent(/interpretation.*stock record.*Not official art/);
+    ).toHaveTextContent(
+      /Equipment stays the same.*interpretation.*Not official art/,
+    );
+  });
+
+  it('offers the battle miniature right below the rotation', async () => {
+    setup();
+    await act(async () => undefined);
+    const choice = screen.getByRole('combobox', { name: 'Battle miniature' });
+    expect(
+      screen
+        .getByRole('slider', { name: 'Rotate models' })
+        .compareDocumentPosition(choice),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      choice.compareDocumentPosition(
+        screen.getByRole('combobox', { name: 'Pose' }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });

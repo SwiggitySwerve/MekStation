@@ -320,3 +320,41 @@ describe('the Automatic appearance with weapon mounts', () => {
     expect(document.querySelector('img')?.src).not.toContain(mount.id);
   });
 });
+
+it('says only that the model shows no guns, and that the choice is for looks', () => {
+  render(<AppearanceSelect designId="hatchetman-hct-3f" />);
+  expect(screen.getByRole('option', { name: /^Automatic/ })).toHaveTextContent(
+    /^Automatic · No guns shown$/,
+  );
+  expect(
+    screen.getByRole('option', { name: 'No guns shown · MekStation' }),
+  ).toHaveValue('hatchetman-original');
+  expect(document.body.textContent).not.toMatch(/unarmed/i);
+  expect(
+    screen.getByRole('combobox', { name: 'Battle miniature' }),
+  ).toHaveAccessibleDescription('Appearance only. Equipment stays the same.');
+});
+it('names the original designer beside the adapter of a print in the picker', () => {
+  render(<AppearanceSelect designId="cicada-cda-2a" />);
+  expect(
+    screen.getByRole('option', {
+      name: /· adapted from JediMaveriC, after olve3dtlac$/,
+    }),
+  ).toBeInTheDocument();
+});
+it('says under the choice that a print with guns has fixed weapons', () => {
+  render(<AppearanceSelect designId="atlas-as7-d" />);
+  expect(
+    screen.getByRole('combobox', { name: 'Battle miniature' }),
+  ).toHaveAccessibleDescription(
+    'R3 has fixed weapons. Equipment stays the same.',
+  );
+});
+it('shows a short label and still names the unit to a screen reader', () => {
+  render(<AppearanceSelect designId="atlas-as7-d" unit="Atlas AS7-D" />);
+  expect(
+    screen.getByRole('combobox', { name: 'Battle miniature for Atlas AS7-D' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Battle Miniature')).toBeVisible();
+  expect(screen.queryByText(/for Atlas/)).not.toBeInTheDocument();
+});

@@ -82,13 +82,9 @@ function SelectedUnitRow({
       </button>
       {body && (
         <div className="min-w-0 basis-full">
-          <AppearanceSelect
-            designId={unit.unitId}
-            label={'Battle miniature for ' + unit.designation}
-          />
+          <AppearanceSelect designId={unit.unitId} unit={unit.designation} />
           <p className="text-text-theme-muted mt-1 text-xs">
-            Applies to this design on this device. The model has no effect on
-            equipment.
+            Applies to this design on this device.
           </p>
         </div>
       )}

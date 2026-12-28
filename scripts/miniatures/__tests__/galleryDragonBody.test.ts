@@ -22,7 +22,6 @@ describeBodyLosses('dragon', {
   waist: 58,
   panes: ['hd-glass-front', 'hd-glass-side-l', 'hd-glass-side-r'],
   solidFittings: true,
-  missing: [S.RIGHT_HAND],
   display: {
     tonnage: 60,
     tests: (read) => {

@@ -25,7 +25,6 @@ describeBodyLosses('centurion', {
   waist: 61,
   solidFittings: true,
   panes: ['hd-glass-visor'],
-  missing: [S.RIGHT_HAND],
   losses: [
     ...UPPER_LOSSES,
     [S.LEFT_FOREARM, RegExp('^la-' + leftForearm)],

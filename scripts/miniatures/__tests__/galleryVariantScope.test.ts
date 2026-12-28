@@ -34,8 +34,8 @@ describe('limit gallery preparation to named stock variants', () => {
   });
 
   it('prevents a later donor, unknown ID or prepared group from entering the queue', () => {
-    expect(() => readGalleryJobs([], ['centurion-cn9-a'])).toThrow(
-      /centurion-cn11-o/,
+    expect(() => readGalleryJobs([], ['anubis-abs-3l'])).toThrow(
+      /anubis-abs-3t/,
     );
     expect(() => readGalleryJobs([], ['locust-lct-1e'])).toThrow(
       /locust-lct-1v/,
