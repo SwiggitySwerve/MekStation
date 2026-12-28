@@ -14,7 +14,10 @@ import {
   type IRawSerializedUnit,
 } from '../../packages/engine/src/services/units/unitLoaderService';
 import { initializeUnitValidationRules } from '../../packages/engine/src/services/validation/initializeUnitValidation';
-import { BattleMechIntroductionYear } from '../../packages/engine/src/services/validation/rules/battlemech/BattleMechIntroductionYear';
+import {
+  BattleMechIntroductionYear,
+  megaMekRefusals,
+} from '../../packages/engine/src/services/validation/rules/battlemech/BattleMechIntroductionYear';
 import { validateUnit } from '../../packages/engine/src/services/validation/UnitValidationOrchestrator';
 import {
   getMechConstructionSelections,
@@ -91,12 +94,7 @@ export function captureMechValidity(
     stage = 'mtf-validator';
     initializeUnitValidationRules();
     const result = validateUnit(input, { validationYear });
-    // MegaMek refuses a design for a part from after its year; the app warns.
-    const refusals = result.results.flatMap((rule) =>
-      rule.ruleId === BattleMechIntroductionYear.id
-        ? [...rule.errors, ...rule.warnings]
-        : rule.errors,
-    );
+    const refusals = megaMekRefusals(result);
     const warnings = result.results.flatMap((rule) =>
       rule.ruleId === BattleMechIntroductionYear.id ? [] : rule.warnings,
     );

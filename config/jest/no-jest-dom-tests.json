@@ -3803,6 +3803,7 @@
   "scripts/miniatures/__tests__/tableSized.test.ts",
   "scripts/miniatures/__tests__/twinCallers.test.ts",
   "scripts/miniatures/__tests__/weaponSizeCheck.test.ts",
+  "scripts/runtime-parity/shared/__tests__/statusVerdict.test.js",
   "scripts/simulation/__tests__/run-simulation-cli.test.ts",
   "scripts/simulation/__tests__/run-simulation-reproduce.test.ts",
   "scripts/star-map/__tests__/build-star-map.test.ts",
