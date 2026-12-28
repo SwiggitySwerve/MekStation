@@ -84,6 +84,7 @@ yarn-error.log*
 
 # Temporary files
 *.tmp
+/.tmp/
 *.temp
 temp-*
 *.backup

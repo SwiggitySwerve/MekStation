@@ -30,6 +30,8 @@ export function folderSource(folder: string): IPackSource {
 
 /** The part of a fetch response the download uses; the built-in `Response` fits. */
 export interface IHttpResponse {
+  readonly headers?: Headers;
+  readonly body?: ReadableStream<Uint8Array> | null;
   readonly ok: boolean;
   readonly status: number;
   arrayBuffer(): Promise<ArrayBuffer>;
@@ -42,10 +44,11 @@ export type FetchLike = (
 
 export interface IHttpOptions {
   readonly fetchImpl?: FetchLike;
+  readonly signal?: AbortSignal;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly tries?: number;
   readonly firstWaitMs?: number;
-  /** Time limit for each try, covering the response and its body. */
+  /** Time limit per index or notice request, or per stall for streamed bundles. */
   readonly timeoutMs?: number;
 }
 
@@ -70,10 +73,12 @@ const wait = (ms: number) =>
   });
 
 /** Statuses worth another try; any other failure status is final. */
-const retryable = (status: number): boolean =>
+export const retryable = (status: number): boolean =>
   status === 408 || status === 429 || status >= 500;
 
-class FinalHttpError extends PackCheckError {}
+export class PackUnavailableError extends PackCheckError {}
+export class NetworkError extends PackCheckError {}
+export class FinalHttpError extends PackCheckError {}
 
 export function httpSource(
   baseUrl: string,
@@ -92,9 +97,14 @@ export function httpSource(
       const url = `${base}/${encodeURIComponent(name)}`;
       let last = '';
       for (let attempt = 1; attempt <= tries; attempt++) {
+        options.signal?.throwIfAborted();
         if (attempt > 1) await sleep(firstWaitMs * (attempt - 1));
         try {
-          const signal = AbortSignal.timeout(timeoutMs);
+          options.signal?.throwIfAborted();
+          const timeout = AbortSignal.timeout(timeoutMs);
+          const signal = options.signal
+            ? AbortSignal.any([timeout, options.signal])
+            : timeout;
           const limit = abortion(signal, timeoutMs);
           const response = await Promise.race([
             fetchImpl(url, { redirect: 'follow', signal }),
@@ -104,17 +114,26 @@ export function httpSource(
             return Buffer.from(
               await Promise.race([response.arrayBuffer(), limit]),
             );
+          if (response.status === 404)
+            throw new PackUnavailableError(
+              'This model pack is not available. HTTP 404 for ' + name,
+            );
           last = `HTTP ${response.status}`;
           if (!retryable(response.status))
             throw new FinalHttpError(
               `Could not download ${name} from ${url}: ${last}`,
             );
         } catch (error) {
-          if (error instanceof FinalHttpError) throw error;
+          options.signal?.throwIfAborted();
+          if (
+            error instanceof FinalHttpError ||
+            error instanceof PackUnavailableError
+          )
+            throw error;
           last = errorMessage(error);
         }
       }
-      throw new PackCheckError(
+      throw new NetworkError(
         `Could not download ${name} from ${url} after ${tries} tries: ${last}`,
       );
     },
