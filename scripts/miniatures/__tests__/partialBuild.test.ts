@@ -1,7 +1,9 @@
 /**
- * A partial build adds to a folder which the game already reads, so it must
- * add all of its files or none. The conversion is stubbed: the source files
- * are not in git.
+ * A partial build adds to a folder which the game already reads, so a failed
+ * conversion or check must leave that folder as it was. After a disk error
+ * while the finished files are moved in, the same command has to be run again;
+ * that is not tested here. The conversion is stubbed: the source files are not
+ * in git.
  */
 import { createHash } from 'node:crypto';
 import {

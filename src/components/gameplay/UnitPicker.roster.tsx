@@ -87,8 +87,7 @@ function SelectedUnitRow({
             label={'Battle miniature for ' + unit.designation}
           />
           <p className="text-text-theme-muted mt-1 text-xs">
-            Applies to this design on this device. The model has no effect on
-            equipment.
+            Applies to this design on this device.
           </p>
         </div>
       )}

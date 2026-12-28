@@ -42,7 +42,8 @@ function checkDestination(root: string, names: ReadonlySet<string>) {
 
 /** Adds files to a folder, or replaces them there, only after `produce` has
  * made all of them. Until then they wait in a private sibling directory, so a
- * failure leaves the folder as it was. They move in in the order saved. */
+ * `produce` which fails leaves the folder as it was. They then move in one by
+ * one, in the order saved, with nothing to undo a move which fails. */
 export async function addToPack<T>(
   root: string,
   produce: (save: Save) => Promise<T>,

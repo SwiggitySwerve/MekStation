@@ -84,22 +84,34 @@ describe('ModelSource', () => {
         ...stub(media),
         matches: media === '(max-width: 639px)',
       }) as MediaQueryList;
-    const designId = 'cicada-cda-2a';
-    render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
-    expect(
-      screen.getByText('Source notes').closest('details'),
-    ).not.toHaveProperty('open', true);
-    expect(
-      screen.getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
-    ).toHaveTextContent('for MekStation’s changes');
-    window.matchMedia = stub;
+    try {
+      const designId = 'cicada-cda-2a';
+      render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
+      expect(
+        screen.getByText('Source notes').closest('details'),
+      ).not.toHaveProperty('open', true);
+      expect(
+        screen.getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+      ).toHaveTextContent('for MekStation’s changes');
+    } finally {
+      window.matchMedia = stub;
+    }
   });
 
-  it('says of an unarmed body that it shows no guns', () => {
+  it('leaves it to the picker to say that an unarmed body shows no guns', () => {
     render(
       <ModelSource asset={stockModel('zeus-zeu-6s')!} designId="zeus-zeu-6s" />,
     );
-    expect(document.body.textContent).toMatch(/shows no guns/i);
-    expect(document.body.textContent).not.toMatch(/fixed weapons|artist’s STL/);
+    const text = document.body.textContent;
+    expect(text).not.toMatch(/no guns|unarmed|fixed weapons|artist’s STL/i);
+    expect(text).toMatch(/stock item or Internals.*fitted equipment/);
+    expect(text).toMatch(/this design on this device/);
+  });
+
+  it('keeps the two downloads on a row of their own', () => {
+    const designId = 'cicada-cda-2a';
+    render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
+    const row = screen.getByRole('link', { name: 'Board GLB' }).parentElement!;
+    expect(row).toHaveTextContent(/^Board GLBStudio GLB$/);
   });
 });

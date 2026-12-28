@@ -14,6 +14,8 @@ const names = cicada.parts.map(([name]) => name);
 describe('Cicada CDA-2A', () => {
   it('retains the print credit and all five input pins', () => {
     expect(list.adaptation.author).toBe('JediMaveriC');
+    expect(list.adaptation.originalAuthor).toBe('olve3dtlac');
+    expect(list.adaptation.licenseCovers).toBe('changes');
     expect(list.adaptation.note).toContain('olve3dtlac');
     expect(list.adaptation.listing).toBe(
       'https://makerworld.com/en/models/2116719',

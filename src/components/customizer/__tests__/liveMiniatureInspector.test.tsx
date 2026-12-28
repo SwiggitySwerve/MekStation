@@ -299,6 +299,38 @@ it('credits the model it shows, in the panel, and nothing without one', async ()
     within(panel).getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
   ).toHaveTextContent('CC BY-NC-SA 4.0 for MekStation’s changes');
 
+  // On a phone the credit below the controls is out of sight, so a disclosure
+  // on the model opens it over the editor, moving no control.
+  const disclosure = within(panel).getByRole('button', {
+    name: 'Model Credit',
+  });
+  const view = () => screen.queryByRole('region', { name: 'Model Credit' });
+  expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  expect(view()).not.toBeInTheDocument();
+  await userEvent.click(disclosure);
+  expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  const opened = view()!;
+  expect(disclosure).toHaveAttribute('aria-controls', opened.id);
+  expect(opened).toHaveTextContent('Cicada 3M for Battletech');
+  expect(opened).toHaveTextContent('after a design by olve3dtlac');
+  expect(
+    within(opened).getByRole('link', { name: 'JediMaveriC' }),
+  ).toBeInTheDocument();
+  expect(
+    within(opened).getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+  ).toHaveTextContent('for MekStation’s changes');
+  await userEvent.keyboard('{Escape}');
+  expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  expect(view()).not.toBeInTheDocument();
+  await userEvent.click(disclosure);
+  await userEvent.click(disclosure);
+  expect(view()).not.toBeInTheDocument();
+  await userEvent.click(disclosure);
+
   act(() => lastProps().onCredit(undefined));
   expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
+  expect(view()).not.toBeInTheDocument();
+  expect(
+    within(panel).queryByRole('button', { name: 'Model Credit' }),
+  ).not.toBeInTheDocument();
 });

@@ -70,18 +70,19 @@ it('gives every version of the unarmed bodies a model of its own weight', async 
 it('lists a version as unarmed exactly when the game finds no weapon on it', () => {
   const service = getNodeCanonicalUnitService();
   const options = { family: 'battlemechs' as const, strict: true };
-  const listed: string[] = [];
-  const unarmed: string[] = [];
+  // The battle looks a version up on its own body, so each body's list is
+  // compared, not all of them together.
+  let unarmed = 0;
   for (const body of manifest.bodies) {
-    listed.push(...('emptyRosterIds' in body ? body.emptyRosterIds! : []));
-    for (const id of body.variantIds) {
+    const none = body.variantIds.filter((id) => {
       const unit = service.getByIdSync(id, options)!;
-      if (adaptUnitFromData(unit, options).weapons.length === 0)
-        unarmed.push(id);
-    }
+      return adaptUnitFromData(unit, options).weapons.length === 0;
+    });
+    unarmed += none.length;
+    const listed = 'emptyRosterIds' in body ? body.emptyRosterIds! : [];
+    expect([body.referenceId, listed]).toEqual([body.referenceId, none]);
   }
-  expect(listed.sort()).toEqual(unarmed.sort());
-  expect(unarmed).toHaveLength(10);
+  expect(unarmed).toBe(10);
 });
 
 it('shows the unarmed body unless a version has a print to itself', () => {

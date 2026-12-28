@@ -161,14 +161,80 @@
   text-align: center;
 }
 
-.credit {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
+/* Lies over a corner of the model, so it moves no control. */
+.creditToggle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  min-height: 44px;
   align-items: center;
-  column-gap: 12px;
-  color: var(--text-secondary);
+  gap: 4px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--surface-base);
+  padding: 0 8px 0 10px;
+  color: var(--text-primary);
   font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.creditToggle:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+/* No height of its own, so the opened credit takes none from the panel. */
+.creditDock {
+  position: relative;
+  z-index: 20;
+  height: 0;
+  flex-shrink: 0;
+}
+
+.creditView {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--border-default);
+  background: var(--surface-raised);
+  box-shadow: 0 -8px 16px rgb(0 0 0 / 40%);
+  padding: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* One row each, and a whole row to press for the author and the licence. */
+.creditView > a {
+  min-height: 44px;
+}
+
+/* Beside the workspace the panel has room to show the credit under its
+   controls, so it needs neither the button nor the opened view. */
+.credit {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .creditToggle,
+  .creditDock {
+    display: none;
+  }
+
+  .credit {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 12px;
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
 }
 
 .selection {

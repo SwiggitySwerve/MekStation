@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo } from 'react';
 
-import type { IMiniatureCredit } from './pack';
+import type { IMiniatureAsset, IMiniatureCredit } from './pack';
 
 import { availableModels, stockModel, modelCredit } from './catalog';
 import { liveStockBody } from './liveBody';
@@ -14,6 +14,12 @@ import {
 } from './preferences';
 
 const NO_CHOICES: ReadonlyMap<string, string> = new Map();
+
+/** A body without guns is listed by what its model shows, not by its name in
+ * the released manifest, "Unarmed body": the unit keeps its weapons, and the
+ * Hatchetman's model keeps its hatchet. */
+const modelName = (asset: IMiniatureAsset): string =>
+  asset.unarmed ? 'No guns shown' : asset.name;
 
 /** A print in the list: its name, who made it and, for a print after another
  * person's design, whose design. */
@@ -43,6 +49,7 @@ export function AppearanceSelect({
   const choice = useMiniatureChoices().get(designId) ?? '';
   const shown = useEffectiveMiniatureChoices().get(designId);
   const showMounts = useMountSwitch();
+  const note = useId();
   // What Automatic resolves to on this device, by the same rule battle uses.
   const automatic = useMemo(
     () => effectiveChoices(NO_CHOICES, showMounts),
@@ -54,40 +61,47 @@ export function AppearanceSelect({
   const mount = automatic ? stockModel(designId, automatic) : undefined;
   const asset = preview && stockModel(designId, shown);
   return (
-    <div className="flex min-w-0 basis-full items-center gap-2">
+    <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
       {asset && <ModelThumbnail asset={asset} className="size-16 shrink-0" />}
-      <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs">
-        <span>{label}</span>
-        <select
-          aria-label={label}
-          className="bg-surface-base focus-visible:ring-tactical-primary border-border-theme text-text-theme-primary min-h-11 w-full min-w-0 truncate rounded-lg border pr-9 pl-2 text-sm focus-visible:ring-2"
-          value={choice}
-          onChange={(event) => {
-            setMiniatureChoice(designId, event.currentTarget.value);
-            onChange?.();
-          }}
-        >
-          {mount?.mountTrial ? (
-            <option value="">
-              {'Automatic · Fitted weapons (' + mount.name + ')'}
-            </option>
-          ) : (
-            <option value="">
-              {'Automatic · ' +
-                (liveStockBody(designId, undefined, tonnage)
-                  ? 'Stock Weapons'
-                  : preferred?.name)}
-            </option>
-          )}
-          {models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.mountTrial
-                ? 'Weapon mount · ' + m.name
-                : optionName(m.name, modelCredit(m))}
-            </option>
-          ))}
-        </select>
-      </label>
+      {/* Below the thumbnail when beside it the choice would be cut off. */}
+      <div className="flex min-w-0 grow basis-56 flex-col gap-1 text-xs">
+        <label className="flex min-w-0 flex-col gap-1">
+          <span>{label}</span>
+          <select
+            aria-label={label}
+            aria-describedby={note}
+            className="bg-surface-base focus-visible:ring-tactical-primary border-border-theme text-text-theme-primary min-h-11 w-full min-w-0 truncate rounded-lg border pr-9 pl-2 text-sm focus-visible:ring-2 max-[359px]:text-xs"
+            value={choice}
+            onChange={(event) => {
+              setMiniatureChoice(designId, event.currentTarget.value);
+              onChange?.();
+            }}
+          >
+            {mount?.mountTrial ? (
+              <option value="">
+                {'Automatic · Fitted weapons (' + mount.name + ')'}
+              </option>
+            ) : (
+              <option value="">
+                {'Automatic · ' +
+                  (liveStockBody(designId, undefined, tonnage)
+                    ? 'Stock Weapons'
+                    : preferred && modelName(preferred))}
+              </option>
+            )}
+            {models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.mountTrial
+                  ? 'Weapon mount · ' + m.name
+                  : optionName(modelName(m), modelCredit(m))}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p id={note} className="text-text-theme-muted">
+          Appearance only. Equipment stays the same.
+        </p>
+      </div>
     </div>
   );
 }

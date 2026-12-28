@@ -277,7 +277,9 @@ export async function build(
 }
 
 /** Builds into `root`. A partial build adds to the folder; a full one replaces
- * it. Either way a build which fails leaves the folder as it was. */
+ * it. A failed conversion or check leaves the folder as it was. After a disk
+ * error while a partial build moves its finished files in, run the same
+ * command again. */
 export async function buildInto(
   root: string,
   paths: readonly string[],

@@ -313,6 +313,42 @@ describe('a partial build', () => {
     },
   );
 
+  // The Cicada's files name the maker of the design and say that the licence
+  // covers MekStation's changes only.
+  it.each(['originalAuthor', 'licenseCovers'])(
+    'refuses a kept adaptation whose files would lose its %s',
+    async (field) => {
+      await expect(
+        keeping((pack) =>
+          set(
+            pack.sources[modelOf(pack, 'cicada-original').source],
+            field,
+            undefined,
+          ),
+        ),
+      ).rejects.toThrow(/cicada-original/);
+    },
+  );
+
+  it('refuses a kept model whose files name another source file', async () => {
+    await expect(
+      keeping((pack) =>
+        set(modelOf(pack, 'zeus-original'), 'original', 'other.stl'),
+      ),
+    ).rejects.toThrow(/zeus-original/);
+  });
+
+  it('refuses a kept model whose files name another second source file', async () => {
+    const id = readPack()
+      .bodies.flatMap((body) => body.models)
+      .find((m) => m.attachment)!.id;
+    await expect(
+      keeping((pack) =>
+        set(modelOf(pack, id).attachment!, 'original', 'other.stl'),
+      ),
+    ).rejects.toThrow(new RegExp(id));
+  });
+
   // The files of MekStation's own 3D work end their credit with its note.
   it('refuses a kept model of own work whose note says something else', async () => {
     await expect(

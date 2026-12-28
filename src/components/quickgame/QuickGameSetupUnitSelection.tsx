@@ -213,7 +213,7 @@ export function UnitSelectionStep(): React.ReactElement {
           </div>
           <p className="text-text-theme-muted mt-1 text-xs">
             {browse
-              ? 'Select a design, then choose its appearance in Your Force. The model never changes its equipment.'
+              ? 'Select a design, then choose its appearance in Your Force.'
               : 'Select a starter unit or browse the catalog.'}
           </p>
         </div>

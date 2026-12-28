@@ -419,9 +419,8 @@ export function ModelComparison({
           onSelect={select}
         />
         <p className="text-tactical-text-secondary text-xs leading-relaxed">
-          Drag to rotate. Each miniature is an artist’s interpretation.
-          Appearance never changes equipment in the stock record. Not official
-          art or exact proportions.
+          Drag to rotate. Each miniature is an artist’s interpretation. Not
+          official art or exact proportions.
         </p>
       </div>
     </section>

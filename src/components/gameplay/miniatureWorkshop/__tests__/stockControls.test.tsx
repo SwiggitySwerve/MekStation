@@ -250,6 +250,8 @@ describe('workshop stock controls', () => {
     await act(async () => undefined);
     expect(
       screen.getByRole('region', { name: 'Model comparison' }),
-    ).toHaveTextContent(/interpretation.*stock record.*Not official art/);
+    ).toHaveTextContent(
+      /Equipment stays the same.*interpretation.*Not official art/,
+    );
   });
 });

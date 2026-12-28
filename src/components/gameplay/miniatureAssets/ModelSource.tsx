@@ -37,21 +37,22 @@ export function ModelSource({
             ? 'Weapon mount'
             : asset.designId === designId
               ? 'Model code match'
-              : 'Shared chassis'}{' '}
-          · {asset.name}
+              : 'Shared chassis'}
+          {/* The picker above already says what an unarmed body shows. */}
+          {!asset.unarmed && ' · ' + asset.name}
         </span>
         <CreditLine credit={credit} />
-        {!assembled && (
-          <>
-            <a className={link} href={assetUrl(asset, 'board')} download>
-              Board GLB
-            </a>
-            <a className={link} href={assetUrl(asset, 'studio')} download>
-              Studio GLB
-            </a>
-          </>
-        )}
       </div>
+      {!assembled && (
+        <div className="flex flex-wrap gap-x-4">
+          <a className={link} href={assetUrl(asset, 'board')} download>
+            Board GLB
+          </a>
+          <a className={link} href={assetUrl(asset, 'studio')} download>
+            Studio GLB
+          </a>
+        </div>
+      )}
       {asset.mountTrial ? (
         <>
           <p>
@@ -68,11 +69,10 @@ export function ModelSource({
       ) : (
         <>
           <p>
-            {asset.unarmed
-              ? 'This body shows no guns, whatever the design carries.'
-              : 'Adapted from the artist’s STL. The sculpt has fixed weapons.'}{' '}
-            Choose a stock item or Internals to inspect the fitted equipment.
-            Your miniature choice applies to this design on this device.
+            {!asset.unarmed &&
+              'Adapted from the artist’s STL. The sculpt has fixed weapons. '}
+            Choose a stock item or Internals to see the fitted equipment. Your
+            choice applies to this design on this device.
           </p>
           {notes}
         </>

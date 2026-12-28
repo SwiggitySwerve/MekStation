@@ -321,6 +321,19 @@ describe('the Automatic appearance with weapon mounts', () => {
   });
 });
 
+it('says only that the model shows no guns, and that the choice is for looks', () => {
+  render(<AppearanceSelect designId="hatchetman-hct-3f" />);
+  expect(screen.getByRole('option', { name: /^Automatic/ })).toHaveTextContent(
+    /^Automatic · No guns shown$/,
+  );
+  expect(
+    screen.getByRole('option', { name: 'No guns shown · MekStation' }),
+  ).toHaveValue('hatchetman-original');
+  expect(document.body.textContent).not.toMatch(/unarmed/i);
+  expect(
+    screen.getByRole('combobox', { name: 'Battle miniature' }),
+  ).toHaveAccessibleDescription('Appearance only. Equipment stays the same.');
+});
 it('names the original designer beside the adapter of a print in the picker', () => {
   render(<AppearanceSelect designId="cicada-cda-2a" />);
   expect(
