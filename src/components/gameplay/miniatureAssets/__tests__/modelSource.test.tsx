@@ -51,4 +51,67 @@ describe('ModelSource', () => {
     expect(screen.getByRole('link', { name: /CC /i })).toBeVisible();
     expect(document.body.textContent).not.toMatch(/\btrial\b|\bpilot\b/i);
   });
+
+  it('shows the whole source record of an adapted body and claims no licence for its source', () => {
+    const designId = 'cicada-cda-2a';
+    render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
+    expect(
+      screen.getByText('Cicada 3M for Battletech', { exact: false }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'JediMaveriC' })).toBeVisible();
+    expect(screen.getByText('after a design by olve3dtlac')).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+    ).toHaveTextContent('CC BY-NC-SA 4.0 for MekStation’s changes');
+  });
+
+  it.each(['awesome-aws-8q', 'banshee-bnc-3e'])(
+    'credits the body of %s to MekStation alone',
+    (designId) => {
+      render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
+      expect(screen.getByRole('link', { name: 'MekStation' })).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+      ).toHaveTextContent(/^CC BY-NC-SA 4\.0$/);
+      expect(document.body.textContent).not.toMatch(/BroncoEndoSteed|adapt/i);
+    },
+  );
+
+  it('keeps a long note closed on a phone and leaves the licence line in view', () => {
+    const stub = window.matchMedia;
+    window.matchMedia = (media) =>
+      ({
+        ...stub(media),
+        matches: media === '(max-width: 639px)',
+      }) as MediaQueryList;
+    try {
+      const designId = 'cicada-cda-2a';
+      render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
+      expect(
+        screen.getByText('Source notes').closest('details'),
+      ).not.toHaveProperty('open', true);
+      expect(
+        screen.getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+      ).toHaveTextContent('for MekStation’s changes');
+    } finally {
+      window.matchMedia = stub;
+    }
+  });
+
+  it('leaves it to the picker to say that an unarmed body shows no guns', () => {
+    render(
+      <ModelSource asset={stockModel('zeus-zeu-6s')!} designId="zeus-zeu-6s" />,
+    );
+    const text = document.body.textContent;
+    expect(text).not.toMatch(/no guns|unarmed|fixed weapons|artist’s STL/i);
+    expect(text).toMatch(/stock item or Internals.*fitted equipment/);
+    expect(text).toMatch(/this design on this device/);
+  });
+
+  it('keeps the two downloads on a row of their own', () => {
+    const designId = 'cicada-cda-2a';
+    render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
+    const row = screen.getByRole('link', { name: 'Board GLB' }).parentElement!;
+    expect(row).toHaveTextContent(/^Board GLBStudio GLB$/);
+  });
 });

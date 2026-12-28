@@ -30,7 +30,14 @@ export function useOfflineIndicator(pathname?: string): void {
   const localGame =
     pathname === '/multiplayer/lobby/[roomCode]' || isAtHomeDoor();
   useEffect(() => {
-    if (localGame) return;
+    // The packaged dashboard works offline. Settings reports the actual
+    // download state, so a persistent browser toast would cover its controls.
+    if (
+      localGame ||
+      ((pathname === '/' || pathname === '/settings') &&
+        window.electronAPI?.miniatures)
+    )
+      return;
     let warningId: string | null = null;
 
     const handleOffline = () => {
@@ -63,5 +70,5 @@ export function useOfflineIndicator(pathname?: string): void {
       window.removeEventListener('offline', handleOffline);
       if (warningId !== null) dismissToast(warningId);
     };
-  }, [showToast, dismissToast, localGame]);
+  }, [showToast, dismissToast, localGame, pathname]);
 }

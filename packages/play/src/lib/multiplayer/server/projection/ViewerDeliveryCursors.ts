@@ -12,6 +12,7 @@
  */
 
 import { logger } from '@/utils/logger';
+import { generateUUID } from '@/utils/uuid';
 
 /**
  * Per-viewer unacked-frame cap.
@@ -85,6 +86,9 @@ export class ViewerDeliveryCursors {
    */
   private readonly unsaved = new Set<string>();
 
+  /** Names the numbering `startAgain` began for everyone. */
+  private restartMark: string | undefined;
+
   constructor(private readonly persist?: ViewerDeliveryPersist) {}
 
   /**
@@ -105,7 +109,8 @@ export class ViewerDeliveryCursors {
     if (authority >= 0 && this.isolationResume.get(playerId) === authority) {
       this.isolationResume.delete(playerId);
     }
-    if (this.unsaved.has(playerId)) return deliverySequence;
+    if (this.unsaved.has(playerId) || this.restartMark !== undefined)
+      return deliverySequence;
     try {
       this.persist?.(playerId, deliverySequence, authority);
     } catch (error) {
@@ -274,6 +279,22 @@ export class ViewerDeliveryCursors {
     this.lastAcked.set(playerId, deliverySequence);
   }
 
+  /**
+   * Number every viewer from zero, whatever is stored for them. The mark is
+   * new for each restart, so a tab that counts by an earlier numbering is
+   * sent the whole stream. Nothing is stored: the rows of the earlier
+   * numbering stay, and the next restart starts again too.
+   */
+  startAgain(): void {
+    this.discardAll();
+    this.restartMark = generateUUID();
+  }
+
+  /** The mark of the numbering `startAgain` began, if it is still in use. */
+  numberingMark(): string | undefined {
+    return this.restartMark;
+  }
+
   /** How many frames this viewer has been sent. Test/observability. */
   issued(playerId: string): number {
     return (this.delivered.get(playerId) ?? []).length;
@@ -312,6 +333,7 @@ export class ViewerDeliveryCursors {
    * frames, including hidden facts the new head no longer holds.
    */
   discardAll(): void {
+    this.restartMark = undefined;
     this.unsaved.clear();
     this.delivered.clear();
     this.lastAcked.clear();

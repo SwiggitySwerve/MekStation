@@ -29,6 +29,7 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { nextRecoveryTurnStep } from './interactiveRecoveryTurn.test-helpers';
 import { isolationAdaptedUnit } from './matchIsolationFixtures';
 
 export const SEATS = ['pA', 'pB'] as const;
@@ -328,6 +329,37 @@ export function walkOrder(
     facing: forward < 0 ? Facing.North : Facing.South,
     movementType: 'walk',
   };
+}
+
+/**
+ * The next order that takes a battle on without shooting, as the seat that
+ * owes it: the initiative winner's choice, a pass, or the end of the phase.
+ */
+export async function playOn(
+  host: ServerMatchHost,
+  matchId: string,
+  intentId: string,
+): Promise<void> {
+  const session = host.getSessionForTests();
+  const { side, intent } = nextRecoveryTurnStep(
+    session,
+    pendingInitiativeWinner(session) ?? undefined,
+  );
+  const playerId = side === null ? 'pA' : SEAT_OF[side];
+  const answer = await host.handleIntent(
+    {
+      kind: 'Intent',
+      matchId,
+      ts: nowIso(),
+      playerId,
+      intentId,
+      intent,
+    } as IIntent,
+    // One connection each: a scripted burst outpaces the rate limit.
+    `conn-${intentId}`,
+    playerId,
+  );
+  expect(errorCodes(answer)).toEqual([]);
 }
 
 /** Advance until the version-4 initiative winner owes the order choice. */

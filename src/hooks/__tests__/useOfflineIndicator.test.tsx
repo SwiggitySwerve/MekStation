@@ -198,3 +198,24 @@ describe('useOfflineIndicator', () => {
     expect(count(ONLINE)).toBe(1);
   });
 });
+
+test.each(['/', '/settings'])(
+  'local desktop %s keeps the offline notice out of the navigation',
+  (pathname) => {
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      value: { miniatures: jest.fn() },
+    });
+    try {
+      render(
+        <ToastProvider>
+          <Indicator pathname={pathname} />
+        </ToastProvider>,
+      );
+      goOffline();
+      expect(screen.queryByText(OFFLINE)).toBeNull();
+    } finally {
+      delete window.electronAPI;
+    }
+  },
+);

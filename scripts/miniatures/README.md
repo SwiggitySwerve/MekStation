@@ -29,6 +29,14 @@ When no authorized artist model can be loaded, the board uses a tactical token. 
 
 HTTP transfers keep partial bundles by SHA-256 in `.tmp/miniature-downloads`. A retry asks the original release address for the remaining bytes and checks the response range before appending. A full response must match the expected length before replacing a partial. A digest mismatch gets one clean retry. The transfer keeps its compressed file until each verified member has been written, synced and renamed.
 
+## Desktop downloads
+
+A packaged app carries the manifests and checked index. Once its first page is interactive, a worker checks the files in the app's own `miniature-pack` folder. It downloads previews first and then at most two bundles at once, after checking free space. The dashboard reports progress. Use Settings → Appearance to pause, resume, check or remove the models. Pause and Remove turn off automatic downloads across updates. The menu beside 3D Miniatures opens the credits and licence. The original notices sit beside the models.
+
+Missing models use built-in pieces. When files arrive, only pieces and previews still waiting for them try again. The worker connects directly to GitHub. It does not automatically use a system proxy. On macOS the files live in Application Support and can be included in backups.
+
+**Check Files** hashes all files and repairs only the affected bundles, as does `npm run miniatures:fetch`. Add `-- --dry-run` for a read-only check. Normal desktop starts can reuse a verified digest if the file's size and modification time match. Deleting the cache only costs a new check.
+
 ## Use the pack
 
 Keep the contents of [public/miniatures](../../public/miniatures) together. The client imports the manifest when it builds and requests the selected files from the same origin. Fetch the model files first (see above). The client does not need the STL files or a connection to the original marketplace.
@@ -252,6 +260,19 @@ The same source writes the same bytes. Before it writes anything, the build read
 The STL then enters the pipeline like any other print: a row in `sources.json` with its SHA-256.
 
 To add a chassis, add `bodies/<chassis>/`, import the shared helpers, and add one entry to `BODIES` in `bodies/build.ts`. For a body made from a downloaded print that entry is `fromPrint(<the file's name and SHA-256>, <its build>)`; pass the folder holding the file after the output path. The build stops if the file is missing or has other bytes. `bodies/printCut.ts` stands a print up, picks its shells, measures where a tube of it ends, cuts shells at planes and closes gaps. Type no number read off the artist's shells: measure it when the build runs. No artist geometry goes into git.
+
+## Bodies shown without guns
+
+A recipe model with `bare` set is a finished body that the game shows with no guns on it. The installed manifest marks it `unarmed`, and the model picker calls it "No guns shown". A source with `"licenseCovers": "changes"` is an adaptation whose licence covers only MekStation's changes; its `note` states the source's own terms, and the game shows both.
+
+A source whose `author` is `MekStation` is MekStation's own work, not an adaptation. It needs a `note`, and its files end their credit with that note instead of the sentence about adaptations.
+
+- **Lost sections.** The game cuts these bodies with [unarmedBodyCuts.json](../../src/components/gameplay/miniatureHierarchy/data/unarmedBodyCuts.json). After a change to one of the bodies or to its cut rules, run `npm run miniatures:body-cuts` and format that file with `npx oxfmt`. With `--check` the command compares the file with the installed board models.
+- **Add or change one without rebuilding the rest.** `npm run miniatures:build -- --models <id>,<id> --out <empty folder> <folder with the STL>`. The other entries are copied from the installed manifest. All of them are checked before the first conversion. The new files move into the folder only after all of them have converted, so a failed conversion or check leaves the folder as it was. After a disk error while the finished files are moved in, run the same command again: until then new models can stand beside the old manifest, and the 3D viewer refuses models that disagree with it. Copy the result over `public/miniatures`.
+  - **Compared with the recipe:** the model's name, source and stock design, whether it is `bare`, the SHA-256 of its source file and of a second part, and the credit written into its files (title, author, original author, listing, licence, what the licence covers, the source file names and, for MekStation's own work, the note). The files of an adaptation must end with the sentence about adaptations which the installed manifest records.
+  - **Not compared,** because the manifest does not record them: `treatment`, `yUp` and the offset of a second part. After changing one of these, name the model in `--models`. Any other source `note` is read from the recipe again, and so is the list of versions with no weapons.
+- **Leave one out.** Delete its row in [sources.json](sources.json), run `npm run miniatures:build -- --models ''` and `npm run miniatures:body-cuts`, delete its three files and build the pack again. Each body has its own bundle in the pack, except the Centurion's, which shares one with the artist's prints. Update the tests that count or list the bodies.
+- **The Centurion.** A version without a print of its own shows `centurion-original`. Six CN11-O versions show their own print, and the CN11-O print stays a choice on the others. The row marked `default` in [sources.json](sources.json) decides.
 
 ## File conventions
 
