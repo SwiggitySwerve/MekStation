@@ -5,13 +5,17 @@
  * construction tonnage, and its crew fires no personal weapons.
  */
 
+import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
 import type {
   IFieldGunCatalogEntry,
   IInfantryFieldGun,
 } from '@/types/unit/InfantryInterfaces';
 
 import { TechBase } from '@/types/enums/TechBase';
-import { sharedTechFlag } from '@/utils/equipment/equipmentTechSide';
+import {
+  type IEquipmentTechSide,
+  sharedTechFlag,
+} from '@/utils/equipment/equipmentTechSide';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 
 import { getNativeAmmoBVGroup } from '../battleValueAmmo';
@@ -212,7 +216,13 @@ export function offeredFieldGuns(): readonly IFieldGunCatalogEntry[] {
 }
 
 /** When and for whom a listed gun is made, read as an equipment list item. */
-export function fieldGunAvailability(gun: IFieldGunCatalogEntry) {
+export function fieldGunAvailability(
+  gun: IFieldGunCatalogEntry,
+): IEquipmentTechSide &
+  Pick<
+    ITemporalEntity,
+    'introductionYear' | 'extinctionYear' | 'reintroductionYear'
+  > {
   const record = getEquipmentEntry(gun.name)!;
   const rawTechBase = String(record.techBase);
   return {

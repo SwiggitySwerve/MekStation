@@ -279,7 +279,6 @@ export function useUnitEditorRoutingStats(
       engineRating,
       effectiveTechBaseMode,
       calculations,
-      jumpMP,
       maxRunMP,
       totalWeight,
       weightRemaining,
