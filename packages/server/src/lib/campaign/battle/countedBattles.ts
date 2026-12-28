@@ -29,7 +29,6 @@ import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import { deriveCombatOutcomeConsequences } from '@/lib/multiplayer/server/CampaignMatchHostOutcomeInbox';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
-import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { CampaignHostRegistry } from '../../multiplayer/server/CampaignHostRegistry';
 
@@ -41,13 +40,16 @@ import {
 /** What `outcome` means for the campaign; no salvage once it was withdrawn. */
 export function battleConsequences(
   campaignId: string,
-  body: Pick<SerializedCampaignBody, 'rosterProjection' | 'rngSeed'>,
+  body: Pick<
+    SerializedCampaignBody,
+    'missions' | 'rosterProjection' | 'rngSeed'
+  >,
   outcome: ICombatOutcome,
 ): ICoopBattleConsequences {
   const consequences = deriveCoopBattleConsequences({
     outcome,
     campaign: { id: campaignId, rngSeed: body.rngSeed },
-    playerSide: GameSide.Player,
+    missions: new Map(body.missions),
     missionPayout: 0,
     designations: Object.fromEntries(
       (body.rosterProjection?.units ?? []).map(({ unitId, unitName }) => [

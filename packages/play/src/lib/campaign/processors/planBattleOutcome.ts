@@ -36,7 +36,6 @@ import { withoutUsedBombs } from '../battle/bombStores';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
 import { offerBattleLosses } from '../contracts/battleLossCompensation';
 import { offerFollowUp } from '../contracts/followUpContract';
-import { enemyKeepsField } from '../contracts/interception';
 import { personnelNews } from '../dayPipeline';
 import {
   applyContractStanding,
@@ -49,7 +48,10 @@ import { capturePrisoners } from '../prisoners/capture';
 import { unappliedDeltaEffects } from '../unappliedDeltaEffects';
 import { applyContractClosure } from './contractClosure';
 import { applyOutcomeDeltas } from './postBattleProcessor.deltas';
-import { applyContractDelta, playerWon } from './postBattleProcessor.helpers';
+import {
+  applyContractDelta,
+  playerHoldsField,
+} from './postBattleProcessor.helpers';
 import { withDriversRolled } from './vehicleCrewFate';
 
 export interface IPostBattleCampaignExtensions {
@@ -172,12 +174,7 @@ export function planBattleOutcome({
     ...(campaign.unitCombatStates ?? {}),
   };
   // Who can recover wrecks and take prisoners afterwards.
-  const holdsField =
-    playerWon(outcome) &&
-    !enemyKeepsField(
-      outcome.contractId ? missions.get(outcome.contractId) : undefined,
-      outcome,
-    );
+  const holdsField = playerHoldsField(missions, outcome);
   // T1: which roster unit each player delta is written under. A delta the
   // launch manifest does not name is written to no unit and flagged.
   const plan = planOutcomeUnitWrites(campaign, outcome);
@@ -195,7 +192,7 @@ export function planBattleOutcome({
     campaign,
     outcome,
     plan,
-    wonByPlayer: holdsField,
+    holdsField,
     unitStates,
     nowIso,
     writesVault,

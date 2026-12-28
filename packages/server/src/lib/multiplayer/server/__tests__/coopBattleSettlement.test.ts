@@ -652,7 +652,7 @@ describe('the game master corrects a counted battle', () => {
               report: { ...outcome.report, matchId: SECOND },
             },
             campaign: { id: fixture.entry.campaignId },
-            playerSide: GameSide.Player,
+            missions: new Map(record().body.missions),
             missionPayout: 0,
             designations: {},
           }),
