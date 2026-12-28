@@ -1,5 +1,5 @@
 /** What the launch page says about each unit before anybody launches. */
-import { renderHook, waitFor } from '@testing-library/react';
+import { configure, renderHook, waitFor } from '@testing-library/react';
 
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
@@ -32,6 +32,10 @@ const BACK: IReinforcementTerms = {
   resultOf: () => ({ result: 'turnedBack' }),
   refusalOf: (unitId) => (unitId === 'own' ? undefined : 'It cannot come.'),
 };
+
+// Every case reads its designs again, which a busy machine can take over a
+// second for: the failed wait came just before the answer.
+configure({ asyncUtilTimeout: 4000 });
 
 const realFetch = globalThis.fetch;
 beforeAll(async () => {
