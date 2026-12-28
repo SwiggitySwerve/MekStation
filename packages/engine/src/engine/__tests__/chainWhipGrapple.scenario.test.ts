@@ -72,6 +72,21 @@ const inPhase = (state: IGameState, phase: GamePhase): IGameState => ({
   phase,
 });
 
+// GrappleAttackAction.java:258-263: 'Meks and ProtoMeks grapple each other.
+it.each([
+  ["a 'Mech grapples a ProtoMech", NIGHT_STALKER, PROTO],
+  ["a ProtoMech grapples a 'Mech", PROTO, NIGHT_STALKER],
+])('%s', (_name, attacker, target) => {
+  const battle = adjacentDuel(attacker, target, undefined, [
+    'tacops_grappling',
+  ]);
+
+  expect(strike(battle, 'grapple', [6, 6]).resolved).toMatchObject({
+    attackType: 'grapple',
+    hit: true,
+  });
+});
+
 describe('a chain whip that hits an arm', () => {
   it('grapples the target, a hex away, and the record accepts it', () => {
     const battle = duel();

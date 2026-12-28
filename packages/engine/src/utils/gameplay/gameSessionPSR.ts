@@ -158,6 +158,9 @@ export function attemptStandUp(
     );
   }
 
+  // Queued and resolved under one name: the reducer takes the check off by it.
+  const reason = standUpPsr.impossibleReason ?? psr.reason;
+
   // 1. Emit PSRTriggered so the reducer pushes the PSR onto the queue.
   const triggeredSeq = currentSession.events.length;
   currentSession = appendEvent(
@@ -168,7 +171,7 @@ export function attemptStandUp(
       turn,
       phase,
       unitId,
-      reason: psr.reason,
+      reason,
       additionalModifier: psr.additionalModifier,
       triggerSource: psr.triggerSource,
       basePilotingSkill: piloting,
@@ -198,7 +201,7 @@ export function attemptStandUp(
         : { targetNumber: tn, passed }),
       roll: roll.total,
       modifiers: standUpPsr.modifier,
-      reason: standUpPsr.impossibleReason ?? psr.reason,
+      reason,
       reasonCode: psr.reasonCode,
     }),
   );

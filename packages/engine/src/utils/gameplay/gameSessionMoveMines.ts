@@ -112,9 +112,23 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
         wentOff = enterMinedSteps(host, unitId, [step], met);
       },
     );
+    const settled = stop.settled(wentOff ? gravity(after) : after);
+    const fallen = stop.ended();
+    const destroyed = settled.currentState.units[unitId]?.destroyed === true;
+    // A wreck with no fall of its own still lies where the blast struck it.
+    if (fallen || step === last || !wentOff || !destroyed)
+      return { session: settled, ended: fallen, wentOff };
+    const { counted, ...soFar } = walkedTo(move, step);
+    const ended = {
+      unitId,
+      cause: 'destroyed' as const,
+      at,
+      ...soFar,
+      ...counted,
+    };
     return {
-      session: stop.settled(wentOff ? gravity(after) : after),
-      ended: stop.ended(),
+      session: appendMovementInterrupted(settled, ended),
+      ended,
       wentOff,
     };
   };

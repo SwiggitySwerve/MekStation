@@ -25,8 +25,9 @@ All citations use MegaMek commit `48fcb2f64`.
   removes the fleeing entity with `REMOVE_IN_RETREAT`. It has no explicit
   grapple-release block. Capturing the swarmer is not modelled.
 - [Mek.isEligibleForMovement, lines 6250–6259](https://github.com/MegaMek/megamek/blob/48fcb2f64/megamek/src/megamek/common/units/Mek.java#L6250)
-  forbids movement in a normal grapple. A chain-whip attacker may move to break
-  its grapple; a movement fix must preserve this exception.
+  forbids movement in a grapple, to both units (`ProtoMek` likewise). A
+  chain-whip attacker may move to break its grapple. `isHeldInGrapple` in
+  `chainWhipHold.ts` owns this for movement and for leaving by a map edge.
 
 ## Exit boundary
 
@@ -51,16 +52,10 @@ the target key.
 A release at the end of a phase gives nobody a turn in it. The closing effects of
 a phase run after everyone has acted, so `advanceInteractiveSessionPhase` asks
 who still has a turn before them and not again after: a squad, or a 'Mech in a
-chain whip, that they set free acts from the next phase on.
+grapple, that they set free acts from the next phase on.
 
 ## Represented deviations
 
-- **Grappled units must not be able to retreat.** MekStation currently permits
-  normal grappled withdrawal: `applyWithdrawalEdgeExits` checks exit flags and
-  position but not grapple state, and movement validation does not read grapple
-  state. A session test pins an actual grapple followed by edge withdrawal.
-  Cleanup releases the grapple on this reachable retreat to avoid a dangling link to
-  an off-board unit. Preventing the retreat is a separate MegaMek parity fix.
 - DFA/push/displacement declaration flags have initialization/pass-through
   writers but no in-play lifecycle writer. Cleanup clears represented relationships
   without implementing those declarations.

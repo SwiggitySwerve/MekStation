@@ -105,6 +105,8 @@ describe('session PSR automatic failure writers', () => {
     });
     expect(resolved?.payload).not.toHaveProperty('targetNumber');
     expect(roller).not.toHaveBeenCalled();
+    // The check is spent, so the end of the phase must not roll it again.
+    expect(next.currentState.units.mek.pendingPSRs).toEqual([]);
     expect(() => next.events.map((e) => serializeEvent(e))).not.toThrow();
     expect(
       next.events.some((event) => event.type === GameEventType.UnitStood),

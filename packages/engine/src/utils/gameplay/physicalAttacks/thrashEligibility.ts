@@ -1,3 +1,7 @@
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+
+import { terrainFeaturesFromString } from '../terrainEncoding';
+
 export type ThrashAttackInvalidReason =
   | 'FriendlyTarget'
   | 'AttackerNotMek'
@@ -19,30 +23,26 @@ export type ThrashAttackBlockingTerrain =
   | 'fuel-tank'
   | 'building';
 
-const TERRAIN_TOKEN_SPLIT = /[,_:+|/\s-]+/;
-
-function terrainTokens(terrain: string | undefined): readonly string[] {
-  return (terrain ?? '')
-    .trim()
-    .toLowerCase()
-    .split(TERRAIN_TOKEN_SPLIT)
-    .filter(Boolean);
-}
+const BLOCKING_TERRAIN: Partial<
+  Record<TerrainType, ThrashAttackBlockingTerrain>
+> = {
+  [TerrainType.LightWoods]: 'woods',
+  [TerrainType.HeavyWoods]: 'woods',
+  [TerrainType.Jungle]: 'jungle',
+  [TerrainType.Rough]: 'rough',
+  [TerrainType.Rubble]: 'rubble',
+  [TerrainType.Building]: 'building',
+};
 
 export function thrashBlockingTerrainsForHexTerrain(
   terrain: string | undefined,
 ): readonly ThrashAttackBlockingTerrain[] {
-  const tokens = new Set(terrainTokens(terrain));
-  const blockers: ThrashAttackBlockingTerrain[] = [];
-
-  if (tokens.has('woods') || tokens.has('wood')) blockers.push('woods');
-  if (tokens.has('jungle')) blockers.push('jungle');
-  if (tokens.has('rough')) blockers.push('rough');
-  if (tokens.has('rubble')) blockers.push('rubble');
-  if (tokens.has('building')) blockers.push('building');
-  if (tokens.has('fuel') && tokens.has('tank')) blockers.push('fuel-tank');
-
-  return blockers;
+  return terrainFeaturesFromString(terrain ?? '').flatMap(
+    ({ type, fuelTankElevation }) => {
+      if (fuelTankElevation !== undefined) return ['fuel-tank'];
+      return BLOCKING_TERRAIN[type] ?? [];
+    },
+  );
 }
 
 interface IThrashAttackEligibilityInput {

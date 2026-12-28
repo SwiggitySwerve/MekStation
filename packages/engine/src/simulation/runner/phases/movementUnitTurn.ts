@@ -24,7 +24,7 @@ import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { chooseTakeOff } from '@/utils/gameplay/aerospace/takeOff';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { shakeOffSwarmMpCost } from '@/utils/gameplay/battlearmor/swarmShakeOff';
-import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
+import { isHeldInGrapple } from '@/utils/gameplay/chainWhipHold';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents/movement';
 import {
   canUnitGoProne,
@@ -373,7 +373,7 @@ function shouldSkipMovementUnit(unit: MovementUnit): boolean {
     unit.hasEjected ||
     unit.shutdown ||
     !unit.pilotConscious ||
-    isHeldByChainWhip(unit) ||
+    isHeldInGrapple(unit) ||
     unit.cameOffHost === true ||
     // It moves with its host.
     swarmHostId(unit) !== undefined

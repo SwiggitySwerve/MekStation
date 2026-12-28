@@ -234,6 +234,28 @@ describe('mines under units that are moved for them', () => {
     expect(state().units[battle.attacker.id].destroyed).toBe(true);
     expectReplayMatches(battle);
   });
+
+  it('leaves the wreck in the mined hex, not where it was going', () => {
+    const { battle, mined, state } = minedBattle(LOCUST, {
+      ...CONVENTIONAL,
+      damagePerLeg: 60,
+    });
+    const id = battle.attacker.id;
+    battle.load(Array<number>(40).fill(6));
+    battle.session.applyMovement(
+      id,
+      { q: mined.q, r: mined.r - 3 },
+      state().units[id].facing,
+      MovementType.Walk,
+    );
+
+    expect(state().units[id]).toMatchObject({
+      destroyed: true,
+      position: mined,
+      hexesMovedThisTurn: 1,
+    });
+    expectReplayMatches(battle);
+  });
 });
 
 describe('vehicles in a minefield', () => {
