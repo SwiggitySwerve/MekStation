@@ -177,3 +177,19 @@ it('never updates a page that has already closed', async () => {
     errors.mockRestore();
   }
 });
+
+it('restores failed previews on an open page without remounting a healthy one', async () => {
+  get.mockResolvedValue({ status: 404 });
+  const {
+    cards: [first, second],
+  } = await modelCards();
+  const healthy = thumbnail(second);
+  await fail(first);
+  expect(placeholder(first)).toBeInTheDocument();
+  await act(async () => {
+    window.dispatchEvent(new Event('mekstation:previews-ready'));
+  });
+  expect(thumbnail(first)).toBeInTheDocument();
+  expect(thumbnail(second)).toBe(healthy);
+  expect(notices()).toHaveLength(0);
+});

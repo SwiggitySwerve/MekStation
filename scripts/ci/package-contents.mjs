@@ -4,7 +4,7 @@
  *   node scripts/ci/package-contents.mjs web         the built web app and desktop code
  *   node scripts/ci/package-contents.mjs installers  every file in desktop/release-upload
  *
- * Every file of public/ must be inside with the same bytes, no link may lead
+ * Every required file of public/ must be inside with the same bytes, no link may lead
  * out of the package, and a Linux archive must hold exactly the unpacked app.
  */
 import { createHash } from 'node:crypto';
@@ -15,7 +15,10 @@ import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
 import tar from 'tar-stream';
 
-import { imageSourceFiles } from '../next/deployment-files.mjs';
+import {
+  imageSourceFiles,
+  isDesktopPublicFile,
+} from '../next/deployment-files.mjs';
 
 const ROOTS = [
   '.next/standalone',
@@ -102,12 +105,14 @@ function* walk(directory) {
 }
 
 /** Every public file must be in the package with the same bytes. */
-function verifyPublic(source, packaged) {
+function verifyPublic(source, packaged, desktop = false) {
   let count = 0;
   for (const [original, entry] of fs.existsSync(source) ? walk(source) : []) {
     if (entry.isSymbolicLink())
       throw new Error(`Linked public input: ${original}`);
     if (!entry.isFile()) continue;
+    if (desktop && !isDesktopPublicFile(path.relative(source, original)))
+      continue;
     const target = path.join(packaged, path.relative(source, original));
     if (!isFile(target) || digest(original) !== digest(target))
       throw new Error(`Packaged public byte mismatch: ${original}`);
@@ -196,6 +201,13 @@ export async function verifyInstaller(archive, unpackedInput, publicInput) {
   const expected = new Map();
   for (const [item, entry] of walk(unpacked)) {
     const name = posix(unpacked, item);
+    const prefix = 'resources/next-standalone/public/';
+    if (
+      name.startsWith(prefix) &&
+      !entry.isDirectory() &&
+      !isDesktopPublicFile(name.slice(prefix.length))
+    )
+      throw new Error(`Unexpected desktop model: ${name}`);
     if (entry.isSymbolicLink()) {
       expected.set(name, `link ${linkTarget(item, unpacked)}`);
     } else if (entry.isFile()) expected.set(name, `file ${digest(item)}`);
@@ -244,6 +256,7 @@ export async function verifyInstaller(archive, unpackedInput, publicInput) {
   verifyPublic(
     resolvePath(publicInput),
     path.join(unpacked, 'resources/next-standalone/public'),
+    true,
   );
 }
 

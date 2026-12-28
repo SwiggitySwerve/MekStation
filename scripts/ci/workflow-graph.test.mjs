@@ -302,7 +302,8 @@ test('the Windows update cases skip only a draft, or files that already passed',
   assert.equal(build.if, "needs.inputs.outputs.passed != 'true'");
   assert.equal(update.if, undefined);
   assert.equal(update.needs, 'build');
-  assert.equal(update.strategy.matrix.case.length, 14);
+  assert.equal(update.strategy.matrix.case.length, 15);
+  assert.ok(update.strategy.matrix.case.includes('miniature-uninstall'));
   // The marker's key hashes exactly the files that start the workflow, and no
   // partial key can match.
   const look = inputs.steps.find((step) => step.id === 'passed').with;

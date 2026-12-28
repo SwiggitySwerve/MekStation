@@ -157,6 +157,7 @@ desktop/desktop/  # Nested build output (if electron-builder creates it)
 **/desktop/dist/
 .electron-cache/
 desktop/.tmp/
+/.tmp/
 
 # Environment files
 .env

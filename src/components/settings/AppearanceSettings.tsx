@@ -7,9 +7,12 @@ import {
   AnimationLevel,
 } from '@/stores/useAppearanceStore';
 
+import { DesktopMiniatures } from './DesktopMiniatures';
 import { AccentColorPicker, UIThemePicker } from './SettingsShared';
+import { useElectron } from './useElectron';
 
 export function AppearanceSettings(): React.ReactElement {
+  const api = useElectron();
   const initDraftAppearance = useAppearanceStore((s) => s.initDraftAppearance);
   const saveOtherAppearance = useAppearanceStore((s) => s.saveOtherAppearance);
   const hasUnsavedOtherAppearance = useAppearanceStore(
@@ -50,6 +53,7 @@ export function AppearanceSettings(): React.ReactElement {
 
   return (
     <>
+      <DesktopMiniatures api={api} />
       <UIThemePicker
         value={effectiveUITheme}
         onChange={(theme) => saveColor(() => setUITheme(theme))}

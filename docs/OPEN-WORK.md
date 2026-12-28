@@ -302,7 +302,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 
 This work moves to its own repository. Until then its records stay where its scripts read them.
 
-- **Packaged apps have no models.** The release, desktop-pack and Docker builds do not fetch them, and there is no in-app download. Those builds draw the simple built-in pieces.
+- **Docker has no models.** The image draws the simple built-in pieces. Desktop downloads the models in the background.
 - **Bodies without guns.** 21 finished bodies are in the model list and show no guns, whatever the design carries. Fitting weapons to these bodies is paused. Before the Banshee is fitted: its helmet stands in front of the head laser's seat. _Where:_ [bodies shown without guns](../scripts/miniatures/README.md#bodies-shown-without-guns).
 - **More bodies and mounts.** Panther and Wasp are covered; Catapult is partly done; the rest need work. _Where:_ [connection plan and open tasks](miniature-weapon-mounts.md), [classic list](audits/2026-12-20-classic-miniatures.md), [wish list](audits/2026-12-17-miniature-wishlist.md).
 - **Smaller gaps.** The Wasp WSP-3S does not draw its TAG. Quick Game has no switch for fitted mounts. Orbit's frame rate is not measured on a real graphics card. Details: [19 December record](audits/2026-12-19-miniatures-ship.md#what-is-not-done).

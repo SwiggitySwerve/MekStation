@@ -6,10 +6,10 @@
  */
 import type { Dirent } from 'node:fs';
 
-import { readdir, rm } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { isTemporaryName } from './disk';
+import { isTemporaryName, removeWithRetry } from './disk';
 import { MANIFEST_NAME, PACK_FOLDERS } from './manifests';
 
 /** How many unnamed files the report lists by name. */
@@ -64,7 +64,7 @@ export async function removeFiles(
       name === MANIFEST_NAME
     )
       continue;
-    await rm(join(dest, folder, name));
+    await removeWithRetry(join(dest, folder, name));
     removed += 1;
   }
   return removed;

@@ -56,5 +56,6 @@
   "build": {
     "extends": "../electron-builder.yml",
     "afterPack": "scripts/electron-builder/afterPack.js"
-  }
+  },
+  "desktopName": "mekstation-desktop.desktop"
 }

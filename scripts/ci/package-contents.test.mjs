@@ -76,9 +76,22 @@ test('a Linux installer holds every unpacked file and the same public files', ()
       );
     write(`${app}/resources/next-standalone/server.js`, 'server');
     write(sheet, 'sheet');
+    for (const folder of ['miniatures', 'miniature-mounts']) {
+      write(`public/${folder}/manifest.json`, 'manifest');
+      write(
+        `${app}/resources/next-standalone/public/${folder}/manifest.json`,
+        'manifest',
+      );
+      write(`public/${folder}/local.board.glb`, 'local download');
+    }
     write(`${app}/MekStation`, 'complete runtime');
     await pack();
     assert.equal(check(root, 'installers'), null);
+    const model = `${app}/resources/next-standalone/public/miniatures/local.board.glb`;
+    write(model, 'local download');
+    await pack();
+    assert.match(check(root, 'installers'), /Unexpected desktop model/);
+    fs.unlinkSync(path.join(root, model));
     write(`${app}/MekStation`, 'changed after packing');
     assert.match(check(root, 'installers'), /differ from complete unpacked/);
     write(sheet, 'wrong public');

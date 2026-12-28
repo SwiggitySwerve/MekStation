@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 
 import { FETCH_USAGE, parseFetchArgs } from './fetch/args';
 import { parsePin, resolvePackLocation } from './fetch/contract';
+import { bundleTransfers } from './fetch/resumeBundle';
 import { runFetch } from './fetch/run';
 import { sourceFor } from './fetch/source';
 import { errorMessage } from './fetch/types';
@@ -25,10 +26,18 @@ async function main(): Promise<number> {
     write(
       `Note: ${PIN_PATH} has no index hash yet; checking ${location.location} against the manifests only.`,
     );
+  const http = { timeoutMs: args.timeoutSeconds * 1000 };
   const summary = await runFetch({
     manifestRoot: resolve(MANIFEST_ROOT),
     dest: resolve(args.dest),
-    source: sourceFor(location, { timeoutMs: args.timeoutSeconds * 1000 }),
+    source: sourceFor(location, http),
+    ...(location.kind === 'url'
+      ? bundleTransfers(
+          resolve('.tmp/miniature-downloads'),
+          location.location,
+          http,
+        )
+      : {}),
     pin,
     request: { bodies: args.bodies, thumbnails: args.thumbnails },
     dryRun: args.dryRun,
