@@ -118,7 +118,9 @@ describe('a fall on the way costs the MP of the hexes only', () => {
 });
 
 describe('a mine on the way does not cancel the drop', () => {
-  // Three hexes are the Atlas's whole walk, and the drop is its fourth MP.
+  // Three hexes are the Atlas's whole walk, and the drop is its fourth MP of
+  // five. The drop is one more step, so even a mine in the last hex is met on
+  // the way (MovePathHandler.java:4105).
   it.each([
     ['first', 1],
     ['middle', 2],
@@ -134,10 +136,7 @@ describe('a mine on the way does not cancel the drop', () => {
         prone: true,
         movementThisTurn: MovementType.Run,
       });
-      // A mine in the last hex leaves no other order to give.
-      expect(fought.unit().movingOnAfterFall?.mpSpent).toBe(
-        hex === 3 ? undefined : 4,
-      );
+      expect(fought.unit().movingOnAfterFall?.mpSpent).toBe(4);
       fought.session.applyMovement(
         'attacker',
         fought.unit().position,
@@ -145,6 +144,22 @@ describe('a mine on the way does not cancel the drop', () => {
         MovementType.Stationary,
       );
       expect(fought.unit().prone).toBe(true);
+      rebuildsTheSame(fought);
+    },
+  );
+
+  // Two hexes and the drop or the hull down leave one or two of the five.
+  it.each([
+    ['no further step', {}, undefined],
+    ['Go Prone', PRONE, 3],
+    ['Hull Down', HULL_DOWN, 4],
+  ] as const)(
+    'a mine in the last hex, with %s, leaves the MP to use',
+    (_name, orders, mpSpent) => {
+      const fought = battle(ATLAS, mined(2));
+      fought.order(2, MovementType.Run, orders, Array(12).fill(6));
+
+      expect(fought.unit().movingOnAfterFall?.mpSpent).toBe(mpSpent);
       rebuildsTheSame(fought);
     },
   );

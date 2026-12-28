@@ -72,6 +72,10 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
     (step) => step.kind === 'forward' || step.kind === 'lateral',
   );
   const last = steps.at(-1);
+  // The drop or hull down that ends a move is one more step, which the walk
+  // up to the last hex does not list.
+  const posturesAfter =
+    declared.goProneAttempt === true || declared.hullDownEntryAttempt === true;
   const met = noMinesMet();
   let entered = 0;
   /** A blast with steps still to take, or a field found on any step. */
@@ -146,7 +150,7 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
       if (searched !== current) found = true;
       const met = enter(searched, step);
       current = met.session;
-      if (met.wentOff && step !== last) blasted = true;
+      if (met.wentOff && (step !== last || posturesAfter)) blasted = true;
       if (met.ended || current.currentState.units[unitId]?.destroyed)
         return { session: current, ended: met.ended };
     }
