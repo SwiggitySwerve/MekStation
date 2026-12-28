@@ -92,7 +92,8 @@ export function useProtoMechMainGunTabControls(
   return {
     hasMainGun,
     mounts,
-    slotsUsed: mounts.filter((m) => protoMountTakesSlot(m.equipmentId)).length,
+    slotsUsed: mounts.filter((m) => protoMountTakesSlot(m.equipmentId, m.name))
+      .length,
     slotLimit,
     errors,
     handleMainGunChange,

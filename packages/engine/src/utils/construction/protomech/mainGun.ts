@@ -20,6 +20,7 @@ import { isOverWeightCap } from '@/utils/validation/unitWeight';
 
 import { isNativeMegaMekWeaponMount } from '../catalogWeight';
 import { getEquipmentEntry } from '../equipmentBV';
+import { isSavedAmmoBin } from '../equipmentBV/catalogLoader';
 import { getProtoArmorDefinition, isProtoEDPArmorMount } from './armorType';
 import { compactId } from './compactId';
 import { getProtoMountWeight } from './weight';
@@ -30,6 +31,8 @@ export type ProtoPlacementLocation = ProtoLocation | ProtoMechLocation;
 
 export interface ProtoEquipmentPlacement {
   equipmentId: string;
+  /** Tells a bin from the launcher whose id it has. */
+  name?: string;
   location: ProtoPlacementLocation;
 }
 
@@ -91,7 +94,7 @@ export function getProtoArmorSlotErrors(
       (mount) =>
         mount.location === ProtoLocation.TORSO &&
         !isProtoEDPArmorMount(mount.equipmentId) &&
-        protoMountTakesSlot(mount.equipmentId),
+        protoMountTakesSlot(mount.equipmentId, mount.name),
     ).length;
   const limit = getProtoLocationSlotLimit(
     ProtoLocation.TORSO,
@@ -127,8 +130,13 @@ export function getProtoLocationWeightLimit(
  */
 const NON_SLOT = /ammo|jumpjet|eiinterface|myomerbooster|umu/;
 
-export function protoMountTakesSlot(equipmentId: string): boolean {
-  return !NON_SLOT.test(compactId(equipmentId));
+export function protoMountTakesSlot(
+  equipmentId: string,
+  name?: string,
+): boolean {
+  return (
+    !NON_SLOT.test(compactId(equipmentId)) && !isSavedAmmoBin(equipmentId, name)
+  );
 }
 
 /** The items besides weapons that this check refuses. */
@@ -168,8 +176,11 @@ export function getProtoPlacementErrors(
   const ultra = isProtoUltraheavyTonnage(tonnage);
   const errors: string[] = [];
 
-  for (const { equipmentId } of placements) {
-    if (isProtoMechExcludedWeapon(equipmentId)) {
+  for (const { equipmentId, name } of placements) {
+    if (
+      !isSavedAmmoBin(equipmentId, name) &&
+      isProtoMechExcludedWeapon(equipmentId)
+    ) {
       errors.push(`"${equipmentId}" is not a legal ProtoMech weapon.`);
     }
   }
@@ -180,7 +191,8 @@ export function getProtoPlacementErrors(
     ProtoLocation.RIGHT_ARM,
   ]) {
     const mounts = placements.filter(
-      (p) => p.location === location && protoMountTakesSlot(p.equipmentId),
+      (p) =>
+        p.location === location && protoMountTakesSlot(p.equipmentId, p.name),
     );
     const slots = getProtoLocationSlotLimit(location, quad, ultra);
     if (mounts.length > slots) {

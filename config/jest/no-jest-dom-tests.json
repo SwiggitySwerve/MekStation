@@ -3935,6 +3935,7 @@
   "src/__tests__/integration/ReplaySwampLaunch.writer.contract.test.ts",
   "src/__tests__/integration/ServerMatchHost.movementCapabilitiesDelivery.test.ts",
   "src/__tests__/integration/ServerMatchHost.rewindLiveReplay.test.ts",
+  "src/__tests__/integration/ammunitionBinWeight.test.ts",
   "src/__tests__/integration/campaignBattleDamageRosterId.test.ts",
   "src/__tests__/integration/campaignCombatLoop.test.ts",
   "src/__tests__/integration/campaignLoadNoEdit.test.ts",

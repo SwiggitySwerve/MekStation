@@ -12,6 +12,10 @@ import type { IHeatLoadMount } from '../vehicle/vehicleHeatLoad';
 
 import { getNativeAmmoBVGroup } from '../battleValueAmmo';
 import { isVariableCatalogWeight } from '../catalogWeight';
+import {
+  isSavedAmmoBin,
+  loadAmmunitionCatalog,
+} from '../equipmentBV/catalogLoader';
 import { getEquipmentEntry } from '../equipmentBVResolver';
 import { getCatalogHeatNeutralWeaponHeat } from '../vehicle/supportPayload';
 import {
@@ -47,10 +51,11 @@ export type ProtoMinimumWeightInput = Pick<
   | 'armorByLocation'
 > & {
   readonly metadata?: Pick<IProtoMech['metadata'], 'year'>;
-  equipment: readonly Pick<
+  equipment: readonly (Pick<
     IProtoMech['equipment'][number],
     'equipmentId' | 'location'
-  >[];
+  > &
+    Partial<Pick<IProtoMech['equipment'][number], 'name'>>)[];
 };
 
 export interface ProtoWeightBreakdown {
@@ -121,6 +126,7 @@ interface ResolvedProtoMount {
 function resolveProtoMount(
   equipmentId: string,
   tonnage: number,
+  name?: string,
 ): ResolvedProtoMount {
   const syntax = readBlkProtoEquipmentEntry(equipmentId);
   const lookupName = syntax.lookupName ?? equipmentId;
@@ -149,6 +155,18 @@ function resolveProtoMount(
   // A shot declaration belongs to ammunition, never a whole launcher/bin.
   if (syntax.shots !== undefined) {
     return { ...shared, weight: undefined, category: null };
+  }
+  // A bin has its ammunition record's mass and no heat, whatever launcher its
+  // id or ammunition group names (TestProtoMek.java:492-502).
+  if (isSavedAmmoBin(syntax.lookupName, name)) {
+    return {
+      ...shared,
+      entry: undefined,
+      weight:
+        loadAmmunitionCatalog().get(syntax.lookupName)?.weight ??
+        getProtoMountWeight(syntax.lookupName),
+      category: null,
+    };
   }
   const candidateId = entry?.id ?? syntax.lookupName;
   const id = compactId(candidateId.replace(/-registry$/, ''));
@@ -273,6 +291,7 @@ export function computeProtoWeightBreakdown(
     const { lookupName, entry, ammo, weight, category } = resolveProtoMount(
       mount.equipmentId,
       unit.weightPerUnit,
+      mount.name,
     );
     const weapon =
       !ammo && entry !== undefined && isFireWeaponCategory(entry.category);

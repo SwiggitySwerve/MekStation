@@ -239,6 +239,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
   _Where:_ `packages/engine/src/services/conversion/`, `packages/engine/src/services/units/`.
 
 - **A ProtoMech's anti-missile ammunition adds nothing to its Battle Value.** MegaMek adds it to the defensive value, up to the value of the system (`BVCalculator.java:570-573,626-628`). No published ProtoMech carries the system. _Where:_ `protoMechBVDefensive.ts` in `packages/engine/src/utils/construction/protomech/`.
+- **Some ProtoMech bins leave the editor without a total weight.** ProtoMech LRM, machine gun and SRM 1 ammunition, for example, is weighed per shot, and a bin added in the editor stores no shot count. A published design's bins do. _Where:_ `resolveProtoMount` in `packages/engine/src/utils/construction/protomech/weight.ts`.
 - **More custom designs in combat.** Every saved family can fight in Quick Game and in an encounter; all but ProtoMechs also in a campaign. Still missing: a saved 'Mech without two legs has no miniature, and no test has three people play a custom design through a campaign.
 - **Equipment the customizer does not offer.** A saved or imported design keeps what it has.
   - Its size cannot be set: for 'Mechs liquid storage, the ladder and the four dumpers; for battle armor mission equipment storage. _Where:_ the exclusion table in `packages/engine/src/services/equipment/equipmentFamilyFit.ts`.
