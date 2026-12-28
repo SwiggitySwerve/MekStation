@@ -282,6 +282,21 @@ export function applyInteractiveSessionMovement(
   }
   const mpUsed = validation.mpCost + shakeOffMp + cargoMpCost(input.cargo);
 
+  // MASC and Supercharger are checked before the unit moves or goes down.
+  const boost = () =>
+    appendMovementBoosterChecks(
+      input.session,
+      {
+        unit,
+        capability: movementCapability,
+        movementType: input.movementType,
+        mpUsed,
+        heatPenalty: getHeatMovementPenalty(unit.heat),
+        optionalRules: input.session.config.optionalRules,
+      },
+      () => d6RollerFromDice(input.diceRoller ?? roll2d6),
+    );
+
   // A 'Mech that goes somewhere or turns first is recorded as a move below.
   const turns = input.facing !== unit.facing;
   const movesFirst = !hexEquals(from, input.to) || turns;
@@ -319,9 +334,10 @@ export function applyInteractiveSessionMovement(
     }
 
     if (!movesFirst) {
-      let session = input.session;
-      session = declareMovement(
-        session,
+      const checked = boost();
+      if (!checked.mayMove) return checked.session;
+      let session = declareMovement(
+        checked.session,
         input.unitId,
         from,
         from,
@@ -383,18 +399,7 @@ export function applyInteractiveSessionMovement(
       input.movementType,
     ) > 0;
 
-  const boosted = appendMovementBoosterChecks(
-    input.session,
-    {
-      unit,
-      capability: movementCapability,
-      movementType: input.movementType,
-      mpUsed,
-      heatPenalty: getHeatMovementPenalty(unit.heat),
-      optionalRules: input.session.config.optionalRules,
-    },
-    () => d6RollerFromDice(input.diceRoller ?? roll2d6),
-  );
+  const boosted = boost();
   if (!boosted.mayMove) return boosted.session;
 
   let session = boosted.session;

@@ -372,3 +372,103 @@ describe('a posture order after standing up on 2 walk MP', () => {
     });
   });
 });
+
+// A Mercury walks 8, runs 12 and 16 with MASC.
+const MERCURY = 'battlemechs/2-star-league/advanced/Mercury MCY-99';
+
+/** A hull down or drop where the unit stands, after `used` MP and a mine. */
+function orderAfterMine(
+  file: string,
+  used: number,
+  orders: IApplyMovementOrder,
+  before: (battle: ReturnType<typeof catalogBattle>) => void = () => {},
+) {
+  const at = catalogBattle(file, 14).session.getSession().currentState.units
+    .attacker.position;
+  const battle = catalogBattle(file, 14, undefined, ['tactical_hull_down'], {
+    minefields: {
+      [`${at.q},${at.r - 1}`]: {
+        type: 'conventional',
+        damagePerLeg: 1,
+        source: 'scenario',
+      },
+    },
+  });
+  const { session } = battle;
+  while (session.getSession().currentState.phase !== GamePhase.Movement) {
+    session.advancePhase();
+  }
+  before(battle);
+  const unit = () => session.getSession().currentState.units.attacker;
+  const order = (
+    type: MovementType,
+    ordered: IApplyMovementOrder,
+    hexes = 0,
+  ) => {
+    battle.load(Array(20).fill(6));
+    const from = session.getSession().events.length;
+    const { position, facing } = unit();
+    session.applyMovement(
+      'attacker',
+      { q: position.q, r: position.r - hexes },
+      facing,
+      type,
+      undefined,
+      undefined,
+      ordered,
+    );
+    return session.getSession().events.slice(from);
+  };
+  order(MovementType.Run, {}, used);
+  expect(unit().movingOnAfterFall).toMatchObject({ mpSpent: used });
+  const events = order(MovementType.Walk, orders);
+  return {
+    unit,
+    events,
+    rolls: events.filter(({ type }) => type === GameEventType.PSRTriggered),
+  };
+}
+
+// The turn is a run, so a damaged gyro or hip is rolled for
+// (MovePathHandler.java:1282-1286, TWRulesPSR.java:67-70).
+describe('a hull down in place that makes the turn a run', () => {
+  const hullDown = { hullDownEntryAttempt: true } as const;
+  const gyro = (battle: ReturnType<typeof catalogBattle>) =>
+    destroySlot(battle, 'Gyro', 'center_torso');
+  const hip = (battle: ReturnType<typeof catalogBattle>) =>
+    destroySlot(battle, 'Hip', 'left_leg');
+  const masc = (battle: ReturnType<typeof catalogBattle>) => {
+    battle.session.activateMovementEnhancement('attacker', 'MASC');
+  };
+
+  it.each([
+    ['gyro', ATLAS, gyro],
+    ['hip', MERCURY, hip],
+  ] as const)('rolls for a damaged %s', (_name, file, damage) => {
+    expect(orderAfterMine(file, 3, hullDown, damage).rolls).toHaveLength(1);
+  });
+
+  it('rolls nothing for one that drops prone', () => {
+    const dropped = orderAfterMine(ATLAS, 3, { goProneAttempt: true }, gyro);
+    expect(dropped.unit().prone).toBe(true);
+    expect(dropped.rolls).toEqual([]);
+  });
+
+  // 11 MP used and 2 more pass the run of 12 (MoveStep.java:2499-2517).
+  it('checks the MASC that pays for it', () => {
+    const ordered = orderAfterMine(MERCURY, 11, hullDown, masc);
+    expect(ordered.unit()).toMatchObject({ hullDown: true });
+    expect(ordered.rolls).toHaveLength(1);
+  });
+
+  // 4 MP used and 2 more are 6 of the run's 5.
+  it('is refused with the reason of the run', () => {
+    const refused = orderAfterMine(ATLAS, 4, hullDown).events.find(
+      ({ type }) => type === GameEventType.MovementInvalid,
+    );
+    expect(refused?.payload).toMatchObject({
+      reason: 'InsufficientMP',
+      details: 'Going hull down costs 6 MP',
+    });
+  });
+});

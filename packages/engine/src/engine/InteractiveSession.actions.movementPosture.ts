@@ -99,9 +99,11 @@ export function orderedPostureGait(
     return input.movementType;
   }
   const asRun = price(MovementType.Run);
-  return asRun.valid
-    ? inPlacePostureGait(unit, capability, asRun.mpCost, conditions)
-    : input.movementType;
+  if (asRun.valid) {
+    return inPlacePostureGait(unit, capability, asRun.mpCost, conditions);
+  }
+  // Refused either way, the order gives the run's reason.
+  return price(MovementType.Walk).valid ? MovementType.Walk : MovementType.Run;
 }
 
 export function appendInteractiveMovementInvalid(input: {

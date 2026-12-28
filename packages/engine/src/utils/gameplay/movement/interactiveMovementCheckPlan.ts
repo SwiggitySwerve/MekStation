@@ -186,11 +186,15 @@ export function planInteractiveMovement(
       pendingConversionMpCost: declared.conversionMpCost,
     }),
   );
-  // An Evade that leaves no hex and turns nowhere has no step, and is running
-  // all the same (MoveStep.java:2256).
+  // An Evade, or a hull down the MP makes a run, that leaves no hex and turns
+  // nowhere has no step, and is running all the same (MoveStep.java:2256).
+  const runsInPlace =
+    declared.movementType === MovementType.Evade ||
+    (declared.movementType === MovementType.Run &&
+      declared.hullDownEntryAttempt === true);
   const endStep: IMovementStep | undefined =
     steps[steps.length - 1] ??
-    (declared.movementType === MovementType.Evade
+    (runsInPlace
       ? {
           kind: 'turn',
           index: 0,
