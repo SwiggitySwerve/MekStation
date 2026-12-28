@@ -75,6 +75,8 @@ test('the v2.2.0 notes cover home access, background downloads and the port, wit
   for (const warning of [
     'Hosted matches may stop before the battle ends.',
     'same trusted network',
+    'hosted battle or co-op campaign',
+    'Home Network',
     'Settings → Appearance',
     'The desktop builds are unsigned.',
     'The desktop app starts downloading previews',
