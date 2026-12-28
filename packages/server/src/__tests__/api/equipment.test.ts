@@ -16,6 +16,7 @@ import { parseSuccessResponse, parseErrorResponse } from './apiTestHelpers';
 // Mock the equipment lookup service
 jest.mock('@/services/equipment/EquipmentLookupService', () => {
   const _mock_equipmentLookupService = {
+    initialize: jest.fn(),
     getById: jest.fn(),
     query: jest.fn(),
   };
