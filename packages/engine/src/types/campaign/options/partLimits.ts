@@ -1,5 +1,7 @@
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
+import { UNOFFICIAL_LEVEL_ORDER } from '@/types/enums/RulesLevel';
+
 /**
  * The options with the part limits that count. Before the parts list came,
  * campaigns and preset files saved three limits that did nothing and nobody
@@ -14,7 +16,7 @@ export function withPartLimits<T extends Partial<ICampaignOptions>>(
     ? options
     : {
         ...options,
-        techLevel: 3,
+        techLevel: UNOFFICIAL_LEVEL_ORDER,
         limitByYear: false,
         allowClanEquipment: true,
         partLimitsCount: true,
