@@ -96,14 +96,13 @@ it.each([
   },
 );
 
-it('identifies the generic one-ton probe as Clan and keeps orphan AC/15 ammunition in data only', () => {
+it('identifies the generic one-ton probe as Clan and lists AC/15 ammunition with its gun', () => {
   expect(getEquipmentLookupService().getById('active-probe')).toMatchObject({
     techBase: TechBase.CLAN,
     weight: 1,
     criticalSlots: 1,
     introductionYear: 2832,
   });
-  expect(getEquipmentLookupService().getById('ammo-ac-15')).toBeDefined();
   const store = useEquipmentStore.getState();
   store.clearFilters();
   store.showAllCategories();
@@ -114,8 +113,9 @@ it('identifies the generic one-ton probe as Clan and keeps orphan AC/15 ammuniti
     .getFilteredEquipment()
     .map((item) => item.id);
   expect(ids).not.toContain('active-probe');
-  expect(ids).not.toContain('ammo-ac-15');
-  expect(ids).toContain('ac-10-ammo');
+  expect(ids).toEqual(
+    expect.arrayContaining(['ac-15', 'ammo-ac-15', 'ac-10-ammo']),
+  );
 });
 
 it.each([2755, 3028])(

@@ -216,7 +216,7 @@ describe('infantryDamageClassFor', () => {
 
 /** Direct fire is also the default, so the list is spelled out to be read. */
 const DIRECT_FIRE_IDS = `
-ac-10 ac-2 ac-20 ac-5 alamomissile-registry ams
+ac-10 ac-10i ac-15 ac-2 ac-20 ac-5 alamomissile-registry ams
 autocannon-10-primitive-registry autocannon-20-primitive-registry
 autocannon-2p-registry autocannon-5-primitive-registry
 badavidlightgaussrifle bagrandmaulergausscannon bakingdavidlightgaussrifle
@@ -231,7 +231,7 @@ centurion-weapon-system-registry clan-ams clan-er-large-laser
 clan-er-medium-laser clan-er-micro-laser clan-er-ppc clan-er-small-laser
 clan-gauss-rifle clan-large-chemical-laser clan-laser-ams clan-lb-10-x-ac
 clan-lb-2-x-ac clan-lb-20-x-ac clan-lb-5-x-ac clan-medium-chemical-laser
-clan-rac-2 clan-rac-5 clan-small-chemical-laser clan-uac-10 clan-uac-2
+clan-rac-10 clan-rac-2 clan-rac-20 clan-rac-5 clan-small-chemical-laser clan-uac-10 clan-uac-2
 clan-uac-20 clan-uac-5 clbaermediumlaser-registry clbaermicrolaser-registry
 clbaersmalllaser-registry clbaheavysmalllaser-registry clbalighttag-registry
 clbamicrobomb-registry clbasmall-laser-registry
@@ -239,7 +239,7 @@ clermediumlaserprototype-registry clersmalllaserprototype-registry
 cllbxac20prototype-registry cllbxac2prototype-registry
 cllbxac5prototype-registry clultraac10prototype-registry
 clultraac20prototype-registry clultraac2prototype-registry clwerppc-registry
-enhanced-er-ppc er-large-laser er-medium-laser er-ppc er-small-laser
+enhanced-er-ppc gac-2 gac-4 gac-6 gac-8 er-large-laser er-medium-laser er-ppc er-small-laser
 fire-extinguisher-registry fluid-gun gauss-rifle gaussrifleprototype
 heavy-gauss-rifle heavy-ppc hyper-velocity-auto-cannon-10
 hyper-velocity-auto-cannon-2 hyper-velocity-auto-cannon-5
@@ -252,7 +252,9 @@ isbamediumlaser-registry isbaplasmarifle-registry isbasmalllaser-registry
 isbasupportppc-registry isbataser-registry isbpod-registry
 iserlargelaserprototype-registry
 islbxac10prototype-registry isprototypetag-registry
-isrischyperlaser-registry isultraac5prototype-registry lac-2 lac-5
+isrischyperlaser-registry isultraac5prototype-registry lac-10 lac-2 lac-20 lac-5
+lb-2-x-ac-thb lb-20-x-ac-thb lb-5-x-ac-thb rail-gun
+ultra-ac-10-thb ultra-ac-2-thb ultra-ac-20-thb
 large-heavy-laser large-laser laser-ams lb-10-x-ac lb-2-x-ac lb-20-x-ac
 lb-5-x-ac light-blazer-registry light-gauss-rifle light-ppc magshotgr
 mass-driver-heavy-registry mass-driver-light-registry
