@@ -141,6 +141,78 @@ describe('a standing unit with a destroyed gyro', () => {
     expect(crippled().order(MovementType.Stationary)).toBeDefined();
   });
 
+  // A turn in a jump costs no MP (TurnStep.java:77), so only the hexes are
+  // refused (MoveStep.java:2640).
+  it('may turn in a jump in place, and may not jump a hex', () => {
+    const jump = (hexes: number) => {
+      const battle = catalogBattle(
+        'battlemechs/1-age-of-war/standard/Wasp WSP-1A',
+        8,
+      );
+      const { session } = battle;
+      while (session.getSession().currentState.phase !== GamePhase.Movement) {
+        session.advancePhase();
+      }
+      destroySlot(battle, 'Gyro', 'center_torso');
+      destroySlot(battle, 'Gyro', 'center_torso');
+      const unit = () => session.getSession().currentState.units.attacker;
+      const { position, facing } = unit();
+      session.applyMovement(
+        'attacker',
+        { q: position.q, r: position.r - hexes },
+        (facing + 1) % 6,
+        MovementType.Jump,
+      );
+      return unit().facing !== facing;
+    };
+
+    expect(jump(0)).toBe(true);
+    expect(jump(1)).toBe(false);
+  });
+
+  // The conversion is its own step, which a QuadVee on a destroyed gyro may
+  // still take back to 'Mech mode (MoveStep.java:2647-2650).
+  it('may convert a QuadVee back where it stands', () => {
+    const battle = catalogBattle(
+      'battlemechs/6-dark-age/experimental/Harpagos Unknown',
+      8,
+    );
+    const { session } = battle;
+    const state = () => session.getSession().currentState;
+    const unit = () => state().units.attacker;
+    const toMovement = () => {
+      while (state().phase !== GamePhase.Movement) session.advancePhase();
+    };
+    const convert = (conversionMode: 'vehicle' | 'mek') =>
+      session.applyRuntimeMovementState('attacker', {
+        source: 'conversion_action',
+        conversionMode,
+        conversionStepCount: 1,
+        conversionMpCost: 2,
+        unitHeight: null,
+      });
+    const hold = (type: MovementType) =>
+      session.applyMovement('attacker', unit().position, unit().facing, type);
+    toMovement();
+    convert('vehicle');
+    hold(MovementType.Stationary);
+    battle.nextWeaponPhase();
+    battle.nextWeaponPhase();
+    toMovement();
+    destroySlot(battle, 'Gyro', 'center_torso');
+    destroySlot(battle, 'Gyro', 'center_torso');
+    convert('mek');
+    const before = session.getSession().events.length;
+    hold(MovementType.Walk);
+
+    expect(
+      session
+        .getSession()
+        .events.slice(before)
+        .map(({ type }) => type),
+    ).toContain(GameEventType.MovementDeclared);
+  });
+
   // Going prone from hull down costs no MP (GoProneStep.java:55-59).
   it('may go prone from hull down', () => {
     const fought = crippled('hullDown');

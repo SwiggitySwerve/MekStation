@@ -134,15 +134,19 @@ export function validateCommittedMovement(
 
 /**
  * On a destroyed gyro a standing 'Mech without tracks takes no step that costs
- * MP, a turn or a drop in its hex included (MoveStep.java:2638-2664).
+ * MP, a turn or a drop in its hex included (MoveStep.java:2638-2664). A turn in
+ * a jump costs none (TurnStep.java:77).
  */
 function onDestroyedGyro(
   input: ICommittedMovementValidationInput,
   move: CommittedMovementValidationResult,
 ): CommittedMovementValidationResult {
   const { unit } = input;
+  const turnsInJump =
+    input.movementType === MovementType.Jump &&
+    hexEquals(unit.position, input.to);
+  if (!move.valid || turnsInJump) return move;
   // A conversion is its own step, which a QuadVee may still take.
-  if (!move.valid || unit.prone) return move;
   if (move.mpCost <= pendingConversionMovementCost(unit).mpCost) return move;
   const capability = buildCommittedMovementContext(input)?.movementCapability;
   const details = destroyedGyroBlockedReason(
