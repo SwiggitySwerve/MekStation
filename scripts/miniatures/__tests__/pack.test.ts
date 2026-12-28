@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, readSync } from 'node:fs';
 
 import type { IMiniaturePack } from '@/components/gameplay/miniatureAssets/pack';
 
@@ -11,12 +11,17 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
 
+import { build } from '../build';
 import {
   readRecipes,
   checkRecipes,
   modelTreatment,
   type IRecipe,
 } from '../recipes';
+
+// No source file is at hand here, so a build which starts to convert fails on
+// reading one.
+jest.mock('../sourceFiles', () => ({ findSourceFiles: () => new Map() }));
 
 const readPack = (): IMiniaturePack =>
   JSON.parse(readFileSync('public/miniatures/manifest.json', 'utf8'));
@@ -198,3 +203,211 @@ itWithModels.each(['board', 'studio'] as const)(
     ).toEqual(atlas[level].triangles);
   },
 );
+
+/** The copyright line of a GLB, read without its mesh. */
+function headerCopyright(path: string): string {
+  const file = openSync(path, 'r');
+  try {
+    const head = Buffer.alloc(20);
+    readSync(file, head, 0, 20, 0);
+    const json = Buffer.alloc(head.readUInt32LE(12));
+    readSync(file, json, 0, json.length, 20);
+    return JSON.parse(json.toString('utf8')).asset.copyright;
+  } finally {
+    closeSync(file);
+  }
+}
+
+itWithModels(
+  'ends each model file’s credit with the adaptation sentence, or with the note for MekStation’s own work',
+  () => {
+    const pack = readPack();
+    const wrong: string[] = [];
+    for (const model of pack.bodies.flatMap((body) => body.models)) {
+      const source = pack.sources[model.source];
+      for (const level of ['board', 'studio']) {
+        const credit = headerCopyright(
+          'public/miniatures/' + model.id + '.' + level + '.glb',
+        );
+        const adapted = credit.includes(
+          'Each adaptation retains the source terms.',
+        );
+        const right =
+          source.author === 'MekStation'
+            ? !adapted && !!source.note && credit.endsWith(source.note)
+            : adapted;
+        if (!right) wrong.push(model.id + '.' + level);
+      }
+    }
+    expect(wrong).toEqual([]);
+  },
+  60000,
+);
+
+describe('a partial build', () => {
+  const committed = readFileSync('public/miniatures/manifest.json', 'utf8');
+  const nothing = new Set<string>();
+
+  it('writes the committed manifest from the recipes and installed entries', async () => {
+    const written: Record<string, string> = {};
+    await build(
+      [],
+      (name, data) => {
+        written[name] = data.toString('utf8');
+      },
+      { models: nothing, installed: readPack() },
+    );
+    expect(Object.keys(written)).toEqual(['manifest.json']);
+    expect(written['manifest.json']).toBe(committed);
+  });
+
+  /** The installed manifest after `change`, kept whole by a partial build. */
+  const keeping = (
+    change: (installed: IMiniaturePack) => void,
+    models = nothing,
+    save: (name: string, data: Buffer) => void = () => undefined,
+  ) => {
+    const installed = readPack();
+    change(installed);
+    return build([], save, { models, installed });
+  };
+  const bodyOf = (pack: IMiniaturePack, id: string) =>
+    pack.bodies.find((body) => body.models.some((m) => m.id === id))!;
+  const modelOf = (pack: IMiniaturePack, id: string) =>
+    bodyOf(pack, id).models.find((m) => m.id === id)!;
+  const set = (target: object, field: string, value: unknown) =>
+    Object.assign(target, { [field]: value });
+
+  it('refuses kept files which carry another adaptation sentence', async () => {
+    const save = jest.fn();
+    await expect(
+      keeping(
+        (pack) => set(pack, 'changes', 'Changed another way.'),
+        nothing,
+        save,
+      ),
+    ).rejects.toThrow(/Name it in --models/);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('refuses an installed entry which was not built from its recipe', async () => {
+    await expect(
+      keeping((pack) =>
+        set(modelOf(pack, 'zeus-original'), 'sourceHash', '0'.repeat(64)),
+      ),
+    ).rejects.toThrow(/zeus-original/);
+  });
+
+  it.each(['title', 'author', 'listing', 'license'])(
+    'refuses a kept model whose files name another %s',
+    async (field) => {
+      await expect(
+        keeping((pack) =>
+          set(
+            pack.sources[modelOf(pack, 'zeus-original').source],
+            field,
+            'other',
+          ),
+        ),
+      ).rejects.toThrow(/zeus-original/);
+    },
+  );
+
+  // The Cicada's files name the maker of the design and say that the licence
+  // covers MekStation's changes only.
+  it.each(['originalAuthor', 'licenseCovers'])(
+    'refuses a kept adaptation whose files would lose its %s',
+    async (field) => {
+      await expect(
+        keeping((pack) =>
+          set(
+            pack.sources[modelOf(pack, 'cicada-original').source],
+            field,
+            undefined,
+          ),
+        ),
+      ).rejects.toThrow(/cicada-original/);
+    },
+  );
+
+  it('refuses a kept model whose files name another source file', async () => {
+    await expect(
+      keeping((pack) =>
+        set(modelOf(pack, 'zeus-original'), 'original', 'other.stl'),
+      ),
+    ).rejects.toThrow(/zeus-original/);
+  });
+
+  it('refuses a kept model whose files name another second source file', async () => {
+    const id = readPack()
+      .bodies.flatMap((body) => body.models)
+      .find((m) => m.attachment)!.id;
+    await expect(
+      keeping((pack) =>
+        set(modelOf(pack, id).attachment!, 'original', 'other.stl'),
+      ),
+    ).rejects.toThrow(new RegExp(id));
+  });
+
+  // The files of MekStation's own 3D work end their credit with its note.
+  it('refuses a kept model of own work whose note says something else', async () => {
+    await expect(
+      keeping((pack) =>
+        set(pack.sources['awesome-original'], 'note', 'Another note.'),
+      ),
+    ).rejects.toThrow(/awesome-original/);
+  });
+
+  it('refuses a kept model built with another second part', async () => {
+    const id = readPack()
+      .bodies.flatMap((body) => body.models)
+      .find((m) => m.attachment)!.id;
+    await expect(
+      keeping((pack) =>
+        set(modelOf(pack, id).attachment!, 'sha256', '0'.repeat(64)),
+      ),
+    ).rejects.toThrow(new RegExp(id));
+  });
+
+  it('converts and writes nothing when a later model is refused', async () => {
+    const recipes = readRecipes();
+    const first = recipes[0].models[0].id;
+    const last = recipes[recipes.length - 1].models[0].id;
+    const save = jest.fn();
+    await expect(
+      keeping(
+        (pack) => set(modelOf(pack, last), 'sourceHash', '0'.repeat(64)),
+        new Set([first]),
+        save,
+      ),
+    ).rejects.toThrow('no entry for this recipe of ' + last);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('works out the versions without weapons again', async () => {
+    let written = '';
+    await keeping(
+      (pack) =>
+        set(bodyOf(pack, 'zeus-original'), 'emptyRosterIds', ['zeus-zeu-6s']),
+      nothing,
+      (_name, data) => (written = data.toString('utf8')),
+    );
+    expect(written).toBe(committed);
+  });
+});
+
+it('has section cuts for every body modelled without guns', () => {
+  // Read by path: importing the cut writer would pull every gallery builder
+  // into the tests a pull request runs.
+  const cuts = JSON.parse(
+    readFileSync(
+      'src/components/gameplay/miniatureHierarchy/data/unarmedBodyCuts.json',
+      'utf8',
+    ),
+  ) as object;
+  const bare = readRecipes()
+    .flatMap((row) => row.models)
+    .filter((model) => model.bare)
+    .map((model) => model.id);
+  expect(Object.keys(cuts).sort()).toEqual(bare.sort());
+});

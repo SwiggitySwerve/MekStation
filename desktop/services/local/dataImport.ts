@@ -21,6 +21,7 @@ import {
   SECRET_TABLES,
   SIDECAR,
 } from './dataExport';
+import { diskFree } from './diskFree';
 import {
   DAMAGED_ZIP,
   extractZipEntry,
@@ -430,11 +431,6 @@ export async function assertRoomForPageData(
   throw new Error(
     `There is not enough free disk space. The import takes another ${megabytes(size)} and ${megabytes(free)} are free.`,
   );
-}
-
-async function diskFree(folder: string): Promise<number> {
-  const { bavail, bsize } = await fs.statfs(folder);
-  return bavail * bsize;
 }
 
 function megabytes(bytes: number): string {

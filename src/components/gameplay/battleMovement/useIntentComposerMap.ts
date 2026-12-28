@@ -255,10 +255,13 @@ export function useIntentComposerMap({
       intent: movementIntent,
     });
     // A refused draft has no route to plot; an order that forbids leaving the
-    // hex (Careful Stand, Go Prone) projects no reachable route hexes.
+    // hex (Careful Stand) projects no reachable route hexes. A posture ordered
+    // where the unit stands is priced alone, so its route is priced again.
     const routing = draftRefusal(routingIntent, unit)
       ? []
-      : routingIntent === movementIntent && options.length > 0
+      : routingIntent === movementIntent &&
+          options.length > 0 &&
+          !movementIntent.items.some((item) => item.kind === 'posture')
         ? options
         : selectIntentBudgetOptions({
             ...inputs,

@@ -119,6 +119,8 @@ function workerHarness(
     }
     const contents = entries;
     return {
+      keys: async () => [...contents.keys()].map((url) => ({ url })),
+      delete: async (request: WorkerRequest) => contents.delete(request.url),
       match: async (request: WorkerRequest | string) => {
         // A URL string asks for one precached file: no stand-in body for it.
         if (typeof request === 'string')
@@ -446,6 +448,55 @@ describe('API GETs are network-only', () => {
       expect(worker.caches.match).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    ['/miniatures/a.board.glb', ''],
+    ['/miniature-mounts/b.webp', 'image'],
+  ])(
+    'retains web %s offline but respects desktop no-store',
+    async (path, destination) => {
+      const web = workerHarness(null, 'build-A');
+      web.network.mockResolvedValueOnce(assetResponse('model'));
+      expect(await (await web.dispatch(path, destination))?.text()).toBe(
+        'model',
+      );
+      web.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      expect(await (await web.dispatch(path, destination))?.text()).toBe(
+        'model',
+      );
+      const desktop = workerHarness(null, 'build-A');
+      desktop.network.mockResolvedValueOnce(
+        Object.assign(assetResponse('local'), {
+          headers: { get: () => 'private, no-store' },
+        }),
+      );
+      expect(await (await desktop.dispatch(path, destination))?.text()).toBe(
+        'local',
+      );
+      desktop.network.mockRejectedValueOnce(new Error('OFFLINE'));
+      await expect(desktop.dispatch(path, destination)).rejects.toThrow(
+        'OFFLINE',
+      );
+    },
+  );
+
+  it('Remove clears old miniature cache entries but keeps other assets', async () => {
+    const origin = 'http://127.0.0.1:3642';
+    const cache = new Map(
+      [
+        '/miniatures/a.studio.glb?v=1',
+        '/miniature-mounts/b.webp',
+        '/manifest.json',
+      ].map((path) => [origin + path, assetResponse('old')]),
+    );
+    const worker = workerHarness(
+      null,
+      'build-A',
+      new Map([['mekstation-runtime-older', cache]]),
+    );
+    await worker.lifecycle('message', { type: 'REMOVE_MINIATURES' });
+    expect([...cache.keys()]).toEqual([origin + '/manifest.json']);
+  });
 
   it('still caches a non-API GET and replays it offline', async () => {
     const worker = workerHarness(null, 'build-A');

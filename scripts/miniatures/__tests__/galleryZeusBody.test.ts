@@ -24,7 +24,6 @@ describeBodyLosses('zeus', {
     'hd-glass-upper',
   ],
   solidFittings: true,
-  missing: [S.LEFT_HAND, S.RIGHT_HAND],
   display: {
     tonnage: 80,
     tests: (read) => {

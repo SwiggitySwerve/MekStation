@@ -16,7 +16,6 @@ describeBodyLosses('stalker', {
   waist: 59.8,
   panes: ['hd-glass'],
   solidFittings: true,
-  missing: [S.LEFT_FOREARM, S.RIGHT_FOREARM, S.LEFT_HAND, S.RIGHT_HAND],
   display: {
     tonnage: 85,
     tests: (read) => {

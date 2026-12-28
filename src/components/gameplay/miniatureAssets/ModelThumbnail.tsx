@@ -21,6 +21,12 @@ export function ModelThumbnail({
 }): React.ReactElement {
   const src = assetUrl(asset, 'thumbnail');
   const [failed, setFailed] = useState<string>();
+  useEffect(() => {
+    if (failed !== src) return;
+    const retry = () => setFailed(undefined);
+    window.addEventListener('mekstation:previews-ready', retry);
+    return () => window.removeEventListener('mekstation:previews-ready', retry);
+  }, [failed, src]);
   if (failed === src)
     return (
       <span
@@ -65,6 +71,14 @@ export function useThumbnailFileCheck(): readonly [
   useEffect(() => {
     const controller = new AbortController();
     visit.current = controller;
+    window.addEventListener(
+      'mekstation:previews-ready',
+      () => {
+        checked.current = false;
+        setMissing(false);
+      },
+      { signal: controller.signal },
+    );
     return () => controller.abort();
   }, []);
   const check = useCallback((src: string) => {

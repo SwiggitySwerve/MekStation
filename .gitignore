@@ -65,10 +65,11 @@ success*.txt
 
 data/
 
-# Let the hooks restage the generated miniature table and only that table.
+# Let the hooks restage the generated miniature tables and only those tables.
 !/src/components/gameplay/miniatureHierarchy/data/
 /src/components/gameplay/miniatureHierarchy/data/*
 !/src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json
+!/src/components/gameplay/miniatureHierarchy/data/unarmedBodyCuts.json
 
 # Keep the provenance command guide available to staging and commit hooks.
 !/docs/data/

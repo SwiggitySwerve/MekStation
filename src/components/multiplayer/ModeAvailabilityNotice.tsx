@@ -35,7 +35,7 @@ export function ModeAvailabilityNotice({
     >
       {!sentenceOnly && (
         <span
-          className={`border-edge-box text-text-theme-primary rounded-tag inline-block shrink-0 border font-semibold normal-case ${inlineBadge ? 'px-1 text-xs leading-3' : 'px-2 py-0.5 text-xs'}`}
+          className={`border-edge-box text-text-theme-primary rounded-tag inline-block border font-semibold normal-case ${inlineBadge ? 'max-w-full px-1 text-xs leading-none' : 'shrink-0 px-2 py-0.5 text-xs'}`}
         >
           {notice.label}
         </span>

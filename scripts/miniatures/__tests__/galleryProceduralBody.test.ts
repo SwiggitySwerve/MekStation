@@ -11,6 +11,7 @@ import { splitParts } from '../bodies/sculpted';
 import { SCULPTED } from '../bodies/sculptedBodies';
 import { encodeStl } from '../bodies/stlFile';
 import { TRIANGLE_TARGETS } from '../convert';
+import { measureBodyCuts } from '../gallery/measureBodyCuts';
 import { modelTreatment } from '../recipes';
 import { readStl } from '../stl';
 import {
@@ -18,7 +19,6 @@ import {
   converted,
   PROCEDURAL_BODIES,
 } from './bodyConversion.test-support';
-import { bodyCuts } from './bodyDisplay.test-support';
 import {
   expectWholeSections,
   legLosses,
@@ -43,7 +43,6 @@ const spiderFoot = '(frame-ankle|heel|spur|instep|toe)';
 
 const bodies = {
   commando: {
-    missing: [],
     losses: [
       ...armLosses(
         '(' +
@@ -70,8 +69,6 @@ const bodies = {
     armor: ['hd-camera', 'hd-goggle-housing', 'ra-pod', 'la-pod'],
   },
   rifleman: {
-    // Each gun cradle is one arm without a separate hand or forearm.
-    missing: [S.LEFT_HAND, S.RIGHT_HAND, S.LEFT_FOREARM, S.RIGHT_FOREARM],
     losses: legLosses(
       '(' +
         riflemanFoot +
@@ -83,7 +80,6 @@ const bodies = {
     armor: ['ra-upper-cradle', 'ct-spine'],
   },
   spider: {
-    missing: [],
     losses: [
       ...armLosses(
         '(frame-elbow|joint-forearm|guard|joint-catch|clasp|bracer|frame-hand-)',
@@ -111,7 +107,7 @@ const bodies = {
 describe.each(PROCEDURAL_BODIES)(
   '$name body paint',
   ({ name, original, tons, waist, pivot }) => {
-    const { glass, frame, armor, losses, missing } = bodies[name];
+    const { glass, frame, armor, losses } = bodies[name];
     const parts = BODIES[name].make(new Map());
     const { bytes, sha256 } = encodeStl(parts.flatMap((p) => p.mesh));
     const model = {
@@ -215,11 +211,10 @@ describe.each(PROCEDURAL_BODIES)(
           target,
           treatment(),
         );
-        const cuts = bodyCuts(
+        const cuts = measureBodyCuts(
           modelAtTarget.surfaces,
           model.id,
-          missing,
-        ).sectionCuts;
+        ).sectionCuts!;
         const sections = [...UPPER_LOSSES, ...losses];
         expect(new Set(cuts.map((c) => c.section))).toEqual(
           new Set(sections.map(([section]) => section)),

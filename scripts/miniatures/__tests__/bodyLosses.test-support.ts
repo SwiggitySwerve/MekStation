@@ -12,9 +12,9 @@ import { check } from '../bodies/measure';
 import { fromIndexed, type IPart } from '../bodies/mesh';
 import { TRIANGLE_TARGETS } from '../convert';
 import { encodeMiniature } from '../encode';
+import { measureBodyCuts } from '../gallery/measureBodyCuts';
 import { converted } from './bodyConversion.test-support';
 import {
-  bodyCuts,
   describeDisplay,
   type IDisplayChecks,
 } from './bodyDisplay.test-support';
@@ -29,8 +29,6 @@ export interface IBodyLosses {
   /** Some named parts are made of several solids. Count those separately. */
   readonly solidCount?: number;
   readonly display?: IDisplayChecks;
-  /** Sections that the mech does not have. */
-  readonly missing?: readonly SectionId[];
   /** The parts that leave with each section. */
   readonly losses: readonly (readonly [SectionId, RegExp])[];
 }
@@ -119,13 +117,12 @@ export function describeBodyLosses(
     solidFittings,
     solidCount,
     display,
-    missing = [],
     losses,
   }: IBodyLosses,
 ): void {
   describeBody(name, (loaded) => {
     const { parts } = loaded;
-    if (display) describeDisplay(loaded, chassisId, waist, missing, display);
+    if (display) describeDisplay(loaded, chassisId, waist, display);
     it.each(Object.values(TRIANGLE_TARGETS))(
       'keeps complete panes and removes whole named parts at target %i',
       async (target) => {
@@ -168,7 +165,7 @@ export function describeBodyLosses(
         const eyes = surfaces.filter((s) => s.material === M.Eye);
         expect(new Set(shellsOf(eyes).shells.flat()).size).toBe(panes.length);
         expect([...counts(eyes, owners).keys()].sort()).toEqual(panes);
-        const table = bodyCuts(surfaces, chassisId, missing);
+        const table = measureBodyCuts(surfaces, chassisId);
         // The original solids are checked below. Recheck contacts after reduction.
         expectWholeSections(
           modelAtTarget,

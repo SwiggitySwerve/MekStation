@@ -14,18 +14,13 @@ import {
 } from './bodySurface.test-support';
 
 describe('Awesome AWS-8Q', () => {
-  it('exposes the pinned casting and keeps the credit for the six retained pieces', () => {
-    expect(list.adaptation.author).toBe('BroncoEndoSteed');
-    expect(list.adaptation.listing).toBe(
-      'https://makerworld.com/en/models/1917958',
-    );
-    expect(list.adaptation.note).toContain('Thunderhead_Studio');
-    expect(list.adaptation.note).toContain(
-      'CC BY-NC with no version specified',
-    );
-    expect(list.inputs.casting).toBe(
-      '92d1d2b8258d527047cb697976638db2bb7fafa58b26ef241176d3ec93ccf081',
-    );
+  it('is built from MekStation’s own solids, with no outside casting', () => {
+    expect(Object.keys(list)).toEqual([
+      'original',
+      'sha256',
+      'sculta',
+      'parts',
+    ]);
     expect(SCULPTED.awesome?.sha256).toBe(list.sha256);
   });
 });
@@ -84,16 +79,12 @@ describeBody('awesome', ({ parts, body }) => {
     ).toEqual([]);
   });
 
-  it('uses the casting only for the waist, hatch, calves and soles', () => {
+  it('has its own waist, hatch, calves and soles, and no gun', () => {
     expect(names).toHaveLength(428);
-    expect(names.filter((n) => n.includes('-source-')).sort()).toEqual([
-      'ct-source-radiator',
-      'ct-source-turntable',
-      'll-source-calf',
-      'll-source-sole',
-      'rl-source-calf',
-      'rl-source-sole',
-    ]);
+    expect(names.filter((n) => n.includes('source'))).toEqual([]);
+    expect(names).toEqual(
+      expect.arrayContaining(['ct-turntable', 'ct-hatch-panel', 'll-calf']),
+    );
     expect(names.filter((n) => /^[lr]a-/.test(n))).toHaveLength(131);
     expect(
       names.filter((n) => /barrel|muzzle|missile|gun|cannon|ppc/.test(n)),
@@ -135,7 +126,7 @@ describeBody('awesome', ({ parts, body }) => {
 
   it('stands on two split soles with a separate raised toe on each side', () => {
     for (const leg of ['ll', 'rl']) {
-      expect(extent(leg + '-source-sole').lo[2]).toBeCloseTo(0, 3);
+      expect(extent(leg + '-sole').lo[2]).toBeCloseTo(0, 3);
       expect(
         extent(leg + '-collar-out').hi[2] - extent(leg + '-collar-in').hi[2],
       ).toBeGreaterThan(0.9);

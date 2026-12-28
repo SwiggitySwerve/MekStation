@@ -56,14 +56,21 @@ afterEach(async () => {
 
 /**
  * The text without what differs between any two battles: random ids, numbered
- * as they first appear, and the time of day.
+ * as they first appear, and the time of day. A numbering of a viewer's stream
+ * has a random mark too. `generations` counts those over the whole battle, so
+ * one numbering more than in the other battle still shows.
  */
-function comparable(value: unknown): string {
+function comparable(value: unknown, generations: Map<string, number>): string {
   const ids = new Map<string, number>();
   return JSON.stringify(value, null, 1)
     .replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/g, (id) => {
       if (!ids.has(id)) ids.set(id, ids.size);
       return `id-${ids.get(id)}`;
+    })
+    .replace(/("streamGeneration": )"([\da-f]{32})"/g, (_, key, generation) => {
+      if (!generations.has(generation))
+        generations.set(generation, generations.size + 1);
+      return `${key}"generation ${generations.get(generation)}"`;
     })
     .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g, 'time');
 }
@@ -188,16 +195,21 @@ async function toldOf(
 
   const told: Record<string, string> = {};
   const read = new Map<string, number>();
+  const generations = new Map<string, number>();
   const note = (moment: string) => {
     for (const id of EYES) {
       const { frames } = running.sockets.get(id)!;
-      told[`${moment}: ${id}`] = comparable(frames.slice(read.get(id) ?? 0));
+      told[`${moment}: ${id}`] = comparable(
+        frames.slice(read.get(id) ?? 0),
+        generations,
+      );
       read.set(id, frames.length);
     }
     told[`${moment}: a friend's MekStation`] = comparable(
       [0, 5, 500].map((from) =>
         running.store.matchRecordPage(CREW_MATCH, from),
       ),
+      generations,
     );
   };
   const comeBack = async (moment: string) => {
@@ -239,8 +251,12 @@ async function toldOf(
     await createViewerHistoryService()
       .readTimeline('host', CREW_MATCH, { campaignSessionId: CREW_MATCH })
       .catch(String),
+    generations,
   );
-  told['lineage'] = comparable(await readMatchHistoryLineage(caller, 'match'));
+  told['lineage'] = comparable(
+    await readMatchHistoryLineage(caller, 'match'),
+    generations,
+  );
 
   if (action.staysHidden) {
     // Long enough for a replay of more than one page.

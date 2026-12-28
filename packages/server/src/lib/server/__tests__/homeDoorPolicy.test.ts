@@ -192,12 +192,15 @@ describe('home door routes', () => {
       'app',
     );
     expect(route('GET', '/icons/icon.svg')).toBe('app');
+    expect(route('GET', '/fonts/IBMPlexSans-Regular-Latin1.woff2')).toBe('app');
     expect(route('GET', '/manifest.json')).toBe('app');
     expect(route('GET', '/multiplayer')).toBe('home');
     expect(route('GET', '/')).toBe('home');
   });
 
   it.each([
+    ['GET', '/fonts/../api/vault/identity.woff2'],
+    ['GET', '/fonts/IBMPlexSans-LICENSE.txt'],
     ['POST', '/multiplayer/lobby/ABC234'],
     ['POST', '/api/multiplayer/invites/ABC234'],
     ['GET', '/api/multiplayer/invites/ZZZ999'],

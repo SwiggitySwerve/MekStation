@@ -328,6 +328,33 @@ const CASES: Readonly<Record<string, () => Promise<void>>> = {
   // "Later", then quit: the installer itself switches to all users.
   'both-installs-update': () => bothInstalls(['--updated', '/S']),
   'no-old-matches': noOldMatches,
+  'miniature-uninstall': async () => {
+    await update(['/S', '/currentuser']);
+    const folder = path.join(
+      required('LOCALAPPDATA'),
+      'mekstation-desktop',
+      'miniature-pack',
+    );
+    const model = path.join(folder, 'miniatures', 'test.board.glb');
+    const saved = path.join(userData, 'data', 'test-save');
+    fs.mkdirSync(path.dirname(model), { recursive: true });
+    fs.mkdirSync(path.dirname(saved), { recursive: true });
+    fs.writeFileSync(model, 'model');
+    fs.writeFileSync(saved, 'save');
+    await update(['--updated', '/S', '/currentuser']);
+    assert.equal(fs.readFileSync(model, 'utf8'), 'model');
+    const uninstaller = path.join(
+      newInstall().directory,
+      'Uninstall MekStation.exe',
+    );
+    assert.equal(await runInstaller(uninstaller, ['/S', '/currentuser']), 0);
+    await waitFor(
+      'uninstalled models',
+      () => !fs.existsSync(folder) && !installs().length,
+      90,
+    );
+    assert.equal(fs.readFileSync(saved, 'utf8'), 'save');
+  },
 };
 
 const name = process.argv[2] ?? '';

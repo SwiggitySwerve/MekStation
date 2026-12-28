@@ -1,6 +1,6 @@
-import type { IPendingPSR } from '@/types/gameplay';
+import type { IPendingPSR, IPSRResolvedPayload } from '@/types/gameplay';
 
-import { MovementType } from '@/types/gameplay';
+import { MovementType, PSRTrigger } from '@/types/gameplay';
 
 /** The persistent swamp-stuck fields. C8's per-turn reset leaves them alone. */
 interface IStuckState {
@@ -30,6 +30,19 @@ export function isStuckMovementBlocked(
 export function clearStuck<T extends IStuckState>(unit: T): T {
   const { canUnstickByJumping: _eligibility, ...rest } = unit;
   return { ...rest, isStuck: false } as T;
+}
+
+/**
+ * A passed movement-start swamp recovery roll frees the unit (MegaMek
+ * TWGameManager.doTryUnstuck); a failed one leaves it stuck.
+ */
+export function applyUnstickRoll<T extends IStuckState>(
+  unit: T,
+  roll: Pick<IPSRResolvedPayload, 'passed' | 'reasonCode'>,
+): T {
+  return roll.passed && roll.reasonCode === PSRTrigger.SwampUnstuck
+    ? clearStuck(unit)
+    : unit;
 }
 
 /**

@@ -90,12 +90,7 @@ function dice(first: number, second: number): DiceRoller {
 
 function plan(authoritative: IGameSession) {
   const mirror = buildMirrorSession(authoritative.events)!;
-  const context = networkedMoverContext(
-    mirror,
-    [],
-    GameSide.Player,
-    CAPABILITIES,
-  )!;
+  const context = networkedMoverContext(mirror, GameSide.Player, CAPABILITIES)!;
   const draft = {
     to: freeNeighbour(mirror),
     facing: mirror.currentState.units[MOVER].facing,
@@ -202,7 +197,6 @@ it('previews a turn that stays hull down at 1 MP a hexside', () => {
   };
   const context = networkedMoverContext(
     session,
-    [],
     GameSide.Player,
     CAPABILITIES,
   )!;

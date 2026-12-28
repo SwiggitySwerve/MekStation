@@ -244,7 +244,6 @@ async function hosted(battle: IBattle) {
       const mirror = sockets.get(HOST)!.mirror();
       const context = networkedMoverContext(
         mirror,
-        [],
         GameSide.Player,
         capabilities,
       );

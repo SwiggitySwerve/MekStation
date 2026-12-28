@@ -17,8 +17,16 @@ import type {
   PageMenuCommand,
   UnitType,
 } from './BaseTypes';
+import type {
+  IMiniatureStatus,
+  MiniatureAction,
+  MiniatureNotice,
+} from './Miniatures';
 
 export interface IElectronAPI {
+  onMiniaturesArrived?(callback: (previews: boolean) => void): () => void;
+  miniatures?(action: MiniatureAction): Promise<IMiniatureStatus>;
+  miniatureNotice?(which: MiniatureNotice): Promise<string>;
   // Settings operations
   getSettings(): Promise<IDesktopSettings | null>;
   setSettings(updates: Partial<IDesktopSettings>): Promise<IServiceResult>;

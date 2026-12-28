@@ -14,8 +14,6 @@ describeBodyLosses('vindicator', {
   chassisId: 'vindicator-original',
   waist: 57.98,
   panes: ['hd-glass-pod', 'hd-glass-visor'],
-  // The right arm ends in a housing.
-  missing: [S.RIGHT_HAND],
   losses: [
     ...UPPER_LOSSES,
     [

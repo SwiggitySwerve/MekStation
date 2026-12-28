@@ -382,10 +382,12 @@ export function canAdvancePhase(session: IGameSession): boolean {
     phase === GamePhase.PhysicalAttack
   ) {
     // In a player's view an enemy whose turn it is may have no name.
-    return session.currentState.sequencedTurns
-      ? getActivePhaseUnitId(session) === null &&
-          !session.currentState.fogView?.activeSide
-      : allUnitsLocked(session.currentState);
+    const { fogView, sequencedTurns } = session.currentState;
+    return sequencedTurns
+      ? getActivePhaseUnitId(session) === null && !fogView?.activeSide
+      : allUnitsLocked(session.currentState) ||
+          // Someone unlocked who has nothing to do holds no old battle up.
+          (!fogView && getActivePhaseUnitId(session) === null);
   }
 
   return true;

@@ -8,7 +8,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory as C } from '@/types/equipment/EquipmentCategory';
 import { MechConfiguration as Config } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryRoster } from '../gallery/rosters';
+import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
 import { stockMounts } from '../mounts/checks';
 
 // jsdom normally fetches these files. Keep the real registry and unit loader.
@@ -49,6 +49,22 @@ describe('gallery roster validation', () => {
       expect(twins.map((m) => m.isRearMounted)).toEqual(expected);
       expect(twins.map((m) => m.slots)).toEqual([[10], [11]]);
       expect(new Set(twins.map((m) => m.instanceId)).size).toBe(2);
+    }
+  }, 60_000);
+
+  it('counts a lone TAG as a weapon like the game does, though the gallery draws none for it', async () => {
+    for (const [id, configuration] of [
+      ['celerity-clr-03-o', Config.QUAD],
+      ['ostscout-ott-7k', Config.BIPED],
+    ] as const) {
+      const roster = await readGalleryRoster(id, configuration);
+      // The game's roster is not empty, so the manifest does not list it.
+      expect(rosterStatus(roster, false)).toMatchObject({
+        weapons: [],
+        requested: 0,
+        disagreement: false,
+      });
+      expect(rosterStatus(roster, true).disagreement).toBe(true);
     }
   }, 60_000);
 
@@ -180,6 +196,7 @@ describe('gallery roster validation', () => {
       'missing-style:hatchet',
       'missing-style:mediumvibroblade',
       'fitting:tag',
+      'designator:tag',
       'fitting:partial-wing',
       'jet:Left Torso x2',
       'jet:Right Torso x1',

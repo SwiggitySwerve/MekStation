@@ -3652,19 +3652,26 @@ test('orders weapons on the map without moving the camera or changing an earlier
     if (width === 320) {
       // The selected Thunderbolt stands directly in front of the Awesome.
       // Its price should stay beside its sights instead of above both.
+      // Centre to centre that is within 48 px over a bare marker. Where the
+      // model pack draws the Awesome's body, the price moves up to clear it,
+      // to 49.5 px, and the limit is 52.
       const need = page.getByTestId('cover-shot-preview-need');
       const sights = page.getByTestId('compact-target-reticle');
+      const drawnBody = page.locator(
+        '[data-miniature-asset="awesome-original"]',
+      );
       await expect(need).toHaveText('11+ → 12+');
       await expect
         .poll(async () => {
           const a = (await need.boundingBox())!;
           const b = (await sights.boundingBox())!;
-          return Math.hypot(
+          const distance = Math.hypot(
             a.x + a.width / 2 - b.x - b.width / 2,
             a.y + a.height / 2 - b.y - b.height / 2,
           );
+          return distance - ((await drawnBody.count()) ? 52 : 48);
         })
-        .toBeLessThan(48);
+        .toBeLessThan(0);
       await capture('split-320');
     }
   }

@@ -1,7 +1,7 @@
 /**
  * What a player's own mirror says a unit may do in Movement, for tests that
  * hold it against what the server accepts. It uses the shared reachability and
- * commit checks; the battle screen plans through `battleMovement/`.
+ * commit checks, on the board the battle screen plans on.
  */
 
 import type { NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementCapabilities';
@@ -14,11 +14,11 @@ import type {
   IMovementCapability,
   IMovementRangeHex,
   IUnitGameState,
-  IUnitToken,
 } from '@/types/gameplay';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
-import { unitHeightFromUnitData } from '@/engine/adapters/CompendiumAdapter.movementHeight';
 import { mergeRunMovementRangeHexes } from '@/lib/battle-session/planning/movementPlan';
+import { buildMovementGrid } from '@/lib/battle-session/planning/movementRange';
 import { activeLocalOrderId } from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, MovementType } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
@@ -31,13 +31,11 @@ import {
   buildCommittedMovementContext,
   committedMovementPlanReservedCost,
 } from '@/utils/gameplay/movement/commitValidationContext';
-import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { ownHexOrderStaysDown } from '@/utils/gameplay/movement/proneTurn';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
-import { viewerKnownUnits } from '@/utils/gameplay/viewerTokenVisibility';
 
 /** What the planner needs about the active local mover. */
 export interface INetworkedMoverContext {
@@ -65,13 +63,11 @@ export function activeLocalMoverId(
 
 /**
  * The mover's planning context, or null when the movement capability for it
- * was not supplied: the planner never invents MP. Occupants are the units the
- * viewer's tokens show (`viewerKnownUnits`), so a fogged contact cannot shape
- * the preview; the mover itself is always included.
+ * was not supplied: the planner never invents MP. `buildMovementGrid` leaves
+ * out what the viewer cannot see, so a fogged contact cannot shape the preview.
  */
 export function networkedMoverContext(
   session: IGameSession,
-  tokens: readonly IUnitToken[],
   viewer: GameSide | null,
   capabilities: NetworkedMovementCapabilities | undefined,
 ): INetworkedMoverContext | null {
@@ -80,38 +76,20 @@ export function networkedMoverContext(
   const unit = session.currentState.units[unitId];
   const raw = capabilities.get(unitId);
   if (!unit || !raw) return null;
-  const known = {
-    ...viewerKnownUnits(session.currentState.units, tokens),
-    [unitId]: unit,
+  const board = createRecoveredGridFromSession(session);
+  const port: IGameplaySessionPort = {
+    getGrid: () => board,
+    getSession: () => session,
+    getState: () => session.currentState,
+    getMovementCapability: (id) => capabilities.get(id) ?? null,
+    isGameOver: () => false,
+    getResult: () => null,
   };
-  // The host adapts every vehicle. A viewer only has their own capabilities.
-  // Reuse the same height projection with public facts after filtering fog.
-  for (const occupant of Object.values(known)) {
-    if (
-      occupant.combatState?.kind !== 'vehicle' ||
-      occupant.unitHeight !== undefined ||
-      capabilities.has(occupant.id)
-    )
-      continue;
-    const unitHeight = unitHeightFromUnitData({
-      unitType: occupant.unitType,
-      motionType: occupant.combatState.state.motionType,
-      tonnage: occupant.tonnage,
-    });
-    if (unitHeight !== undefined)
-      known[occupant.id] = { ...occupant, unitHeight };
-  }
   return {
     unitId,
     unit,
     capability: resolveRuntimeMovementCapability(unit, raw) ?? raw,
-    grid: gridWithUnitOccupants(
-      createRecoveredGridFromSession(session),
-      known,
-      unit,
-      capabilities,
-      session.currentState,
-    ),
+    grid: buildMovementGrid(port, session, unit, viewer ?? undefined)!,
     hasJustStood: hasPendingStandaloneStandUp(session, unitId),
   };
 }

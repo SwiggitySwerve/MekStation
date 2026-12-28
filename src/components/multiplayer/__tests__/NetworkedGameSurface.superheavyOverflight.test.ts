@@ -225,7 +225,6 @@ describe('hosted VTOL planning over a visible super-heavy enemy vehicle', () => 
 
       const context = networkedMoverContext(
         view.mirror,
-        view.tokens,
         GameSide.Player,
         view.viewerCapabilities,
       )!;
@@ -245,13 +244,22 @@ describe('hosted VTOL planning over a visible super-heavy enemy vehicle', () => 
 
   it('does not use a contact hidden from the viewer as an obstruction', () => {
     const view = hostedView(105);
+    const { mirror } = view;
     const context = networkedMoverContext(
-      view.mirror,
-      view.tokens.map((token) =>
-        token.unitId === TANK_ID
-          ? { ...token, fogStatus: 'hidden' as const }
-          : token,
-      ),
+      {
+        ...mirror,
+        config: { ...mirror.config, fogOfWar: true },
+        currentState: {
+          ...mirror.currentState,
+          fogView: {
+            activeSide: GameSide.Player,
+            activeUnitId: VTOL_ID,
+            contacts: {
+              [TANK_ID]: { seen: false, detail: 'contact', turn: 1 },
+            },
+          },
+        },
+      },
       GameSide.Player,
       view.viewerCapabilities,
     )!;

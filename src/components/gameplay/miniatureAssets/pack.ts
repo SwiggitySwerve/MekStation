@@ -7,8 +7,13 @@ import type { IMiniatureIdentity, MiniatureLevel } from './format';
 export interface IMiniatureCredit {
   readonly title: string;
   readonly author: string;
+  /** Whose design `author` adapted, where the source says so. */
+  readonly originalAuthor?: string;
   readonly listing: string;
   readonly license: string;
+  /** 'changes' on an adaptation whose source states other terms: `license`
+   * then covers only the changes, and `note` states the source's own terms. */
+  readonly licenseCovers?: 'changes';
   readonly note?: string;
 }
 export interface IAssetDigest {
@@ -67,6 +72,8 @@ export interface IMiniatureAsset {
   readonly attachment?: { readonly original: string; readonly sha256: string };
   /** Maker-described variant, without any assertion about the visible equipment. */
   readonly designId?: string;
+  /** A body modelled without any guns, so it shows none of a design's. */
+  readonly unarmed?: boolean;
   readonly mountTrial?: IMountTrial;
   readonly board: IGeometryDigest;
   readonly studio: IGeometryDigest;

@@ -53,6 +53,7 @@ import { exportData, serverHiddenMatches } from './main.export';
 import { DataImport, resumeImport, serverVersionRefusal } from './main.import';
 import { setupIpcHandlers } from './main.ipc';
 import { registerAppEvents } from './main.lifecycle';
+import { installMiniatures } from './main.miniatures';
 import { serverDatabases } from './main.server';
 import { initializeDesktopServices } from './main.services';
 import { buildTrayMenu } from './main.tray';
@@ -121,6 +122,8 @@ class MekStationApp {
       this.initializeAutoUpdater();
     }
 
+    if (app.isPackaged && !this.config.developmentMode)
+      installMiniatures(PACKAGED_APP_ORIGIN, this.userDataPath);
     this.initializeMenuManager();
 
     await this.createMainWindow();

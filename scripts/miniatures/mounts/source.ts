@@ -5,8 +5,6 @@
  */
 import { readFileSync } from 'node:fs';
 
-import type { IMiniaturePack } from '@/components/gameplay/miniatureAssets/pack';
-
 import type { IModelTreatment } from '../convert';
 
 import gallery from '../../../public/miniatures/manifest.json';
@@ -43,8 +41,7 @@ export function galleryModel(
   if (!recipe || !model) throw Error('Unknown gallery model ' + modelId);
   if (model.attachment || model.yUp)
     throw Error('Mount preparation needs a single upright print: ' + modelId);
-  const pack: IMiniaturePack = gallery;
-  const body = pack.bodies.find((b) => b.referenceId === recipe.referenceId);
+  const body = gallery.bodies.find((b) => b.referenceId === recipe.referenceId);
   if (!body?.models.some((m) => m.id === modelId))
     throw Error('Model is not installed in the gallery: ' + modelId);
   return {

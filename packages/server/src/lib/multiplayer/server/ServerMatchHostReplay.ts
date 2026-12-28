@@ -171,18 +171,6 @@ export async function sendReplay(
       closeUnprojectableSocket(ctx, socket);
       return false;
     }
-    // A whole replay that lacks an event this viewer has a number for would
-    // leave a hole: number the viewer again from zero.
-    const renumbers =
-      playerId != null &&
-      !held &&
-      readFrom === 0 &&
-      ctx.deliveryCursors.numbersOutside(
-        playerId,
-        replayedAuthorities(events, guarded.frames),
-      );
-    if (renumbers) ctx.deliveryCursors.forget(playerId);
-    const replacesStream = ctx.replacesStream || renumbers;
     const outbound =
       playerId != null
         ? ctx.deliveryCursors.assignTogether(() =>
@@ -203,7 +191,7 @@ export async function sendReplay(
             ...(ctx.streamGeneration
               ? { streamGeneration: ctx.streamGeneration }
               : {}),
-            ...(replacesStream ? { replacesStream: true as const } : {}),
+            ...(ctx.replacesStream ? { replacesStream: true as const } : {}),
             ...(ctx.wentBackTo ? { wentBackTo: ctx.wentBackTo } : {}),
           }
         : start,
@@ -289,6 +277,37 @@ function authoritiesById(
     originals
       .filter(({ id }) => typeof id === 'string')
       .map(({ id, sequence }) => [id, sequence]),
+  );
+}
+
+/**
+ * Whether the numbers this player's stream was stored under count an event it
+ * no longer holds. False when they cannot be read or sent: the join then
+ * refuses for that reason itself.
+ */
+export async function storedNumbersAreStale(
+  ctx: IServerMatchHostReplayContext,
+  playerId: string,
+): Promise<boolean> {
+  if (!ctx.deliveryCursors.mustCheckRestored(playerId)) return false;
+  const resolution = await resolveJoinViewer(ctx, playerId);
+  if (
+    resolution.kind !== 'viewer' ||
+    (await socketRefusal(ctx.store, ctx.matchId))
+  )
+    return false;
+  const events = await getReplayEventsForPlayer(ctx, resolution.viewer, 0);
+  const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardReplayFrames(
+    resolution.viewer,
+    streamReplay(ctx.matchId, events, 0),
+    await sealedChoiceAudienceContext(ctx),
+  );
+  return (
+    guarded.kind !== 'failure' &&
+    ctx.deliveryCursors.restoredNumbersOutside(
+      playerId,
+      replayedAuthorities(events, guarded.frames),
+    )
   );
 }
 
