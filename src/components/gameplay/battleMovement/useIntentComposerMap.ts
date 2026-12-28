@@ -240,7 +240,7 @@ export function useIntentComposerMap({
     });
     // A refused draft has no route to plot; an order that forbids leaving the
     // hex (Careful Stand, Go Prone) projects no reachable route hexes.
-    const routing = draftRefusal(routingIntent)
+    const routing = draftRefusal(routingIntent, unit)
       ? []
       : routingIntent === movementIntent && options.length > 0
         ? options

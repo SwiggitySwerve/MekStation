@@ -197,17 +197,13 @@ const MovementGoProneCommand: ITacticalCommand = {
     if (ctx.activeUnitProne === true) {
       return { available: false, reason: 'Unit is already prone.' };
     }
-    if (ctx.activeUnitHullDown !== true) {
-      return { available: false, reason: 'Unit must be hull-down.' };
-    }
     if (!ctx.movementCapability) {
       return { available: false, reason: 'No movement capability.' };
     }
     if (!isMekStyleHullDownExitCapability(ctx.movementCapability)) {
       return {
         available: false,
-        reason:
-          'Hull-down go-prone action is only available for Mek-style movement.',
+        reason: 'Go Prone is only available for Mek-style movement.',
       };
     }
     return { available: true };

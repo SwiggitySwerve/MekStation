@@ -89,6 +89,8 @@ export interface IDeclareMovementPayload {
   /** A prone unit turns in its hex and does not get up. */
   readonly stayProne?: true;
   readonly hullDownEntryAttempt?: boolean;
+  /** The 'Mech goes prone where the move ends. */
+  readonly goProneAttempt?: true;
 }
 
 /**

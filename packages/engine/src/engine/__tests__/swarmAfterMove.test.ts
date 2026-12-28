@@ -26,6 +26,7 @@ import {
   createDamageAppliedEvent,
   createGoProneMovementDeclaredEvent,
   createMovementDeclaredEvent,
+  createMovementLockedEvent,
   createUnitFellEvent,
 } from '@/utils/gameplay/gameEvents';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
@@ -33,6 +34,7 @@ import {
   createSwarmAttachedEvent,
   createSwarmDismountedEvent,
 } from '@/utils/gameplay/gameEvents/battleArmorSwarm';
+import { createMovementInterruptedEvent } from '@/utils/gameplay/gameEvents/movementInterrupted';
 import {
   appendEvent,
   getActivePhaseUnitId,
@@ -327,6 +329,98 @@ describe('dropping prone while swarmed', () => {
       }),
     ).toBe(log);
   });
+});
+
+// MovePathHandler.java:5088-5120: a move drops the 'Mech when it ends; one cut
+// short never gets there.
+describe('a swarmed move that ends prone', () => {
+  function moved(cut: 'fall' | 'mine' | null): IGameSession {
+    const log = attached(SQUAD).session.getSession();
+    const { id, currentState } = log;
+    const from = currentState.units.target.position;
+    const to = { q: from.q, r: from.r + 1 };
+    let next = appendEvent(
+      log,
+      createMovementDeclaredEvent(
+        id,
+        log.events.length,
+        currentState.turn,
+        'target',
+        from,
+        to,
+        Facing.South,
+        MovementType.Walk,
+        2,
+        1,
+        [from, to],
+        { goProneAttempt: true, goProneMpCost: 1 },
+      ),
+    );
+    if (cut === 'fall') {
+      next = appendEvent(
+        next,
+        createUnitFellEvent({
+          gameId: id,
+          sequence: next.events.length,
+          turn: currentState.turn,
+          phase: next.currentState.phase,
+          unitId: 'target',
+          fallDamage: 0,
+          newFacing: Facing.South,
+          pilotDamage: 0,
+        }),
+      );
+    }
+    if (cut) {
+      next = appendEvent(
+        next,
+        createMovementInterruptedEvent({
+          gameId: id,
+          sequence: next.events.length,
+          turn: currentState.turn,
+          payload: {
+            unitId: 'target',
+            at: to,
+            path: [from, to],
+            facing: Facing.South,
+            hexesMoved: 1,
+            cause: cut,
+          },
+        }),
+      );
+    }
+    return appendEvent(
+      next,
+      createMovementLockedEvent(
+        id,
+        next.events.length,
+        currentState.turn,
+        'target',
+      ),
+    );
+  }
+
+  it('rolls for the squad once the move has ended', () => {
+    const after = resolveSwarmsAfterMovement(moved(null), {
+      d6Roller: () => 4,
+    });
+    expect(ended(after)).toMatchObject({ cause: 'host_fell' });
+  });
+
+  it.each(['fall', 'mine'] as const)(
+    'rolls nothing for a move a %s cut short',
+    (cut) => {
+      const log = moved(cut);
+      expect(log.currentState.units.target.prone === true).toBe(cut === 'fall');
+      expect(
+        resolveSwarmsAfterMovement(log, {
+          d6Roller: () => {
+            throw new Error('No roll is due');
+          },
+        }),
+      ).toBe(log);
+    },
+  );
 });
 
 // TWGameManager.java:8786-8805, MovePathHandler.java:2028-2045.

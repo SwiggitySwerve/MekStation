@@ -220,10 +220,17 @@ describe('MovementIntentComposer drafted order that cannot go with a route', () 
       Facing.North,
     );
     useGameplayStore.setState({ movementIntent: route });
-    render(<MovementIntentComposer context={context({ budgetOptions: [] })} />);
+    render(
+      <MovementIntentComposer
+        context={context({
+          budgetOptions: [],
+          unit: { ...proneUnit, prone: false, hullDown: true },
+        })}
+      />,
+    );
 
     expect(screen.getByTestId('movement-lock-in-hint')).toHaveTextContent(
-      'Going prone ends the move; it cannot leave the hex. Remove the route or the order.',
+      'A hull-down unit goes prone in its own hex. Remove the route or the order.',
     );
   });
 

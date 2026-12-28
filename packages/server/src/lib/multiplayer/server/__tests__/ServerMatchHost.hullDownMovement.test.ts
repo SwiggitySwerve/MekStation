@@ -970,3 +970,46 @@ describe('ServerMatchHost posture orders with a turn or Evade', () => {
     });
   });
 });
+
+// A standing 'Mech drops for 1 MP of its move (GoProneStep.java:55-59) once the
+// move has ended (MovePathHandler.java:5088-5120).
+describe('ServerMatchHost going prone from standing', () => {
+  it.each([
+    { order: 'in place', to: OPP_POS, mpUsed: 1 },
+    { order: 'at the end of a walk', to: { q: OPP_POS.q, r: -4 }, mpUsed: 3 },
+  ])('takes Go Prone $order', async ({ to, mpUsed }) => {
+    const match = await setupCoverMatch({ matchId: `mp-go-prone-${mpUsed}` });
+    const { host, guestSocket, matchId } = match;
+
+    guestSocket.inbound({
+      kind: 'Intent',
+      matchId,
+      ts: nowIso(),
+      playerId: GUEST_PLAYER,
+      intent: toServerIntent(
+        declareMovementIntent(GUEST_PLAYER, {
+          unitId: 'opp-1',
+          to,
+          facing: Facing.South,
+          movementType: 'walk',
+          goProneAttempt: true,
+        }),
+      ),
+      intentId: 'go-prone',
+    });
+    await flushSocketQueue();
+
+    expect(host.getSessionForTests().currentState.units['opp-1']).toMatchObject(
+      { prone: true, position: to },
+    );
+    const declared = host
+      .getSessionForTests()
+      .events.filter((event) => event.type === GameEventType.MovementDeclared)
+      .at(-1)?.payload as IMovementDeclaredPayload;
+    expect(declared).toMatchObject({ mpUsed, goProneAttempt: true });
+    expect(
+      buildMirrorSession(collectSocketGameEvents(guestSocket))?.currentState
+        .units['opp-1']?.prone,
+    ).toBe(true);
+  });
+});

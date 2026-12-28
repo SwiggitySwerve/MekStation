@@ -120,7 +120,12 @@ const REPLAY_EVENT_HANDLERS: Readonly<
 > = {
   [GameEventType.GameCreated]: applyGameCreatedEvent,
   [GameEventType.MovementDeclared]: applyMovementDeclaredEvent,
-  [GameEventType.MovementInterrupted]: applyMovementInterruptedEvent,
+  [GameEventType.MovementInterrupted]: (event, context) => {
+    applyMovementInterruptedEvent(event, context);
+    applyMoveEndEvent(event, context);
+  },
+  [GameEventType.MovementLocked]: applyMoveEndEvent,
+  [GameEventType.UnitStuck]: applyMoveEndEvent,
   [GameEventType.DamageApplied]: applyDamageAppliedEvent,
   [GameEventType.LocationDestroyed]: applyLocationDestroyedEvent,
   [GameEventType.TransferDamage]: applyTransferDamageEvent,
@@ -302,7 +307,23 @@ function applyMovementDeclaredEvent(
 
   acc.position = payload.to;
   acc.facing = payload.facing;
-  acc.prone = proneAfterMovementDeclared(acc.prone, payload);
+  // A move that leaves its hex drops the unit when it locks, as the battle
+  // itself does (`gameState/actionLocking.ts`).
+  const prone = proneAfterMovementDeclared(acc.prone, payload);
+  acc.goingProne = prone && !acc.prone && (payload.path?.length ?? 0) > 1;
+  acc.prone = acc.goingProne ? false : prone;
+}
+
+/** The drop that ends a move, or its loss when the unit bogs down. */
+function applyMoveEndEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const unitId = (event.payload as { readonly unitId?: string }).unitId;
+  const acc = context.accumulators.get(unitId ?? event.actorId ?? '');
+  if (!acc?.goingProne) return;
+  acc.goingProne = false;
+  if (event.type === GameEventType.MovementLocked) acc.prone = true;
 }
 
 function locationKeyForDamageTracking(location: string): string {

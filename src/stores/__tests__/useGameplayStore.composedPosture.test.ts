@@ -34,6 +34,7 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { createUnitFellEvent } from '@/utils/gameplay/gameEvents';
+import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { calculateTargetEvasionModifier } from '@/utils/gameplay/toHit/movementModifiers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -666,4 +667,185 @@ describe('posture orders drafted in the movement composer', () => {
       }
     },
   );
+
+  // GoProneStep.java:55-59: a standing 'Mech drops prone for 1 MP. It has
+  // walked, so it takes a walk's heat (MoveStep.java:2865-2874).
+  it('drops a standing unit prone where it is for 1 MP', () => {
+    const atlas = movingAtlas();
+    const intent = draft(atlas, [['GO_PRONE', 1]]);
+
+    expect(lockable(atlas, intent)).toEqual([MovementType.Walk]);
+    lockIn(intent, MovementType.Walk);
+    expect(declared(atlas)).toMatchObject({
+      movementType: MovementType.Walk,
+      mpUsed: 1,
+      heatGenerated: 1,
+      turningMpCost: 0,
+      goProneAttempt: true,
+      steps: [{ kind: 'goProne', mpCost: 1 }],
+    });
+    expect(atlas.unit()).toMatchObject({
+      prone: true,
+      movementThisTurn: MovementType.Walk,
+    });
+  });
+
+  it('turns and goes prone from standing', () => {
+    const atlas = movingAtlas();
+    const { cost, intent } = turned(atlas, draft(atlas, [['GO_PRONE', 1]]), 2);
+
+    expect(cost).toBe(2);
+    expect(lockable(atlas, intent)).toContain(MovementType.Walk);
+    lockIn(intent, MovementType.Walk);
+    expect(declared(atlas)).toMatchObject({ mpUsed: 3, turningMpCost: 2 });
+    expect(atlas.unit().prone).toBe(true);
+  });
+
+  it('walks a hex and goes prone at the end of it', () => {
+    const atlas = movingAtlas();
+    const end = { q: atlas.unit().position.q, r: atlas.unit().position.r - 1 };
+    const intent = draft(atlas, [['GO_PRONE', 1]], 1);
+
+    expect(lockable(atlas, intent)).toContain(MovementType.Walk);
+    lockIn(intent, MovementType.Walk);
+    expect(declared(atlas)).toMatchObject({
+      to: end,
+      mpUsed: 2,
+      hexesMoved: 1,
+      goProneAttempt: true,
+    });
+    expect(atlas.unit()).toMatchObject({
+      position: end,
+      prone: true,
+      hexesMovedThisTurn: 1,
+    });
+    expect(draftedCount()).toBe(0);
+  });
+
+  it('counts going prone against the budget of a move', () => {
+    const atlas = movingAtlas();
+
+    expect(lockable(atlas, draft(atlas, [['GO_PRONE', 1]], 3))).toEqual([
+      MovementType.Run,
+    ]);
+    expect(lockable(atlas, draft(atlas, [['GO_PRONE', 1]], 5))).toEqual([]);
+  });
+
+  it('evades a hex and goes prone at the end of it', () => {
+    const atlas = movingAtlas();
+    const intent = draft(
+      atlas,
+      [
+        ['GO_PRONE', 1],
+        ['EVADE', 0],
+      ],
+      1,
+    );
+
+    expect(lockable(atlas, intent)).toEqual([MovementType.Evade]);
+    lockIn(intent, MovementType.Evade);
+    expect(atlas.unit()).toMatchObject({ prone: true, isEvading: true });
+  });
+
+  // MovePathHandler.java:1282-1286: a move that ends prone rolls nothing for
+  // running with a damaged gyro.
+  it('rolls nothing for a damaged gyro when a run ends prone', () => {
+    const atlas = movingAtlas();
+    destroySlot(atlas.battle, 'Gyro', 'center_torso');
+    const intent = draft(atlas, [['GO_PRONE', 1]], 2);
+    const unit = atlas.unit();
+    const budgets = selectRouteCheckedBudgetOptions(
+      intent,
+      {
+        capability: atlas.session.getMovementCapability('attacker')!,
+        currentHeat: unit.heat,
+        unit,
+        unitId: unit.id,
+        session: atlas.session.getSession(),
+      },
+      { grid: atlas.session.getGrid() },
+    );
+
+    expect(
+      budgets.find((budget) => budget.mode === MovementType.Run),
+    ).toMatchObject({ affordable: true, checks: [] });
+    lockIn(intent, MovementType.Run);
+    atlas.session.advancePhase();
+    expect(
+      newEvents(atlas).some(
+        (event) =>
+          event.type === GameEventType.UnitFell ||
+          event.type === GameEventType.PSRTriggered,
+      ),
+    ).toBe(false);
+    expect(atlas.unit().prone).toBe(true);
+  });
+
+  // MovePathHandler.java:5088-5103: a move cut short never reaches the step.
+  it.each([1, 2])(
+    'stays on its feet after bogging down in hex %i of two',
+    (swampStep) => {
+      const { q, r } = movingAtlas().unit().position;
+      useGameplayStore.getState().reset();
+      const swamp = { q, r: r - swampStep };
+      const atlas = movingAtlas(undefined, {
+        terrain: [
+          { ...swamp, features: [{ type: TerrainType.Swamp, level: 1 }] },
+        ],
+      });
+      atlas.battle.load([1, 1, 1, 1, 1, 1]);
+      atlas.session.applyMovement(
+        'attacker',
+        { q, r: r - 2 },
+        atlas.unit().facing,
+        MovementType.Run,
+        [
+          { q, r },
+          { q, r: r - 1 },
+          { q, r: r - 2 },
+        ],
+        undefined,
+        { goProneAttempt: true },
+      );
+
+      expect(declared(atlas)?.goProneAttempt).toBe(true);
+      expect(atlas.unit()).toMatchObject({ position: swamp, isStuck: true });
+      expect(atlas.unit().prone === true).toBe(false);
+    },
+  );
+
+  it.each([
+    [undefined, MovementType.Walk, 1],
+    ['hullDown', MovementType.Stationary, 0],
+  ] as const)(
+    'records the Go Prone button from %s as that move',
+    (posture, movementType, mpUsed) => {
+      const atlas = movingAtlas(posture);
+      atlas.session.goProne('attacker');
+
+      expect(declared(atlas)).toMatchObject({
+        movementType,
+        mpUsed,
+        heatGenerated: mpUsed,
+      });
+      expect(atlas.unit()).toMatchObject({ prone: true, hullDown: false });
+    },
+  );
+
+  it('refuses to end a jump prone', () => {
+    const atlas = movingAtlas();
+    const { position, facing } = atlas.unit();
+
+    expect(
+      validateCommittedMovement({
+        grid: atlas.session.getGrid(),
+        unit: atlas.unit(),
+        to: { q: position.q, r: position.r - 1 },
+        facing,
+        movementType: MovementType.Jump,
+        capability: { walkMP: 3, runMP: 5, jumpMP: 3 },
+        goProneAttempt: true,
+      }),
+    ).toMatchObject({ valid: false, details: 'A jump cannot end prone' });
+  });
 });

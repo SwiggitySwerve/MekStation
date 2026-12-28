@@ -94,6 +94,44 @@ describe('deriveHexMapStateFromEvents posture scenarios', () => {
       expect(tokenFor(events, 1, 'player-1')?.isProne).toBe(true);
     });
 
+    // MovePathHandler.java:5088-5120: a move drops the unit when it ends, and a
+    // move cut short never does.
+    it.each([false, true])(
+      'drops a unit that moved when its move locks (bogged down: %s)',
+      (bogged) => {
+        const events: IGameEvent[] = [
+          makeStandardGameCreatedEvent(),
+          postureMovementEvent(1, {
+            unitId: 'player-1',
+            to: { q: 0, r: -1 },
+            path: [
+              { q: 0, r: 0 },
+              { q: 0, r: -1 },
+            ],
+            movementType: MovementType.Walk,
+            goProneAttempt: true,
+          }),
+          makeEvent({
+            sequence: 2,
+            type: bogged
+              ? GameEventType.UnitStuck
+              : GameEventType.MovementLocked,
+            payload: { unitId: 'player-1' },
+            actorId: 'player-1',
+          }),
+          makeEvent({
+            sequence: 3,
+            type: GameEventType.MovementLocked,
+            payload: { unitId: 'player-1' },
+            actorId: 'player-1',
+          }),
+        ];
+
+        expect(tokenFor(events, 1, 'player-1')?.isProne).toBe(false);
+        expect(tokenFor(events, 3, 'player-1')?.isProne).toBe(!bogged);
+      },
+    );
+
     it('successful stand-up clears prone again; cursor before the stand-up still shows prone', () => {
       const events: IGameEvent[] = [
         makeStandardGameCreatedEvent(),

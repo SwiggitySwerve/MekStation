@@ -185,18 +185,22 @@ export function planInteractiveMovement(
       pendingConversionMpCost: declared.conversionMpCost,
     }),
   );
-  const runningDamage = planRunningWithDamagePSR({
-    unitId: declared.unitId,
-    unit: effectiveMover,
-    movementType: declared.movementType,
-    steps,
-    movementMode: effectiveCapability?.movementMode,
-    unitHeightProfile: effectiveCapability?.unitHeightProfile,
-    mekLegProfile: effectiveCapability?.mekLegProfile,
-    standUpLegProfile:
-      effectiveCapability?.standUpCapability?.standUpLegProfile,
-    ...(declaredConvertingNow ? { convertingNow: true } : {}),
-  });
+  // A move that ends prone cannot fall afterwards
+  // (MovePathHandler.java:1282-1286).
+  const runningDamage =
+    !declared.goProneAttempt &&
+    planRunningWithDamagePSR({
+      unitId: declared.unitId,
+      unit: effectiveMover,
+      movementType: declared.movementType,
+      steps,
+      movementMode: effectiveCapability?.movementMode,
+      unitHeightProfile: effectiveCapability?.unitHeightProfile,
+      mekLegProfile: effectiveCapability?.mekLegProfile,
+      standUpLegProfile:
+        effectiveCapability?.standUpCapability?.standUpLegProfile,
+      ...(declaredConvertingNow ? { convertingNow: true } : {}),
+    });
   const lastStep = steps[steps.length - 1];
   const gravity = planDeclaredExtremeGravity(session, input);
   const endChecks: readonly IPlannedMovementCheck[] = [

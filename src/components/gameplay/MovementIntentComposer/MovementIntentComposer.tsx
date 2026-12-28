@@ -301,7 +301,7 @@ export function MovementIntentComposer({
     )?.destination;
 
   // Say which order stands in the way of the draft.
-  const postureRefusal = draftRefusal(movementIntent);
+  const postureRefusal = draftRefusal(movementIntent, unit ?? undefined);
   // Every refusal is of an order together with a route.
   const blockedOrderHint = postureRefusal
     ? `${postureRefusal}. Remove the route or the order.`

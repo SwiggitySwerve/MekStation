@@ -12,6 +12,7 @@ import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMoveme
 import { MovementType } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
+import { getGoProneMpCost } from '../gameSessionProne';
 import { hexEquals } from '../hexMath';
 import {
   BACKWARD_LEVEL_BLOCKED,
@@ -46,7 +47,11 @@ import {
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
 import { mpSpentBeforeFall } from './movingOnAfterFall';
-import { moverBeforeProne, postureMoveRefusal } from './postureMove';
+import {
+  goProneRefusal,
+  moverBeforeProne,
+  postureMoveRefusal,
+} from './postureMove';
 import { validateProneTurn } from './proneTurn';
 import { projectMovementRangeHexForDestination } from './reachableDestination';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
@@ -115,15 +120,56 @@ export type CommittedMovementValidationResult =
 export function validateCommittedMovement(
   input: ICommittedMovementValidationInput,
 ): CommittedMovementValidationResult {
+  const inHex = hexEquals(input.unit.position, input.to);
   const move = validateMove({
     ...input,
-    unit: moverBeforeProne(input.unit, input.goProneAttempt),
+    unit: moverBeforeProne(input.unit, input.goProneAttempt && inHex),
   });
-  const staysPut =
-    hexEquals(input.unit.position, input.to) &&
-    input.facing === input.unit.facing;
+  if (input.goProneAttempt && move.valid) {
+    return withGoProneAfterMove(input, move);
+  }
+  const staysPut = inHex && input.facing === input.unit.facing;
   if (!input.hullDownEntryAttempt || staysPut || !move.valid) return move;
   return withHullDownAfterMove(input, move);
+}
+
+/**
+ * A move that ends prone: from its feet the drop costs 1 MP of the move's
+ * gait (GoProneStep.java:55-59).
+ */
+function withGoProneAfterMove(
+  input: ICommittedMovementValidationInput,
+  move: CommittedMovementValidationResult & { readonly valid: true },
+): CommittedMovementValidationResult {
+  const context = buildCommittedMovementContext(input);
+  const details = context
+    ? goProneRefusal({
+        unit: input.unit,
+        capability: context.movementCapability,
+        movementType: input.movementType,
+        turns: input.facing !== input.unit.facing,
+      })
+    : 'No movement capability';
+  if (!context || details !== null) {
+    return {
+      valid: false,
+      reason: 'InvalidDestination',
+      details: details ?? 'No movement capability',
+      mpCost: 0,
+      heatGenerated: 0,
+    };
+  }
+  const mpCost = move.mpCost + getGoProneMpCost(input.unit);
+  if (mpCost + mpSpentBeforeFall(input.unit) > context.maxCost) {
+    return {
+      valid: false,
+      reason: 'InsufficientMP',
+      details: `Moving and going prone costs ${mpCost} MP`,
+      mpCost,
+      heatGenerated: move.heatGenerated,
+    };
+  }
+  return { ...move, mpCost };
 }
 
 /**
@@ -209,6 +255,7 @@ function validateMove(
     standUpMode: input.unit.prone ? context.standUpMode : undefined,
     goProneAttempt: input.goProneAttempt,
     leavesHex,
+    hullDown: input.unit.hullDown,
   });
   if (postureRefusal) {
     return {

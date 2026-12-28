@@ -33,6 +33,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
+import { getGoProneMpCost } from '@/utils/gameplay/gameSessionProne';
 import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import {
@@ -70,7 +71,6 @@ import { lockMovementOrFlyOn } from './InteractiveSession.actions.flight';
 import {
   appendInteractiveMovementInvalid,
   hullDownEntryInvalidDetails,
-  hullDownGoProneInvalidDetails,
 } from './InteractiveSession.actions.movementPosture';
 
 export interface IApplyMovementInput {
@@ -341,28 +341,9 @@ export function applyInteractiveSessionMovement(
     }
   }
 
-  if (input.goProneAttempt === true) {
-    const invalidGoProneDetails = hullDownGoProneInvalidDetails({
-      unit,
-      movementCapability,
-      movementType: input.movementType,
-      turns,
-    });
-    if (invalidGoProneDetails) {
-      return appendInteractiveMovementInvalid({
-        session: input.session,
-        unitId: input.unitId,
-        from,
-        to: input.to,
-        facing: input.facing,
-        movementType: input.movementType,
-        reason: 'InvalidDestination',
-        details: invalidGoProneDetails,
-        mpCost: 0,
-        heatGenerated: 0,
-      });
-    }
-
+  // The commit check has refused a drop the unit may not make. From hull down
+  // it is recorded where the unit lies.
+  if (input.goProneAttempt === true && unit.hullDown) {
     // A turn or Evade is recorded as a move below.
     if (!turns && !evades) {
       let session = input.session;
@@ -467,6 +448,7 @@ export function applyInteractiveSessionMovement(
       stayProne: input.stayProne,
       hullDownEntryAttempt: input.hullDownEntryAttempt,
       goProneAttempt: input.goProneAttempt,
+      goProneMpCost: getGoProneMpCost(unit),
       standUpAttempt,
       standUpSucceeded,
       standUpMode,

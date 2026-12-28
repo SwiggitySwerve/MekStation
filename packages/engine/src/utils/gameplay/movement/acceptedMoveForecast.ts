@@ -23,6 +23,7 @@ import {
   forecastMovementChecks,
   type IMovementCheckForecast,
 } from '../gameSessionMovementTerrain';
+import { getGoProneMpCost } from '../gameSessionProne';
 import { applyMovementDeclared } from '../gameState/actionLocking';
 import {
   movementBoosterChecks,
@@ -146,6 +147,7 @@ export function forecastAcceptedMove({
       standUpMode: standUpMode ?? 'normal',
       stayProne,
       goProneAttempt,
+      goProneMpCost: getGoProneMpCost(unit),
       hullDownExitAttempt:
         !stayProne && getHullDownExitCost(mover, capability, movementType) > 0,
     },

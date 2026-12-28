@@ -82,40 +82,6 @@ export function hullDownEntryInvalidDetails(input: {
   return null;
 }
 
-export function hullDownGoProneInvalidDetails(input: {
-  readonly unit: IGameSession['currentState']['units'][string];
-  readonly movementCapability?: IMovementCapability;
-  readonly movementType: MovementType;
-  /** The unit turns where it lies before it is prone. */
-  readonly turns: boolean;
-}): string | null {
-  const { movementType } = input;
-  if (
-    input.turns
-      ? movementType === MovementType.Stationary ||
-        movementType === MovementType.Jump
-      : movementType !== MovementType.Stationary &&
-        movementType !== MovementType.Evade
-  ) {
-    return input.turns
-      ? 'Turning before going prone takes a walk, a run or Evade'
-      : 'Go Prone from hull-down is a stationary posture action';
-  }
-  if (input.unit.prone === true) {
-    return 'Unit is already prone';
-  }
-  if (input.unit.hullDown !== true) {
-    return 'Unit must be hull-down before going prone';
-  }
-  if (
-    !input.movementCapability ||
-    !isMekStyleHullDownExitCapability(input.movementCapability)
-  ) {
-    return 'Hull-down go-prone is only available for Mek-style movement';
-  }
-  return null;
-}
-
 export function appendInteractiveMovementInvalid(input: {
   readonly session: IGameSession;
   readonly unitId: string;

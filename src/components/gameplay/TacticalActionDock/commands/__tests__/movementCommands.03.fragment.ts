@@ -64,9 +64,10 @@ describe('movementCommands', () => {
     });
   });
 
-  it('go prone explains non-hull-down and non-Mek-style blockers', () => {
+  it('offers go prone to a standing Mek and explains the blockers', () => {
     const goProne = commands.find((c) => c.id === 'movement.goProne')!;
 
+    // MoveStep.java:2865-2874: a standing 'Mech drops prone for 1 MP.
     expect(
       goProne.availability(
         makeCtx({
@@ -74,10 +75,7 @@ describe('movementCommands', () => {
           activeUnitHullDown: false,
         }),
       ),
-    ).toEqual({
-      available: false,
-      reason: 'Unit must be hull-down.',
-    });
+    ).toEqual({ available: true });
     expect(
       goProne.availability(
         makeCtx({
@@ -94,8 +92,7 @@ describe('movementCommands', () => {
       ),
     ).toEqual({
       available: false,
-      reason:
-        'Hull-down go-prone action is only available for Mek-style movement.',
+      reason: 'Go Prone is only available for Mek-style movement.',
     });
   });
 

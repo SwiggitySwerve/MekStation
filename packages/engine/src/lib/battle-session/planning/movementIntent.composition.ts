@@ -234,12 +234,19 @@ function postureOrders(
 }
 
 /** Why no movement mode can declare the drafted orders together, or null. */
-export function draftRefusal(state: IMovementIntentState): string | null {
+export function draftRefusal(
+  state: IMovementIntentState,
+  unit: Pick<IUnitGameState, 'hullDown'> | undefined,
+): string | null {
   const move = state.items.find(
     (item): item is LocomotionItem => item.kind === 'locomotion',
   );
   const leavesHex = (move?.legs.length ?? 0) > 0;
-  return postureMoveRefusal({ ...postureOrders(state), leavesHex });
+  return postureMoveRefusal({
+    ...postureOrders(state),
+    leavesHex,
+    hullDown: unit?.hullDown,
+  });
 }
 
 /**

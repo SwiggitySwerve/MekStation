@@ -24,7 +24,6 @@ import {
   draftsPosture,
   isProneTurnItem,
   staysDown,
-  turnsWhileProne,
   composedJumpHexes,
   draftFacing,
   intentToMovementDeclaration,
@@ -341,14 +340,20 @@ const CANDIDATE_MODES: readonly MovementType[] = [
  * movement. Going prone, or hull down, where the unit is has one way to be
  * declared. Orders that cannot share a move have none.
  */
-function draftModes(state: IMovementIntentState): readonly MovementType[] {
-  if (draftRefusal(state)) return [];
+function draftModes(
+  state: IMovementIntentState,
+  unit: IUnitGameState | undefined,
+): readonly MovementType[] {
+  if (draftRefusal(state, unit)) return [];
   if (draftsPosture(state, 'EVADE')) return [MovementType.Evade];
   if (draftsPosture(state, 'CAREFUL_STAND')) return [MovementType.Walk];
   if (state.items.some((item) => item.kind === 'locomotion')) {
     return CANDIDATE_MODES;
   }
-  if (draftsPosture(state, 'GO_PRONE')) return [MovementType.Stationary];
+  // In place the drop is free from hull down and walked from the feet.
+  if (draftsPosture(state, 'GO_PRONE')) {
+    return [unit?.hullDown ? MovementType.Stationary : MovementType.Walk];
+  }
   if (draftsPosture(state, 'HULL_DOWN')) return [MovementType.Walk];
   return CANDIDATE_MODES;
 }
@@ -483,7 +488,7 @@ export function selectBudgetOptions(
     ((hasLocomotion || context.plottingRoute === true) &&
       capability.backward === true);
   const options: IBudgetOption[] = [];
-  for (const mode of draftModes(state)) {
+  for (const mode of draftModes(state, resolvedUnit)) {
     if (goesBackward && !mayMoveBackward(capability, mode)) continue;
     // A unit that stays down turns at a walk or a run, or evades.
     if (
@@ -527,6 +532,7 @@ export function selectBudgetOptions(
         standUpInLedger ||
         sameHexTurnDrafted ||
         draftsPosture(state, 'HULL_DOWN') ||
+        goesProne ||
         jumpPostureBlockedReason(accountingUnit, accounting.stoodEarlierInPhase)
       ) {
         continue;
