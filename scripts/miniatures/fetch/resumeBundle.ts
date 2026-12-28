@@ -214,6 +214,7 @@ export function bundleTransfers(
   options: ITransferOptions,
 ): Pick<IFetchOptions, 'readBundle' | 'releaseBundle' | 'prunePartials'> {
   return {
+    prunePartials: (needed) => prunePartials(folder, needed),
     readBundle: (entry: IIndexBundle) =>
       resumeBundle(folder, baseUrl, entry, options),
     releaseBundle: (entry: IIndexBundle) =>

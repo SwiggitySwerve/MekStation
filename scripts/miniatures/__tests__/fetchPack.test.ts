@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
+import { bundleTransfers } from '../fetch/resumeBundle';
 import { runFetch, type IFetchSummary } from '../fetch/run';
 import { folderSource, httpSource, type IHttpResponse } from '../fetch/source';
 import {
@@ -593,4 +594,41 @@ describe('version 2 assembled pack fetch', () => {
     expect(summary.failures.join('\n')).toMatch(/pieces\.evil/);
     expect(written(fixture)).toEqual([]);
   });
+});
+
+test('only a full, non-dry CLI transfer removes unneeded partials', async () => {
+  const fixture = freshPack();
+  try {
+    expect((await run(fixture)).summary.ok).toBe(true);
+    const folder = join(fixture.root, 'downloads');
+    mkdirSync(folder);
+    const stale = join(folder, '0'.repeat(64) + '.part');
+    writeFileSync(stale, 'already installed');
+    const options = {
+      ...bundleTransfers(folder, UNPINNED.baseUrl, {}),
+      manifestRoot: fixture.manifestRoot,
+      dest: fixture.dest,
+      source: folderSource(fixture.pack),
+      pin: UNPINNED,
+      request: EVERYTHING,
+      dryRun: false,
+      force: false,
+      prune: false,
+      log: () => {},
+    };
+    expect((await runFetch({ ...options, dryRun: true })).ok).toBe(true);
+    expect(
+      (
+        await runFetch({
+          ...options,
+          request: { bodies: null, thumbnails: true },
+        })
+      ).ok,
+    ).toBe(true);
+    expect(existsSync(stale)).toBe(true);
+    expect((await runFetch(options)).ok).toBe(true);
+    expect(existsSync(stale)).toBe(false);
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true });
+  }
 });
