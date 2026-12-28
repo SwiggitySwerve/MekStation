@@ -796,6 +796,19 @@ for (const { title, prefix, expected } of [
       ['Duan Gung', 'duan-gung-d9-g9', 'duan-gung-short-bow-stride'],
     ],
   },
+  {
+    title:
+      'bodies modelled without guns stand in battle for versions no print covered',
+    prefix: 'unarmed',
+    expected: [
+      ['COM-2D', 'commando-com-2d', 'commando-original'],
+      ['CDA-3C', 'cicada-cda-3c', 'cicada-original'],
+      ['RFL-3N', 'rifleman-rfl-3n', 'rifleman-original'],
+      ['ZEU-6S', 'zeus-zeu-6s', 'zeus-original'],
+      ['CN9-A', 'centurion-cn9-a', 'centurion-original'],
+      ['CN11-OA', 'centurion-cn11-oa', 'centurion-cn11-oa'],
+    ],
+  },
 ] as const) {
   test(title + ' @game', async ({ page }, info) => {
     const errors: string[] = [];

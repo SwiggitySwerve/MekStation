@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import type { IMiniatureCredit } from '@/components/gameplay/miniatureAssets/pack';
 import type { IMiniatureLoadout } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
@@ -21,6 +22,7 @@ interface IMiniatureProps {
   configuration: MechConfiguration;
   loadout: IMiniatureLoadout;
   angle: number;
+  onCredit: (credit?: IMiniatureCredit) => void;
 }
 
 const miniatureModule = { loaded: false };
@@ -268,4 +270,82 @@ it('follows a switch to another unit without saving', async () => {
   expect(
     atlas.getState().equipment.find((e) => e.instanceId === 'laser-1'),
   ).toMatchObject({ isRearMounted: true });
+});
+
+it('credits the model it shows, in the panel, and nothing without one', async () => {
+  const store = makeStore('cicada', 'Cicada', 40);
+  render(editor(store, 'overview'));
+  await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));
+  await screen.findByTestId('edited-miniature');
+  const panel = screen.getByRole('region', { name: 'Live Model' });
+  expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
+
+  const cicada = {
+    title: 'Cicada 3M for Battletech',
+    author: 'JediMaveriC',
+    originalAuthor: 'olve3dtlac',
+    listing: 'https://makerworld.com/en/models/2116719',
+    license: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    licenseCovers: 'changes' as const,
+  };
+  act(() => lastProps().onCredit(cicada));
+  expect(panel).toHaveTextContent('Cicada 3M for Battletech');
+  expect(panel).toHaveTextContent('after a design by olve3dtlac');
+  expect(
+    within(panel).getByRole('link', { name: 'JediMaveriC' }),
+  ).toHaveAttribute('href', 'https://makerworld.com/en/models/2116719');
+  expect(
+    within(panel).getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+  ).toHaveTextContent('CC BY-NC-SA 4.0 for MekStation’s changes');
+
+  // On a phone the credit below the controls is out of sight, so a disclosure
+  // on the model opens it over the editor, moving no control.
+  const disclosure = within(panel).getByRole('button', {
+    name: 'Model Credit',
+  });
+  const view = () => screen.queryByRole('region', { name: 'Model Credit' });
+  expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  expect(view()).not.toBeInTheDocument();
+  await userEvent.click(disclosure);
+  expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  const opened = view()!;
+  expect(disclosure).toHaveAttribute('aria-controls', opened.id);
+  expect(opened).toHaveTextContent('Cicada 3M for Battletech');
+  expect(opened).toHaveTextContent('after a design by olve3dtlac');
+  expect(
+    within(opened).getByRole('link', { name: 'JediMaveriC' }),
+  ).toBeInTheDocument();
+  expect(
+    within(opened).getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+  ).toHaveTextContent('for MekStation’s changes');
+  // The keyboard goes from the button into the credit and back.
+  expect(opened).toHaveFocus();
+  await userEvent.tab();
+  expect(
+    within(opened).getByRole('link', { name: 'JediMaveriC' }),
+  ).toHaveFocus();
+  await userEvent.tab();
+  expect(
+    within(opened).getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+  ).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  expect(disclosure).toHaveFocus();
+  expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  expect(view()).not.toBeInTheDocument();
+  await userEvent.click(disclosure);
+  await userEvent.click(disclosure);
+  expect(view()).not.toBeInTheDocument();
+  await userEvent.click(disclosure);
+
+  // Another model's credit waits until it is asked for.
+  act(() => lastProps().onCredit({ ...cicada, title: 'Another print' }));
+  expect(view()).not.toBeInTheDocument();
+  expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+
+  act(() => lastProps().onCredit(undefined));
+  expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
+  expect(view()).not.toBeInTheDocument();
+  expect(
+    within(panel).queryByRole('button', { name: 'Model Credit' }),
+  ).not.toBeInTheDocument();
 });

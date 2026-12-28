@@ -15,6 +15,7 @@
     "start": "node --env-file=packages/server/src/lib/server/server.env scripts/next/start-standalone.mjs",
     "start:server": "node scripts/server/build-api-server.mjs && node --enable-source-maps packages/server/out/server-runtime/api-server.cjs",
     "cutover:rehearse": "node --import tsx scripts/campaign-cutover/rehearse.ts",
+    "miniatures:body-cuts": "node --import tsx scripts/miniatures/bodyCuts.ts",
     "miniatures:build": "node --import tsx scripts/miniatures/build.ts",
     "miniatures:fetch": "node --import tsx scripts/miniatures/fetch.ts",
     "miniatures:hardpoints": "node --import tsx scripts/miniatures/mounts/hardpoints.ts",

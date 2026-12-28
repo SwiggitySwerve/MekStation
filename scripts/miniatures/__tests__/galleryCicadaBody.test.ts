@@ -23,6 +23,5 @@ describeBodyLosses('cicada', {
     'hd-glass-quarter-right',
     'hd-glass-right',
   ],
-  missing: [S.LEFT_FOREARM, S.RIGHT_FOREARM, S.LEFT_HAND, S.RIGHT_HAND],
   losses: [...UPPER_LOSSES, ...legLosses(shin, foot)],
 });

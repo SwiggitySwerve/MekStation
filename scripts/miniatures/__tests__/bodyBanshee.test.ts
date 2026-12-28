@@ -13,18 +13,9 @@ import {
   partHits,
 } from './bodySurface.test-support';
 
-it('pins the BNC-3E casting and credits the original print', () => {
+it('builds the BNC-3E from MekStation’s own solids, with no outside casting', () => {
+  expect(Object.keys(list)).toEqual(['original', 'sha256', 'sculta', 'parts']);
   expect(SCULPTED.banshee?.sha256).toBe(list.sha256);
-  expect(list.adaptation.author).toBe('BroncoEndoSteed');
-  expect(list.adaptation.listing).toBe(
-    'https://makerworld.com/en/models/2449074',
-  );
-  expect(list.adaptation.note).toContain(
-    'CC BY-NC-SA with no version specified',
-  );
-  expect(list.inputs).toEqual({
-    casting: 'edf7ef24a5578c438d3a5e0cdfd4471033063add7e58885ef5c711f82c44b19f',
-  });
 });
 
 describeSoundBody('banshee', list);
@@ -75,7 +66,6 @@ describeBody('banshee', ({ body, parts }) => {
   it.each([
     ['lt-cap', -10.2, 11.3, 70.275, 6.65, 5.84, 19.46],
     ['rt-cap', 10.22, 11.3, 69.12, 7.03, 6.79, 17.7],
-    ['hd-sensor-rim', -2.575, 7.19, 97.61, 5.79, 4.78, 9.79],
   ] as const)(
     'keeps the firing path in front of %s clear',
     (name, x, y, z, width, height, length) => {

@@ -5,6 +5,8 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
  */
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import type { IMiniatureCredit } from '../../miniatureAssets/pack';
+
 /** Number of steps in one original model-space unit. */
 export type VoxelDetail = 1 | 2 | 4;
 export interface IMiniatureMount {
@@ -68,4 +70,6 @@ export interface IEditedMiniatureProps {
   configuration: MechConfiguration;
   loadout: IMiniatureLoadout;
   angle: number;
+  /** Told who made the model on show, or nothing while none is shown. */
+  onCredit?: (credit: IMiniatureCredit | undefined) => void;
 }
