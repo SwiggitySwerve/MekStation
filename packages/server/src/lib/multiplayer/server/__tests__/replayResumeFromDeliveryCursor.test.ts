@@ -141,6 +141,66 @@ describe('resuming a viewer from their delivery cursor', () => {
     expect(replayed.map((e) => e.deliverySequence)).toEqual(expected);
   });
 
+  it('sends the whole stream when the stored numbers count an event no longer sent', async () => {
+    // Release v2.1.3 numbered refused moves too. The last host left those
+    // out and numbered the viewer again, which the stored rows do not say.
+    const { host, matchId, sockA, store } = await seatedHost();
+    for (let n = 0; n < 3; n += 1) await advance(host, n);
+    const live = deliveredEvents(sockA);
+    const sent = await store.getEvents(MATCH, 0);
+    const numbered = [2, 9_999, 3].flatMap((authority, index) =>
+      index === 1
+        ? [authority]
+        : sent
+            .map((event) => event.sequence)
+            .filter((s) => (index === 0 ? s < 3 : s >= 3)),
+    );
+    Object.assign(store, {
+      listViewerDeliveryRecords: async () =>
+        numbered.map((authoritySequence, deliverySequence) => ({
+          matchId: MATCH,
+          playerId: 'pA',
+          deliverySequence,
+          authoritySequence,
+        })),
+      appendViewerDeliveryRecord: async () => {},
+      appendViewerDeliveryRecords: async () => {},
+    });
+    await host.restorePersistedViewerDeliveries();
+    const generation = headOf(sockA.sent).streamGeneration;
+    const join = async (cursor: number, held = generation) => {
+      const socket = makeSocket();
+      await host.handleSessionJoin(
+        socket,
+        'pA',
+        undefined,
+        matchId,
+        cursor,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+        held,
+      );
+      return socket;
+    };
+
+    const back = await join(live.length - 1);
+    expect(back.sent).toContainEqual(
+      expect.objectContaining({ kind: 'ReplayStart', replacesStream: true }),
+    );
+    const whole = live.map((e, index) => [e.id, index]);
+    expect(
+      deliveredEvents(back).map((e) => [e.id, e.deliverySequence]),
+    ).toEqual(whole);
+    // From then on the numbers are the host's own again.
+    const renumbered = headOf(back.sent).streamGeneration;
+    expect(deliveredEvents(await join(live.length - 1, renumbered))).toEqual(
+      [],
+    );
+    // A second tab still counts by the old numbers: it starts again too.
+    expect(
+      deliveredEvents(await join(3)).map((e) => [e.id, e.deliverySequence]),
+    ).toEqual(whole);
+  });
+
   it('still replays from the start for a viewer with no delivery record', async () => {
     // Control. After a restart the record is gone and a FULL replay is
     // the right answer; a translation that quietly produced a negative
