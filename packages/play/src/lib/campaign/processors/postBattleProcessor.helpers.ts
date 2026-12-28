@@ -478,8 +478,10 @@ export function applyUnitDelta(
 }
 
 /**
- * A destroyed player unit, or one whose pilot ejected, is a wreck on the
- * field. MekHQ recovers it only when the player controls the field
+ * A destroyed player unit, one whose pilot ejected, or a squad the enemy
+ * carried off (MekHQ counts a captured unit among the wrecks,
+ * GameVictoryEvent.getGraveyardEntities) is left to whoever holds the field.
+ * MekHQ recovers it only when the player controls the field
  * (`assignFoundEntity(wreck, !control)`, ResolveScenarioTracker.java:637);
  * the post-battle winner stands in for control here. A unit that retreated
  * is never lost (ResolveScenarioTracker.java:595).
@@ -489,12 +491,14 @@ export function isLostOnField(
   delta: IUnitCombatDelta,
   wonByPlayer: boolean,
 ): boolean {
+  const exit = readDeltaExitReason(outcome, delta);
   return (
     delta.side === GameSide.Player &&
     !wonByPlayer &&
     (delta.destroyed ||
       delta.finalStatus === UnitFinalStatus.Destroyed ||
-      readDeltaExitReason(outcome, delta) === 'ejected')
+      exit === 'ejected' ||
+      exit === 'captured')
   );
 }
 

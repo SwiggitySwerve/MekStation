@@ -49,9 +49,9 @@ export function isFound(random: RandomFn): boolean {
 }
 
 /**
- * How a unit's living pilot was left behind on the field: ejected, or aboard a
- * destroyed or crippled, abandoned unit. False for the dead, those who left
- * the map and those whose unit still stands.
+ * How a unit's living pilot was left behind: ejected, or aboard a destroyed or
+ * crippled, abandoned unit, or a squad the other side carried off. False for
+ * the dead, those who left the map and those whose unit still stands.
  */
 export function leftOnField(
   outcome: ICombatOutcome,
@@ -65,6 +65,7 @@ export function leftOnField(
     return false;
   const exit = readDeltaExitReason(outcome, delta);
   if (exit === 'retreated') return false;
+  if (exit === 'captured') return 'aboard';
   if (exit === 'ejected' || delta.finalStatus === UnitFinalStatus.Ejected)
     return 'ejected';
   return (
