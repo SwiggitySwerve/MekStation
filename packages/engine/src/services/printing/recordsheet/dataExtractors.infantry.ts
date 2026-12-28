@@ -331,11 +331,13 @@ function resolveFieldGuns(
       shortRange: gun.shortRange ?? range(figures?.short),
       mediumRange: gun.mediumRange ?? range(figures?.medium),
       longRange: gun.longRange ?? range(figures?.long),
-      ammoRounds: unit.fieldGunBins
-        ? unit.fieldGunBins
-            .filter((bin) => ammoGroup({ name: bin }) === group)
-            .reduce((sum, bin) => sum + shots(bin), 0)
-        : (gun.ammoRounds ?? catalog?.defaultAmmoRounds),
+      // A gun the catalog lacks has no bins to count.
+      ammoRounds:
+        unit.fieldGunBins && entry
+          ? unit.fieldGunBins
+              .filter((bin) => ammoGroup({ name: bin }) === group)
+              .reduce((sum, bin) => sum + shots(bin), 0)
+          : (gun.ammoRounds ?? catalog?.defaultAmmoRounds),
       crew: entry?.crewRequired,
     };
   });

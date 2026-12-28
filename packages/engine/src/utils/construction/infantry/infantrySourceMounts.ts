@@ -325,7 +325,8 @@ export function infantryEditedEquipment(
 /**
  * Remove one exact installation by assignment id from `mountedInstallations`.
  * Removing a `FIELD_GUNS` weapon that leaves no remaining weapon firing its
- * ammo group also prunes orphaned `FIELD_GUNS` ammo bins for that group.
+ * ammo group also prunes orphaned `FIELD_GUNS` ammo bins for that group. A
+ * gun with no known group takes every bin when it was the last gun.
  */
 export function removeMountedInstallationRow(
   installations: readonly IInfantryMountedInstallation[],
@@ -336,28 +337,29 @@ export function removeMountedInstallationRow(
     throw new TypeError(`Missing infantry installation assignment "${id}"`);
   }
   const remaining = installations.filter((inst) => inst.id !== id);
-  if (
-    target.location !== FIELD_GUNS ||
-    isInfantrySourceAmmo({ id: target.equipmentId, name: target.name })
-  ) {
-    return remaining;
-  }
-  const removedGroup = ammoGroup({ id: target.equipmentId, name: target.name });
-  if (removedGroup === undefined) return remaining;
-  const stillFired = remaining.some(
-    (inst) =>
-      inst.location === FIELD_GUNS &&
-      !isInfantrySourceAmmo({ id: inst.equipmentId, name: inst.name }) &&
-      ammoGroup({ id: inst.equipmentId, name: inst.name }) === removedGroup,
+  const row = (inst: IInfantryMountedInstallation) => ({
+    id: inst.equipmentId,
+    name: inst.name,
+  });
+  const isBin = (inst: IInfantryMountedInstallation) =>
+    isInfantrySourceAmmo(row(inst));
+  if (target.location !== FIELD_GUNS || isBin(target)) return remaining;
+  const guns = remaining.filter(
+    (inst) => inst.location === FIELD_GUNS && !isBin(inst),
   );
-  if (stillFired) return remaining;
+  const removedGroup = ammoGroup(row(target));
+  if (removedGroup === undefined) {
+    return guns.length > 0
+      ? remaining
+      : remaining.filter((inst) => inst.location !== FIELD_GUNS);
+  }
+  if (guns.some((inst) => ammoGroup(row(inst)) === removedGroup))
+    return remaining;
   return remaining.filter(
     (inst) =>
-      !(
-        inst.location === FIELD_GUNS &&
-        isInfantrySourceAmmo({ id: inst.equipmentId, name: inst.name }) &&
-        ammoGroup({ id: inst.equipmentId, name: inst.name }) === removedGroup
-      ),
+      inst.location !== FIELD_GUNS ||
+      guns.includes(inst) ||
+      ammoGroup(row(inst)) !== removedGroup,
   );
 }
 
@@ -367,6 +369,15 @@ export function removeMountedInstallationRow(
  */
 export const unknownFieldGunLines = (names: readonly string[]): string[] =>
   names.filter((name) => !getEquipmentEntry(name.replace(/:Shots\d+#/i, '')));
+
+/** The mounted `FIELD_GUNS` rows, guns and bins, the catalog lacks. */
+export const unknownFieldGunInstallations = (
+  installations: readonly IInfantryMountedInstallation[] | undefined,
+): IInfantryMountedInstallation[] =>
+  (installations ?? []).filter(
+    ({ location, name }) =>
+      location === FIELD_GUNS && unknownFieldGunLines([name]).length > 0,
+  );
 
 // BLKInfantryFile.java:229-230; BLKFile.java:252-365 (48fcb2f64).
 // Bins belong to the platoon: the shared ammo owner matches and caps them.

@@ -687,6 +687,7 @@
   "packages/engine/src/services/units/__tests__/importBLKDefinition.infantryParity.test.ts",
   "packages/engine/src/services/units/__tests__/importBLKDefinition.technology.test.ts",
   "packages/engine/src/services/units/__tests__/importBLKDefinition.test.ts",
+  "packages/engine/src/services/units/__tests__/importBLKDefinition.unknownFieldGun.test.ts",
   "packages/engine/src/services/units/__tests__/importBLKDefinition.vehicles.test.ts",
   "packages/engine/src/services/units/__tests__/indexWeightClass.catalog.test.ts",
   "packages/engine/src/services/units/__tests__/indexWeightClass.personnel.test.ts",

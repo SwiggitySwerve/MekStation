@@ -160,6 +160,20 @@ function motionMultiplier(
   return multiplier ?? 1;
 }
 
+/**
+ * The field gun lines of a platoon that name nothing in the catalog; none for
+ * any other unit. Its price is short of them.
+ */
+export function unknownPlatoonGuns(design: object): string[] {
+  const unit = design as Partial<IInfantryCostUnit>;
+  return unknownFieldGunLines([
+    ...(unit.fieldGuns ?? []).map(({ name }) => name),
+    ...(unit.equipment ?? [])
+      .filter(({ location }) => location === 'FIELD_GUNS')
+      .map((row) => row.name),
+  ]);
+}
+
 /** Price a platoon; `priceOf` supplies the equipment catalog's prices. */
 export function calculateInfantryCost(
   design: object,
@@ -195,12 +209,7 @@ export function calculateInfantryCost(
     .filter(({ name }) => !AMMUNITION.test(name.toLowerCase()))
     .reduce((sum, { name }) => sum + price(name), 0);
   // A file may list a gun among its equipment rows alone.
-  for (const name of unknownFieldGunLines(
-    (unit.equipment ?? [])
-      .filter(({ location }) => location === 'FIELD_GUNS')
-      .map((row) => row.name),
-  ))
-    unpriced.add(name);
+  for (const name of unknownPlatoonGuns(unit)) unpriced.add(name);
   const augmentations = (unit.augmentations ?? []).reduce((sum, id) => {
     if (!AUGMENTATION_COST[id]) unpriced.add(`augmentation ${id}`);
     return sum + (AUGMENTATION_COST[id] ?? 0);

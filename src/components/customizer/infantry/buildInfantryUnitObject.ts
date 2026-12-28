@@ -19,6 +19,7 @@ import { resolveEffectiveInfantryMotion } from '@/utils/construction/infantry/in
 import {
   infantryEditedEquipment,
   isInfantrySourceAmmo,
+  unknownFieldGunInstallations,
 } from '@/utils/construction/infantry/infantrySourceMounts';
 import { platoonMovement } from '@/utils/construction/infantry/libraryMapping';
 import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
@@ -68,7 +69,14 @@ export function buildInfantryUnitObject(
     secondaryWeapon: source.secondaryWeapon,
     secondaryWeaponId: source.secondaryWeaponId,
     secondaryWeaponCount: source.secondaryWeaponCount,
-    fieldGuns: [...source.fieldGuns],
+    fieldGuns: [
+      ...source.fieldGuns,
+      // A gun the catalog lacks prints by name, without figures. Its bins are
+      // no guns.
+      ...unknownFieldGunInstallations(source.mountedInstallations)
+        .filter(({ name }) => !/ammo/i.test(name))
+        .map(({ name }) => ({ name, weaponId: name })),
+    ],
     fieldGunBins: infantryEditedEquipment(source, source.fieldGuns)
       .filter(
         (row) => row.location === 'FIELD_GUNS' && isInfantrySourceAmmo(row),

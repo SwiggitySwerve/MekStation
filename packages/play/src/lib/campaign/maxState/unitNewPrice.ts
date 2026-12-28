@@ -6,6 +6,7 @@
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { unknownPlatoonGuns } from '@/lib/unit-cost/infantryCost';
 import { ratedEngineName } from '@/lib/unit-cost/ratedEngine';
 import { SUIT_ARMOR, suitPartName } from '@/lib/unit-cost/smallUnitParts';
 import { spareNames } from '@/lib/unit-cost/spareSystem';
@@ -73,8 +74,9 @@ function unitPartPrices(
 
 /**
  * The new price of a unit file or saved design, or undefined when its kind has
- * none or it cannot be priced. Parts without a known price add nothing, as they
- * do when the unit is sold.
+ * none, it cannot be priced, or a platoon has a field gun the catalog lacks.
+ * Other parts without a known price add nothing, as they do when the unit is
+ * sold.
  */
 export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
   if (!design || typeof design !== 'object') return;
@@ -83,6 +85,13 @@ export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
     readonly techBaseMode?: unknown;
   };
   try {
+    const unknownGuns = unknownPlatoonGuns(design);
+    if (unknownGuns.length > 0) {
+      logger.warn(
+        `No new price: field guns not in the equipment catalog: ${unknownGuns.join(', ')}`,
+      );
+      return;
+    }
     const total = calculateUnitCost(design, catalogPrice)?.total;
     if (!total || !Number.isFinite(total) || total < 0) return;
     const priceGroup = unitPriceGroup(design);
