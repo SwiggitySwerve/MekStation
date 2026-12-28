@@ -648,6 +648,7 @@
   "packages/engine/src/services/generators/__tests__/ScenarioGeneratorService.turnLimits.test.ts",
   "packages/engine/src/services/generators/__tests__/balance.test.ts",
   "packages/engine/src/services/pilot-mech-card/__tests__/PilotMechCardDataService.test.ts",
+  "packages/engine/src/services/printing/recordsheet/__tests__/battleArmorRanges.test.ts",
   "packages/engine/src/services/printing/recordsheet/__tests__/criticalSlotUtils.test.ts",
   "packages/engine/src/services/printing/recordsheet/__tests__/equipmentClassification.test.ts",
   "packages/engine/src/services/printing/recordsheet/__tests__/equipmentUtils.damage.test.ts",
