@@ -9,6 +9,7 @@ import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { formulaEvaluator } from '@/services/equipment/FormulaEvaluator';
 import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
 import { plural } from '@/utils/formatting/plural';
+import { mapSheetRangeText } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { missileRackSize } from '@/utils/gameplay/clusterWeapons/missileRack';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 
@@ -117,22 +118,38 @@ export function weaponDamage(
 
 /** The range brackets a weapon has, nearest first. */
 export function weaponRanges({
+  id,
+  name,
   ranges,
-}: WeaponFactsSource): readonly { label: string; hexes: number }[] {
+}: WeaponFactsSource): readonly { label: string; distance: string }[] {
   if (!ranges) return [];
+  const sheets = mapSheetRangeText(id, name);
+  if (sheets) return [{ label: 'Long', distance: sheets }];
   return [
     { label: 'Minimum', hexes: ranges.minimum },
     { label: 'Short', hexes: ranges.short },
     { label: 'Medium', hexes: ranges.medium },
     { label: 'Long', hexes: ranges.long },
-  ].filter(({ hexes }) => hexes > 0);
+  ]
+    .filter(({ hexes }) => hexes > 0)
+    .map(({ label, hexes }) => ({
+      label,
+      distance: plural(hexes, 'hex', 'hexes'),
+    }));
 }
 
-/** `"3/6/9"`: the short, medium and long range of a table row. */
+/**
+ * `"3/6/9"`: the short, medium and long range of a table row in hexes, or the
+ * map sheets of artillery.
+ */
 export function weaponRangeText({
+  id,
+  name,
   ranges,
 }: WeaponFactsSource): string | undefined {
   if (!ranges || ranges.long <= 0) return undefined;
+  const sheets = mapSheetRangeText(id, name);
+  if (sheets) return sheets;
   return [ranges.short, ranges.medium, ranges.long]
     .map((hexes) => hexes || '–')
     .join('/');

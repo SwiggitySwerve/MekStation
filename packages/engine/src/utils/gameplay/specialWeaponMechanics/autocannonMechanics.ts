@@ -10,7 +10,7 @@
 export function isLBXAC(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
   return (
-    /^(?:clan-)?lb-\d+-x(?:-ac)?$/.test(id) ||
+    /^(?:clan-)?lb-\d+-x(?:-ac)?(?:-thb)?$/.test(id) ||
     id.includes('lb-x') ||
     id.includes('lbx')
   );

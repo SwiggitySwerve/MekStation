@@ -47,6 +47,7 @@
   "packages/engine/src/lib/unit-cost/__tests__/referencePrices.test.ts": 1350,
   "packages/engine/src/engine/__tests__/aircraftBattles.scenario.test.ts": 2500,
   "packages/engine/src/engine/__tests__/catalogAutocannonModes.scenario.test.ts": 3700,
+  "packages/engine/src/engine/__tests__/catalogUnofficialFieldGuns.scenario.test.ts": 1500,
   "packages/engine/src/engine/__tests__/computerFireChoices.scenario.test.ts": 1000,
   "packages/engine/src/engine/__tests__/catalogAimedShots.scenario.test.ts": 1040,
   "packages/engine/src/engine/__tests__/catalogArtillery.scenario.test.ts": 1300,

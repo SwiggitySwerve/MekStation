@@ -173,7 +173,11 @@ function ballisticFamily(text: IText): IMountStyle | undefined {
   if (has(text, 'thumper')) return style('artillery', 2);
 
   const hyper = /^hag\d|hyperassault/.test(text.core);
-  if (has(text, 'gauss', 'magshot') || hyper || text.core === 'sbgr') {
+  if (
+    has(text, 'gauss', 'magshot', 'railgun') ||
+    hyper ||
+    text.core === 'sbgr'
+  ) {
     if (hyper) {
       const rating = ratingAfter(text, /hag(\d+)/);
       return style('gauss', byBand(rating, 0, 20), {

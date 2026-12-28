@@ -209,6 +209,12 @@ Answers of 23 December 2026.
 - **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". Replaced on 25 December 2026: with [nobody free to lead](#leading-and-going-back), the app referees. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
 - **Node 26.** "switch to 26", for the project and, next to Node 24, on the development machine.
 
+Answers of 27 December 2026.
+
+- **Seventeen unofficial field guns are added to the catalog,** with the ammunition they lacked and MegaMek's values: "Add all 17". No other records.
+- **Precision rounds for AC/5, AC/10 and AC/20 are added:** "Add all three".
+- **A 'Mech with a Partial Wing shows its jets and its total jump:** "Show jets and total". The printed sheet follows MegaMekLab; atmosphere and damage stay out of the editor.
+
 ## Building MekStation
 
 Answers of 24 December 2026.

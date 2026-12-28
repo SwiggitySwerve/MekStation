@@ -132,7 +132,7 @@ export function ignitionModifier(
 function startsNoFires(weaponId: string, weaponName: string): boolean {
   const name = weaponTypeText(weaponId, weaponName);
   return (
-    /gauss|\btag\b|narc|c3 remote|extinguisher|micro/i.test(name) ||
+    /gauss|rail gun|\btag\b|narc|c3 remote|extinguisher|micro/i.test(name) ||
     (/small/i.test(name) &&
       /laser/i.test(name) &&
       !/pulse|heavy|chemical|improved/i.test(name)) ||

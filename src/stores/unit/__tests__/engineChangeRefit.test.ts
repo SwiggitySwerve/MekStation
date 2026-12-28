@@ -1,9 +1,11 @@
 /** An engine change refits the heat sinks and the jump jets that depend on it. */
 import fs from 'node:fs';
 
+import { buildPreviewUnitConfig } from '@/components/customizer/tabs/PreviewTab.builders';
 import { initializeEquipment } from '@/services/printing/__tests__/catalogRecordSheets.helpers';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
+import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import { createUnitStore } from '@/stores/unit/useUnitStore';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -14,10 +16,12 @@ import {
   TechBaseMode,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { Era } from '@/types/temporal/Era';
 import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
+import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 const newStore = () =>
   createUnitStore(
@@ -229,7 +233,46 @@ describe('the jump of a stock design', () => {
   it('counts the jets, not the bonus of a partial wing', () => {
     const store = stockStore('6-dark-age/experimental/Jade Hawk JHK-03');
     setWalk(store, 3);
-    expect(jumpOf(store)).toEqual([4, 3]);
+    expect(jumpOf(store)).toEqual([3, 3]);
+  });
+
+  // These two files state a jump MP with the wing's in it (Mek.java:2079-2086
+  // counts the jets, :1854-1862 adds the wing; MekCostCalculator.java:113
+  // prices the stated number).
+  it.each([
+    ["6-dark-age/experimental/Jackalope JLP-KW 'Wolpertinger'", 7, 5, 5],
+    ['6-dark-age/experimental/Jade Hawk JHK-03', 4, 3, 3],
+  ])('takes one jet off %s on a lower jump', (file, stated, jets, tons) => {
+    const store = stockStore(file);
+    const perJet = tons / jets;
+    const written = (from: Store) =>
+      serializeCustomUnitState(from.getState(), {
+        id: 'custom-wing',
+        chassis: from.getState().chassis,
+        variant: 'Saved',
+        era: Era.DARK_AGE,
+      });
+    const reopen = (from: Store) =>
+      createUnitStore(
+        unitLoaderService.mapToUnitState(parseUnit(written(from)), false),
+      );
+    expect(jumpOf(store)).toEqual([jets, tons]);
+    expect(written(store).movement.jump).toBe(stated);
+    expect(jumpOf(reopen(store))).toEqual([jets, tons]);
+    // The sheet prints the jump with the wing's in it, as MegaMekLab does.
+    const sheet = buildPreviewUnitConfig(store.getState(), 1, 2, undefined);
+    expect(sheet.movement.jumpMP).toBe(stated);
+
+    const history = getUnitEditHistory(store).getState();
+    store.getState().setJumpMP(jets - 1);
+    expect(jumpOf(store)).toEqual([jets - 1, tons - perJet]);
+    expect(mounted(store, /jump jet/i)).toBe(jets - 1);
+    expect(written(store).movement.jump).toBe(jets - 1);
+    expect(jumpOf(reopen(store))).toEqual([jets - 1, tons - perJet]);
+
+    history.undo();
+    expect(jumpOf(store)).toEqual([jets, tons]);
+    expect(written(store).movement.jump).toBe(stated);
   });
 });
 

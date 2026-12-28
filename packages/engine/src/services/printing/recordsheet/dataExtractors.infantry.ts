@@ -28,6 +28,11 @@ import {
   resolveMountedFieldGunEntry,
 } from '@/utils/construction/infantry/fieldGuns';
 import {
+  isInfantrySourceAmmo,
+  platoonFieldGunLines,
+  unknownFieldGunLines,
+} from '@/utils/construction/infantry/infantrySourceMounts';
+import {
   resolveInfantryWeapon,
   UnresolvedInfantryWeaponError,
   type IResolvedInfantryWeapon,
@@ -72,6 +77,12 @@ const MOTIVE_TYPE_BY_HINT: ReadonlyMap<string, InfantryRecordSheetMotiveType> =
 
 /** Infantry-specific unit config fields. */
 export interface IInfantryUnitConfig extends IBaseRecordSheetUnitConfig {
+  /** The unit's equipment rows; the field gun lines are read from them. */
+  readonly equipment?: readonly {
+    readonly id?: string;
+    readonly name?: string;
+    readonly location?: string;
+  }[];
   /** Total troopers in the platoon. */
   platoonSize?: number;
   /** Construction composition. */
@@ -276,7 +287,19 @@ function resolveFieldGuns(
   unit: IInfantryUnitConfig,
   platoonSize: number,
 ): readonly IInfantryFieldGunSheet[] {
-  const listed = unit.fieldGuns ?? [];
+  // A gun the catalog lacks may stand only among the equipment rows; it prints
+  // by name, without figures.
+  const { guns: lines } = platoonFieldGunLines(unit);
+  const given = (unit.fieldGuns ?? []).filter(
+    ({ name }) =>
+      name === undefined || !isInfantrySourceAmmo({ id: name, name }),
+  );
+  const listed = [
+    ...given,
+    ...unknownFieldGunLines(lines)
+      .filter((line) => !given.some(({ name }) => name === line))
+      .map((name): InfantryFieldGunInput => ({ name, weaponId: name })),
+  ];
   const kinds = new Map<
     string | undefined,
     [InfantryFieldGunInput, ...InfantryFieldGunInput[]]
@@ -306,11 +329,10 @@ function resolveFieldGuns(
     );
     const mount = { id: weaponId, name };
     const entry = resolveMountedFieldGunEntry(mount);
-    // The catalog gives these two 5/9/15 hexes where MegaMek has 1/2/8 and
-    // 1/2/9 map sheets, so their ranges print as a dash (docs/OPEN-WORK.md).
-    const wrongRanges = /^(clan-)?arrow-iv-launcher$/.test(entry?.id ?? '');
+    // A piece's ranges are map sheets and print as they are
+    // (PrintInfantry.java:419-421, MegaMekLab 62bf19360382).
     const range = (value: number | string | undefined): number | undefined =>
-      typeof value === 'number' && !wrongRanges ? value : undefined;
+      typeof value === 'number' ? value : undefined;
     // PrintInfantry.writeFieldGuns (MegaMekLab 62bf19360382).
     const kind = fieldArtilleryKind(mount);
     const code = kind === 'cannon' ? '[DB,AE]' : '[AE,S,F]';
@@ -332,11 +354,13 @@ function resolveFieldGuns(
       shortRange: gun.shortRange ?? range(figures?.short),
       mediumRange: gun.mediumRange ?? range(figures?.medium),
       longRange: gun.longRange ?? range(figures?.long),
-      ammoRounds: unit.fieldGunBins
-        ? unit.fieldGunBins
-            .filter((bin) => ammoGroup({ name: bin }) === group)
-            .reduce((sum, bin) => sum + shots(bin), 0)
-        : (gun.ammoRounds ?? catalog?.defaultAmmoRounds),
+      // A gun the catalog lacks has no bins to count.
+      ammoRounds:
+        unit.fieldGunBins && entry
+          ? unit.fieldGunBins
+              .filter((bin) => ammoGroup({ name: bin }) === group)
+              .reduce((sum, bin) => sum + shots(bin), 0)
+          : (gun.ammoRounds ?? catalog?.defaultAmmoRounds),
       crew: entry?.crewRequired,
     };
   });

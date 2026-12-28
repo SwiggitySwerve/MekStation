@@ -111,12 +111,10 @@ type PinnedScopeSplitAmmoGapClass =
   | 'unsupported-aquatic-torpedo-ammo'
   | 'unsupported-artillery-ammo';
 
-/** Names a Rotary AC/10 or AC/20 would have; no such weapon is official. */
+/** Names a Rotary AC/10 or AC/20 would have that no catalog weapon carries. */
 const ABSENT_ROTARY_AC_10_20_WEAPON_IDS = [
   'rac-10',
   'rac-20',
-  'clan-rac-10',
-  'clan-rac-20',
   'rotary-ac-10',
   'rotary-ac-20',
   'clan-rotary-ac-10',
@@ -370,6 +368,14 @@ const EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS = [
 ] satisfies readonly string[];
 
 const EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS = [
+  // Precision rounds and the bins of the unofficial autocannons and Rail Gun.
+  'ac-10-precision-ammo',
+  'ac-20-precision-ammo',
+  'ac-5-precision-ammo',
+  'ammo-ac-10i',
+  'clan-rotaryac10',
+  'clan-rotaryac20',
+  'rail-gun-ammo',
   // Bins that took the launchers of their retired Java twins.
   'ammo-barracuda',
   'ammo-barracuda-t',
@@ -839,11 +845,21 @@ const EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS = {
     'clan-lb-5-x-ac',
     'lb-10-x-ac',
     'lb-2-x-ac',
+    'lb-2-x-ac-thb',
     'lb-20-x-ac',
+    'lb-20-x-ac-thb',
     'lb-5-x-ac',
+    'lb-5-x-ac-thb',
   ],
   mml: ['mml-3', 'mml-5', 'mml-7', 'mml-9'],
-  'rotary-ac': ['clan-rac-2', 'clan-rac-5', 'rac-2', 'rac-5'],
+  'rotary-ac': [
+    'clan-rac-10',
+    'clan-rac-2',
+    'clan-rac-20',
+    'clan-rac-5',
+    'rac-2',
+    'rac-5',
+  ],
   'ultra-ac': [
     'clan-uac-10',
     'clan-uac-2',
@@ -853,6 +869,9 @@ const EXPECTED_MULTI_MODE_SPECIAL_WEAPON_FAMILY_IDS = {
     'uac-2',
     'uac-20',
     'uac-5',
+    'ultra-ac-10-thb',
+    'ultra-ac-2-thb',
+    'ultra-ac-20-thb',
   ],
 } satisfies Record<string, readonly string[]>;
 

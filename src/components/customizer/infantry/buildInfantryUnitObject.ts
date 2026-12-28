@@ -18,7 +18,7 @@ import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCal
 import { resolveEffectiveInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
 import {
   infantryEditedEquipment,
-  isInfantrySourceAmmo,
+  platoonFieldGunLines,
 } from '@/utils/construction/infantry/infantrySourceMounts';
 import { platoonMovement } from '@/utils/construction/infantry/libraryMapping';
 import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
@@ -42,6 +42,9 @@ export function buildInfantryUnitObject(
   const bv = infantryBV(source);
   const motion = resolveEffectiveInfantryMotion(source);
   const points = platoonMovement(source);
+  const fieldGunRows = infantryEditedEquipment(source, source.fieldGuns).filter(
+    (row) => row.location === 'FIELD_GUNS',
+  );
   return {
     ...buildRecordSheetUnitIdentity({
       ...source,
@@ -68,12 +71,11 @@ export function buildInfantryUnitObject(
     secondaryWeapon: source.secondaryWeapon,
     secondaryWeaponId: source.secondaryWeaponId,
     secondaryWeaponCount: source.secondaryWeaponCount,
-    fieldGuns: [...source.fieldGuns],
-    fieldGunBins: infantryEditedEquipment(source, source.fieldGuns)
-      .filter(
-        (row) => row.location === 'FIELD_GUNS' && isInfantrySourceAmmo(row),
-      )
-      .map((row) => row.name ?? row.id),
+    fieldGuns: source.fieldGuns,
+    // The rows the file would hold: the sheet reads its bins, and the guns the
+    // catalog lacks, from them.
+    equipment: fieldGunRows,
+    fieldGunBins: platoonFieldGunLines({ equipment: fieldGunRows }).bins,
     specialization: String(source.specialization),
     hasAntiMechTraining: source.hasAntiMechTraining,
   };

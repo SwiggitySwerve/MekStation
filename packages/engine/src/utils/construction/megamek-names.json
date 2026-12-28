@@ -330,7 +330,24 @@
     "vehiclejumpjet": "VehicleJumpJet",
     "vehicular-grenade-launcher": "ISVehicularGrenadeLauncher",
     "watchdog-cews": "WatchdogECMSuite",
-    "watchdog-composite-electronic-warfare-system-cews": "Watchdog ECM Suite"
+    "watchdog-composite-electronic-warfare-system-cews": "Watchdog ECM Suite",
+    "ultra-ac-2-thb": "ISUltraAC2 (THB)",
+    "ultra-ac-10-thb": "ISUltraAC10 (THB)",
+    "ultra-ac-20-thb": "ISUltraAC20 (THB)",
+    "lb-2-x-ac-thb": "ISTHBLBXAC2",
+    "lb-5-x-ac-thb": "ISTHBLBXAC5",
+    "lb-20-x-ac-thb": "ISTHBLBXAC20",
+    "lac-10": "Light Auto Cannon/10",
+    "lac-20": "Light Auto Cannon/20",
+    "clan-rac-10": "CLRotaryAC10",
+    "clan-rac-20": "CLRotaryAC20",
+    "ac-10i": "ISAutocannon10i",
+    "ac-15": "Autocannon/15",
+    "gac-2": "GAC/2",
+    "gac-4": "GAC/4",
+    "gac-6": "GAC/6",
+    "gac-8": "GAC/8",
+    "rail-gun": "ISRailGun"
   },
   "ammunition": {
     "ac-2-ap-ammo": "IS Armor-Piercing Ammo AC/2",
@@ -528,7 +545,14 @@
     "uac-5-ammo": "IS Ultra AC/5 Ammo",
     "ultra-ac-10-ammo-thb": "IS Ultra AC/10 Ammo (THB)",
     "ultra-ac-2-ammo-thb": "IS Ultra AC/2 Ammo (THB)",
-    "ultra-ac-20-ammo-thb": "IS Ultra AC/20 Ammo (THB)"
+    "ultra-ac-20-ammo-thb": "IS Ultra AC/20 Ammo (THB)",
+    "ammo-ac-10i": "IS Ammo AC/10i",
+    "clan-rotaryac10": "CLRotaryAC10 Ammo",
+    "clan-rotaryac20": "CLRotaryAC20 Ammo",
+    "rail-gun-ammo": "ISRailGun Ammo",
+    "ac-5-precision-ammo": "IS Precision Ammo AC/5",
+    "ac-10-precision-ammo": "IS Precision Ammo AC/10",
+    "ac-20-precision-ammo": "IS Precision Ammo AC/20"
   },
   "unknown": {
     "atm-er-ammo": "ATM Extended Range Ammo",

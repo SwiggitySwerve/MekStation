@@ -22,6 +22,7 @@ import {
   capitalArcRank,
   tallyCapitalRows,
 } from '@/services/units/unitLoaderService/capitalShipView';
+import { mapSheetRangeText } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { formatNativeUnitMass } from '@/utils/physical/unitMassFormatting';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
@@ -109,7 +110,12 @@ export function quickSheetVitals(data: QuickSheetData): SheetFact[] {
       return [
         ['Walk', data.movement.walkMP],
         ['Run', data.movement.runMP],
-        ['Jump', data.movement.jumpMP],
+        [
+          'Jump',
+          data.movement.jumpJets === undefined
+            ? data.movement.jumpMP
+            : `${data.movement.jumpMP} (${data.movement.jumpJets} Jets)`,
+        ],
         ['Armor', data.armor.totalPoints],
         ['Structure', data.structure.totalPoints],
         ['Cooling', data.heatSinks.capacity],
@@ -187,7 +193,10 @@ export function quickSheetItemDetail(item: IRecordSheetEquipment): string {
     value !== '' && value !== '-' && value !== '—';
   if (supplied(item.damage)) values.push(`Damage ${item.damage}`);
   const ranges = [item.short, item.medium, item.long];
-  if (ranges.some(supplied)) values.push(`Range ${ranges.join('/')}`);
+  // A piece's and a cruise missile's catalog ranges count map sheets.
+  const sheets = mapSheetRangeText(item.name, item.name);
+  if (sheets) values.push(`Range ${sheets}`);
+  else if (ranges.some(supplied)) values.push(`Range ${ranges.join('/')}`);
   if (supplied(item.minimum) && Number(item.minimum) > 0)
     values.push(`Min ${item.minimum}`);
   if (supplied(item.heat)) values.push(`Heat ${item.heat}`);

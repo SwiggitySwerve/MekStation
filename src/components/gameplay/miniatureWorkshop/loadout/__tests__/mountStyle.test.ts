@@ -15,16 +15,16 @@ import {
 } from '../mountStyle';
 
 const RECORDED = {
-  total: 1761,
-  basis: { id: 1024, name: 11, category: 726, fallback: 0 },
+  total: 1785,
+  basis: { id: 1041, name: 11, category: 733, fallback: 0 },
   byCategory: {
-    Ammunition: 521,
+    Ammunition: 528,
     'Ballistic Weapon': 4,
     'Energy Weapon': 1,
     'Misc Equipment': 209,
     'Missile Weapon': 2,
   },
-  ammoDrift: 95,
+  ammoDrift: 97,
 };
 /** Non-ammunition items whose identity alone draws differently from the live mount. */
 const ID_ONLY_DRIFT = [
@@ -446,7 +446,7 @@ describe('mountStyle catalog coverage', () => {
       if (item.category === EquipmentCategory.AMMUNITION) ammoDrift += 1;
       else drift.push(item.id);
     }
-    // Measured 2026-12-24 against public/data/equipment/official.
+    // Measured 2026-12-27 against public/data/equipment/official.
     expect({ total: items.length, basis, byCategory, ammoDrift }).toEqual(
       RECORDED,
     );
