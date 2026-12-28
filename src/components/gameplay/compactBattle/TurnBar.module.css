@@ -41,6 +41,14 @@
 .roundWindow[data-expanded] .roundBody {
   max-height: min(38cqh, 22rem);
 }
+/* After expanding both sides on a tablet, allow two headings and six
+   full touch rows in the available space. A folded list stays content-sized. */
+@container battle (width >= 768px) and (height >= 720px) {
+  .roundWindow[data-expanded]
+    .roundBody:has([data-force-heading] button[aria-expanded='true']) {
+    max-height: min(50cqh, 23rem);
+  }
+}
 @container battle (width < 600px) or (height < 540px) {
   .roundWindow[data-expanded] .roundBody {
     max-height: min(29cqh, 13rem);

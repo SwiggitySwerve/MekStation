@@ -88,10 +88,7 @@ it('counts the height of the rails once', () => {
 });
 
 it('gives every panel the glass of the buttons', () => {
-  const grounds = declared(/^background/).map(
-    (line) => line.split(/: background[\w-]*: /)[1],
-  );
-  // One place gives it, and the sheets of single panels only take it away.
+  // A panel can neither repaint nor strip away the shared frame.
   expect(declared(/^composes/)).toEqual([]);
   expect(
     rules
@@ -99,10 +96,7 @@ it('gives every panel the glass of the buttons', () => {
       .map(({ rule }) => rule.toString())
       .join(),
   ).toContain("composes: frame glass focus from './BattleButton.module.css'");
-  expect(new Set(grounds)).toEqual(new Set(['none']));
   expect(
-    new Set(
-      declared(/^border-radius/).map((line) => line.split('radius: ')[1]),
-    ),
-  ).toEqual(new Set(['0']));
+    declared(/^(background|border-radius|box-shadow|backdrop-filter)/),
+  ).toEqual([]);
 });

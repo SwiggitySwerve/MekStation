@@ -93,10 +93,7 @@ export function BattleUnitChip({
         {viewer && ownSide && (
           <div
             data-map-fit-inset
-            // On a narrow battle these two sheets cover it.
-            data-shown={
-              wide || (panel !== 'details' && panel !== 'unit') || undefined
-            }
+            hidden={wide && panel === 'team'}
             className={styles.viewerSide}
           >
             <BattleWindow at="unit" data-map-label-inset>

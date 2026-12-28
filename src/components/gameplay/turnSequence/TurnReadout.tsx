@@ -104,9 +104,9 @@ export function InitiativeDecision({
             disabled={busy}
             onClick={() => onChoose(winner)}
           />
-          <p className="basis-full text-sm">
-            Skip to let the enemy move first. Alternate moves and attack
-            declarations by unit.
+          <p className="basis-full text-xs">
+            Skip lets the enemy go first. Units alternate moves and attack
+            declarations.
           </p>
         </>
       )}

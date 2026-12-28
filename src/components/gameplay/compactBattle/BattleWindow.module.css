@@ -329,13 +329,23 @@
 }
 
 /* A menu paints one pane. The controls inside it share its glass. */
-.window[data-phone-menu][data-battle-window]
-  :is(button, a):not([data-battle-action='primary']) {
+.window:is(
+    [data-phone-menu],
+    [data-battle-panel='menu'],
+    [data-battle-panel='team'],
+    [data-battle-panel='map']
+  )[data-battle-window]
+  :is(button, a, summary):not([data-battle-action='primary']) {
   background: transparent;
   box-shadow: none;
   backdrop-filter: none;
 }
-.window[data-phone-menu]
+.window:is(
+    [data-phone-menu],
+    [data-battle-panel='menu'],
+    [data-battle-panel='team'],
+    [data-battle-panel='map']
+  )
   :is(button, a):is([aria-pressed='true'], :focus-visible) {
   outline: 1px solid var(--tactical-primary);
   outline-offset: -1px;

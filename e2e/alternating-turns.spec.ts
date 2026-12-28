@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import {
   closeBattleRoster,
+  expandForces,
   expectBattleRoster,
   expectSharedDesktopBattle,
   openBattleRoster,
@@ -215,6 +216,10 @@ test('the winner defers, both teams alternate, and a second turn needs fresh ini
     expect(locked.choices).toBe(1);
     // Every unit shows its locked check, drawn inside its box, in the roster.
     const { rail } = await openBattleRoster(page);
+    await expect(
+      rail.locator('[data-force-heading] button[aria-expanded="false"]'),
+    ).not.toHaveCount(0);
+    await expandForces(rail);
     const checks = rail.getByTestId(/rail-unit-.*-check$/);
     await expect(checks).toHaveCount(initial.players + initial.enemies);
     expect(

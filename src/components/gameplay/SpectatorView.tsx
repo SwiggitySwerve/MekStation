@@ -69,6 +69,7 @@ export function SpectatorView(): React.ReactElement {
         >
           <AppIcon name="arrow-left" />
         </Link>
+        <span className="text-sm font-semibold">AI vs AI</span>
         {finished ? (
           <Link
             className="grid size-11 place-items-center"

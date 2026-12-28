@@ -319,9 +319,9 @@
   max-height: min(124px, 100% - 118px);
   border-radius: var(--control-radius);
 }
-.battle[data-phone-battle] .choice section {
+.battle[data-phone-battle] .choice [aria-label='Initiative order'] {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 4px 8px;
   font-size: 12px;
   line-height: 16px;
@@ -342,13 +342,13 @@
   padding-inline: 12px;
 }
 @container battle (width < 560px) and (height < 560px) {
-  .battle[data-phone-battle] .choice section {
+  .battle[data-phone-battle] .choice [aria-label='Initiative order'] {
     padding-block: 4px;
     row-gap: 2px;
     line-height: 14px;
   }
   .battle[data-phone-battle] .choice {
-    max-height: min(96px, 100% - 118px);
+    max-height: min(104px, 100% - 118px);
   }
 }
 

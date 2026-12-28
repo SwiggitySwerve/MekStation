@@ -43,11 +43,11 @@ export function PhysicalAttackPlanningSection({
       <PhysicalAttackPanel onIntentChange={onIntentChange} />
       {weapons.length > 0 && (
         <details>
-          <summary className="min-h-11">
+          <summary className="border-edge-box flex min-h-11 cursor-pointer list-none items-center border-t px-2 text-sm">
             <span className="flex items-center gap-2" title="Weapons (Locked)">
               <AppIcon name="lock" size="inline" />
               <AppIcon name="weapon" size="inline" />
-              <span className="sr-only">Weapons (Locked)</span>
+              <span>Weapons (Locked)</span>
             </span>
           </summary>
           <div aria-disabled="true" inert data-testid="weapon-list-locked">

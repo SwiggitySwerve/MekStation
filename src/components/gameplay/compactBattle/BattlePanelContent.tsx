@@ -171,22 +171,25 @@ export function BattlePanelContent({
           </div>
         )}
         {panel === 'team' && (
-          <>
-            <TeamList
-              view={view}
-              allies={allies}
-              focusedId={focusedId}
-              onFocus={controls.view3d.active ? inspect : focusUnit}
-            />
-            {surface.phone &&
-              recordId &&
-              !view.isHiddenFromViewer(recordId) && (
-                <RecordButton
-                  unitName={view.eventActorLookup[recordId]}
-                  open={{ onClick: () => inspect(recordId) }}
-                />
-              )}
-          </>
+          <TeamList
+            view={view}
+            allies={allies}
+            focusedId={focusedId}
+            onFocus={controls.view3d.active ? inspect : focusUnit}
+            record={
+              surface.phone && recordId && !view.isHiddenFromViewer(recordId)
+                ? {
+                    id: recordId,
+                    button: (
+                      <RecordButton
+                        unitName={view.eventActorLookup[recordId]}
+                        open={{ onClick: () => inspect(recordId) }}
+                      />
+                    ),
+                  }
+                : undefined
+            }
+          />
         )}
         <div hidden={!hasOrders} className={styles.orderBody}>
           {hasOrders &&

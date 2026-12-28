@@ -184,6 +184,19 @@ export async function closeBattleRoster(page: Page): Promise<void> {
   await expect(status).toBeFocused();
 }
 
+// A force initially lists only pending units. Visit its count to check
+// completed, withdrawn and destroyed units as well.
+export async function expandForces(rail: Locator) {
+  for (const toggle of await rail
+    .locator('[data-force-heading] button')
+    .all()) {
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+      await toggle.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    }
+  }
+}
+
 const FORCES = ['allied', 'opposing'] as const;
 
 /**
@@ -197,6 +210,9 @@ export async function expectBattleRoster(
 ): Promise<{ panel: Locator; rail: Locator }> {
   const { panel, rail } = await openBattleRoster(page);
   await expect(panel).toBeInViewport({ ratio: 1 });
+  const active = rail.locator('button[aria-current="true"]');
+  if (await active.count()) await expect(active).toBeInViewport({ ratio: 1 });
+  await expandForces(rail);
   const forces: string[] = [...FORCES];
   if (await rail.getByTestId('rail-force-unassigned-list').count())
     forces.push('unassigned');
@@ -205,9 +221,6 @@ export async function expectBattleRoster(
     await expect(list).toBeVisible();
     await expect(list).toHaveAccessibleName(/ Force$/);
   }
-  const active = rail.locator('button[aria-current="true"]');
-  if (await active.count()) await expect(active).toBeInViewport({ ratio: 1 });
-
   const controls = await visibleEdgeControls(page);
   const report = await panel.evaluate(
     (panelEl, { forces, controls }) => {
@@ -235,7 +248,9 @@ export async function expectBattleRoster(
       };
       const reach: Record<string, { reachable: number; covered: string[] }> =
         {};
-      const scrollers = new Map<Element, number>();
+      const scrollers = new Map<Element, number>([
+        [panelEl, panelEl.scrollTop],
+      ]);
       for (const force of forces) {
         const list = panelEl.querySelector<HTMLElement>(
           `[data-testid="rail-force-${force}-list"]`,
@@ -296,8 +311,10 @@ export async function expectBattleRoster(
       JSON.stringify(report.reach),
   ).toEqual([]);
 
-  // Every unit button is a Tab stop, in order, scrolled on screen on focus.
-  const buttons = rail.locator('button[data-testid^="rail-unit-"]');
+  // Every unit and side disclosure is a Tab stop, in order and in view.
+  const buttons = rail.locator(
+    '[data-force-heading] button, button[data-testid^="rail-unit-"]',
+  );
   const count = await buttons.count();
   expect(count).toBeGreaterThan(0);
   await buttons.first().focus();
@@ -337,7 +354,8 @@ export async function expectEveryUnitPlaced(
   page: Page,
   units: number,
 ): Promise<readonly string[]> {
-  await openBattleRoster(page);
+  const { rail } = await openBattleRoster(page);
+  await expandForces(rail);
   await expect
     .poll(async () => (await distinctUnitIds(page, 'rail-unit-')).length, {
       timeout: 20_000,

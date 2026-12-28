@@ -151,7 +151,7 @@ export function ReplayTimeline({
               return (
                 <div
                   key={marker.id}
-                  className={`absolute w-1.5 cursor-pointer rounded-full bg-current text-amber-500 hover:text-amber-400 hover:transition-all hover:duration-150 ${isCurrentEvent ? 'h-6 ring-2 ring-white/50' : 'h-3 opacity-70 hover:h-5 hover:opacity-100'} `}
+                  className={`absolute w-px cursor-pointer rounded-full bg-current text-amber-500 hover:text-amber-400 hover:transition-all hover:duration-150 ${isCurrentEvent ? 'h-6 ring-2 ring-white/50' : 'h-2 opacity-50 hover:h-5 hover:opacity-100'} `}
                   style={{
                     left: `${marker.position * 100}%`,
                     transform: 'translateX(-50%)',
@@ -209,7 +209,10 @@ export function ReplayTimeline({
         <span>Start</span>
         <span className="font-mono">
           {Math.round(progress * 100)}%
-          <span className="text-text-theme-secondary ml-2">
+          <span
+            className="text-text-theme-secondary ml-2"
+            title="Sequence number in the original recording"
+          >
             Seq #{currentSequence}
           </span>
         </span>

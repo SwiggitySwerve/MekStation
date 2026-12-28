@@ -278,9 +278,36 @@
 .orderBody [data-command-tone='locked'] {
   height: auto;
 }
-/* Its list of locked orders opens inside the panel, which would cut it. */
+/* The reason list expands in the same scroll area as the targets. */
+.orderBody:has([data-testid='physical-attack-panel'])
+  [data-testid='tactical-action-dock'] {
+  padding: 0;
+  border-top: 1px solid var(--edge-box);
+}
+.orderBody:has([data-testid='physical-attack-panel'])
+  [data-testid='tactical-action-dock']
+  > div:last-child {
+  width: 100%;
+  justify-content: flex-start;
+}
+.orderBody [data-locked-orders] {
+  width: 100%;
+}
+.orderBody [data-testid='tactical-action-dock-locked-toggle'] {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  padding: 0 8px;
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--tactical-text-strong);
+}
 .orderBody [data-testid='tactical-action-dock-locked-panel'] {
-  width: min(19rem, 100cqw - 4.5rem);
+  position: static;
+  width: 100%;
+  max-height: none;
+  margin: 0;
+  overflow: visible;
 }
 /* In a column the hint's preferred width would become its height. */
 .orderBody [data-testid='tactical-action-dock-instruction'] {
@@ -342,18 +369,6 @@
 .menu [data-testid='withdraw-edge-picker'] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  text-align: left;
-  width: 100%;
-  font-size: 14px;
-  border-block: 1px solid var(--tactical-border);
-  padding-inline: 8px;
-  color: var(--tactical-text-strong);
 }
 
 /* Melee and flight use the same scrollable order drawer. Leave room for

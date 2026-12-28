@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   closeBattleRoster,
+  expandForces,
   expectReadableRoster,
   openBattleRoster,
 } from './helpers/battleRail';
@@ -635,7 +636,12 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await closeBattleRoster(page);
 
     await seedForceLists(page);
-    await openBattleRoster(page);
+    const { rail } = await openBattleRoster(page);
+    await expect(
+      rail.locator('[data-force-heading] button[aria-expanded="false"]'),
+    ).toHaveCount(2);
+    await expect(railCells(page, 'allied')).toHaveCount(0);
+    await expandForces(rail);
     await expect(railCells(page, 'allied')).toHaveCount(12);
     await expect(railCells(page, 'opposing')).toHaveCount(12);
     await expectRosterScrollsAsOne(page);
@@ -645,6 +651,7 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await removeOpponentSideMetadata(page);
 
     await openBattleRoster(page);
+    await expandForces(rail);
     const unassigned = page.getByTestId('rail-force-unassigned');
     await expect(unassigned).toHaveCount(1);
     await expect(
@@ -750,7 +757,8 @@ test('turn order and wordmark stay on screen at every width @game', async ({
     await expect(page.getByTestId('tactical-turn-rail')).toBeHidden();
     await expectCenterUnoccluded(battleAdvance(page));
 
-    const { panel } = await openBattleRoster(page);
+    const { panel, rail } = await openBattleRoster(page);
+    await expandForces(rail);
     await expect(panel).toBeInViewport({ ratio: 1 });
     await expect(
       page.getByTestId('morale-level-opponent'),
@@ -860,6 +868,7 @@ test.describe('touch battle header', () => {
     const panel = battlePanel(page);
     await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
     await expect(panel).toBeInViewport({ ratio: 1 });
+    await expandForces(panel);
     await page.screenshot({ path: info.outputPath('tablet-turn-order.png') });
     await expectReadableRoster(page);
     for (const side of ['allied', 'opposing']) {
@@ -896,6 +905,7 @@ test.describe('touch battle header', () => {
       'data-battle-panel',
       'roster',
     );
+    await expandForces(battlePanel(page));
     for (const [index, ordinal] of [
       [0, '1'],
       [2, '2'],
@@ -915,7 +925,7 @@ test.describe('touch battle header', () => {
       });
       expect(contained).toBe(true);
       await expect(unit).toHaveAccessibleName(
-        new RegExp('Wolve ' + ordinal + '.*Wolverine WVR-6R'),
+        new RegExp('Wolverine ' + ordinal + '.*Wolverine WVR-6R'),
       );
     }
     await expectReadableRoster(page);
@@ -934,6 +944,7 @@ test.describe('touch battle header', () => {
     const root = page.getByTestId('compact-battle');
     await expect(root).not.toHaveAttribute('data-focus-unit', /.+/);
     await battlePhase(page).tap();
+    await expandForces(battlePanel(page));
     await expectRosterScrollsAsOne(page);
 
     // The far end of the allied list is still a full, tappable target.

@@ -3837,9 +3837,11 @@ test('focuses the floating label and another team unit without changing the draf
   await expect(view).toHaveAttribute('viewBox', actorView!);
   for (const option of await allies.all()) {
     await expect(option).toBeInViewport({ ratio: 1 });
-    expect(
-      (await option.getByRole('button').boundingBox())!.height,
-    ).toBeGreaterThanOrEqual(44);
+    await expect(option.locator('button[data-unit-id]')).toHaveCount(1);
+    for (const action of await option.getByRole('button').all()) {
+      const box = (await action.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
   }
   const marauder = team.getByRole('button', { name: /Focus on Marauder/i });
   const teammate = await marauder.getAttribute('data-unit-id');

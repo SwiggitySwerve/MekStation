@@ -142,6 +142,16 @@
 .phoneEquipment .systems > :is(details[open], [data-charge-list]) {
   flex: 1 0 100%;
 }
+.phoneEquipment .systems details:only-child summary {
+  width: auto;
+  display: flex;
+  gap: 8px;
+  padding-inline: 8px;
+}
+.phoneEquipment .systems details:only-child [data-ammo-label] {
+  display: inline;
+  font-size: 14px;
+}
 /* The menu scrolls, not the list in it. */
 .phoneEquipment .systems details[open] > div {
   max-width: 100%;
