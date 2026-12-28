@@ -181,3 +181,16 @@
     SectionEnd
   !endif
 !macroend
+
+# Updates keep verified models and partial downloads. Never remove the player's
+# Roaming profile or the Local AppData parent, which can hold other files.
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    SetShellVarContext current
+    RMDir /r "$LOCALAPPDATA\${APP_PACKAGE_NAME}\miniature-pack"
+    Delete "$LOCALAPPDATA\${APP_PACKAGE_NAME}\miniature-pack.paused"
+    ${if} $installMode == "all"
+      SetShellVarContext all
+    ${endIf}
+  ${endIf}
+!macroend

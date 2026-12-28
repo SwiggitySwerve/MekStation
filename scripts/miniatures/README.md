@@ -29,6 +29,14 @@ When no authorized artist model can be loaded, the board uses a tactical token. 
 
 HTTP transfers keep partial bundles by SHA-256 in `.tmp/miniature-downloads`. A retry asks the original release address for the remaining bytes and checks the response range before appending. A full response must match the expected length before replacing a partial. A digest mismatch gets one clean retry. The transfer keeps its compressed file until each verified member has been written, synced and renamed.
 
+## Desktop downloads
+
+A packaged app carries the manifests and checked index. Once its first page is interactive, a worker checks the files in the app's own `miniature-pack` folder. It downloads previews first and then at most two bundles at once, after checking free space. The dashboard reports progress. Use Settings → Appearance to pause, resume, check or remove the models. Pause and Remove turn off automatic downloads across updates. The menu beside 3D Miniatures opens the credits and licence. The original notices sit beside the models.
+
+Missing models use built-in pieces. When files arrive, only pieces and previews still waiting for them try again. The worker connects directly to GitHub. It does not automatically use a system proxy. On macOS the files live in Application Support and can be included in backups.
+
+**Check Files** hashes all files and repairs only the affected bundles, as does `npm run miniatures:fetch`. Add `-- --dry-run` for a read-only check. Normal desktop starts can reuse a verified digest if the file's size and modification time match. Deleting the cache only costs a new check.
+
 ## Use the pack
 
 Keep the contents of [public/miniatures](../../public/miniatures) together. The client imports the manifest when it builds and requests the selected files from the same origin. Fetch the model files first (see above). The client does not need the STL files or a connection to the original marketplace.

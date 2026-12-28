@@ -36,7 +36,7 @@ function verifyElectronNativeRuntime(electronBinaryPath, directory) {
   );
 }
 
-function main() {
+async function main() {
   const rootDir = path.join(__dirname, '..', '..');
   const nextStandaloneDir = path.join(rootDir, '.next', 'standalone');
 
@@ -68,15 +68,24 @@ function main() {
     `[rebuild-next-standalone] Standalone hydration: ${Date.now() - hydrateStarted} ms`,
   );
 
+  // Bundle the shared pack reader for Electron and its embedded Node server.
+  const models = path.join(nextStandaloneDir, 'desktop-models.cjs');
+  await require('esbuild').build({
+    absWorkingDir: rootDir,
+    entryPoints: ['scripts/miniatures/desktopWorker.ts'],
+    tsconfig: 'tsconfig.json',
+    platform: 'node',
+    bundle: true,
+    outfile: models,
+  });
+  await require(models).prepareIndex(nextStandaloneDir);
   verifyElectronNativeRuntime(require('electron'), nextStandaloneDir);
 
   console.log('[rebuild-next-standalone] Done');
 }
 
-try {
-  main();
-} catch (err) {
+main().catch((err) => {
   const message = err && err.message ? err.message : String(err);
   console.error(`[rebuild-next-standalone] Failed: ${message}`);
   process.exit(1);
-}
+});
