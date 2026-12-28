@@ -2,7 +2,7 @@
  * Shared on-demand loads for the boards and workshop. An individual
  * subscription may be cancelled without invalidating another visible copy.
  */
-import { sha256 } from 'js-sha256';
+import { sha256 } from '@/utils/events/hashUtils';
 
 import type { IMiniatureSurface, MiniatureLevel } from './format';
 import type { IAssetDigest, IMiniatureAsset, IMountBodyFiles } from './pack';
@@ -54,21 +54,6 @@ interface ILoad<T> {
   readers: number;
 }
 
-const HEX_BYTE = Array.from({ length: 256 }, (_, i) =>
-  i.toString(16).padStart(2, '0'),
-);
-
-async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-  const subtle = globalThis.crypto?.subtle;
-  if (subtle) {
-    const digest = new Uint8Array(await subtle.digest('SHA-256', bytes));
-    let hex = '';
-    for (let i = 0; i < digest.length; i++) hex += HEX_BYTE[digest[i]];
-    return hex;
-  }
-  return sha256(new Uint8Array(bytes));
-}
-
 async function fetchVerifiedBytes(
   get: FetchAsset,
   url: string,
@@ -87,7 +72,7 @@ async function fetchVerifiedBytes(
   if (bytes.byteLength !== expected.bytes) {
     throw Error('Miniature integrity mismatch for ' + label);
   }
-  const actual = await sha256Hex(bytes);
+  const actual = await sha256(bytes);
   signal.throwIfAborted();
   if (actual !== expected.sha256) {
     throw Error('Miniature integrity mismatch for ' + label);

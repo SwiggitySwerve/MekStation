@@ -205,47 +205,6 @@ async function serveDesktopModel(req, res, pathname) {
   return true;
 }
 
-const VERSIONED_MINIATURE_PATH =
-  /^\/miniature(?:s|-mounts)\/[^/]+\.(?:glb|webp|bin)$/;
-const MINIATURE_VERSION_PARAM = /^[0-9a-f]{16}$/;
-const IMMUTABLE_MINIATURE_CACHE = 'public, max-age=31536000, immutable';
-
-function applyImmutableMiniatureCache(req, res, parsedUrl) {
-  if (
-    process.env.MEKSTATION_MODEL_DIR ||
-    !['GET', 'HEAD'].includes(req.method) ||
-    !VERSIONED_MINIATURE_PATH.test(parsedUrl.pathname)
-  )
-    return;
-  const version = Array.isArray(parsedUrl.query?.v)
-    ? parsedUrl.query.v[0]
-    : parsedUrl.query?.v;
-  if (typeof version !== 'string' || !MINIATURE_VERSION_PARAM.test(version))
-    return;
-  const originalWriteHead = res.writeHead.bind(res);
-  res.writeHead = function writeHeadWithMiniatureCache(
-    statusCode,
-    statusMessage,
-    headers,
-  ) {
-    if (statusCode === 200) {
-      const headerObj =
-        typeof statusMessage === 'object' && statusMessage !== null
-          ? statusMessage
-          : headers;
-      if (headerObj && !Array.isArray(headerObj)) {
-        for (const key of Object.keys(headerObj)) {
-          if (key.toLowerCase() === 'cache-control') delete headerObj[key];
-        }
-        headerObj['Cache-Control'] = IMMUTABLE_MINIATURE_CACHE;
-      } else {
-        res.setHeader('Cache-Control', IMMUTABLE_MINIATURE_CACHE);
-      }
-    }
-    return originalWriteHead(statusCode, statusMessage, headers);
-  };
-}
-
 /** Answer a request the shared server did not: desktop assets, dev's manifest, then Next. */
 async function handleRequest(req, res, parsedUrl) {
   if (await serveDesktopModel(req, res, parsedUrl.pathname)) return;
@@ -260,7 +219,6 @@ async function handleRequest(req, res, parsedUrl) {
   ) {
     return;
   }
-  applyImmutableMiniatureCache(req, res, parsedUrl);
   await handle(req, res);
 }
 

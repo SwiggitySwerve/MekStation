@@ -200,18 +200,15 @@ function buildPart(
   const s0 = max(1e-5, hi0 - lo0),
     s1 = max(1e-5, hi1 - lo1),
     s2 = max(1e-5, hi2 - lo2);
-  const inv0 = 1 / s0,
-    inv1 = 1 / s1,
-    inv2 = 1 / s2;
   const center: V3 = [c0, c1, c2];
   const size: V3 = [s0, s1, s2];
   const positions = inPlace
     ? sourcePositions
     : new Float32Array(sourcePositions.length);
   for (let k = 0; k < positions.length; k += 3) {
-    positions[k] = (sourcePositions[k] - c0) * inv0;
-    positions[k + 1] = (sourcePositions[k + 1] - c1) * inv1;
-    positions[k + 2] = (sourcePositions[k + 2] - c2) * inv2;
+    positions[k] = (sourcePositions[k] - c0) / s0;
+    positions[k + 1] = (sourcePositions[k + 1] - c1) / s1;
+    positions[k + 2] = (sourcePositions[k + 2] - c2) / s2;
   }
   const normals = inPlace ? sourceNormals : new Float32Array(sourceNormals);
   let indices: Uint32Array;

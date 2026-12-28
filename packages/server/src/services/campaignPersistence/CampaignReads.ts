@@ -72,12 +72,9 @@ export function summarizeCampaignRows(
   rows: readonly IStoredCampaignRow[],
   db: Database.Database = getSQLiteService().getDatabase(),
 ): ICampaignListResult {
-  if (rows.length === 0) {
-    return { summaries: [], omitted: [] };
-  }
   const hostInstanceId = getOrCreateHostInstanceId(db);
   const summaries: ICampaignSummary[] = [];
-  const workspaces = soloWorkspaceIds(db);
+  const workspaces = rows.length ? soloWorkspaceIds(db) : new Set<string>();
   const omitted: ICampaignListOmission[] = [];
   for (const row of rows) {
     const hydrated = parseStoredCampaignRow(

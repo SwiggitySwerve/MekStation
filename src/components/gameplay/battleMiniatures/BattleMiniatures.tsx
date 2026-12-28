@@ -35,7 +35,7 @@ const BATCH_MAX_WAIT_MS = 180;
 function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
   const [loaded, setLoaded] = useState<Loaded>(() => new Map());
   const pending = useRef(new Map<string, AbortController>());
-  const activeLoads = useRef(new Set<string>());
+  const activeLoads = useRef(new Set<AbortController>());
   const queued = useRef(new Map<string, Parts | undefined>());
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -67,7 +67,7 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
       if (requested.has(key)) continue;
       job.abort();
       jobs.delete(key);
-      active.delete(key);
+      active.delete(job);
     }
     if (Array.from(loaded.keys()).some((key) => !requested.has(key))) {
       setLoaded(
@@ -112,7 +112,7 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
       const load = async () => {
         loading = true;
         arrived = false;
-        active.add(key);
+        active.add(controller);
         let parts: Parts | undefined;
         let unavailable = false;
         try {
@@ -127,7 +127,7 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
               'Battle miniature unavailable. Using the tactical token.',
             );
         } finally {
-          active.delete(key);
+          active.delete(controller);
         }
         if (signal.aborted) {
           maybeFlush();

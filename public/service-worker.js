@@ -178,8 +178,7 @@ self.addEventListener('fetch', (event) => {
     request.destination === 'image' ||
     request.destination === 'font' ||
     url.pathname.startsWith('/icons/') ||
-    url.pathname.startsWith('/images/') ||
-    (isMiniature(url.pathname) && url.searchParams.has('v'))
+    url.pathname.startsWith('/images/')
   ) {
     event.respondWith(cacheFirst(event, request));
     return;
