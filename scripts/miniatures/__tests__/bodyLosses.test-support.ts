@@ -25,6 +25,8 @@ export interface IBodyLosses {
   readonly panes: readonly string[];
   /** Each simplified fitting must still enclose space with its faces out. */
   readonly solidFittings?: boolean;
+  /** Some named parts are made of several solids. Count those separately. */
+  readonly solidCount?: number;
   readonly display?: IDisplayChecks;
   /** Sections that the mech does not have. */
   readonly missing?: readonly SectionId[];
@@ -57,10 +59,10 @@ export const legLosses = (
 ];
 
 /** Triangle corners of every part that is in `surfaces`. */
-function counts(
+export function counts(
   surfaces: readonly IMiniatureSurface[],
   owners: ReadonlyMap<string, string>,
-) {
+): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const { positions: p, indices } of surfaces)
     for (const i of indices) {
@@ -80,6 +82,7 @@ export function describeBodyLosses(
     waist,
     panes,
     solidFittings,
+    solidCount,
     display,
     missing = [],
     losses,
@@ -117,6 +120,8 @@ export function describeBodyLosses(
         // Simplification can open a gap where the source solids intersect.
         const groups = attachedGroups(surfaces.flatMap(fromIndexed));
         expect(groups.map((g) => g.length)).toHaveLength(1);
+        if (solidCount !== undefined)
+          expect(groups[0]).toHaveLength(solidCount);
         if (solidFittings) {
           const flatOrInverted = groups[0].filter(({ mesh }) => {
             const { volume, open } = check(mesh);

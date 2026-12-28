@@ -11,6 +11,7 @@ import { battleMasterCuts } from './battleMasterCuts';
 import { centurionCuts } from './centurionCuts';
 import { cicadaCuts } from './cicadaCuts';
 import { clintHipCrownCuts } from './clintHipCrownCuts';
+import { commandoCuts } from './commandoCuts';
 import { crusaderCuts } from './crusaderCuts';
 import { cyclopsCuts } from './cyclopsCuts';
 import { dervishTorsoCuts } from './dervishTorsoCuts';
@@ -19,6 +20,7 @@ import { enforcerCuts } from './enforcerCuts';
 import { grasshopperCuts } from './grasshopperCuts';
 import { griffinCuts } from './griffinCuts';
 import { hatchetmanCuts } from './hatchetmanCuts';
+import { hunchbackCuts } from './hunchbackCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
 import { jagermechWaistTrim } from './jagermechWaistTrim';
 import { jennerArmCuts } from './jennerArmCuts';
@@ -34,6 +36,8 @@ import { phoenixHawkCuts } from './phoenixHawkCuts';
 import { quickdrawCuts } from './quickdrawCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
+import { riflemanCuts } from './riflemanCuts';
+import { spiderCuts } from './spiderCuts';
 import { stalkerCuts } from './stalkerCuts';
 import { valkyrieCuts } from './valkyrieCuts';
 import { vindicatorCuts } from './vindicatorCuts';
@@ -71,8 +75,11 @@ export function finalizeLimbCuts(
     jennerArmCuts,
     mediumLegCuts,
     clintHipCrownCuts,
+    commandoCuts,
     mediumArmCuts,
     refinedShoulderCuts,
+    riflemanCuts,
+    spiderCuts,
     warhammerLegCuts,
     marauderJointCuts,
     whitworthLegCuts,
@@ -94,6 +101,7 @@ export function finalizeLimbCuts(
     grasshopperCuts,
     griffinCuts,
     hatchetmanCuts,
+    hunchbackCuts,
     phoenixHawkCuts,
     quickdrawCuts,
     stalkerCuts,

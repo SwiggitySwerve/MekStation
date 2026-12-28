@@ -6,7 +6,7 @@
  */
 import { connectedVertices } from '../articulation';
 import { tallyEdges, type IEdgeUse } from '../gallery/edgeTally';
-import { enumerateShells } from '../mounts/source';
+import { enumerateShells } from '../sourceShells';
 import {
   add,
   areaVector,
