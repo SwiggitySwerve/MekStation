@@ -7,16 +7,19 @@ import type { IMovementEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IGameSession } from '@/types/gameplay';
 
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   GamePhase,
   GameSide,
+  GameStatus,
   MovementType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import { resolveSwarmDamage } from '@/utils/gameplay/battlearmor/swarmSession';
 import { createVTOLCrashCheckEvent } from '@/utils/gameplay/gameEvents';
+import { createSwarmAttachedEvent } from '@/utils/gameplay/gameEvents/battleArmorSwarm';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { resolveAllAttacks } from '@/utils/gameplay/gameSessionAttackResolution';
 import { hexNeighbors } from '@/utils/gameplay/hexMath';
@@ -28,15 +31,18 @@ import { swarmFacts } from '@/utils/gameplay/physicalAttacks/swarmAttack';
 
 import { chooseAIShakeOffOrder } from '../aiShakeOffSwarm';
 import { createMinimalGrid } from '../GameEngine.helpers';
+import { InteractiveSession } from '../InteractiveSession';
 import {
   adapted,
   catalogBattle,
+  pilot,
   place,
   readCatalogUnit,
   type CatalogUnitFile,
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
+import { recordEvent } from './recordEvent';
 import { attach } from './swarmBattle.test-helpers';
 
 const ELEMENTAL = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
@@ -450,5 +456,56 @@ describe('a swarmed unit that leaves the map', () => {
         ({ unitId }) => unitId === 'attacker',
       ),
     ).toMatchObject({ exitReason: 'retreated', destroyed: false });
+  });
+});
+
+// A concession is MekStation's own end of a battle: only its units leave.
+describe('a side that concedes while another side swarms it', () => {
+  it('leaves that squad on the field, freed from its host', () => {
+    const battle = new InteractiveSession(
+      8,
+      0,
+      new SeededRandom(7),
+      createMinimalGrid(8),
+      [adapted(ATLAS, GameSide.Player, 'host')],
+      [
+        adapted(ELEMENTAL, GameSide.Opponent, 'squad'),
+        adapted(ATLAS, GameSide.Third, 'third'),
+      ],
+      [
+        pilot('host', GameSide.Player),
+        pilot('squad', GameSide.Opponent),
+        pilot('third', GameSide.Third),
+      ],
+      {},
+      () => 3,
+      [],
+      ['elimination'],
+      7,
+      undefined,
+      undefined,
+      { sequencedTurns: false },
+    );
+    battle.advancePhase();
+    recordEvent(battle, ({ id, currentState }, sequence) =>
+      createSwarmAttachedEvent({
+        gameId: id,
+        sequence,
+        turn: currentState.turn,
+        phase: currentState.phase,
+        unitId: 'squad',
+        targetUnitId: 'host',
+        rollTotal: 9,
+        targetNumber: 5,
+      }),
+    );
+    battle.concede(GameSide.Player);
+
+    const state = battle.getSession().currentState;
+    expect(state.units.host.hasRetreated).toBe(true);
+    expect(state.units.squad.hasRetreated ?? false).toBe(false);
+    expect(state.units.squad.isSwarming ?? false).toBe(false);
+    // The two sides left standing fight on.
+    expect(state.status).toBe(GameStatus.Active);
   });
 });
