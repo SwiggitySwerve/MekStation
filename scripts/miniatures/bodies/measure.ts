@@ -207,6 +207,12 @@ function patches(mesh: Mesh): Mesh[] {
 export const areaOf = (mesh: Mesh): number =>
   mesh.reduce((sum, t) => sum + Math.hypot(...areaVector(t)) / 2, 0);
 
+/** A closed shell with positive thickness. A local inward fold can still pass. */
+export function enclosesVolume(shell: Mesh): boolean {
+  const { open, volume } = check(shell);
+  return open === 0 && volume > FLAT * areaOf(shell);
+}
+
 /** Counts the places that `hit`, of `count` a hair in front of a patch, spread
  * evenly over its area. */
 function countInFront(
@@ -244,8 +250,7 @@ function countInFront(
  * the outside is part of a sound shell; one lying free is a shell of its own,
  * inside out. Flat folds pass: prints have them, and they show nothing. */
 export function isSolid(shell: Mesh): boolean {
-  const { open, volume } = check(shell);
-  if (open || volume <= FLAT * areaOf(shell)) return false;
+  if (!enclosesVolume(shell)) return false;
   const winding = windingAt(shell);
   return patches(shell).every((patch) => {
     const area = areaOf(patch);

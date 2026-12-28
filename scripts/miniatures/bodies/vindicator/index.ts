@@ -7,4 +7,8 @@ export const vindicator = sculptedBody(
   list,
   /^ct-(frame-(axle|hose|strut)|groin|hose|rear|tail)/,
   ['la-hand-side-2'],
+  {
+    restore: ['rl-knee-disc-out', 'ra-lug-eye'],
+    splitEdges: ['ll-frame-hip'],
+  },
 );

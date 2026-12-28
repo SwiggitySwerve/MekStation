@@ -7,4 +7,5 @@ export const griffin = sculptedBody(
   list,
   /^ct-(frame-(hip|recess)|groin|rear-(block|flap|lug))/,
   ['la-frame-hand-thumb-tip'],
+  { splitEdges: ['ra-upper-cap'] },
 );

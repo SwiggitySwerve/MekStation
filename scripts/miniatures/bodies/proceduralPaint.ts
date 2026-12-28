@@ -4,7 +4,11 @@ import type { IPart } from './mesh';
 
 import { commando } from './commando';
 import { rifleman } from './rifleman';
-import { sculptedBody, type ISculptedBody } from './sculpted';
+import {
+  sculptedBody,
+  type IBodyRepairPlan,
+  type ISculptedBody,
+} from './sculpted';
 import { spiderPaintParts } from './spiderPaint';
 import { encodeStl } from './stlFile';
 
@@ -14,12 +18,14 @@ interface IPaintRecipe {
   readonly lower: RegExp;
   readonly paintName?: (name: string) => string;
   readonly attachments?: readonly string[];
+  readonly repairs?: IBodyRepairPlan;
 }
 
 const recipes: Readonly<Record<string, IPaintRecipe>> = {
   'commando-original': {
     original: 'Commando-COM-2D.stl',
     make: commando,
+    repairs: {},
     lower: /^ct-(?:frame-(?:hips|sump|waist)|belt|pelvis|buckle)/,
     // The articulated fingers and palms share the finish of the wrist.
     paintName: (name) =>
@@ -30,6 +36,8 @@ const recipes: Readonly<Record<string, IPaintRecipe>> = {
   'rifleman-original': {
     original: 'Rifleman-RFL-3N.stl',
     make: rifleman,
+    // Restore both rear locks together, then simplify their individual solids.
+    repairs: { restore: ['la-sight-ring', 'la-rear-lock', 'ra-rear-lock'] },
     lower: /^ct-(pelvis|belt|buckle|clasp|apron)/,
     // The recessed lamp lenses and the webs between the two guns are dark.
     paintName: (name) =>
@@ -40,6 +48,14 @@ const recipes: Readonly<Record<string, IPaintRecipe>> = {
     make: spiderPaintParts,
     lower: /^ct-(frame-waist|joint-pelvis|shield|tail|joint-tail)/,
     attachments: ['hd-frame-brow-edge', 'hd-glass-visor', 'hd-frame-sill'],
+    repairs: {
+      restore: [
+        'rt-frame-jet-waist-lens-throat',
+        'lt-frame-jet-lower-lens-throat',
+        'hd-cross-band',
+      ],
+      lock: ['la-frame-hand-knuckle-plate', 'ra-frame-hand-knuckle-plate'],
+    },
   },
 };
 
@@ -74,6 +90,7 @@ export function proceduralPaint({
       },
       lower,
       attachments,
+      recipe.repairs,
     );
     // Only the part-list parser needs a lowercase slug.
     body = { ...list, original: recipe.original };

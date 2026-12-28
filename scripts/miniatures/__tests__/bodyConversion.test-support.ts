@@ -33,6 +33,7 @@ export async function converted(
       paint: [],
       keepFaces: body.keepFaces,
       boardParts: body.boardParts,
+      repairs: body.repairs,
       useSourceOrigin: true,
       pivot: [0, 0],
       height: 100,

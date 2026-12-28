@@ -231,6 +231,7 @@ export function modelTreatment(
     ...(sculpted && {
       keepFaces: sculpted.keepFaces,
       boardParts: sculpted.boardParts,
+      repairs: sculpted.repairs,
       vertexFinishes: (mesh, remap) => partFinishes(sculpted, mesh, remap),
     }),
   };
