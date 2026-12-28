@@ -580,7 +580,7 @@ it.each([
   ['Attack', /^No attack of this turn can be corrected\./],
   ['Critical Hit', /^No critical hit of this battle can be taken back\./],
   ['Damage', /^Select a unit that has armor or troopers\./],
-  ['Heat or Ammo', /^Change a value to correct it\.$/],
+  ['Heat or Ammo', /^No change yet\.$/],
 ])('says once why there is nothing to correct: %s', async (kind, reason) => {
   const user = userEvent.setup();
   show(surface(battle().events));

@@ -97,15 +97,15 @@ export function OrdersOpener({
       }
     >
       {spoken}
-      {decision?.selected ? (
+      {decision?.selected && !open ? (
         <MovementSpeed budget={decision.selected} />
       ) : (
         <AppIcon
           name={
-            decision
-              ? 'chevrons-right'
-              : closes
-                ? 'close'
+            closes || (decision && open)
+              ? 'close'
+              : decision
+                ? 'chevrons-right'
                 : gm
                   ? 'edit'
                   : melee

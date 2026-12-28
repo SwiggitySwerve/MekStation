@@ -82,8 +82,61 @@
   border-color: var(--tactical-border-strong);
   border-radius: 8px;
 }
-.gmTools [data-testid='networked-gm-correction']:has([aria-expanded='true']) {
+/* A correction replaces the other topics in Match Details. Its back
+   button stays beside the reason and the action while the values scroll. */
+.otherTopics {
+  display: contents;
+}
+.matchDetails:has([data-correction-form]) .otherTopics,
+.gmTools:has([data-correction-form]) > legend {
+  display: none;
+}
+.gmTools:has([data-correction-form]) {
+  border: 0;
+  padding: 0;
+}
+.gmTools [data-testid='networked-gm-correction']:has([data-correction-form]) {
   flex-basis: 100%;
+  position: relative;
+}
+.gmTools
+  [data-testid='networked-gm-correction']
+  > button[aria-expanded='true'] {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+}
+.correction {
+  display: flex;
+  flex-direction: column;
+  min-height: 44px;
+  max-height: var(--correction-height, 24rem);
+  outline: none;
+}
+.correction > p:only-child {
+  padding-left: 48px;
+}
+.values {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.selectors {
+  display: flex;
+  font-size: 14px;
+  border-bottom: 1px solid var(--tactical-border);
+}
+.selectors:has([aria-expanded='true']) > div:not(:has([aria-expanded='true'])) {
+  display: none;
+}
+.verdict {
+  margin-left: 44px;
+  border-top: 1px solid var(--tactical-border);
+}
+.verdict [role='status'] {
+  max-height: 4lh;
+  overflow-y: auto;
 }
 .quietStatus > div,
 .quietStatus [data-testid='tactical-lifecycle-state'] {

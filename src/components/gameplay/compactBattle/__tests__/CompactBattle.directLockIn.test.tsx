@@ -242,6 +242,9 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(walk).toHaveAccessibleName(/Walk budget 3 MP/);
     expect(run).toHaveAccessibleName(/Run budget 5 MP/);
     expect(run.querySelector('[data-speed]')).toHaveTextContent('5');
+    const opener = screen.getByTestId('compact-orders');
+    expect(opener.querySelector('[data-speed]')).toBeNull();
+    expect(opener.querySelector('[data-icon-name="close"]')).not.toBeNull();
     await user.click(run);
     await closeOrders();
     const risk = screen.getByRole('button', { name: /Review 1 piloting roll/ });
@@ -384,6 +387,7 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(edit).not.toContainElement(onlyLockIn());
     await userEvent.click(edit);
     expect(ordersOpen()).toBe(true);
+    expect(edit.querySelector('[data-speed]')).toBeNull();
     expect(screen.getByTestId('movement-risk')).toBeVisible();
     expect(commit).not.toHaveBeenCalled();
     await closeOrders();

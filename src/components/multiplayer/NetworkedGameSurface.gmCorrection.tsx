@@ -38,6 +38,7 @@ import {
   BattleAction,
   BattleRow,
 } from '../gameplay/compactBattle/BattleWindow';
+import styles from './NetworkedGameSurface.module.css';
 
 const BATTLE_VALUES: readonly GmTacticalCommandId[] = [
   'gm.set-initiative',
@@ -120,8 +121,9 @@ export function NetworkedGmCorrection(
   return (
     <BattleSection data-testid="networked-gm-correction">
       <BattleAction
-        icon="edit"
+        icon={open ? 'arrow-left' : 'edit'}
         label="Correct a Value"
+        title={open ? 'Back to Match Details' : 'Correct a Value'}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       />
@@ -179,52 +181,56 @@ function CorrectionForm({
       role="group"
       aria-label="Correct a Value"
       tabIndex={-1}
-      className="flex flex-col gap-1 outline-none"
+      className={styles.correction}
       data-correction-form=""
     >
       {closed ? (
         <p className="px-2 text-sm">{closed}</p>
       ) : (
         <>
-          <div className="text-sm">
-            <ChoiceField
-              name="correction"
-              label="Correction"
-              value={commandId}
-              options={CORRECTIONS}
-              onEdit={(value) =>
-                choose(() => setCommandId(value as GmTacticalCommandId))
-              }
-            />
-            {aboutUnit && unitId && (
+          <div className={styles.values}>
+            <div className={styles.selectors}>
               <ChoiceField
-                name="unit"
-                label="Unit"
-                value={unitId}
-                options={units}
-                onEdit={(value) => choose(() => setChosenUnit(value))}
+                hideLabel
+                name="correction"
+                label="Correction"
+                value={commandId}
+                options={CORRECTIONS}
+                onEdit={(value) =>
+                  choose(() => setCommandId(value as GmTacticalCommandId))
+                }
               />
+              {aboutUnit && unitId && (
+                <ChoiceField
+                  hideLabel
+                  name="unit"
+                  label="Unit"
+                  value={unitId}
+                  options={units}
+                  onEdit={(value) => choose(() => setChosenUnit(value))}
+                />
+              )}
+            </div>
+            <GmValueEntry
+              key={`${commandId}:${unitId}`}
+              request={{ commandId, ctx }}
+              session={session}
+              onChange={(value) => {
+                setSent(undefined);
+                setEntered(value);
+              }}
+            />
+            {hidden && toldToAll && (
+              <p className="px-2 text-sm">Every side is told this at once.</p>
+            )}
+            {hidden && endsBattle(session, payloads) && (
+              <BattleRow role="alert">
+                This ends the battle: no other side has a unit left. Everybody
+                then sees everything that was hidden.
+              </BattleRow>
             )}
           </div>
-          <GmValueEntry
-            key={`${commandId}:${unitId}`}
-            request={{ commandId, ctx }}
-            session={session}
-            onChange={(value) => {
-              setSent(undefined);
-              setEntered(value);
-            }}
-          />
-          {hidden && toldToAll && (
-            <p className="px-2 text-sm">Every side is told this at once.</p>
-          )}
-          {hidden && endsBattle(session, payloads) && (
-            <BattleRow role="alert">
-              This ends the battle: no other side has a unit left. Everybody
-              then sees everything that was hidden.
-            </BattleRow>
-          )}
-          <BattleRow>
+          <BattleRow className={styles.verdict}>
             <p
               role="status"
               className="min-w-0 flex-1 text-sm"
@@ -237,7 +243,7 @@ function CorrectionForm({
                     ? 'Corrected. Each side is told only what it may know.'
                     : 'Corrected. Every player sees the new value.'
                   : refusal === UNCHANGED && !entered
-                    ? 'Change a value to correct it.'
+                    ? 'No change yet.'
                     : refusal && sent && refusal !== UNCHANGED
                       ? `Not corrected. ${refusal}`
                       : canRewind && refusal?.endsWith(NOT_UNDONE)

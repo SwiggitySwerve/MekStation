@@ -258,6 +258,12 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(fix.getByLabel('Armor', { exact: true })).toBeInViewport({
       ratio: 1,
     });
+    await expect(fix.getByTestId('gm-correction-apply')).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(fix.getByTestId('gm-correction-status')).toBeInViewport({
+      ratio: 1,
+    });
     await dana.screenshot({
       path: info.outputPath('correct-a-value-opened-390.png'),
     });

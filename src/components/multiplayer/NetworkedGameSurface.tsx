@@ -783,12 +783,14 @@ function NetworkedBattle({
   const canCorrect = playsAsHost || (runsBattle && !completed);
   const gmTools = (
     <>
-      {canRewind && (
-        <NetworkedGmRewindControls rewind={rewind} paused={paused} />
-      )}
-      {(playsAsHost || (runsBattle && !crew.leadsMission)) &&
-        !paused &&
-        results.ruling}
+      <div className={styles.otherTopics}>
+        {canRewind && (
+          <NetworkedGmRewindControls rewind={rewind} paused={paused} />
+        )}
+        {(playsAsHost || (runsBattle && !crew.leadsMission)) &&
+          !paused &&
+          results.ruling}
+      </div>
       {canCorrect && (
         <NetworkedGmCorrection
           session={mirrorSession}
@@ -801,15 +803,6 @@ function NetworkedBattle({
           }
         />
       )}
-    </>
-  );
-  const details = (
-    <>
-      {!roomHeader && (
-        <ModeAvailabilityNotice mode="hosted" compact={compactAvailability} />
-      )}
-      {(canRewind || canCorrect) && <MatchGmTools>{gmTools}</MatchGmTools>}
-      <NetworkedCommandResultFeed results={commandResults} />
     </>
   );
   const gate = networkedOrderAvailability(crew.gate, paused);
@@ -896,32 +889,46 @@ function NetworkedBattle({
               data-testid="networked-surface-side"
               className={styles.matchDetails}
             >
-              {presenceCheck}
-              {authority}
-              {!shared && localSide && wonBy?.[localSide] && (
-                <ViewerSideLabel side={localSide} name={wonBy[localSide]} />
+              <div className={styles.otherTopics}>
+                {presenceCheck}
+                {authority}
+                {!shared && localSide && wonBy?.[localSide] && (
+                  <ViewerSideLabel side={localSide} name={wonBy[localSide]} />
+                )}
+                {!completed && !spectator && (
+                  <NetworkedActionBar
+                    pickedUnitId={freeOrder?.unitId}
+                    session={mirrorSession}
+                    ownership={ownership}
+                    paused={paused}
+                    commandGate={crew.gate}
+                    crew={crew}
+                    resultClaim={results.claim}
+                    sideName={shared ? freeForAllName(shared.side) : undefined}
+                    onSendIntent={onSendGameIntent}
+                  />
+                )}
+                {missionHostControls}
+                {revealPanel}
+                {!roomHeader && (
+                  <ModeAvailabilityNotice
+                    mode="hosted"
+                    compact={compactAvailability}
+                  />
+                )}
+              </div>
+              {(canRewind || canCorrect) && (
+                <MatchGmTools>{gmTools}</MatchGmTools>
               )}
-              {!completed && !spectator && (
-                <NetworkedActionBar
-                  pickedUnitId={freeOrder?.unitId}
-                  session={mirrorSession}
-                  ownership={ownership}
-                  paused={paused}
-                  commandGate={crew.gate}
-                  crew={crew}
-                  resultClaim={results.claim}
-                  sideName={shared ? freeForAllName(shared.side) : undefined}
-                  onSendIntent={onSendGameIntent}
-                />
-              )}
-              {missionHostControls}
-              {revealPanel}
-              {details}
-              {guidance && <p>{guidance}</p>}
-              {!paused && roomHeader}
-              {quiet && showStatus && (
-                <div className={styles.quietStatus}>{lifecycle}</div>
-              )}
+              <div className={styles.otherTopics}>
+                <NetworkedCommandResultFeed results={commandResults} />
+
+                {guidance && <p>{guidance}</p>}
+                {!paused && roomHeader}
+                {quiet && showStatus && (
+                  <div className={styles.quietStatus}>{lifecycle}</div>
+                )}
+              </div>
             </aside>
           }
           notice={

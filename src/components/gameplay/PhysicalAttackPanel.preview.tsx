@@ -65,29 +65,72 @@ const HIT_TABLE_LABELS: Record<PhysicalHitTable, string> = {
   punch: 'Punch table (1d6 — upper-body locations)',
 };
 
-/** One roll: its number, its chance and what makes the number up. */
+/* Line up shared modifiers without dropping a repeated or arm-specific one. */
 function RollModifiers({
-  toHit,
+  blows,
 }: {
-  readonly toHit: IPhysicalToHitResult;
+  readonly blows: readonly {
+    blow: IPhysicalAttackInput;
+    toHit: IPhysicalToHitResult;
+  }[];
 }): React.ReactElement {
+  const rows: { name: string; values: (number | undefined)[] }[] = [];
+  blows.forEach(({ toHit }, column) => {
+    for (const { name, value } of toHit.modifiers) {
+      const existing = rows.find(
+        (row) => row.name === name && row.values[column] === undefined,
+      );
+      if (existing) existing.values[column] = value;
+      else {
+        const values: number[] = [];
+        values[column] = value;
+        rows.push({ name, values });
+      }
+    }
+  });
   return (
-    <ul className="mt-1 ml-2 text-xs" data-testid="physical-forecast-modifiers">
-      <li className="flex justify-between">
-        <span>Base</span>
-        <span className="font-mono">{signed(toHit.baseToHit)}</span>
-      </li>
-      {toHit.modifiers.map((modifier, index) => (
-        <li
-          key={`mod-${index}`}
-          className="flex justify-between"
-          data-testid={`physical-forecast-modifier-${index}`}
-        >
-          <span>{modifier.name}</span>
-          <span className="font-mono">{signed(modifier.value)}</span>
-        </li>
-      ))}
-    </ul>
+    <table
+      className="w-full text-right text-xs tabular-nums"
+      aria-label="Roll modifiers"
+      data-testid="physical-forecast-modifiers"
+    >
+      {blows.length > 1 && (
+        <thead>
+          <tr>
+            <th className="text-left" scope="col">
+              Modifier
+            </th>
+            {blows.map(({ blow }) => (
+              <th className="pl-2" scope="col" key={blow.limb}>
+                {blow.limb === 'leftArm' ? 'Left' : 'Right'} Arm
+              </th>
+            ))}
+          </tr>
+        </thead>
+      )}
+      <tbody>
+        <tr>
+          <th scope="row" className="text-left font-normal">
+            Base
+          </th>
+          {blows.map(({ blow, toHit }) => (
+            <td key={blow.limb ?? 'body'}>{signed(toHit.baseToHit)}</td>
+          ))}
+        </tr>
+        {rows.map(({ name, values }, index) => (
+          <tr key={index} data-testid={`physical-forecast-modifier-${index}`}>
+            <th scope="row" className="text-left font-normal">
+              {name}
+            </th>
+            {blows.map(({ blow }, i) => (
+              <td key={blow.limb ?? 'body'}>
+                {values[i] === undefined ? '—' : signed(values[i])}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -265,17 +308,9 @@ export function PhysicalAttackPreview({
               <summary className="min-h-11 cursor-pointer leading-[44px]">
                 Roll Details
               </summary>
-              {!needsNoRoll(attackInput.attackType, toHit.finalToHit) &&
-                blows.map((each) => (
-                  <div key={each.blow.limb ?? 'body'}>
-                    {bothArms && (
-                      <strong>
-                        {each.blow.limb === 'leftArm' ? 'Left' : 'Right'} Arm
-                      </strong>
-                    )}
-                    <RollModifiers toHit={each.toHit} />
-                  </div>
-                ))}
+              {!needsNoRoll(attackInput.attackType, toHit.finalToHit) && (
+                <RollModifiers blows={blows} />
+              )}
               {!dealsNoDamage(attackInput.attackType) && (
                 <p
                   className="py-1 text-xs"

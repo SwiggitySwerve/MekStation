@@ -8,6 +8,7 @@ import type {
   IPhysicalAttackOption,
 } from '@/utils/gameplay/physicalAttacks';
 
+import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { bothArmsOption } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { buildOption } from '@/utils/gameplay/physicalAttacks/eligibilityOptionFactory';
 
@@ -25,7 +26,7 @@ const punch = (limb: 'leftArm' | 'rightArm'): IPhysicalAttackInput =>
     // The right lower arm is gone: harder to hit with, half the damage.
     componentDamage: {
       actuators: {},
-      actuatorsByLocation: { right_arm: { lower_arm: true } },
+      actuatorsByLocation: { right_arm: { [ActuatorType.LOWER_ARM]: true } },
     },
   }) as unknown as IPhysicalAttackInput;
 
@@ -72,18 +73,21 @@ it('forecasts a roll for each arm and the damage of both', () => {
       onClose={jest.fn()}
     />,
   );
-  expect(screen.getAllByTestId('physical-forecast-modifiers')).toHaveLength(2);
-  for (const modifiers of screen.getAllByTestId(
-    'physical-forecast-modifiers',
-  )) {
-    expect(modifiers).not.toBeVisible();
-  }
+  const modifiers = screen.getByTestId('physical-forecast-modifiers');
+  expect(modifiers).not.toBeVisible();
   screen.getByText('Roll Details').click();
-  for (const modifiers of screen.getAllByTestId(
-    'physical-forecast-modifiers',
-  )) {
-    expect(modifiers).toBeVisible();
-  }
+  expect(modifiers).toBeVisible();
+  expect(screen.getByRole('columnheader', { name: 'Left Arm' })).toBeVisible();
+  expect(screen.getByRole('columnheader', { name: 'Right Arm' })).toBeVisible();
+  expect(screen.getAllByRole('rowheader', { name: 'Base' })).toHaveLength(1);
+  // Only the right arm has a damaged actuator.
+  expect(
+    Array.from(modifiers.querySelectorAll('tr')).some(
+      (row) =>
+        row.cells[1]?.textContent === '—' &&
+        row.cells[2]?.textContent?.startsWith('+'),
+    ),
+  ).toBe(true);
   expect(screen.getByText('Left Arm Target Number')).toBeVisible();
   expect(screen.getByText('Right Arm Target Number')).toBeVisible();
   expect(screen.getByTestId('physical-forecast-damage')).toHaveTextContent(

@@ -11,9 +11,8 @@
  *   over 1200ms (so the player can read the number).
  * - Multi-hit attacks (cluster weapons) stack with a 50ms stagger so
  *   the numbers fan upward instead of overlapping.
- * - Structure damage uses a darker red/orange variant; armor damage
- *   uses a brighter red — both render with bold weight + a white outline
- *   for legibility on any map tile color (task 9.4).
+ * - A dark stroke keeps red armor and orange structure damage readable
+ *   against both terrain and bright movement bands.
  * - `pointer-events="none"` so the floater never blocks token clicks.
  *
  * The component owns a small ref-based queue: each new entry pushed
@@ -31,6 +30,10 @@ import React, {
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
 import { usePastEvents } from './effects/pastEvents';
+import {
+  ScreenSizedOverlay,
+  useOverlayTabletopProjection,
+} from './HexMapDisplay/Overlays.tabletopAnchor';
 
 export interface DamageFloaterEntry {
   /** Unique id for React key reconciliation */
@@ -38,8 +41,7 @@ export interface DamageFloaterEntry {
   /** Damage amount (rendered as `-${amount}`) */
   readonly amount: number;
   /**
-   * Variant: 'armor' (brighter red) vs 'structure' (darker
-   * red/orange) so the player can distinguish at a glance which kind
+   * Variant: 'armor' (red) vs 'structure' (orange) so the player can distinguish at a glance which kind
    * of damage just landed.
    */
   readonly variant?: 'armor' | 'structure';
@@ -173,66 +175,83 @@ export function DamageFloater({
   }
 
   return (
-    <g
-      data-testid="damage-floater"
-      data-floater-count={active.length}
-      pointerEvents="none"
-      aria-hidden="true"
-    >
-      {active.map(({ entry: floater, slot }) => {
-        // Brighter red for armor, darker orange/red for structure.
-        const fill = floater.variant === 'structure' ? '#ea580c' : '#dc2626';
-        const { x, y } = stackOffset(slot);
-        const startY = nameTagAbove ? START_Y_BELOW + y : START_Y - y;
-        return (
-          <g
-            key={floater.id}
-            data-testid="damage-floater-entry"
-            data-variant={floater.variant ?? 'armor'}
-            data-location={floater.location}
-            data-reduced-motion={reducedMotion ? 'true' : undefined}
-            pointerEvents="none"
-          >
-            <text
-              x={x}
-              y={startY}
-              textAnchor="middle"
-              fontSize={14}
-              fontWeight="bold"
-              fill={fill}
-              // Outline for legibility on any tile color (task 9.4): SVG
-              // `filter` is not universally supported for tests.
-              stroke="#ffffff"
-              strokeWidth={0.6}
-              paintOrder="stroke"
-              pointerEvents="none"
-            >
-              {floater.location
-                ? `-${floater.amount} ${floater.location}`
-                : `-${floater.amount}`}
-              {!reducedMotion && (
-                <>
-                  <animate
-                    attributeName="y"
-                    from={startY}
-                    to={startY - RISE_PX}
-                    dur={`${FLOAT_MS}ms`}
-                    fill="freeze"
-                  />
-                  <animate
-                    attributeName="opacity"
-                    from={1}
-                    to={0}
-                    dur={`${FLOAT_MS}ms`}
-                    fill="freeze"
-                  />
-                </>
-              )}
-            </text>
-          </g>
-        );
-      })}
-    </g>
+    <DamageReadout>
+      {
+        <g
+          data-testid="damage-floater"
+          data-floater-count={active.length}
+          pointerEvents="none"
+          aria-hidden="true"
+        >
+          {active.map(({ entry: floater, slot }) => {
+            const fill =
+              floater.variant === 'structure' ? '#ffb454' : '#ff7878';
+            const { x, y } = stackOffset(slot);
+            const startY = nameTagAbove ? START_Y_BELOW + y : START_Y - y;
+            return (
+              <g
+                key={floater.id}
+                data-testid="damage-floater-entry"
+                data-variant={floater.variant ?? 'armor'}
+                data-location={floater.location}
+                data-reduced-motion={reducedMotion ? 'true' : undefined}
+                pointerEvents="none"
+              >
+                <text
+                  x={x}
+                  y={startY}
+                  textAnchor="middle"
+                  fontSize={14}
+                  fontWeight="bold"
+                  fill={fill}
+                  // Outline for legibility on any tile color (task 9.4): SVG
+                  // `filter` is not universally supported for tests.
+                  stroke="#181a1d"
+                  strokeLinejoin="round"
+                  strokeWidth={4}
+                  paintOrder="stroke"
+                  pointerEvents="none"
+                >
+                  {floater.location
+                    ? `-${floater.amount} ${floater.location}`
+                    : `-${floater.amount}`}
+                  {!reducedMotion && (
+                    <>
+                      <animate
+                        attributeName="y"
+                        from={startY}
+                        to={startY - RISE_PX}
+                        dur={`${FLOAT_MS}ms`}
+                        fill="freeze"
+                      />
+                      <animate
+                        attributeName="opacity"
+                        from={1}
+                        to={0}
+                        dur={`${FLOAT_MS}ms`}
+                        fill="freeze"
+                      />
+                    </>
+                  )}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      }
+    </DamageReadout>
+  );
+}
+
+/** Subscribe to the camera only while numbers are on screen. */
+function DamageReadout({
+  children,
+}: React.PropsWithChildren): React.ReactElement {
+  const projection = useOverlayTabletopProjection();
+  return (
+    <ScreenSizedOverlay projection={projection} anchor={{ x: 0, y: 0 }}>
+      {() => children}
+    </ScreenSizedOverlay>
   );
 }
 

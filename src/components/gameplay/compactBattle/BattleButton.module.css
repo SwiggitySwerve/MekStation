@@ -108,7 +108,7 @@
 .dims button:disabled {
   opacity: 0.55;
 }
-.focus button:focus-visible {
+.focus button:not([data-budget-mode]):focus-visible {
   outline: 2px solid var(--tactical-primary);
   outline-offset: -2px;
 }
