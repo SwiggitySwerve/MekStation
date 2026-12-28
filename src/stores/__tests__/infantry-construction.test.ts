@@ -1,4 +1,5 @@
 import { isInfantryArmorKitAvailable } from '@/components/customizer/infantry/InfantryBuildTab.logic';
+import { addGun } from '@/stores/__tests__/fieldGunEdits.test-helpers';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import {
   InfantryMotive,
@@ -16,7 +17,6 @@ import {
   calculateInfantryTransportWeight,
 } from '@/unit-editor/infantryState';
 import {
-  FIELD_GUN_CATALOG,
   buildFieldGun,
   findFieldGunById,
 } from '@/utils/construction/infantry/fieldGuns';
@@ -239,27 +239,17 @@ describe('VAL-INF-WEAPON: Heavy primary on Foot', () => {
 
 describe('VAL-INF-FIELD-GUN: Field gun crew accounting', () => {
   // Spec Scenario 10b: AC/20 over-crew — VAL-INF-FIELD-GUN
-  it('5-trooper platoon with AC/20 (crew 5): VAL-INF-FIELD-GUN fires', () => {
-    const ac20 = makeFieldGun('ac20', 'Autocannon/20', 5);
-    const errors = validateFieldGuns(InfantryMotive.FOOT, 5, [ac20]);
+  it('5-trooper platoon with AC/20 (crew 14): VAL-INF-FIELD-GUN fires', () => {
+    const ac20 = makeFieldGun('ac20', 'Autocannon/20', 14);
+    const errors = validateFieldGuns(5, [ac20]);
     expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]).toMatch(/field gun crew/);
+    expect(errors[0]).toMatch(/Insufficient troopers/);
   });
 
-  it('field gun crew strictly less than platoon size passes', () => {
-    const ac5 = makeFieldGun('ac5', 'Autocannon/5', 3);
-    const errors = validateFieldGuns(InfantryMotive.FOOT, 20, [ac5]);
+  it('a platoon that can work its gun passes', () => {
+    const ac5 = makeFieldGun('ac5', 'Autocannon/5', 8);
+    const errors = validateFieldGuns(20, [ac5]);
     expect(errors).toHaveLength(0);
-  });
-
-  it('approved field-gun catalog includes AC/2, AC/5, LRM launchers, MG, and Flamer', () => {
-    const ids = new Set(FIELD_GUN_CATALOG.map((gun) => gun.id));
-    expect(ids.has('ac2')).toBe(true);
-    expect(ids.has('ac5')).toBe(true);
-    expect(ids.has('lrm5')).toBe(true);
-    expect(ids.has('lrm20')).toBe(true);
-    expect(ids.has('mg')).toBe(true);
-    expect(ids.has('flamer')).toBe(true);
   });
 
   it('derives crew size and default ammo from the selected field-gun type', () => {
@@ -267,17 +257,17 @@ describe('VAL-INF-FIELD-GUN: Field gun crew accounting', () => {
     const lrm5 = buildFieldGun(requiredFieldGunEntry('lrm5'));
     const ac20 = buildFieldGun(requiredFieldGunEntry('ac20'));
 
-    expect(ac5.crewCount).toBe(3);
+    expect(ac5.crewCount).toBe(8);
     expect(ac5.ammoRounds).toBe(20);
     expect(lrm5.crewCount).toBe(2);
-    expect(findFieldGunById('ac20')?.crewRequired).toBe(5);
-    expect(ac20.crewCount).toBe(5);
+    expect(findFieldGunById('ac20')?.crewRequired).toBe(14);
+    expect(ac20.crewCount).toBe(14);
   });
 
   it('stores ammo rounds separately from crew count', () => {
     const ac5 = buildFieldGun(requiredFieldGunEntry('ac5'), 12);
     expect(ac5.weaponId).toBe('ac5');
-    expect(ac5.crewCount).toBe(3);
+    expect(ac5.crewCount).toBe(8);
     expect(ac5.ammoRounds).toBe(12);
   });
 
@@ -285,10 +275,12 @@ describe('VAL-INF-FIELD-GUN: Field gun crew accounting', () => {
     expect(findFieldGunById('ac5')?.tonnage).toBe(8);
   });
 
-  it('rejects field guns outside the approved list', () => {
-    const customGun = makeFieldGun('gauss-rifle', 'Gauss Rifle', 4);
-    const errors = validateFieldGuns(InfantryMotive.FOOT, 20, [customGun]);
-    expect(errors.some((error) => error.includes('approved list'))).toBe(true);
+  it('rejects a field gun the catalog does not have', () => {
+    const customGun = makeFieldGun('gac-2', 'GAC/2', 8);
+    const errors = validateFieldGuns(20, [customGun]);
+    expect(errors).toEqual([
+      expect.stringContaining('is not a weapon in the catalog'),
+    ]);
   });
 });
 
@@ -408,7 +400,7 @@ describe('Infantry store construction state', () => {
       squads: 3,
       troopersPerSquad: 4,
     });
-    store.getState().addFieldGun(ac5);
+    addGun(store, ac5);
     store.getState().setFieldGunAmmo(0, 12);
 
     const raw = localStorage.getItem(`megamek-infantry-${storeId}`);
@@ -427,7 +419,7 @@ describe('Infantry store construction state', () => {
       troopersPerSquad: 4,
     });
     expect(persisted.state?.fieldGuns?.[0]?.weaponId).toBe('ac5');
-    expect(persisted.state?.fieldGuns?.[0]?.crewCount).toBe(3);
+    expect(persisted.state?.fieldGuns?.[0]?.crewCount).toBe(8);
     expect(persisted.state?.fieldGuns?.[0]?.ammoRounds).toBe(12);
   });
 

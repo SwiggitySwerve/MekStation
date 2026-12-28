@@ -22,7 +22,9 @@ it('ignores blank field gun lines and keeps actual unknown names visible', () =>
     ).fieldGunEquipment,
   ).toEqual(['Sniper', 'IS Ammo Sniper']);
   expect([...getLoggedUnresolvable()]).toEqual([]);
-  calculate(source('ISUnknownFieldGun9999'));
+  expect(() => calculate(source('ISUnknownFieldGun9999'))).toThrow(
+    'ISUnknownFieldGun9999',
+  );
   expect(getLoggedUnresolvable().has('ISUnknownFieldGun9999')).toBe(true);
 });
 it('uses actual weapons and ammo before speed without subtracting gun crew', () => {

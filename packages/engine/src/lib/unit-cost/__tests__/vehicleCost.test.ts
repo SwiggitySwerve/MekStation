@@ -64,6 +64,19 @@ it('names a part it cannot price and keeps the rest', () => {
   ).toEqual({ total: 725_750, unpriced: ['No Such Part'] });
 });
 
+it.each([
+  'cargobay:x:1',
+  'cargobay:-5:1',
+  'infantrybay:x:1',
+  'crewquarters:x',
+  'lightvehiclebay:x:1',
+])('names a damaged bay it cannot price: %s', (bay) => {
+  const vedette = vehicle('Vedette Medium Tank');
+  expect(
+    priceNew({ ...vedette, transporters: [bay] } as IVehicleCostUnit)?.unpriced,
+  ).toEqual([`transport bay ${bay}`]);
+});
+
 it('prices a free fitting at nothing', () => {
   const vedette = vehicle('Vedette Medium Tank');
   expect(

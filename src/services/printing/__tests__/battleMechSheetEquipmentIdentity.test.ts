@@ -4,19 +4,25 @@
  * The catalog weapon entry owns heat, damage and ranges. Display names
  * mislead: matched by name, an Enhanced PPC prints as a PPC, a Primitive
  * Prototype PPC loses its extra heat and artillery such as the Sniper vanishes.
+ * The drawn table then carries every one of those rows under its own name.
  */
 import fs from 'fs';
 import path from 'path';
 
-import type { IRecordSheetEquipment } from '@/types/printing';
+import type {
+  IMechRecordSheetData,
+  IRecordSheetEquipment,
+} from '@/types/printing';
 
 import { buildBattleMechPreviewProjection } from '@/components/customizer/preview/recordSheetPreview.logic';
+import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import {
   formatMissileDamage,
   getDamageCode,
 } from '@/services/printing/recordsheet/equipmentUtils';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
+import { SVGRecordSheetRenderer } from '@/services/printing/svgRecordSheetRenderer';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { EquipmentCategory, WeaponCategory } from '@/types/equipment';
@@ -190,4 +196,81 @@ describe('BattleMech sheet equipment identity', () => {
       expectedWeaponRows(reopened),
     );
   });
+});
+
+/** The name column as drawn: each name and the length it takes on the page. */
+async function drawnNames(data: IMechRecordSheetData) {
+  // The inventory region of the US-size biped template.
+  const template =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="576" height="756"><rect id="inventory" x="3" y="87.5" width="216.4" height="185.6"/></svg>';
+  resetMmDataAssetService();
+  jest.spyOn(global, 'fetch').mockResolvedValue({
+    ok: true,
+    text: async () => template,
+    headers: new Headers({ 'content-type': 'image/svg+xml' }),
+  } as Response);
+  const renderer = new SVGRecordSheetRenderer();
+  await renderer.loadTemplate('/record-sheets/long-inventory.svg');
+  renderer.fillTemplate(data);
+  const texts = Array.from(
+    new DOMParser()
+      .parseFromString(renderer.getSVGString(), 'image/svg+xml')
+      .querySelectorAll('#equipment-rows text'),
+  );
+  const header = (label: string) =>
+    Number(texts.find((t) => t.textContent === label)?.getAttribute('x'));
+  return {
+    column: header('Loc') - header('Type'),
+    names: texts
+      .filter(
+        (t) =>
+          Number(t.getAttribute('x')) === header('Type') &&
+          t.textContent !== 'Type',
+      )
+      .map((t) => ({
+        name: t.textContent,
+        length: Number(
+          t.getAttribute('textLength') ?? (t.textContent?.length ?? 0) * 4,
+        ),
+      })),
+  };
+}
+
+describe('BattleMech sheet equipment table', () => {
+  beforeEach(() => {
+    // jsdom measures no text; four units a letter stands in for the font.
+    Object.defineProperty(SVGElement.prototype, 'getComputedTextLength', {
+      configurable: true,
+      value(this: SVGElement) {
+        return (this.textContent?.length ?? 0) * 4;
+      },
+    });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Reflect.deleteProperty(SVGElement.prototype, 'getComputedTextLength');
+  });
+
+  it.each([
+    // Far more rows than fit at full height.
+    '6-dark-age/experimental/Eris ERS-3R.json',
+    // Improved Heavy Large and Medium Lasers differ only past 14 letters.
+    '6-dark-age/advanced/Lupus C.json',
+  ])(
+    'draws every row of %s under its full name, inside its column',
+    async (file) => {
+      const data = service.extractData(
+        buildBattleMechPreviewProjection(openCatalogMech(file)).unitConfig,
+      );
+      if (data.unitType !== 'mech') throw new Error('Expected a mech sheet');
+
+      const drawn = await drawnNames(data);
+
+      expect(drawn.names.map((cell) => cell.name)).toEqual(
+        data.equipment.map((row) => row.name),
+      );
+      for (const cell of drawn.names)
+        expect(cell.length).toBeLessThanOrEqual(drawn.column);
+    },
+  );
 });

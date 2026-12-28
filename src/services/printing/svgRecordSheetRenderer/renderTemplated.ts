@@ -47,7 +47,10 @@ import { bindProtoMech } from './protomech/bindings';
 import { selectProtoMechTemplate } from './protomech/selectTemplate';
 import { renderProtoMechSVG } from './protoMechRenderer';
 import { writeNotesBlockQuirks, writeQuirksBelowBlock } from './quirks';
-import { VEHICLE_TEMPLATE_IDS } from './templateElementIds';
+import {
+  INFANTRY_TEMPLATE_IDS,
+  VEHICLE_TEMPLATE_IDS,
+} from './templateElementIds';
 import {
   TemplateRecordSheetRenderer,
   type PipFill,
@@ -139,9 +142,7 @@ async function renderViaTemplate(
     renderer.document.getElementById(id)?.setAttribute('visibility', 'hidden');
   // Resolve the inventory region before mount detaches the SVG from its document.
   if (bindings.inventory)
-    renderEquipmentTable(renderer.document, bindings.inventory, {
-      fitAll: true,
-    });
+    renderEquipmentTable(renderer.document, bindings.inventory);
   // Mount off-screen so geometry / web-font measurement is valid, then
   // gate text measurement on font readiness before binding.
   renderer.mount();
@@ -295,6 +296,16 @@ export async function renderProtoMechTemplated(
   }
 }
 
+/** The gun's name has the room up to the damage column. */
+function fitFieldGunName(doc: Document): void {
+  const name = doc.getElementById(INFANTRY_TEMPLATE_IDS.fieldGunType);
+  const damage = doc.getElementById(INFANTRY_TEMPLATE_IDS.fieldGunDmg);
+  if (!name || !damage) return;
+  const room =
+    Number(damage.getAttribute('x')) - Number(name.getAttribute('x')) - 2;
+  name.setAttribute('data-fit-width', String(room));
+}
+
 /**
  * Render an infantry platoon, template-primary with skeleton fallback.
  *
@@ -316,6 +327,7 @@ export async function renderInfantryTemplated(
       bindings.texts,
       (doc) => {
         layoutInfantryPlatoonPipGrid(doc, bindings.pipCounts.platoonSize);
+        fitFieldGunName(doc);
         for (const id of bindings.visibleIds)
           doc.getElementById(id)?.setAttribute('visibility', 'visible');
         // The template's notes block holds the quirks after any notes.
@@ -356,10 +368,7 @@ export async function renderBattleArmorTemplated(
       bindings.texts,
       (doc) => {
         if (data.equipment?.length)
-          renderEquipmentTable(doc, data.equipment, {
-            fitAll: true,
-            suitAssignments: true,
-          });
+          renderEquipmentTable(doc, data.equipment, { suitAssignments: true });
         layoutBattleArmorPipGrid(doc, bindings.pipCounts.troopers);
         for (const id of [...bindings.hiddenIds, ...bindings.hiddenFields])
           doc.getElementById(id)?.setAttribute('visibility', 'hidden');

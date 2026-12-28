@@ -28,6 +28,7 @@ import {
   calculateInfantryBVFromUnit,
   computeInfantryCarryingWeightFromUnit,
 } from '@/utils/construction/infantry';
+import { fieldGunCrew } from '@/utils/construction/infantry/fieldGuns';
 import { resolveInfantryProtection } from '@/utils/construction/infantry/infantryBVAdapter';
 import { parseInfantryProstheticEnhancements } from '@/utils/construction/infantry/infantryBVFactors';
 import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
@@ -268,13 +269,10 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
     if (source)
       return infantrySourceFieldGuns([source].flat()).map(({ id }) => {
         const entry = getEquipmentEntry(id);
-        const roundedWeight = Math.ceil(entry?.weight ?? 0);
         return {
           equipmentId: id,
           name: entry?.name ?? id,
-          crew: entry?.special?.includes('artillery')
-            ? roundedWeight
-            : Math.max(2, roundedWeight),
+          crew: fieldGunCrew(entry?.weight ?? 0),
         };
       });
     const fieldGuns: IInfantryFieldGun[] = [];
@@ -337,11 +335,6 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
     // Number of squads validation (typically 2-4)
     if (unit.numberOfSquads < 1 || unit.numberOfSquads > 4) {
       warnings.push('Unusual number of squads (standard is 2-4)');
-    }
-
-    // Jump infantry limitations
-    if (unit.motionType === SquadMotionType.JUMP && unit.fieldGuns.length > 0) {
-      errors.push('Jump infantry cannot carry field guns');
     }
 
     // Anti-mech training requirements

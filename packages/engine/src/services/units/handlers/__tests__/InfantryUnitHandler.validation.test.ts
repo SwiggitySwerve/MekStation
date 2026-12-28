@@ -105,8 +105,9 @@ describe('InfantryUnitHandler', () => {
       });
     });
 
-    describe('jump infantry field gun restriction', () => {
-      it('should fail validation for jump infantry with field guns', () => {
+    // TestInfantry's field gun check has no motive limit (48fcb2f64).
+    describe('field guns by motive', () => {
+      it('should pass validation for jump infantry with field guns', () => {
         const doc = createMockBlkDocument({
           motionType: 'Jump',
           jumpingMP: 3,
@@ -118,16 +119,16 @@ describe('InfantryUnitHandler', () => {
         expect(result.success).toBe(true);
 
         const validation = handler.validate(result.data!.unit);
-        expect(validation.isValid).toBe(false);
-        expect(
-          validation.errors.some((e) =>
-            e.includes('Jump infantry cannot carry field guns'),
-          ),
-        ).toBe(true);
+        expect(validation.errors.filter((e) => /field gun/i.test(e))).toEqual(
+          [],
+        );
       });
 
       it('should pass validation for foot infantry with field guns', () => {
-        const doc = createFieldGunInfantryDocument();
+        const doc = {
+          ...createFieldGunInfantryDocument(),
+          equipmentByLocation: { Platoon: ['Light Field Gun'] },
+        };
         const result = handler.parse(doc);
         expect(result.success).toBe(true);
 

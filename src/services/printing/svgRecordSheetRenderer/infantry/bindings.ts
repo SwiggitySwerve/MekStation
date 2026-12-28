@@ -3,7 +3,10 @@
  * drawn separately, from `pipCounts`.
  */
 
-import type { IInfantryRecordSheetData } from '@/types/printing';
+import type {
+  IInfantryFieldGunSheet,
+  IInfantryRecordSheetData,
+} from '@/types/printing';
 
 import { secondaryWeaponCount } from '@/utils/construction/infantry/platoonComposition';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
@@ -154,20 +157,28 @@ export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
   }
 
   // Field gun block — bound only when the platoon fields crew-served guns.
-  if (data.fieldGun) {
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunType] = data.fieldGun.name;
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunQty] = String(data.fieldGun.count);
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunDmg] = String(data.fieldGun.damage);
+  // The template has one row, so each column lists the kinds in turn.
+  if (data.fieldGuns.length > 0) {
+    // The template ships the row hidden (PrintInfantry.java:376).
+    visibleIds.push(INFANTRY_TEMPLATE_IDS.fieldGunColumns);
+    const column = (
+      read: (gun: IInfantryFieldGunSheet) => string | number | undefined,
+    ): string => data.fieldGuns.map((gun) => read(gun) ?? '-').join(', ');
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunType] = column((gun) => gun.name);
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunQty] = column((gun) => gun.count);
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunDmg] = column((gun) => gun.damage);
     // Unknown ranges print as dashes, like unknown damage.
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunShort] = String(
-      data.fieldGun.shortRange ?? '-',
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunShort] = column(
+      (gun) => gun.shortRange,
     );
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunMed] = String(
-      data.fieldGun.mediumRange ?? '-',
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunMed] = column((gun) => gun.mediumRange);
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunLong] = column((gun) => gun.longRange);
+    // No minimum prints as a dash (PrintInfantry.java:413-417).
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunMinRange] = column(
+      (gun) => gun.minimumRange || undefined,
     );
-    texts[INFANTRY_TEMPLATE_IDS.fieldGunLong] = String(
-      data.fieldGun.longRange ?? '-',
-    );
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunAmmo] = column((gun) => gun.ammoRounds);
+    texts[INFANTRY_TEMPLATE_IDS.fieldGunCrew] = column((gun) => gun.crew);
   }
 
   const notes = [data.primaryWeapon, ...data.secondaryWeapons].flatMap(

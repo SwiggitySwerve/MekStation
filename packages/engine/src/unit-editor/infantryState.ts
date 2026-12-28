@@ -276,9 +276,11 @@ export interface InfantryStoreActions
   setFieldGunAmmo: (idx: number, rounds: number) => void;
 
   // Field Gun Actions
-  addFieldGun: (gun: IInfantryFieldGun) => void;
-  removeFieldGun: (equipmentId: string) => void;
-  removeFieldGunAssignment: (assignmentId: string) => void;
+  /** `removed` are the guns taken away that may still be brought back. */
+  setFieldGuns: (
+    guns: readonly InfantryFieldGunAssignment[],
+    removed?: readonly InfantryFieldGunAssignment[],
+  ) => void;
   removeMountedInstallation: (id: string) => void;
 
   // Metadata Actions
@@ -288,7 +290,11 @@ export interface InfantryStoreActions
 /**
  * Complete Infantry store type
  */
-export type InfantryStore = InfantryState & InfantryStoreActions;
+export type InfantryStore = InfantryState &
+  InfantryStoreActions & {
+    /** Guns taken away since the platoon was opened. Never saved. */
+    readonly removedFieldGuns: readonly InfantryFieldGunAssignment[];
+  };
 
 // Factory Functions
 

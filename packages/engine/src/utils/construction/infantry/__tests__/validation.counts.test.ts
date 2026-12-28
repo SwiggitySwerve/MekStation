@@ -19,6 +19,7 @@ import {
 } from '@/types/unit/InfantryInterfaces';
 import { isInfantry, type IInfantry } from '@/types/unit/PersonnelInterfaces';
 
+import { buildFieldGun, findFieldGunById } from '../fieldGuns';
 import {
   validateFieldGuns,
   validateInfantrySource,
@@ -87,11 +88,7 @@ describe('Infantry construction count validation (F3)', () => {
       expect(footErrors).toHaveLength(1);
       expect(footErrors[0]).toContain('[VAL-INF-PLATOON]');
 
-      const fieldGunErrors = validateFieldGuns(
-        InfantryMotive.MOTORIZED,
-        badCount,
-        [AC5_FIELD_GUN],
-      );
+      const fieldGunErrors = validateFieldGuns(badCount, [AC5_FIELD_GUN]);
       expect(
         fieldGunErrors.some((message) => message.includes('[VAL-INF-PLATOON]')),
       ).toBe(true);
@@ -104,7 +101,7 @@ describe('Infantry construction count validation (F3)', () => {
 
   it('rejects malformed field gun crewCount on approved and unapproved guns', () => {
     for (const badCrew of [Number.NaN, Number.POSITIVE_INFINITY, 2.5, 0, -1]) {
-      const approvedErrors = validateFieldGuns(InfantryMotive.FOOT, 20, [
+      const approvedErrors = validateFieldGuns(20, [
         { ...AC5_FIELD_GUN, crewCount: badCrew },
       ]);
       expect(
@@ -113,7 +110,7 @@ describe('Infantry construction count validation (F3)', () => {
         ),
       ).toBe(true);
 
-      const unapprovedErrors = validateFieldGuns(InfantryMotive.FOOT, 20, [
+      const unapprovedErrors = validateFieldGuns(20, [
         {
           weaponId: 'custom-cannon',
           equipmentId: 'custom-cannon',
@@ -124,7 +121,9 @@ describe('Infantry construction count validation (F3)', () => {
         },
       ]);
       expect(
-        unapprovedErrors.some((message) => message.includes('approved list')),
+        unapprovedErrors.some((message) =>
+          message.includes('not a weapon in the catalog'),
+        ),
       ).toBe(true);
       expect(
         unapprovedErrors.some((message) =>
@@ -230,7 +229,45 @@ describe('Infantry source individual count validation (F3)', () => {
     const validation = handler.validate(editorBase);
     expect(validation.isValid).toBe(false);
     expect(validation.errors).toContain(
-      'Jump infantry cannot carry field guns',
+      'Insufficient troopers to operate the field guns!',
+    );
+  });
+});
+
+// TestInfantry.java:276-299,361-363 (MegaMek 48fcb2f64).
+describe('field guns', () => {
+  const gun = (id: string) => buildFieldGun(findFieldGunById(id)!);
+  const errors = (troopers: number, ...guns: ReturnType<typeof gun>[]) =>
+    validateFieldGuns(troopers, guns);
+  const tooFew =
+    '[VAL-INF-FIELD-GUN] Insufficient troopers to operate the field guns!';
+
+  it('need a trooper per ton of each gun, at least two', () => {
+    expect(errors(24, ...Array(4).fill(gun('ac2')))).toEqual([]);
+    expect(errors(28, ...Array(5).fill(gun('ac2')))).toEqual([tooFew]);
+    expect(errors(4, gun('mg'), gun('mg'))).toEqual([]);
+  });
+
+  it('take the crew from the gun, not from a saved number', () => {
+    const saved = { ...gun('ac2'), crewCount: 2, crew: 2 };
+    expect(errors(5, saved)).toEqual([tooFew]);
+  });
+
+  it('are all of one type', () => {
+    expect(errors(28, gun('mg'), gun('flamer'))).toEqual([
+      '[VAL-INF-FIELD-GUN] All field guns must be of the same type and size!',
+    ]);
+  });
+
+  it('include only one artillery piece', () => {
+    const thumper = {
+      ...gun('mg'),
+      weaponId: 'ISThumper',
+      equipmentId: 'ISThumper',
+      name: 'ISThumper',
+    };
+    expect(errors(30, thumper, thumper)).toContain(
+      '[VAL-INF-FIELD-GUN] Infantry may only use a single field artillery weapon!',
     );
   });
 });

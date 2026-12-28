@@ -1,28 +1,41 @@
 import { useCallback, useMemo, type ChangeEvent } from 'react';
 
+import type { IFieldGunCatalogEntry } from '@/types/unit/InfantryInterfaces';
 import type {
-  IFieldGunCatalogEntry,
-  InfantryMotive,
-} from '@/types/unit/InfantryInterfaces';
-import type { InfantryFieldGunAssignment } from '@/unit-editor/infantryState';
+  InfantryFieldGunAssignment,
+  InfantryState,
+} from '@/unit-editor/infantryState';
 
+import { useInfantryStore } from '@/stores/useInfantryStore';
+import { calculatePlatoonStrength } from '@/unit-editor/infantryState';
 import {
-  useInfantryStore,
-  type InfantryStore,
-} from '@/stores/useInfantryStore';
-import {
-  FIELD_GUN_CATALOG,
   buildFieldGun,
+  fieldGunRuleFacts,
+  findFieldGunById,
+  maxFieldGuns,
+  offeredFieldGuns,
+  resolveFieldGunAssignmentIdentity,
+  resolveMountedFieldGunEntry,
 } from '@/utils/construction/infantry/fieldGuns';
-import { FIELD_GUN_ALLOWED_MOTIVES } from '@/utils/construction/infantry/platoonComposition';
+import {
+  infantryEditedEquipment,
+  isInfantrySourceAmmo,
+} from '@/utils/construction/infantry/infantrySourceMounts';
 
 export interface InfantryFieldGunControls {
-  canUseFieldGuns: boolean;
   fieldGuns: readonly InfantryFieldGunAssignment[];
-  addedFieldGunIds: ReadonlySet<string>;
   catalog: readonly IFieldGunCatalogEntry[];
-  handleAddFieldGun: (gunId: string) => void;
-  handleRemoveFieldGun: (gun: InfantryFieldGunAssignment) => void;
+  troopers: number;
+  /** Troopers each gun takes, in the order of `fieldGuns`. */
+  crews: readonly number[];
+  /** The one type of the platoon's guns; none without guns or with several. */
+  selectedType: IFieldGunCatalogEntry | undefined;
+  maxCount: number;
+  /** Where the stepper stops: guns taken away may always come back. */
+  reachableCount: number;
+  handleFieldGunType: (gunId: string) => void;
+  handleFieldGunCount: (count: number) => void;
+  handleRemoveFieldGun: (index: number) => void;
   handleFieldGunAmmo: (
     idx: number,
     event: ChangeEvent<HTMLInputElement>,
@@ -38,61 +51,108 @@ export function getFieldGunAssignmentRowKey(
     : `equipment:${gun.equipmentId}:${index}`;
 }
 
-export function removeInfantryFieldGunRow(
-  gun: InfantryFieldGunAssignment,
-  actions: Pick<InfantryStore, 'removeFieldGun' | 'removeFieldGunAssignment'>,
-): void {
-  if (gun.assignmentId) {
-    actions.removeFieldGunAssignment(gun.assignmentId);
-    return;
-  }
-  actions.removeFieldGun(gun.equipmentId);
+/** A gun the editor adds: it has no row in a source file. */
+const newGun = (
+  entry: IFieldGunCatalogEntry,
+  rounds?: number,
+): InfantryFieldGunAssignment => ({
+  ...buildFieldGun(entry, rounds),
+  sourceRow: null,
+});
+
+/** One more gun. It brings no bin while the platoon has one to spare. */
+function addedGun(
+  entry: IFieldGunCatalogEntry,
+  guns: readonly InfantryFieldGunAssignment[],
+  mountedInstallations: InfantryState['mountedInstallations'],
+): InfantryFieldGunAssignment {
+  const bins = infantryEditedEquipment({ mountedInstallations }, guns).filter(
+    (row) => row.location === 'FIELD_GUNS' && isInfantrySourceAmmo(row),
+  ).length;
+  return newGun(entry, bins > guns.length ? 0 : undefined);
 }
 
 export function useInfantryFieldGunControls(
   readOnly: boolean,
-  infantryMotive: InfantryMotive,
 ): InfantryFieldGunControls {
   const fieldGuns = useInfantryStore((s) => s.fieldGuns);
-  const addFieldGun = useInfantryStore((s) => s.addFieldGun);
-  const removeFieldGun = useInfantryStore((s) => s.removeFieldGun);
-  const removeFieldGunAssignment = useInfantryStore(
-    (s) => s.removeFieldGunAssignment,
-  );
+  const setFieldGuns = useInfantryStore((s) => s.setFieldGuns);
   const setFieldGunAmmo = useInfantryStore((s) => s.setFieldGunAmmo);
+  const troopers = useInfantryStore(calculatePlatoonStrength);
+  const removed = useInfantryStore((s) => s.removedFieldGuns);
+  const installations = useInfantryStore((s) => s.mountedInstallations);
 
-  const addedFieldGunIds = useMemo(
-    () => new Set(fieldGuns.map((gun) => gun.equipmentId)),
-    [fieldGuns],
+  const facts = useMemo(() => fieldGuns.map(fieldGunRuleFacts), [fieldGuns]);
+  // With no gun left, the last ones taken away still say what there was.
+  const model = fieldGuns[0] ?? removed[0];
+  const selectedType =
+    model && new Set(facts.map((gun) => gun.type)).size <= 1
+      ? resolveMountedFieldGunEntry({ id: model.weaponId, name: model.name })
+      : undefined;
+  const maxCount = selectedType
+    ? maxFieldGuns(fieldGunRuleFacts(model!), troopers)
+    : 0;
+  const spares = useMemo(
+    () =>
+      removed.filter(
+        (gun) => resolveFieldGunAssignmentIdentity(gun) === selectedType?.id,
+      ),
+    [removed, selectedType?.id],
   );
-  const canUseFieldGuns = FIELD_GUN_ALLOWED_MOTIVES.has(infantryMotive);
+  const reachableCount = Math.max(maxCount, fieldGuns.length + spares.length);
 
-  const handleAddFieldGun = useCallback(
+  const handleFieldGunType = useCallback(
     (gunId: string) => {
-      if (readOnly || !canUseFieldGuns) {
-        return;
-      }
-
-      const entry = FIELD_GUN_CATALOG.find((gun) => gun.id === gunId);
-      if (!entry || addedFieldGunIds.has(gunId)) {
-        return;
-      }
-
-      addFieldGun(buildFieldGun(entry));
+      const entry = findFieldGunById(gunId);
+      if (readOnly || !entry) return;
+      const most = maxFieldGuns(fieldGunRuleFacts(newGun(entry)), troopers);
+      // One gun the platoon cannot work still shows, with its error.
+      const count = Math.max(1, Math.min(fieldGuns.length, most));
+      setFieldGuns(Array.from({ length: count }, () => newGun(entry)));
     },
-    [addFieldGun, addedFieldGunIds, canUseFieldGuns, readOnly],
+    [fieldGuns, readOnly, setFieldGuns, troopers],
+  );
+
+  const handleFieldGunCount = useCallback(
+    (count: number) => {
+      if (readOnly || !selectedType || !Number.isInteger(count)) return;
+      // The limit holds back new guns; guns already there come down freely.
+      const next = Math.max(0, Math.min(count, reachableCount));
+      const kept = fieldGuns.slice(0, next);
+      // Guns taken away come back first, so a count changed and changed back
+      // gives the same platoon.
+      const back = spares.slice(0, next - kept.length);
+      const guns = [...kept, ...back];
+      while (guns.length < next) {
+        guns.push(addedGun(selectedType, guns, installations));
+      }
+      setFieldGuns(guns, [
+        ...fieldGuns.slice(next),
+        ...removed.filter((gun) => !back.includes(gun)),
+      ]);
+    },
+    [
+      fieldGuns,
+      installations,
+      reachableCount,
+      readOnly,
+      removed,
+      selectedType,
+      setFieldGuns,
+      spares,
+    ],
   );
 
   const handleRemoveFieldGun = useCallback(
-    (gun: InfantryFieldGunAssignment) => {
+    (index: number) => {
       if (!readOnly) {
-        removeInfantryFieldGunRow(gun, {
-          removeFieldGun,
-          removeFieldGunAssignment,
-        });
+        setFieldGuns(
+          fieldGuns.filter((_, i) => i !== index),
+          [fieldGuns[index]!, ...removed],
+        );
       }
     },
-    [readOnly, removeFieldGun, removeFieldGunAssignment],
+    [fieldGuns, readOnly, removed, setFieldGuns],
   );
 
   const handleFieldGunAmmo = useCallback(
@@ -105,11 +165,15 @@ export function useInfantryFieldGunControls(
   );
 
   return {
-    canUseFieldGuns,
     fieldGuns,
-    addedFieldGunIds,
-    catalog: FIELD_GUN_CATALOG,
-    handleAddFieldGun,
+    catalog: offeredFieldGuns(),
+    troopers,
+    crews: facts.map((gun) => gun.crew),
+    selectedType,
+    maxCount,
+    reachableCount,
+    handleFieldGunType,
+    handleFieldGunCount,
     handleRemoveFieldGun,
     handleFieldGunAmmo,
   };

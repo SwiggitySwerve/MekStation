@@ -211,6 +211,7 @@ describe('Record sheet SVG snapshots — per unit type', () => {
         longRange: 3,
       },
       secondaryWeapons: [],
+      fieldGuns: [],
       antiMechTraining: false,
       gunnery: 4,
       antiMech: 5,

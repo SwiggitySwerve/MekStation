@@ -43,6 +43,7 @@ const IDS = [
   'gaajian-system-patrol-boat-2485',
   'crucible-station',
   'czar-dropship',
+  'agamemnon-heavy-cruiser',
 ];
 const read = (relative: string) =>
   JSON.parse(fs.readFileSync(path.join('public', relative), 'utf8'));
@@ -510,4 +511,14 @@ it('opens the next capital ship on its first sub-tab, not the previous one', asy
   expect(
     screen.getAllByRole('tab', { selected: true }).map((el) => el.textContent),
   ).toEqual([expect.stringContaining('Overview')]);
+});
+
+it.each([
+  // Agamemnon mounts a Mobile HPG; its record's hasHPG flag is false.
+  ['agamemnon-heavy-cruiser', 'Yes'],
+  ['aegis-heavy-cruiser-2372', 'No'],
+])('says whether %s has an HPG (%s)', async (id, answer) => {
+  mount(await openCapital(id));
+  await userEvent.click(screen.getByRole('tab', { name: 'Structure' }));
+  expect(row('HPG')).toBe(answer);
 });

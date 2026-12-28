@@ -24,6 +24,7 @@ import { blkComponentTechBases } from '@/types/formats/ArmorTechSide';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { LOOK_UP_ONLY_REFUSAL, type UnitFamily } from '@/types/unit/UnitIndex';
 import { battleArmorArmManipulators } from '@/utils/construction/battlearmor/manipulators';
+import { UnitTechnologyDecodeError } from '@/utils/construction/unitTechnology';
 
 import type { importMTFDefinition } from './importMTFDefinition';
 
@@ -200,6 +201,8 @@ function unsupportedBlkTypeMessage(document: IBlkDocument): string {
   }
 }
 
+type UnitSourceTechnology = ReturnType<typeof getUnitSourceTechnology>;
+
 /**
  * A Mixed design keeps that label, its chassis side and, for a vehicle or
  * fighter, one armor side (BLKFile.java:1950-1990), as the catalog has them.
@@ -207,11 +210,11 @@ function unsupportedBlkTypeMessage(document: IBlkDocument): string {
  */
 function mixedTechnologyFields(
   document: IBlkDocument,
-  unit: Parameters<typeof getUnitSourceTechnology>[0],
+  technology: UnitSourceTechnology,
   family: UnitFamily,
   fields: Record<string, unknown>,
 ): Record<string, unknown> {
-  const { isMixedTech, chassisTechBase } = getUnitSourceTechnology(unit);
+  const { isMixedTech, chassisTechBase } = technology;
   if (!isMixedTech || family === 'capital') return {};
   // Battle armor says it with `clanChassis`, infantry with the chassis alone.
   if (family !== 'vehicles' && family !== 'aerospace')
@@ -270,12 +273,18 @@ export async function importBLKDefinition(
 
   let family: UnitFamily;
   let familyFields: Record<string, unknown>;
+  let technology: UnitSourceTechnology;
   try {
+    technology = getUnitSourceTechnology(unit);
     const projected = projectSupportedBlkUnit(document, unit);
     family = projected.family;
     familyFields = projected.fields;
   } catch (error) {
-    if (error instanceof BlkProjectionError || error instanceof TypeError) {
+    if (
+      error instanceof BlkProjectionError ||
+      error instanceof UnitTechnologyDecodeError ||
+      error instanceof TypeError
+    ) {
       return fail(
         `${document.unitType} source loading failed`,
         [error.message],
@@ -303,11 +312,11 @@ export async function importBLKDefinition(
     )?.[0],
     // As the file states it: `unit.rulesLevel` has no Unofficial, and some
     // families replace Experimental there.
-    rulesLevel: getUnitSourceTechnology(unit).rulesLevel.toUpperCase(),
+    rulesLevel: technology.rulesLevel.toUpperCase(),
     isValid: unit.isValid,
     validationErrors: unit.validationErrors,
     ...familyFields,
-    ...mixedTechnologyFields(document, unit, family, familyFields),
+    ...mixedTechnologyFields(document, technology, family, familyFields),
     ...(document.quirks === undefined ? {} : { quirks: document.quirks }),
     ...(document.weaponQuirks === undefined
       ? {}

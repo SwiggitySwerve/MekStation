@@ -6,6 +6,10 @@ import {
   cyborgs,
   repeated,
 } from '@/services/units/unitLoaderService/__tests__/infantryEditorPersistence.test-helpers';
+import {
+  addGun,
+  removeGuns,
+} from '@/stores/__tests__/fieldGunEdits.test-helpers';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { computeInfantryStateBV } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
@@ -37,8 +41,8 @@ it('keeps removed installations and their orphaned bins out of a second save wit
 it('preserves the exact remaining duplicate assignments and explicit additions through JSON and draft restore', () => {
   const store = createInfantryStore(load(repeated));
   const [first, second, third] = store.getState().fieldGuns;
-  store.getState().removeFieldGunAssignment(second.assignmentId!);
-  store.getState().addFieldGun(second);
+  removeGuns(store, (gun) => gun.assignmentId === second.assignmentId!);
+  addGun(store, second);
   const state = store.getState();
   const doc = save(state);
   for (const copy of [reopen(doc), restoreDraft(state)]) {

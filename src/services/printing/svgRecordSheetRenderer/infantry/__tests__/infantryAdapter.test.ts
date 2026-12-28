@@ -35,6 +35,7 @@ function platoon(
       longRange: 3,
     },
     secondaryWeapons: [],
+    fieldGuns: [],
     antiMechTraining: false,
     gunnery: 4,
     antiMech: 5,
@@ -103,15 +104,17 @@ describe('bindInfantry', () => {
 
     const withGun = bindInfantry(
       platoon({
-        fieldGun: {
-          name: 'Field Gun (AC/2)',
-          count: 4,
-          damage: 2,
-          minimumRange: 4,
-          shortRange: 8,
-          mediumRange: 16,
-          longRange: 24,
-        },
+        fieldGuns: [
+          {
+            name: 'Field Gun (AC/2)',
+            count: 4,
+            damage: 2,
+            minimumRange: 4,
+            shortRange: 8,
+            mediumRange: 16,
+            longRange: 24,
+          },
+        ],
       }),
     );
     expect(withGun.texts[INFANTRY_TEMPLATE_IDS.fieldGunType]).toBe(

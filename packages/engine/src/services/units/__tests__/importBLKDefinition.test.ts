@@ -1,5 +1,52 @@
 import fixtures from '../../../../../../scripts/__tests__/fixtures/protomechs.pinned.json';
+import fighters from '../handlers/__tests__/fixtures/aerospace-capital-validity.json';
 import { importBLKDefinition } from '../importBLKDefinition';
+import capitals from './fixtures/capital-blk.pinned.json';
+
+const stockBlk = (name: string): string => {
+  const row = [...capitals.fixtures, ...fighters.rows].find((entry) =>
+    entry.path.includes(name),
+  );
+  const text = row && ('blk' in row ? row.blk : row.content);
+  if (!text) throw new Error(`No pinned BLK for ${name}`);
+  return text;
+};
+
+it.each([
+  ['Scout JumpShip', 'grav_decks', 'Invalid BLK grav_decks: "bogus"'],
+  ['BattleSat', 'grav_decks', 'Invalid BLK grav_decks: "bogus"'],
+  [
+    'Tomahawk THK-63-EC',
+    'Nose_armor_type',
+    'Invalid aerospace armor type: Nose_armor_type',
+  ],
+])(
+  'returns a failed import for %s with a damaged %s block',
+  async (name, block, message) => {
+    await expect(
+      importBLKDefinition(
+        `${stockBlk(name)}\n<${block}>\nbogus\n</${block}>\n`,
+      ),
+    ).resolves.toMatchObject({
+      success: false,
+      error: { validationErrors: [message] },
+    });
+  },
+);
+
+it('returns a failed import for a damaged type block', async () => {
+  await expect(
+    importBLKDefinition(
+      stockBlk('Tomahawk THK-63-EC').replace(
+        /<type>[^<]*<\/type>/i,
+        '<type>\nbogus\n</type>',
+      ),
+    ),
+  ).resolves.toMatchObject({
+    success: false,
+    error: { validationErrors: ['Unsupported BLK tech type: "bogus"'] },
+  });
+});
 
 it('retains a structurally loadable construction-invalid source and its diagnostics', async () => {
   const text = fixtures[0].blk.replace(

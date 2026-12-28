@@ -26,9 +26,11 @@ function rifles() {
 }
 
 function fields(state: Parameters<typeof getInfantryBuildGuidance>[0]) {
-  return getInfantryBuildGuidance(state, { fieldGunsTabVisible: true }).map(
-    (issue) => [issue.severity, issue.field?.tabId, issue.field?.selector],
-  );
+  return getInfantryBuildGuidance(state).map((issue) => [
+    issue.severity,
+    issue.field?.tabId,
+    issue.field?.selector,
+  ]);
 }
 
 describe('Infantry build guidance', () => {
@@ -52,23 +54,6 @@ describe('Infantry build guidance', () => {
       expect.arrayContaining([
         ['error', 'specialization', '[data-build-field="inf-anti-mech"]'],
       ]),
-    );
-  });
-
-  it('sends a field-gun motive error to the motive when the Field Guns tab is hidden', () => {
-    const state = {
-      ...rifles(),
-      infantryMotive: InfantryMotive.JUMP,
-      fieldGuns: [
-        { weaponId: 'missing-gun', equipmentId: 'missing-gun', crewCount: 2 },
-      ],
-    } as Parameters<typeof getInfantryBuildGuidance>[0];
-    const hidden = getInfantryBuildGuidance(state, {
-      fieldGunsTabVisible: false,
-    }).filter((issue) => issue.ruleId === 'VAL-INF-FIELD-GUN');
-    expect(hidden.length).toBeGreaterThan(0);
-    expect(new Set(hidden.map((issue) => issue.field?.selector))).toEqual(
-      new Set(['[data-build-field="inf-motive"]']),
     );
   });
 

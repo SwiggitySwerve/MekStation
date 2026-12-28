@@ -107,7 +107,11 @@ export function extractCapitalData(source: IUnitContract) {
     equipmentId: m.id,
     location: m.location,
   }));
-  const resolution = resolveLargeAerospaceMountBV(mounts, capitalType);
+  const resolution = resolveLargeAerospaceMountBV(
+    mounts,
+    capitalType,
+    view.year,
+  );
   const weaponBays = groupLargeAerospaceMounts(mounts, capitalType).map(
     (b) => ({
       arc: b.arc,

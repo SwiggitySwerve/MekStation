@@ -48,7 +48,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
     armorKit,
     primaryWeapon,
     secondaryWeapons,
-    fieldGun,
+    fieldGuns,
     specialization,
     antiMechTraining,
     gunnery,
@@ -110,14 +110,17 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
     secY += 14 + secondaryWeapons.length * 12;
   }
 
-  if (fieldGun) {
-    body += `
+  fieldGuns.forEach((fieldGun, i) => {
+    const top = secY + i * 34;
+    if (i === 0)
+      body += `
   <!-- Field gun -->
-  <text x="${MARGIN}" y="${secY + 4}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">FIELD GUN</text>
-  <rect x="${MARGIN}" y="${secY + 8}" width="${SVG_W - MARGIN * 2}" height="30" fill="#f0f0f0" stroke="#000" stroke-width="0.5" rx="2"/>
-  <text x="${MARGIN + 4}" y="${secY + 20}" font-family="${FONT}" font-size="7" fill="#000">${esc(fieldGun.name)} x ${esc(fieldGun.count)}</text>
-  <text x="${MARGIN + 4}" y="${secY + 32}" font-family="${FONT}" font-size="7" fill="#000">Dmg: ${esc(fieldGun.damage)}  Min: ${esc(fieldGun.minimumRange ?? '-')}  Sht: ${esc(fieldGun.shortRange ?? '-')}  Med: ${esc(fieldGun.mediumRange ?? '-')}  Lng: ${esc(fieldGun.longRange ?? '-')}${fieldGun.ammoRounds !== undefined ? `  Ammo: ${esc(fieldGun.ammoRounds)}` : ''}</text>`;
-  }
+  <text x="${MARGIN}" y="${secY + 4}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">FIELD GUN</text>`;
+    body += `
+  <rect x="${MARGIN}" y="${top + 8}" width="${SVG_W - MARGIN * 2}" height="30" fill="#f0f0f0" stroke="#000" stroke-width="0.5" rx="2"/>
+  <text x="${MARGIN + 4}" y="${top + 20}" font-family="${FONT}" font-size="7" fill="#000">${esc(fieldGun.name)} x ${esc(fieldGun.count)}</text>
+  <text x="${MARGIN + 4}" y="${top + 32}" font-family="${FONT}" font-size="7" fill="#000">Dmg: ${esc(fieldGun.damage)}  Min: ${esc(fieldGun.minimumRange ?? '-')}  Sht: ${esc(fieldGun.shortRange ?? '-')}  Med: ${esc(fieldGun.mediumRange ?? '-')}  Lng: ${esc(fieldGun.longRange ?? '-')}${fieldGun.ammoRounds !== undefined ? `  Ammo: ${esc(fieldGun.ammoRounds)}` : ''}</text>`;
+  });
 
   // Lower-left margin: clear of both a short platoon and a jump one with a field gun.
   if (data.specialAbilities && data.specialAbilities.length > 0) {

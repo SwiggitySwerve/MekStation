@@ -564,11 +564,16 @@ export function verifyCatalogUnit(
         (source.platoon?.squadCount ?? 0) * (source.platoon?.squadSize ?? 0),
       );
       check('primaryWeapon', data.primaryWeapon.name, state.primaryWeapon);
-      check('fieldGunCount', data.fieldGun?.count ?? 0, state.fieldGuns.length);
-      // Catalog field guns carry no range facts yet: an unknown
-      // range prints '-', never a false 0.
-      if (data.fieldGun) {
+      check(
+        'fieldGunCount',
+        data.fieldGuns.reduce((total, gun) => total + gun.count, 0),
+        state.fieldGuns.length,
+      );
+      // Every stock field gun is a known weapon, so its ranges print, but for
+      // the Arrow IV: the catalog's are wrong and print as a dash.
+      if (data.fieldGuns.length > 0) {
         const texts = bindInfantry(data).texts;
+        const guns = data.fieldGuns;
         check(
           'fieldGunRanges',
           [
@@ -576,7 +581,16 @@ export function verifyCatalogUnit(
             texts[INFANTRY_TEMPLATE_IDS.fieldGunMed],
             texts[INFANTRY_TEMPLATE_IDS.fieldGunLong],
           ],
-          ['-', '-', '-'],
+          (['shortRange', 'mediumRange', 'longRange'] as const).map((range) =>
+            guns.map((gun) => gun[range] ?? '-').join(', '),
+          ),
+        );
+        check(
+          'fieldGunRangesKnown',
+          guns.every(
+            (gun) => (gun.longRange ?? 0) > 0 || /arrow/i.test(gun.name),
+          ),
+          true,
         );
       }
       row.template = selectInfantryTemplate(data);

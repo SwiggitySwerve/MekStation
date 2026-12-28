@@ -804,6 +804,7 @@
   "src/components/customizer/infantry/__tests__/InfantryCustomizer.carryingWeight.test.tsx": 1300,
   "src/components/customizer/infantry/__tests__/InfantryCustomizer.navigation.test.tsx": 780,
   "src/components/customizer/infantry/__tests__/InfantryFieldGuns.identity.test.tsx": 3990,
+  "src/components/customizer/infantry/__tests__/InfantryFieldGuns.megamek.test.tsx": 1400,
   "src/components/customizer/infantry/__tests__/InfantryPreviewTab.test.tsx": 1900,
   "src/components/customizer/infantry/__tests__/InfantryPreviewTab.unresolvedWeapon.test.tsx": 1540,
   "src/components/customizer/infantry/__tests__/InfantrySecondaryCount.test.tsx": 2390,

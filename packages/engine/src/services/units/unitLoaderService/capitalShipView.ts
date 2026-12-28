@@ -11,6 +11,7 @@ import {
   contractUnitToBVUnit,
   type IContractBVSource,
 } from '@/utils/construction/contractBVUnitAdapter';
+import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -270,7 +271,18 @@ export function mapCapitalDefinitionToView(
               count: 1,
               detail: yesNo(raw.hasLFBattery),
             },
-            { label: 'HPG', count: 1, detail: yesNo(raw.hasHPG) },
+            {
+              label: 'HPG',
+              count: 1,
+              // The record's flag is MegaMek's `hpg` source tag; a ship also
+              // has a generator when it mounts one.
+              detail: yesNo(
+                raw.hasHPG ||
+                  equipment.some(
+                    (item) => getEquipmentEntry(item.id)?.id === 'mobilehpg',
+                  ),
+              ),
+            },
             ...(Array.isArray(raw.gravDecks) && raw.gravDecks.length
               ? [
                   {
