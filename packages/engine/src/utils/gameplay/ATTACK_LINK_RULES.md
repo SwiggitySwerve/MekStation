@@ -24,8 +24,10 @@ All citations use MegaMek commit `48fcb2f64`.
   clears the host/swarmer relationship, removes its swarmer as captured and
   removes the fleeing entity with `REMOVE_IN_RETREAT`. It has no explicit
   grapple-release block. `appendUnitRetreat` in `unitRetreat.ts` takes the
-  swarmer off the map with its host; it is recorded as a unit that left, not as
-  captured, so its owner keeps it.
+  swarmer off the map with its host and names the host in the exit's
+  `capturedBy`. It is then off the field like any retreated unit, but not
+  through an edge of its own; the campaign gives it back only to a side that
+  holds the field. A concession is no flight: the swarmer stays and is freed.
 - [Mek.isEligibleForMovement, lines 6250–6259](https://github.com/MegaMek/megamek/blob/48fcb2f64/megamek/src/megamek/common/units/Mek.java#L6250)
   forbids movement in a grapple, to both units (`ProtoMek` likewise). A
   chain-whip attacker may move to break its grapple. `isHeldInGrapple` in

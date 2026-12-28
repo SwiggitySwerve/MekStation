@@ -202,8 +202,12 @@ it.each<FogAudience>([GameSide.Player, GameSide.Opponent, 'watcher'])(
     const told = frames.flatMap(({ payload }) =>
       ((payload as unknown as IFogFramePayload).events as readonly IGameEvent[])
         .filter(({ type }) => type === GameEventType.UnitRetreated)
-        .map((event) => (event.payload as IUnitRetreatedPayload).unitId),
+        .map((event) => event.payload as IUnitRetreatedPayload)
+        .map(({ unitId, capturedBy }) => [unitId, capturedBy]),
     );
-    expect(told).toEqual(['attacker', 'target']);
+    expect(told).toEqual([
+      ['attacker', 'target'],
+      ['target', undefined],
+    ]);
   },
 );

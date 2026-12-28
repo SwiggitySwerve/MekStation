@@ -20,6 +20,7 @@ const STATE_FIELDS = {
   unitType: 'contact',
   destroyed: 'contact',
   hasRetreated: 'contact',
+  capturedBy: 'contact',
   hasEjected: 'contact',
   lockState: 'contact',
   isAirborne: 'contact',

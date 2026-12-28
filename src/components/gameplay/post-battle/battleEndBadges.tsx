@@ -34,7 +34,11 @@ function statusBadgeVariant(
   }
 }
 
-const EXIT_LABEL = { ejected: 'Ejected', retreated: 'Retreated' } as const;
+const EXIT_LABEL = {
+  ejected: 'Ejected',
+  retreated: 'Retreated',
+  captured: 'Captured',
+} as const;
 
 /** The unit id is the fallback when the report lacks the unit. */
 export function designationFor(

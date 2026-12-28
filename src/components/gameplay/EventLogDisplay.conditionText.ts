@@ -798,7 +798,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',
-    (p) => `Left the battlefield by the ${p.retreatEdge} edge`,
+    (p, name) =>
+      p.capturedBy === undefined
+        ? `Left the battlefield by the ${p.retreatEdge} edge`
+        : `Captured: carried off by ${name(p.capturedBy)} over the ${p.retreatEdge} edge`,
   ),
   [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
     'Reinforcement',

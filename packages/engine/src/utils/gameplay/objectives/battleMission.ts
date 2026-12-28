@@ -298,6 +298,8 @@ export function exitProgress(
   const through = units.filter(
     (unit) =>
       unit.hasRetreated === true &&
+      // A squad carried off went nowhere of its own (TWGameManager.java:6428-6432).
+      unit.capturedBy === undefined &&
       unit.retreatTargetEdge === exit.edge &&
       counts(unit),
   ).length;

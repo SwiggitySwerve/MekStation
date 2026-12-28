@@ -10,10 +10,9 @@ import { passengersOf } from './transport/passengers';
  * Records that each unit aboard `unitId` is gone over `edge`, then a squad
  * swarming it, then the unit itself: a viewer who sees it leave sees them until
  * then (MegaMek 48fcb2f64, TWGameManager.java:6365-6386; for a skid
- * :4761-4775). MegaMek counts the squad of a fleeing unit as captured
- * (:6411-6430); here it is recorded as any unit that left. A unit its side
- * gives up by conceding does not flee: a squad swarming it stays, and the
- * exit of its host frees it.
+ * :4761-4775). The squad of a fleeing unit is captured by it (:6411-6432). A
+ * unit its side gives up by conceding does not flee: a squad swarming it stays,
+ * and the exit of its host frees it.
  */
 export function appendUnitRetreat<Log extends ICombatLog>(
   session: Log,
@@ -42,6 +41,7 @@ export function appendUnitRetreat<Log extends ICombatLog>(
           phase,
           id,
           edge,
+          id === swarmer ? unitId : undefined,
         ),
       ),
     session,

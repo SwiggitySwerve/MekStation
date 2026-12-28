@@ -1042,6 +1042,11 @@ export interface IUnitGameState {
    */
   readonly hasRetreated?: boolean;
   /**
+   * The fleeing unit that carried this one off the map: it is captured, not
+   * withdrawn. Set together with `hasRetreated`.
+   */
+  readonly capturedBy?: string;
+  /**
    * Pilot has ejected from this unit. The chassis remains available for
    * post-battle accounting, but the unit no longer participates in combat
    * action queues, target lists, objectives, or side-survival checks.
