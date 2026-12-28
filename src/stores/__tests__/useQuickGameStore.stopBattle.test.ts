@@ -7,6 +7,8 @@ import { useQuickGameStore } from '../useQuickGameStore';
 import { atlasQuickGameUnit } from './quickGameUnit.test-helpers';
 
 const mockSetSession = jest.fn();
+/** A battle reaching the screen, or saved to be resumed. */
+const mockOpened = jest.fn();
 const mockBattles: ((session?: IGameSession) => void)[] = [];
 
 jest.mock('../useQuickGameStore.battle', () => ({
@@ -19,7 +21,22 @@ jest.mock('../useQuickGameStore.battle', () => ({
       if (signal.aborted) resolve(undefined);
       signal.addEventListener('abort', () => resolve(undefined));
     }),
-  useGameplayStore: { getState: () => ({ setSession: mockSetSession }) },
+  createEngineForQuickGame: () => ({
+    engine: {
+      createInteractiveSession: () => ({
+        getSession: () => ({ id: 'opened' }),
+      }),
+    },
+    gameUnits: [],
+  }),
+  persistInteractiveLaunchRecoveryLog: async () => mockOpened('saved'),
+  useGameplayStore: {
+    getState: () => ({
+      setSession: mockSetSession,
+      setInteractiveSession: () => mockOpened('play'),
+      setSpectatorMode: () => mockOpened('watch'),
+    }),
+  },
 }));
 
 const session = {
@@ -36,6 +53,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeEach(() => {
   mockBattles.length = 0;
   mockSetSession.mockClear();
+  mockOpened.mockClear();
   const force = {
     name: 'Force',
     units: [atlasQuickGameUnit()],
@@ -114,4 +132,30 @@ it('leaves a finished battle alone when the page closes', async () => {
   const recorded = useQuickGameStore.getState().game;
   stopBattle();
   expect(useQuickGameStore.getState().game).toBe(recorded);
+});
+
+describe.each([
+  'startInteractiveSkirmish',
+  'startSpectatorMode',
+  'startBattle',
+] as const)('%s, left while the battle loads', (start) => {
+  it.each(['clearGame', 'startNewGame', 'stopBattle'] as const)(
+    'opens nothing after %s',
+    async (leave) => {
+      const started = useQuickGameStore.getState()[start]();
+      useQuickGameStore.getState()[leave]();
+      const left = useQuickGameStore.getState().game;
+      await settle();
+      mockBattles[0]?.(session);
+      await started;
+
+      expect(mockOpened).not.toHaveBeenCalled();
+      expect(mockSetSession).not.toHaveBeenCalled();
+      expect(useQuickGameStore.getState()).toMatchObject({
+        isLoading: false,
+        error: null,
+      });
+      expect(useQuickGameStore.getState().game).toBe(left);
+    },
+  );
 });

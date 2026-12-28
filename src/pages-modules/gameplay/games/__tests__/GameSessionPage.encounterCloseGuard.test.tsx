@@ -10,6 +10,7 @@ import type { NextRouter } from 'next/router';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IGameSession } from '@/types/gameplay';
 
 import { GameStatus } from '@/types/gameplay';
@@ -36,7 +37,10 @@ jest.mock('@/hooks/useP2PPeerPresence', () => ({
   useP2PPeerPresence: () => {},
 }));
 
+import { SpectatorView } from '@/components/gameplay/SpectatorView';
+import { renderGameSessionBlockingSurface } from '@/pages-modules/gameplay/games/gameSessionPage.blocking';
 import { useGameSessionLifecycle } from '@/pages-modules/gameplay/games/GameSessionPage.lifecycle';
+import { InteractivePhase } from '@/stores/useGameplayStore.helpers';
 
 const router = {
   replace: jest.fn(async () => true),
@@ -254,5 +258,44 @@ describe('session-scoped completion persistence', () => {
     await act(async () => {});
     expect(mockFinalize).not.toHaveBeenCalled();
     expect(mockPersistEncounter).not.toHaveBeenCalled();
+  });
+});
+
+describe('a watched battle that ends', () => {
+  beforeEach(() => {
+    router.replace = jest.fn(async () => true);
+  });
+
+  it('keeps the watch screen, with its results, in place of the victory page', () => {
+    const session = encounterSession(GameStatus.Completed);
+    const surface = renderGameSessionBlockingSurface({
+      isLoading: false,
+      error: null,
+      handleRetry: jest.fn(),
+      session: {
+        ...session,
+        currentState: { ...session.currentState, result: {} },
+      } as IGameSession,
+      interactivePhase: InteractivePhase.GameOver,
+      interactiveSession: {} as InteractiveSession,
+      spectatorMode: { enabled: true, playing: false, speed: 1 },
+      isSpectatorRoute: true,
+    });
+    renderHook(() =>
+      useGameSessionLifecycle({
+        router,
+        routeId: 'game-1',
+        matchId: null,
+        session,
+        interactiveSession: null,
+        isSpectatorMode: true,
+        isCompletedForRedirect: true,
+        isCampaignBound: false,
+        loadSession: jest.fn(async () => {}),
+      }),
+    );
+
+    expect(surface?.type).toBe(SpectatorView);
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });

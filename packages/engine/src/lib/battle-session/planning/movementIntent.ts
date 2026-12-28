@@ -20,6 +20,8 @@
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
+  draftRefusal,
+  draftsPosture,
   isProneTurnItem,
   turnsWhileProne,
   composedJumpHexes,
@@ -74,8 +76,11 @@ import {
 import { getEnvironmentalMaxMP } from '@/utils/gameplay/movement/validation';
 
 export {
+  draftRefusal,
+  draftsPosture,
   intentToMovementDeclaration,
   moveWithOrder,
+  postureMpCost,
   isProneTurnItem,
   isSameHexTurnItem,
   selectIntentWithoutSameHexTurn,
@@ -103,7 +108,8 @@ function withoutProneTurn(
 /**
  * Append a Posture Action Intent Item with its rules-derived MP cost. The cost
  * MUST come from the caller (a `movement-system` posture-cost helper); this
- * reducer never derives cost itself.
+ * reducer never derives cost itself. A draft holds one order for how the unit
+ * ends up, so a new one replaces it; Evade goes with any of them.
  */
 export function addPostureActionReducer(
   state: IMovementIntentState,
@@ -116,7 +122,11 @@ export function addPostureActionReducer(
   const items =
     action === 'TURN_PRONE'
       ? []
-      : withoutProneTurn(withoutSameHexTurn(state.items));
+      : withoutProneTurn(withoutSameHexTurn(state.items)).filter(
+          (other) =>
+            other.kind !== 'posture' ||
+            (other.action === 'EVADE') !== (action === 'EVADE'),
+        );
   return {
     ...state,
     items: [...items, item],
@@ -324,6 +334,26 @@ const CANDIDATE_MODES: readonly MovementType[] = [
 ];
 
 /**
+ * The budgets a draft can be declared with. Evading is its own kind of
+ * movement. Going prone, or hull down, where the unit is has one way to be
+ * declared. Orders that cannot share a move have none.
+ */
+function draftModes(
+  state: IMovementIntentState,
+  plottingRoute?: boolean,
+): readonly MovementType[] {
+  if (draftRefusal(state, plottingRoute)) return [];
+  if (draftsPosture(state, 'EVADE')) return [MovementType.Evade];
+  if (draftsPosture(state, 'CAREFUL_STAND')) return [MovementType.Walk];
+  if (state.items.some((item) => item.kind === 'locomotion')) {
+    return CANDIDATE_MODES;
+  }
+  if (draftsPosture(state, 'GO_PRONE')) return [MovementType.Stationary];
+  if (draftsPosture(state, 'HULL_DOWN')) return [MovementType.Walk];
+  return CANDIDATE_MODES;
+}
+
+/**
  * Context needed to project the Movement Budgets from `movement-system`. The
  * `capability` is the runtime (damage-adjusted) `IMovementCapability` from
  * `interactiveSession.getMovementCapability(unitId)`; heat + TSM feed the
@@ -338,6 +368,8 @@ export interface IBudgetProjectionContext {
   readonly session?: IGameSession | null;
   readonly unitId?: string | null;
   readonly hasJustStood?: boolean;
+  /** Budgets for the next waypoint, not for locking the draft in. */
+  readonly plottingRoute?: boolean;
 }
 
 const STANDING_FALLBACK_UNIT = {
@@ -437,14 +469,18 @@ export function selectBudgetOptions(
     : context.capability;
 
   const { capability } = context;
+  const hasBackwardLeg = state.items.some(
+    (item) =>
+      item.kind === 'locomotion' && item.legs.some((leg) => leg.backward),
+  );
+  // Leaving no hex is never a backward move, so toggling Walk Backwards does
+  // not strip an in-place posture's budget (e.g. Go Prone -> Stationary).
   const goesBackward =
-    capability.backward === true ||
-    state.items.some(
-      (item) =>
-        item.kind === 'locomotion' && item.legs.some((leg) => leg.backward),
-    );
+    hasBackwardLeg ||
+    ((hasLocomotion || context.plottingRoute === true) &&
+      capability.backward === true);
   const options: IBudgetOption[] = [];
-  for (const mode of CANDIDATE_MODES) {
+  for (const mode of draftModes(state, context.plottingRoute)) {
     if (goesBackward && !mayMoveBackward(capability, mode)) continue;
     // A prone turn is a walk or a run.
     if (stayProne && mode !== MovementType.Walk && mode !== MovementType.Run) {
@@ -479,6 +515,7 @@ export function selectBudgetOptions(
         budgetMp <= 0 ||
         standUpInLedger ||
         sameHexTurnDrafted ||
+        draftsPosture(state, 'HULL_DOWN') ||
         jumpPostureBlockedReason(accountingUnit, accounting.stoodEarlierInPhase)
       ) {
         continue;
@@ -580,6 +617,9 @@ export function selectRouteCheckedBudgetOptions(
       backward: declaration.backward,
       backwardHexes: declaration.backwardHexes,
       stayProne: declaration.stayProne,
+      standUpMode: declaration.standUpMode,
+      hullDownEntryAttempt: declaration.hullDownEntryAttempt,
+      goProneAttempt: declaration.goProneAttempt,
       hasJustStood,
       environmentalConditions,
       optionalRules,
@@ -605,6 +645,7 @@ export function selectRouteCheckedBudgetOptions(
           to: declaration.destination,
           facing: declaration.facing,
           stayProne: declaration.stayProne,
+          standUpMode: declaration.standUpMode,
           validated: lockIn,
         })
       : { heatGenerated: lockIn.heatGenerated };

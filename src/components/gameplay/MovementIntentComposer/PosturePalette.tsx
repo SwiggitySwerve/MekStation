@@ -27,7 +27,11 @@ import { WALK_BACKWARDS_LABEL } from '../movementTypeLabels';
 
 export interface PosturePaletteProps {
   readonly entries: readonly IPosturePaletteEntry[];
+  /** Posture actions already present in the current draft (shown chosen & toggleable). */
+  readonly draftedActions?: ReadonlySet<PostureActionType>;
   readonly onAddPosture: (action: PostureActionType, mpCost: number) => void;
+  /** Takes a drafted posture back when pressed again. */
+  readonly onDropPosture?: (action: PostureActionType) => void;
   /** Takes a drafted turn while prone back; left out when none is drafted. */
   readonly onDropProneTurn?: () => void;
   /** The move being composed goes backwards. */
@@ -100,7 +104,7 @@ export function PostureButton({
     : undefined;
 
   return (
-    <div className={`relative flex ${compact ? 'grow' : ''}`}>
+    <div className={`relative flex flex-col gap-0.5 ${compact ? 'grow' : ''}`}>
       <button
         type="button"
         disabled={disabled}
@@ -113,7 +117,7 @@ export function PostureButton({
         data-posture-mp={entry.mpCost}
         data-posture-disabled={disabled ? 'true' : undefined}
         aria-disabled={disabled}
-        aria-pressed={turn ? chosen : undefined}
+        aria-pressed={chosen ? true : turn ? false : undefined}
         aria-describedby={reasonId}
         // Pointer users get the real reason too (keyboard/AT get aria-label
         // and the described-by reason).
@@ -164,7 +168,10 @@ export function PostureButton({
         )}
       </button>
       {disabled && entry.disabledReason && (
-        <span id={reasonId} className="sr-only">
+        <span
+          id={reasonId}
+          className="text-tactical-text-muted text-[11px] leading-4"
+        >
           {entry.disabledReason}
         </span>
       )}
@@ -174,7 +181,9 @@ export function PostureButton({
 
 export function PosturePalette({
   entries,
+  draftedActions,
   onAddPosture,
+  onDropPosture,
   onDropProneTurn,
   backward = false,
   onBackward,
@@ -221,7 +230,13 @@ export function PosturePalette({
             key={entry.action}
             entry={entry}
             onAddPosture={onAddPosture}
-            onDrop={entry.action === 'TURN_PRONE' ? onDropProneTurn : undefined}
+            onDrop={
+              entry.action === 'TURN_PRONE'
+                ? onDropProneTurn
+                : onDropPosture && draftedActions?.has(entry.action)
+                  ? () => onDropPosture(entry.action)
+                  : undefined
+            }
           />
         ))}
       </div>

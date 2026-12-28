@@ -225,10 +225,10 @@ describe('movementIntent derived selectors', () => {
       runMP: 3,
       jumpMP: 0,
     };
-    // Compose Careful Stand for 2 MP (ledger total 2).
+    // Compose Stand Up for 2 MP (ledger total 2).
     const composed = addPostureActionReducer(
       INITIAL_MOVEMENT_INTENT_STATE,
-      'CAREFUL_STAND',
+      'STAND_UP',
       2,
     );
 

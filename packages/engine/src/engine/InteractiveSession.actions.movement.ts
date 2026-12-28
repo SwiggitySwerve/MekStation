@@ -34,6 +34,7 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
+import { hexEquals } from '@/utils/gameplay/hexMath';
 import {
   getMaxMP,
   gridWithUnitOccupants,
@@ -190,6 +191,8 @@ export function applyInteractiveSessionMovement(
         backwardHexes: input.backwardHexes,
         standUpMode: input.standUpMode,
         stayProne: input.stayProne,
+        hullDownEntryAttempt: input.hullDownEntryAttempt,
+        goProneAttempt: input.goProneAttempt,
         hasJustStood,
         environmentalConditions: input.session.config.environmentalConditions,
         optionalRules: input.session.config.optionalRules,
@@ -268,18 +271,19 @@ export function applyInteractiveSessionMovement(
   }
   const mpUsed = validation.mpCost + shakeOffMp + cargoMpCost(input.cargo);
 
+  // A 'Mech that goes somewhere or turns first is recorded as a move below.
+  const movesFirst = !hexEquals(from, input.to) || input.facing !== unit.facing;
   if (input.hullDownEntryAttempt === true) {
     const invalidHullDownEntryDetails = hullDownEntryInvalidDetails({
-      unit,
+      // By the end of a move the 'Mech is on its feet.
+      unit: movesFirst ? { ...unit, prone: false } : unit,
       movementCapability,
-      from,
-      to: input.to,
-      facing: input.facing,
+      movesFirst,
       movementType: input.movementType,
       optionalRules: input.session.config.optionalRules,
     });
     const priorStandingCost =
-      hasJustStood && movementCapability
+      !movesFirst && hasJustStood && movementCapability
         ? getStandingCost(movementCapability, 'normal')
         : 0;
     const hullDownEntryCost = movementCapability
@@ -310,35 +314,34 @@ export function applyInteractiveSessionMovement(
             ? 'InsufficientMP'
             : 'InvalidDestination',
         details: combinedHullDownInvalidDetails,
-        mpCost: hullDownEntryCost,
+        mpCost: movesFirst ? validation.mpCost : hullDownEntryCost,
         heatGenerated: 0,
       });
     }
 
-    let session = input.session;
-    session = declareMovement(
-      session,
-      input.unitId,
-      from,
-      from,
-      unit.facing,
-      MovementType.Walk,
-      hullDownEntryCost,
-      inPlaceWalkHeat(movementCapability),
-      [from],
-      { hullDownEntryAttempt: true },
-    );
-    session = lockMovement(session, input.unitId);
-    return session;
+    if (!movesFirst) {
+      let session = input.session;
+      session = declareMovement(
+        session,
+        input.unitId,
+        from,
+        from,
+        unit.facing,
+        MovementType.Walk,
+        hullDownEntryCost,
+        inPlaceWalkHeat(movementCapability),
+        [from],
+        { hullDownEntryAttempt: true },
+      );
+      session = lockMovement(session, input.unitId);
+      return session;
+    }
   }
 
   if (input.goProneAttempt === true) {
     const invalidGoProneDetails = hullDownGoProneInvalidDetails({
       unit,
       movementCapability,
-      from,
-      to: input.to,
-      facing: input.facing,
       movementType: input.movementType,
     });
     if (invalidGoProneDetails) {
@@ -450,6 +453,7 @@ export function applyInteractiveSessionMovement(
       backwardHexes: validation.backwardHexes,
       shakeOffSwarm: input.shakeOffSwarm,
       stayProne: input.stayProne,
+      hullDownEntryAttempt: input.hullDownEntryAttempt,
       standUpAttempt,
       standUpSucceeded,
       standUpMode,

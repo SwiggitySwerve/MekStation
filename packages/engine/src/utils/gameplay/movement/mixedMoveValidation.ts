@@ -24,6 +24,7 @@ import { groundTurnRulesForUnit } from './groundTurnRules';
 import { lateralShiftUnitContextForUnit } from './lateralShift';
 import { calculateMovementHeat } from './modifiers';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
+import { postureMoveRefusal } from './postureMove';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
 
 /** `input.path` must be given; `backwardHexes` are the mixed move's. */
@@ -60,12 +61,11 @@ export function validateMixedMovement(
       'A unit moves backwards at walking speed only',
     );
   }
-  if (input.unit.prone && context.standUpMode === 'careful') {
-    return refused(
-      'InvalidDestination',
-      'Careful stand consumes the movement for this turn',
-    );
-  }
+  const postureRefusal = postureMoveRefusal({
+    standUpMode: input.unit.prone ? context.standUpMode : undefined,
+    leavesHex: true,
+  });
+  if (postureRefusal) return refused('InvalidDestination', postureRefusal);
   const from = input.unit.position;
   if (path.some((hex) => !input.grid.hexes.has(`${hex.q},${hex.r}`))) {
     return refused('InvalidDestination', 'Destination is outside map bounds');

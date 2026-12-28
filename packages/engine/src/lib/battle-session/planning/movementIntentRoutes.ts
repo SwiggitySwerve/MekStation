@@ -511,10 +511,11 @@ export function buildIntentEnvelopeHexes({
   });
   const affordable =
     affordableBudgets ??
-    selectRouteCheckedAffordableBudgets(intent, resolved.budgetContext, {
-      grid,
-      optionalRules,
-    });
+    selectRouteCheckedAffordableBudgets(
+      intent,
+      { ...resolved.budgetContext, plottingRoute: true },
+      { grid, optionalRules },
+    );
   if (affordable.length === 0) return [];
 
   if (composedLegs(intent).length > 0) {
@@ -801,10 +802,11 @@ function routeCheapestLeg({
     ? [intent.lockedMode]
     : (
         affordableBudgets ??
-        selectRouteCheckedAffordableBudgets(intent, resolved.budgetContext, {
-          grid,
-          optionalRules,
-        })
+        selectRouteCheckedAffordableBudgets(
+          intent,
+          { ...resolved.budgetContext, plottingRoute: true },
+          { grid, optionalRules },
+        )
       ).map((budget) => budget.mode);
   const startsMove = legInputs.legs.length === 0;
 

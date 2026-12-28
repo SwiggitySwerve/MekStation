@@ -12,7 +12,6 @@ import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
-import { hexEquals } from '@/utils/gameplay/hexMath';
 import {
   getHullDownEntryCost,
   getMaxMP,
@@ -23,17 +22,13 @@ import {
 export function hullDownEntryInvalidDetails(input: {
   readonly unit: IGameSession['currentState']['units'][string];
   readonly movementCapability?: IMovementCapability;
-  readonly from: IHexCoordinate;
-  readonly to: IHexCoordinate;
-  readonly facing: Facing;
+  /** The unit goes somewhere or turns before it goes hull down. */
+  readonly movesFirst: boolean;
   readonly movementType: MovementType;
   readonly optionalRules?: readonly string[];
 }): string | null {
-  if (input.movementType !== MovementType.Walk) {
+  if (!input.movesFirst && input.movementType !== MovementType.Walk) {
     return 'Enter hull-down is a same-hex walk posture action';
-  }
-  if (!hexEquals(input.from, input.to) || input.facing !== input.unit.facing) {
-    return 'Enter hull-down must stay in the current hex and facing';
   }
   if (input.unit.hullDown === true) {
     return 'Unit is already hull-down';
@@ -84,16 +79,10 @@ export function hullDownEntryInvalidDetails(input: {
 export function hullDownGoProneInvalidDetails(input: {
   readonly unit: IGameSession['currentState']['units'][string];
   readonly movementCapability?: IMovementCapability;
-  readonly from: IHexCoordinate;
-  readonly to: IHexCoordinate;
-  readonly facing: Facing;
   readonly movementType: MovementType;
 }): string | null {
   if (input.movementType !== MovementType.Stationary) {
     return 'Go Prone from hull-down is a stationary posture action';
-  }
-  if (!hexEquals(input.from, input.to) || input.facing !== input.unit.facing) {
-    return 'Go Prone from hull-down must stay in the current hex and facing';
   }
   if (input.unit.prone === true) {
     return 'Unit is already prone';

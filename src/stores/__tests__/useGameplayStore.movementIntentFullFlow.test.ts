@@ -47,7 +47,7 @@ describe('intent-first movement full flow (task 5.2)', () => {
     useAnimationQueue.getState().reset();
   });
 
-  it('composes Careful Stand + move, resolves Forced Mode Run, and Lock-In commits the sequence', () => {
+  it('composes Stand Up + move, resolves Forced Mode Run, and Lock-In commits the sequence', () => {
     // Engine-crit-reduced runtime capability: Walk 2, Run 3, no jump — the exact
     // spec ledger scenario. currentHeat 0 so budgets read straight from the
     // capability (Walk 2 / Run 3) via movement-system getMaxMP.
@@ -66,11 +66,11 @@ describe('intent-first movement full flow (task 5.2)', () => {
       ui: { ...useGameplayStore.getState().ui, selectedUnitId: 'unit-a' },
     });
 
-    // --- Compose: Careful Stand (2 MP) --------------------------------------
-    // Posture cost 2 MP comes from movement-system (Careful Stand entry cost).
+    // --- Compose: Stand Up (2 MP) -------------------------------------------
+    // Posture cost 2 MP comes from movement-system (standing cost).
     let composed = addPostureActionReducer(
       INITIAL_MOVEMENT_INTENT_STATE,
-      'CAREFUL_STAND',
+      'STAND_UP',
       2,
     );
 
@@ -131,7 +131,7 @@ describe('intent-first movement full flow (task 5.2)', () => {
       .commitComposedMovement(composed, MovementType.Run);
 
     // One movement declaration entered the existing declaration path: the whole
-    // sequence (Careful Stand posture + the routed move) commits as a single
+    // sequence (Stand Up posture + the routed move) commits as a single
     // Run move from {0,0} → {1,0}, path prefixed with the start hex.
     expect(movements).toHaveLength(1);
     expect(movements[0]).toEqual({

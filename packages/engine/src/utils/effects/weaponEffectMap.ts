@@ -3,6 +3,7 @@ import {
   type AttackVisualCategory,
   type IGameEvent,
 } from '@/types/gameplay';
+import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { strikesNobody } from '@/utils/gameplay/chainWhipHold';
 
 import {
@@ -43,6 +44,14 @@ export type {
   WeaponEffectDescriptor,
 } from './weaponEffectDescriptors';
 
+/** The category of each weapon of the official catalog, by its id. */
+const CATALOG_CATEGORIES: ReadonlyMap<unknown, unknown> = new Map(
+  WEAPON_CATALOG_FILES.flatMap((file) => file.items ?? []).map((item) => [
+    item.id,
+    item.category,
+  ]),
+);
+
 export function resolveWeaponEffect(
   payload: AttackWeaponEffectPayload,
 ): WeaponEffectDescriptor {
@@ -50,8 +59,33 @@ export function resolveWeaponEffect(
   return describeEffect(
     payload,
     normalizeWeaponKey(payload.visualSubtype ?? fallbackKey),
-    categoryFromWeaponKey(fallbackKey),
+    categoryFromCatalog(payload) ?? categoryFromWeaponKey(fallbackKey),
   );
+}
+
+/**
+ * The category the catalog gives a weapon; a battle names a mount
+ * `<attacker>-<catalog id>-<count>`. Null for one it does not list.
+ */
+function categoryFromCatalog({
+  attackerId,
+  weaponId,
+}: AttackWeaponEffectPayload): AttackVisualCategory | null {
+  if (!weaponId) return null;
+  const mount = attackerId ? weaponId.replace(`${attackerId}-`, '') : weaponId;
+  const uncounted = mount.replace(/-\d+$/, '');
+  const id = CATALOG_CATEGORIES.has(uncounted) ? uncounted : mount;
+  switch (CATALOG_CATEGORIES.get(id)) {
+    case 'Ballistic':
+    case 'Artillery':
+      return 'ballistic';
+    case 'Missile':
+      return 'missile';
+    case 'Energy':
+      return isLaserKey(id) ? 'laser' : 'energy';
+    default:
+      return null;
+  }
 }
 
 export function resolvePhysicalAttackEffect(

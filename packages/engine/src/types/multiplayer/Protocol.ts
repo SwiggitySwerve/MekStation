@@ -181,7 +181,10 @@ export const MoveIntentSchema = z.object({
     .optional(),
   /** A prone unit turns in its hex and does not get up. */
   stayProne: z.literal(true).optional(),
+  /** A prone unit gets up carefully. */
+  standUpMode: z.literal('careful').optional(),
   hullDownEntryAttempt: z.boolean().optional(),
+  goProneAttempt: z.literal(true).optional(),
 });
 
 export const StandIntentSchema = z.object({

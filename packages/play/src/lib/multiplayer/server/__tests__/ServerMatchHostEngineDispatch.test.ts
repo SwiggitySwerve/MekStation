@@ -113,6 +113,26 @@ describe('dispatchToEngine', () => {
     );
   });
 
+  it('passes a careful stand and going prone on to the engine', () => {
+    const applyMovement = jest.fn();
+    const session = { applyMovement } as unknown as InteractiveSession;
+    const order = {
+      kind: 'Move' as const,
+      unitId: 'opp-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+    };
+
+    dispatchToEngine(session, { ...order, standUpMode: 'careful' });
+    expect(applyMovement.mock.lastCall?.[5]).toBe('careful');
+
+    dispatchToEngine(session, { ...order, goProneAttempt: true });
+    expect(applyMovement.mock.lastCall?.[6]).toMatchObject({
+      goProneAttempt: true,
+    });
+  });
+
   it('walks a unit backwards when the order says so', () => {
     const applyMovement = jest.fn();
     dispatchToEngine({ applyMovement } as unknown as InteractiveSession, {

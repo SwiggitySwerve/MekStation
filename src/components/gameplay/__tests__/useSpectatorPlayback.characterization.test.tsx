@@ -178,24 +178,18 @@ describe('spectator stepping (characterization)', () => {
     );
 
     let steps = 0;
-    let lastSynced: IGameSession | null = useGameplayStore.getState().session;
     while (!result.current.gameOver) {
       act(() => {
         result.current.handleStepForward();
       });
       steps += 1;
       if (steps > STEP_BOUND) throw new Error('spectator never ended');
-      if (!result.current.gameOver) {
-        // A continuing turn syncs the store to the live session.
-        expect(useGameplayStore.getState().session).toBe(live.getSession());
-        lastSynced = useGameplayStore.getState().session;
-      }
+      // Every turn, the last one too, syncs the store to the live session.
+      expect(useGameplayStore.getState().session).toBe(live.getSession());
     }
 
     expect(steps).toBe(referenceTurns);
     expect(live.isGameOver()).toBe(true);
-    // The game-ending turn leaves the store on the last continuing turn.
-    expect(useGameplayStore.getState().session).toBe(lastSynced);
     expect(normalize(live.getSession().events)).toEqual(
       normalize(reference.getSession().events),
     );
@@ -209,7 +203,7 @@ describe('spectator stepping (characterization)', () => {
       result.current.handleStepForward();
     });
     expect(live.getSession().events.length).toBe(eventCount);
-    expect(useGameplayStore.getState().session).toBe(lastSynced);
+    expect(useGameplayStore.getState().session).toBe(live.getSession());
     expect(result.current.gameOver).toBe(true);
   });
 });

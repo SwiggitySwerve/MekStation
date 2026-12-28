@@ -15,10 +15,13 @@ import {
   type ILocomotionLeg,
   type IMovementIntentState,
   type IUnitGameState,
+  type PostureActionType,
 } from '@/types/gameplay';
 import { oppositeFacing } from '@/utils/gameplay/movement/backwardMove';
+import { STANDING_HULL_DOWN_ENTRY_MP_COST } from '@/utils/gameplay/movement/hullDownExit';
 import { jumpLegMpCost } from '@/utils/gameplay/movement/intentRouting';
 import { moveGears } from '@/utils/gameplay/movement/mixedMove';
+import { postureMoveRefusal } from '@/utils/gameplay/movement/postureMove';
 import { itemAt } from '@/utils/indexed';
 
 export type LocomotionItem = Extract<IIntentItem, { kind: 'locomotion' }>;
@@ -134,7 +137,7 @@ export function selectLedgerTotalMpForMode(
   mode: MovementType,
 ): number {
   return state.items.reduce((total, item) => {
-    if (item.kind === 'posture') return total + item.mpCost;
+    if (item.kind === 'posture') return total + postureMpCost(state, item);
     const { travelMp, turnMp } = locomotionCostsForMode(item, mode);
     return total + travelMp + turnMp;
   }, 0);
@@ -170,6 +173,76 @@ export interface IComposedMovementDeclaration {
   readonly backwardHexes?: readonly number[];
   /** A prone unit turns in its hex and does not get up. */
   readonly stayProne?: true;
+  readonly standUpMode?: 'careful';
+  readonly hullDownEntryAttempt?: true;
+  readonly goProneAttempt?: true;
+}
+
+/** Whether the draft holds this posture order. */
+export function draftsPosture(
+  state: IMovementIntentState,
+  action: PostureActionType,
+): boolean {
+  return state.items.some(
+    (item) => item.kind === 'posture' && item.action === action,
+  );
+}
+
+/** What the drafted posture orders add to the declaration. */
+function postureOrders(state: IMovementIntentState) {
+  return {
+    ...(turnsWhileProne(state) ? { stayProne: true as const } : {}),
+    ...(draftsPosture(state, 'CAREFUL_STAND')
+      ? { standUpMode: 'careful' as const }
+      : {}),
+    ...(draftsPosture(state, 'HULL_DOWN')
+      ? { hullDownEntryAttempt: true as const }
+      : {}),
+    ...(draftsPosture(state, 'GO_PRONE')
+      ? { goProneAttempt: true as const }
+      : {}),
+  };
+}
+
+/**
+ * Why no movement mode can declare the drafted orders together, or null.
+ * `plottingRoute` asks for the next waypoint, which leaves the hex and so may
+ * lift a refusal.
+ */
+export function draftRefusal(
+  state: IMovementIntentState,
+  plottingRoute = false,
+): string | null {
+  const move = state.items.find(
+    (item): item is LocomotionItem => item.kind === 'locomotion',
+  );
+  const leavesHex = (move?.legs.length ?? 0) > 0;
+  const order = {
+    ...postureOrders(state),
+    evades: draftsPosture(state, 'EVADE'),
+  };
+  const refusal = postureMoveRefusal({
+    ...order,
+    leavesHex,
+    turns: move !== undefined && !leavesHex,
+  });
+  return plottingRoute && !postureMoveRefusal({ ...order, leavesHex: true })
+    ? null
+    : refusal;
+}
+
+/**
+ * The MP a posture row costs. Going hull down after a move or a turn is paid
+ * from the feet, whatever the unit's posture when the order was picked.
+ */
+export function postureMpCost(
+  state: IMovementIntentState,
+  item: Extract<IIntentItem, { kind: 'posture' }>,
+): number {
+  return item.action === 'HULL_DOWN' &&
+    state.items.some((other) => other.kind === 'locomotion')
+    ? STANDING_HULL_DOWN_ENTRY_MP_COST
+    : item.mpCost;
 }
 
 /** The draft's path indexes that belong to a leg walked backwards. */
@@ -254,7 +327,13 @@ export function moveWithOrder(
     facing: unit.facing,
     path: [unit.position],
   };
-  return { ...(drafted ?? stays), movementType };
+  return {
+    ...(drafted ?? stays),
+    movementType:
+      drafted?.movementType === MovementType.Evade
+        ? MovementType.Evade
+        : movementType,
+  };
 }
 
 /**
@@ -282,7 +361,11 @@ export function plannedMovementDeclaration(
     (item): item is LocomotionItem => item.kind === 'locomotion',
   );
   const hasPosture = state.items.some((item) => item.kind === 'posture');
-  const stays = turnsWhileProne(state) ? { stayProne: true as const } : {};
+  const orders = postureOrders(state);
+  // Evading is a kind of movement, so it decides the declared type.
+  const movementType = draftsPosture(state, 'EVADE')
+    ? MovementType.Evade
+    : lockedMode;
 
   if (locomotion && locomotion.legs.length === 0) {
     if (
@@ -294,9 +377,9 @@ export function plannedMovementDeclaration(
     return {
       destination: startHex,
       facing: locomotion.finalFacing,
-      movementType: lockedMode,
+      movementType,
       path: [startHex],
-      ...stays,
+      ...orders,
     };
   }
 
@@ -304,9 +387,9 @@ export function plannedMovementDeclaration(
     return {
       destination: startHex,
       facing: startFacing,
-      movementType: hasPosture ? lockedMode : MovementType.Stationary,
+      movementType: hasPosture ? movementType : MovementType.Stationary,
       path: [startHex],
-      ...stays,
+      ...orders,
     };
   }
 
@@ -316,8 +399,9 @@ export function plannedMovementDeclaration(
   return {
     destination,
     facing: locomotion.finalFacing,
-    movementType: lockedMode,
+    movementType,
     path,
+    ...orders,
   };
 }
 

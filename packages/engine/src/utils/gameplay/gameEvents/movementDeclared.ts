@@ -187,7 +187,11 @@ export function movementDeclaredPayload(
     ...(options?.hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
     ...(options?.afterFall ? { afterFall: true as const } : {}),
     ...(options?.hullDownEntryAttempt
-      ? { hullDownEntryAttempt: true, ...inPlace('hullDown', mpUsed) }
+      ? {
+          hullDownEntryAttempt: true,
+          // A move that ends hull down keeps its own distance figures.
+          ...((path?.length ?? 0) > 1 ? {} : inPlace('hullDown', mpUsed)),
+        }
       : {}),
     ...(options?.goProneAttempt
       ? { goProneAttempt: true, ...inPlace('goProne', 0) }

@@ -54,6 +54,9 @@ export function renderGameSessionBlockingSurface({
     return <GameLoading />;
   }
 
+  // A watched battle keeps its board when it ends; the results lie over it.
+  if (spectatorMode?.enabled && interactiveSession) return <SpectatorView />;
+
   const completedSession = completedSessionElement(
     session,
     campaignId,
@@ -69,9 +72,5 @@ export function renderGameSessionBlockingSurface({
     campaignId,
     missionId,
   );
-  if (completedInteractive) return completedInteractive;
-
-  return spectatorMode?.enabled && interactiveSession ? (
-    <SpectatorView />
-  ) : null;
+  return completedInteractive;
 }

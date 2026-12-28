@@ -141,6 +141,29 @@ export function createBattleActions(
 } {
   let playing: AbortController | undefined;
 
+  /**
+   * Begins loading a battle of `game`; a second start replaces the first, so
+   * one battle is recorded once. `wanted` turns false once the player leaves,
+   * starts again, or closes or replaces the game.
+   */
+  const beginBattle = (gameId: string) => {
+    playing?.abort();
+    const controller = new AbortController();
+    playing = controller;
+    const { signal } = controller;
+    set({ isLoading: true, error: null });
+    const wanted = (): boolean => {
+      if (signal.aborted) return false;
+      if (get().game?.id === gameId) return true;
+      set({ isLoading: false });
+      return false;
+    };
+    const done = (): void => {
+      if (playing === controller) playing = undefined;
+    };
+    return { signal, wanted, done };
+  };
+
   return {
     stopBattle: () => {
       if (!playing) return;
@@ -160,12 +183,7 @@ export function createBattleActions(
         return;
       }
 
-      // A second start replaces the first, so one battle is recorded once.
-      playing?.abort();
-      const controller = new AbortController();
-      playing = controller;
-      const { signal } = controller;
-      set({ isLoading: true, error: null });
+      const { signal, wanted, done } = beginBattle(game.id);
 
       try {
         const battle = await loadBattle();
@@ -174,7 +192,7 @@ export function createBattleActions(
           battle.automaticQuickGame(setup, seedOverride),
           signal,
         );
-        if (!session) return;
+        if (!session || !wanted()) return;
 
         battle.useGameplayStore.getState().setSession(session);
 
@@ -192,14 +210,14 @@ export function createBattleActions(
           isLoading: false,
         });
       } catch (error) {
-        if (signal.aborted) return;
+        if (!wanted()) return;
         set({
           error:
             error instanceof Error ? error.message : 'Failed to resolve battle',
           isLoading: false,
         });
       } finally {
-        if (playing === controller) playing = undefined;
+        done();
       }
     },
 
@@ -214,11 +232,12 @@ export function createBattleActions(
         return;
       }
 
-      set({ isLoading: true, error: null });
+      const { wanted, done } = beginBattle(game.id);
 
       try {
         const battle = await loadBattle();
         const setup = await battle.prepareQuickGameBattle(game);
+        if (!wanted()) return;
         const { playerAdapted, opponentAdapted } = setup;
         const { engine, gameUnits } = battle.createEngineForQuickGame(
           setup,
@@ -237,6 +256,7 @@ export function createBattleActions(
           undefined,
           true,
         );
+        if (!wanted()) return;
         battle.useGameplayStore
           .getState()
           .setSpectatorMode(interactiveSession, {
@@ -258,6 +278,7 @@ export function createBattleActions(
           isLoading: false,
         });
       } catch (error) {
+        if (!wanted()) return;
         set({
           error:
             error instanceof Error
@@ -265,6 +286,8 @@ export function createBattleActions(
               : 'Failed to start spectator mode',
           isLoading: false,
         });
+      } finally {
+        done();
       }
     },
 
@@ -279,11 +302,12 @@ export function createBattleActions(
         return;
       }
 
-      set({ isLoading: true, error: null });
+      const { wanted, done } = beginBattle(game.id);
 
       try {
         const battle = await loadBattle();
         const setup = await battle.prepareQuickGameBattle(game);
+        if (!wanted()) return;
         const { playerAdapted, opponentAdapted } = setup;
         const { engine, gameUnits } = battle.createEngineForQuickGame(
           setup,
@@ -298,6 +322,7 @@ export function createBattleActions(
         const session = interactiveSession.getSession();
 
         await battle.persistInteractiveLaunchRecoveryLog(session);
+        if (!wanted()) return;
         battle.useGameplayStore
           .getState()
           .setInteractiveSession(interactiveSession);
@@ -316,6 +341,7 @@ export function createBattleActions(
           isLoading: false,
         });
       } catch (error) {
+        if (!wanted()) return;
         set({
           error:
             error instanceof Error
@@ -323,6 +349,8 @@ export function createBattleActions(
               : 'Failed to start interactive skirmish',
           isLoading: false,
         });
+      } finally {
+        done();
       }
     },
   };
