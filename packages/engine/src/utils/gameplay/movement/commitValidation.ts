@@ -150,9 +150,20 @@ function onDestroyedGyro(
     movementModeForPath(input.movementType, capability),
     input.optionalRules,
   );
-  return details
-    ? { valid: false, reason: 'InvalidDestination', details }
-    : move;
+  if (!details) return move;
+  const hullDownInPlace =
+    input.hullDownEntryAttempt === true &&
+    input.facing === unit.facing &&
+    hexEquals(unit.position, input.to);
+  return {
+    valid: false,
+    reason: 'InvalidDestination',
+    details: hullDownInPlace
+      ? 'Cannot enter hull-down with a destroyed gyro'
+      : details,
+    mpCost: move.mpCost,
+    heatGenerated: 0,
+  };
 }
 
 /** The move with the drop or hull down that ends it, and its heat. */
@@ -161,8 +172,8 @@ function validatePostureMove(
 ): CommittedMovementValidationResult {
   const inHex = hexEquals(input.unit.position, input.to);
   const staysPut = inHex && input.facing === input.unit.facing;
-  if (input.hullDownEntryAttempt && staysPut && input.unit.prone) {
-    return validateProneHullDownInPlace(input);
+  if (input.hullDownEntryAttempt && staysPut && pricedAlone(input)) {
+    return validateHullDownInPlace(input);
   }
   const move = validateMove({
     ...input,
@@ -197,10 +208,27 @@ function atCarefulStandHeat(
 }
 
 /**
- * A prone 'Mech that goes hull down where it lies pays for the hull down alone
- * and does not stand first (HullDownStep.java:62-92).
+ * Whether a hull down ordered where the unit is adds its own MP here: a prone
+ * 'Mech's always, a standing one's when it walks, runs or evades.
  */
-function validateProneHullDownInPlace(
+function pricedAlone({
+  unit,
+  movementType,
+}: ICommittedMovementValidationInput): boolean {
+  if (unit.hullDown) return false;
+  return (
+    unit.prone === true ||
+    movementType === MovementType.Walk ||
+    movementType === MovementType.Run ||
+    movementType === MovementType.Evade
+  );
+}
+
+/**
+ * A 'Mech that goes hull down where it is pays for it on top of the MP the turn
+ * used. A prone one does not stand first (HullDownStep.java:62-92).
+ */
+function validateHullDownInPlace(
   input: ICommittedMovementValidationInput,
 ): CommittedMovementValidationResult {
   const move = validateMove({

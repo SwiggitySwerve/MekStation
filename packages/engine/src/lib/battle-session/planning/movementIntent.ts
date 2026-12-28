@@ -58,6 +58,10 @@ import {
   getsUpForOrder,
   standUpHeatCost,
 } from '@/utils/gameplay/movement/declaredHeat';
+import {
+  getGoProneMpCost,
+  getHullDownEntryCost,
+} from '@/utils/gameplay/movement/hullDownExit';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 import {
@@ -69,7 +73,7 @@ import {
   mpSpentBeforeFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
 import {
-  goProneGait,
+  inPlacePostureGait,
   moverBeforeProne,
 } from '@/utils/gameplay/movement/postureMove';
 import { proneTurnRefusal } from '@/utils/gameplay/movement/proneTurn';
@@ -360,15 +364,22 @@ function draftModes(
   }
   // In place the drop is free from hull down; from the feet it is a walk, or
   // a run once the walk MP is used up.
-  if (draftsPosture(state, 'GO_PRONE')) {
-    if (unit?.hullDown) return [MovementType.Stationary];
+  const drops = draftsPosture(state, 'GO_PRONE');
+  if (drops && unit?.hullDown) return [MovementType.Stationary];
+  if (drops || draftsPosture(state, 'HULL_DOWN')) {
+    if (!unit) return [MovementType.Walk];
+    const ownMp = drops
+      ? getGoProneMpCost(unit)
+      : getHullDownEntryCost(unit, capability);
     return [
-      unit
-        ? goProneGait(unit, capability, environmentalConditions)
-        : MovementType.Walk,
+      inPlacePostureGait(
+        unit,
+        capability,
+        mpSpentBeforeFall(unit) + ownMp,
+        environmentalConditions,
+      ),
     ];
   }
-  if (draftsPosture(state, 'HULL_DOWN')) return [MovementType.Walk];
   return CANDIDATE_MODES;
 }
 

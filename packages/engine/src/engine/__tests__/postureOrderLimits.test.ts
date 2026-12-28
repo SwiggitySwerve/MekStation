@@ -162,7 +162,7 @@ function mined(hexes: number) {
     },
   });
   fought.battle.load(Array(12).fill(6));
-  fought.order(MovementType.Walk, {}, { hexes });
+  fought.order(hexes > 3 ? MovementType.Run : MovementType.Walk, {}, { hexes });
   expect(fought.unit().movingOnAfterFall).toMatchObject({ mpSpent: hexes });
   return fought;
 }
@@ -196,6 +196,7 @@ describe('a drop or hull down ordered after a move over a mine', () => {
     expect(fought.unit()).toMatchObject({
       prone: true,
       movementThisTurn: MovementType.Run,
+      hexesMovedThisTurn: 3,
     });
   });
 
@@ -205,6 +206,97 @@ describe('a drop or hull down ordered after a move over a mine', () => {
     expect(fought.unit()).toMatchObject({
       prone: true,
       movementThisTurn: MovementType.Walk,
+    });
+  });
+});
+
+// Hull down where the unit stands costs 2 MP (HullDownStep.java:94) on top of
+// what the turn used, and past the walk MP it is a run (MoveStep.java:2460-2540).
+describe('a hull down where the unit stands, after a move over a mine', () => {
+  const hullDown = { hullDownEntryAttempt: true } as const;
+
+  // The walk before the mine built 1 heat; the run of the whole turn is 2.
+  it.each([
+    [2, 4],
+    [3, 5],
+  ] as const)(
+    'with %i MP used it is recorded as a run of the whole turn',
+    (used, mpUsed) => {
+      const fought = mined(used);
+      const declared = fought.order(MovementType.Walk, hullDown);
+
+      expect(declared).toMatchObject({
+        movementType: MovementType.Run,
+        mpUsed,
+        heatGenerated: 1,
+      });
+      expect(fought.unit()).toMatchObject({
+        hullDown: true,
+        movementThisTurn: MovementType.Run,
+        hexesMovedThisTurn: used,
+      });
+    },
+  );
+
+  it('takes the order as the run it is', () => {
+    expect(mined(3).order(MovementType.Run, hullDown)?.mpUsed).toBe(5);
+  });
+
+  it('is refused past the run MP', () => {
+    const fought = mined(4);
+    expect(fought.order(MovementType.Walk, hullDown)).toBeUndefined();
+    expect(fought.unit().hullDown).toBeFalsy();
+  });
+
+  it('stays a walk, and no run, while the walk MP lasts', () => {
+    expect(atlas().order(MovementType.Run, hullDown)).toBeUndefined();
+    expect(atlas().order(MovementType.Walk, hullDown)).toMatchObject({
+      movementType: MovementType.Walk,
+      mpUsed: 2,
+      heatGenerated: 1,
+    });
+  });
+});
+
+// An UrbanMech walks 2 and runs 3; standing up takes 2.
+describe('a posture order after standing up on 2 walk MP', () => {
+  function stood() {
+    const fought = catalogBattle(
+      'battlemechs/2-star-league/standard/UrbanMech UM-R60',
+      8,
+      undefined,
+      RULES,
+    );
+    const { session } = fought;
+    recordEvent(session, (game, sequence) =>
+      createUnitFellEvent({
+        gameId: game.id,
+        sequence,
+        turn: game.currentState.turn,
+        phase: game.currentState.phase,
+        unitId: 'attacker',
+        fallDamage: 0,
+        newFacing: game.currentState.units.attacker.facing,
+        pilotDamage: 0,
+      }),
+    );
+    while (session.getSession().currentState.phase !== GamePhase.Movement) {
+      session.advancePhase();
+    }
+    fought.load([6, 6]);
+    session.attemptStandUp('attacker');
+    const unit = () => session.getSession().currentState.units.attacker;
+    expect(unit().prone).toBe(false);
+    return { session, unit };
+  }
+
+  it('drops as a run', () => {
+    const { session, unit } = stood();
+    session.goProne('attacker');
+
+    expect(unit()).toMatchObject({
+      prone: true,
+      movementThisTurn: MovementType.Run,
     });
   });
 });
