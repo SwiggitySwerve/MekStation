@@ -229,6 +229,7 @@ export default function GameSessionPage(): React.ReactElement {
     missionId: routeContext.missionId,
     session,
     spectatorMode,
+    unitWeapons,
   });
   if (blockingSurface) return blockingSurface;
 

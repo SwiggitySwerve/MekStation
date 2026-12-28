@@ -7,6 +7,12 @@ import { GameStatus } from '@/types/gameplay';
 import { SpectatorView } from '../SpectatorView';
 import {
   createDemoSession,
+  createDemoMaxArmor,
+  createDemoMaxStructure,
+  createDemoPilotNames,
+  createDemoHeatSinks,
+  createDemoWeapons,
+  openUnitSheet,
   createInteractiveSessionStub,
 } from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
@@ -30,7 +36,7 @@ it('watches the ordinary board without a second roster or a live scrubber', () =
     spectatorMode: { enabled: true, playing: false, speed: 1 },
   });
   try {
-    const { unmount } = render(<SpectatorView />);
+    const { unmount } = render(<SpectatorView unitWeapons={{}} />);
     expect(screen.getByTestId('compact-status')).toBeVisible();
     expect(
       screen.getByRole('heading', { name: /AI vs AI.*Spectator Mode.*Round/i }),
@@ -71,7 +77,7 @@ it('never advances a completed battle, even if auto-play was saved on', () => {
     spectatorMode: { enabled: true, playing: true, speed: 1 },
   });
   try {
-    const view = render(<SpectatorView />);
+    const view = render(<SpectatorView unitWeapons={{}} />);
     expect(screen.getByTestId('spectator-replay-btn')).toHaveAttribute(
       'href',
       '/gameplay/games/' + session.id + '/replay',
@@ -85,5 +91,49 @@ it('never advances a completed battle, even if auto-play was saved on', () => {
   } finally {
     useGameplayStore.setState(before, true);
     jest.useRealTimers();
+  }
+});
+
+it('keeps the watched unit’s live armor and weapons open through an AI turn', () => {
+  const session = createDemoSession();
+  const before = useGameplayStore.getState();
+  const id = 'unit-player-1';
+  const weapons = createDemoWeapons();
+  useGameplayStore.setState({
+    session,
+    interactiveSession: createInteractiveSessionStub(session),
+    spectatorMode: { enabled: true, playing: false, speed: 1 },
+    maxArmor: createDemoMaxArmor(),
+    maxStructure: createDemoMaxStructure(),
+    pilotNames: createDemoPilotNames(),
+    heatSinks: createDemoHeatSinks(),
+  });
+  try {
+    const view = render(<SpectatorView unitWeapons={weapons} />);
+    const sheet = openUnitSheet(id);
+    expect(sheet).toHaveTextContent(createDemoPilotNames()[id]);
+    expect(sheet.querySelector('[data-armor-table]')).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('tab', { name: 'Weapons' }));
+    expect(
+      within(sheet).getByTestId('weapon-name-' + weapons[id][0].id),
+    ).toBeVisible();
+    act(() =>
+      useGameplayStore.setState({
+        session: {
+          ...session,
+          currentState: {
+            ...session.currentState,
+            turn: session.currentState.turn + 1,
+          },
+        },
+      }),
+    );
+    expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
+    expect(
+      within(sheet).getByTestId('weapon-name-' + weapons[id][0].id),
+    ).toBeVisible();
+    view.unmount();
+  } finally {
+    act(() => useGameplayStore.setState(before, true));
   }
 });

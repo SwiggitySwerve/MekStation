@@ -235,7 +235,9 @@ describe('sheet of a fogged enemy on a narrow screen', () => {
           panel.querySelector('button[data-unit-id="' + ENEMY + '"]'),
         ).toBeNull();
         fireEvent.click(within(compact).getByTestId('compact-status'));
-        const rail = within(panel).getByTestId('rail-unit-' + ENEMY);
+        const roster = within(compact).getByTestId('compact-panel');
+        expect(roster).toHaveAttribute('data-battle-panel', 'roster');
+        const rail = within(roster).getByTestId('rail-unit-' + ENEMY);
         expect(rail).toBeVisible();
         fireEvent.click(rail);
         expect(panel).toHaveAttribute('data-battle-panel', 'unit');

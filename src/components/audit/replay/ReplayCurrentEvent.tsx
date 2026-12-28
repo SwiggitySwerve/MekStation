@@ -31,13 +31,10 @@ export function ReplayCurrentEvent({
             <p className="text-text-theme-secondary mt-1">{line.detail}</p>
           )}
         </div>
-      </div>
-      <p className="text-text-theme-muted mt-2 flex justify-between text-xs">
-        <span>
+        <span className="ml-auto shrink-0 text-xs">
           Event {index + 1} / {total}
         </span>
-        <span>#{event.sequence}</span>
-      </p>
+      </div>
     </div>
   );
 }

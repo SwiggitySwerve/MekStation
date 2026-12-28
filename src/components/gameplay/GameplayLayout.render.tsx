@@ -57,7 +57,7 @@ import { GameplayActionDockSlot } from './GameplayLayout.actionDockSlot';
 import { GameplayEventLogSlot } from './GameplayLayout.eventLogSlot';
 import { GameplayMainContentArea } from './GameplayLayout.mainContent';
 import { RecordSheetBody } from './GameplayLayout.sections';
-import { viewerSideOf } from './GameplayLayout.types';
+import { isComputerBattle, viewerSideOf } from './GameplayLayout.types';
 import { RecordSheetOrInspector } from './GameplayLayout.unitDetails';
 import { withoutUnitOrders } from './GameplayLayout.unitOrders';
 import { TacticalTurnRail } from './TacticalTurnRail';
@@ -296,6 +296,9 @@ export function GameplayLayoutView(
     );
   };
   const inspectSheet = (id: string | null) => {
+    // A local AI match has no player side. Hosted spectators and any
+    // fogged match still go through the normal contact and intel checks.
+    if (isComputerBattle(view) && !session.config.fogOfWar) return sheetFor(id);
     const commander = id && view.commandedBy(id);
     return (
       <>
@@ -364,37 +367,36 @@ export function GameplayLayoutView(
       physicalAttackIntent={physicalAttackIntent}
     />
   );
-  const dock =
-    shellMode === 'spectator' && !view.serverBattle ? null : (
-      <GameplayActionDockSlot
-        serverBattle={view.serverBattle}
-        hasPhaseAdvanceControl={phaseAdvanceControl !== undefined}
-        phaseAdvanceLabel={
-          session.currentState.sequencedTurns
-            ? phaseAdvanceControl?.label
-            : undefined
-        }
-        pendingUnitCount={
-          phaseQueueProjection.phase === actionContext.phase
-            ? phaseQueueProjection.unresolvedUnits.length
-            : undefined
-        }
-        actionContext={actionContext}
-        shellMode={shellMode}
-        gmIntervention={gmIntervention}
-        commandGate={commandGate}
-        onAction={onAction}
-        commandPreviewInputs={commandPreviewInputs}
-        composerDockContext={composerDockContext}
-        attackComposerContext={attackComposerContext}
-        interactivePhase={interactivePhase}
-        isPlayerTurn={isPlayerTurn}
-        interactiveSession={interactiveSession}
-        sessionId={session.id}
-        playerSide={playerSide}
-        selectedUnit={selectedUnitModel.selectedUnit}
-      />
-    );
+  const dock = isComputerBattle(view) ? null : (
+    <GameplayActionDockSlot
+      serverBattle={view.serverBattle}
+      hasPhaseAdvanceControl={phaseAdvanceControl !== undefined}
+      phaseAdvanceLabel={
+        session.currentState.sequencedTurns
+          ? phaseAdvanceControl?.label
+          : undefined
+      }
+      pendingUnitCount={
+        phaseQueueProjection.phase === actionContext.phase
+          ? phaseQueueProjection.unresolvedUnits.length
+          : undefined
+      }
+      actionContext={actionContext}
+      shellMode={shellMode}
+      gmIntervention={gmIntervention}
+      commandGate={commandGate}
+      onAction={onAction}
+      commandPreviewInputs={commandPreviewInputs}
+      composerDockContext={composerDockContext}
+      attackComposerContext={attackComposerContext}
+      interactivePhase={interactivePhase}
+      isPlayerTurn={isPlayerTurn}
+      interactiveSession={interactiveSession}
+      sessionId={session.id}
+      playerSide={playerSide}
+      selectedUnit={selectedUnitModel.selectedUnit}
+    />
+  );
   return (
     <BattleSidesProvider units={session.units}>
       <ElectedSpottersProvider>

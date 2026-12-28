@@ -16,13 +16,12 @@ import { OWN, platoonState } from './smallUnits.fixtures';
 
 function QuickView({ infantry = false }: { readonly infantry?: boolean }) {
   const [heading, setHeading] = useState<HTMLDivElement | null>(null);
-  const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const scrollBody = useRef<HTMLDivElement>(null);
   return (
     <section>
       <div ref={setHeading} data-testid="heading" />
       <div ref={scrollBody} data-testid="scroller">
-        <SheetHosts.Provider value={{ heading, footer, scrollBody }}>
+        <SheetHosts.Provider value={{ heading, scrollBody }}>
           <RecordSheetDisplay
             unitName={infantry ? 'Foot Platoon' : 'Atlas AS7-D'}
             designation={infantry ? 'Foot Platoon' : 'Atlas AS7-D'}
@@ -54,7 +53,6 @@ function QuickView({ infantry = false }: { readonly infantry?: boolean }) {
           />
         </SheetHosts.Provider>
       </div>
-      <div ref={setFooter} data-testid="footer" />
     </section>
   );
 }
@@ -64,7 +62,6 @@ const tab = (name: string) => screen.getByRole('tab', { name });
 it('keeps identity and the three tabs outside the scroller and switches by keyboard', () => {
   render(<QuickView />);
   const header = within(screen.getByTestId('heading'));
-  const footer = within(screen.getByTestId('footer'));
   const body = screen.getByTestId('scroller');
   expect(header.getByTestId('record-sheet-unit-name')).toHaveTextContent(
     'Atlas AS7-D',
@@ -72,12 +69,17 @@ it('keeps identity and the three tabs outside the scroller and switches by keybo
   expect(header.getByTestId('record-sheet-side-badge')).toHaveTextContent(
     'Player',
   );
-  expect(footer.getByRole('tablist', { name: 'Unit sections' })).toBeVisible();
-  expect(footer.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+  expect(header.getByRole('tablist', { name: 'Unit sections' })).toBeVisible();
+  expect(header.getAllByRole('tab').map((t) => t.title)).toEqual([
     'Armor',
     'Weapons',
     'Details',
   ]);
+  for (const button of header.getAllByRole('tab')) {
+    expect(button).toHaveAccessibleName(button.title);
+    expect(button).toHaveTextContent(/^$/);
+    expect(button.querySelector('svg')).toBeInTheDocument();
+  }
   const panel = screen.getByRole('tabpanel', { name: 'Armor' });
   expect(within(panel).getByTestId('location-row-head')).toBeVisible();
   expect(screen.getByTestId('pilot-status')).not.toBeVisible();

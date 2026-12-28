@@ -101,7 +101,11 @@ function RollModifiers({
               Modifier
             </th>
             {blows.map(({ blow }) => (
-              <th className="pl-2" scope="col" key={blow.limb}>
+              <th
+                className="pl-2 whitespace-nowrap"
+                scope="col"
+                key={blow.limb}
+              >
                 {blow.limb === 'leftArm' ? 'Left' : 'Right'} Arm
               </th>
             ))}

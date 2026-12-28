@@ -263,10 +263,18 @@ async function checkRoster(
     const locations = armor.getByRole('rowheader');
     await expect(locations).toHaveCount(8);
     if (width !== 390) {
-      await expect(heading).toContainText('1–4 of 8 ↓');
-      await expect(locations.nth(3)).toBeInViewport({
-        ratio: 1,
+      // The compact sheet reports exactly the fully visible locations.
+      const visible = await locations.evaluateAll((rows) => {
+        const bottom = rows[0]
+          .closest('[data-battle-scroll]')!
+          .getBoundingClientRect().bottom;
+        return rows.filter(
+          (row) => row.getBoundingClientRect().bottom <= bottom,
+        ).length;
       });
+      expect(visible).toBeGreaterThanOrEqual(2);
+      await expect(heading).toContainText(`1–${visible} of 8 ↓`);
+      await expect(locations.nth(visible - 1)).toBeInViewport({ ratio: 1 });
     }
     await page.screenshot({
       path: info.outputPath(`armor-${unit}-${width}.png`),
@@ -284,8 +292,14 @@ async function checkRoster(
       // Scroll the actual sheet by the distance to the last location.
       await locations.first().hover();
       const end = (await last.boundingBox())!;
-      const frame = (await tabs.boundingBox())!;
-      await page.mouse.wheel(0, Math.ceil(end.y + end.height - frame.y + 5));
+      const frame = (await panel
+        .locator('[data-battle-scroll]')
+        .first()
+        .boundingBox())!;
+      await page.mouse.wheel(
+        0,
+        Math.ceil(end.y + end.height - frame.y - frame.height + 5),
+      );
       await expect(last).toBeInViewport({ ratio: 1 });
       await expect(heading).toContainText(/–8 of 8/);
       await expect(headings.first()).toBeInViewport({ ratio: 1 });

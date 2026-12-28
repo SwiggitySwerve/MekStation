@@ -32,7 +32,6 @@ import {
 } from './PhysicalAttackPanel.commit';
 import {
   selectCurrentMeleeTarget,
-  showZweihanderToggleFor,
   stagePhysicalAttackOption,
 } from './PhysicalAttackPanel.model';
 import { physicalAttackPreviewToggleId } from './PhysicalAttackPanel.renderers';
@@ -84,8 +83,6 @@ export interface IPhysicalAttackDeclaration {
   readonly togglePreview: (option: IPhysicalAttackOption) => void;
   /** Closes the preview, keeps the target, and returns focus to the row. */
   readonly closePreview: () => void;
-  /** A row's Declare. */
-  readonly declareOption: (option: IPhysicalAttackOption) => void;
   /** The preview's Declare: sends the staged attack as it stands. */
   readonly declareStaged: () => void;
 }
@@ -214,36 +211,10 @@ export function usePhysicalAttackDeclaration({
     declarePlan(physicalAttackPlan);
   }, [declarePlan, physicalAttackPlan]);
 
-  /**
-   * A row's Declare sends that row's attack directly. A row that still needs
-   * a choice (the Zweihander grip) or whose forecast is blocked opens its
-   * preview instead, where the choice and the reason are.
-   */
-  const declareOption = useCallback(
-    (option: IPhysicalAttackOption) => {
-      if (option.restrictionsFailed.length > 0) return;
-      if (option !== previewedOption) {
-        stageOption(option);
-        const needsPreview =
-          !option.toHit.allowed ||
-          showZweihanderToggleFor(
-            option.attackType,
-            selected?.state.abilities,
-            option.limb,
-          );
-        if (needsPreview) return;
-      }
-      if (!option.toHit.allowed) return;
-      declarePlan(usePhysicalAttackPlanStore.getState().physicalAttackPlan);
-    },
-    [declarePlan, previewedOption, selected?.state.abilities, stageOption],
-  );
-
   return {
     previewedOption,
     togglePreview,
     closePreview,
-    declareOption,
     declareStaged,
   };
 }

@@ -104,7 +104,7 @@ export function GameReplayScreen({
     recording?.source === 'upload'
       ? 'Loaded from file'
       : recording?.source === 'demo'
-        ? 'Demo'
+        ? recording.name
         : recording?.source === 'match'
           ? 'Loaded from match log'
           : null;

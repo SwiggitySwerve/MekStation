@@ -59,7 +59,7 @@ function renderList(options: readonly IPhysicalAttackOption[]): void {
       hasTarget
       onRowHover={jest.fn()}
       onRowLeave={jest.fn()}
-      onDeclare={jest.fn()}
+      onPreview={jest.fn()}
     />,
   );
 }
@@ -132,15 +132,17 @@ describe('PhysicalAttackOptionList TN copy', () => {
     expect(row.closest('li')).toHaveAccessibleName(
       /disabled: Hip actuator destroyed/,
     );
-    expect(within(row).getByRole('button', { name: /Declare/ })).toBeDisabled();
+    expect(
+      within(row).getByRole('button', { name: /unavailable/ }),
+    ).toBeDisabled();
   });
 
-  it('keeps direct declarations available without highlighting competing actions', () => {
+  it('offers previews without a competing direct declaration', () => {
     renderList([
       makeOption({ finalToHit: 6 }),
       makeOption({ finalToHit: 9, limb: 'rightArm' }),
     ]);
-    const choices = screen.getAllByRole('button', { name: /^Declare/ });
+    const choices = screen.getAllByRole('button', { name: /^Show .* preview/ });
     expect(choices).toHaveLength(2);
     for (const choice of choices) {
       expect(choice).toBeEnabled();
@@ -155,7 +157,9 @@ describe('PhysicalAttackOptionList TN copy', () => {
     expect(row.closest('li')?.getAttribute('aria-label')).toBe(
       'Punch (L Arm) — TN 6+, 5 damage',
     );
-    expect(within(row).getByRole('button', { name: /Declare/ })).toBeEnabled();
+    expect(
+      within(row).getByRole('button', { name: /^Show .* preview/ }),
+    ).toBeEnabled();
   });
 
   it('shows damage as an icon beside its number', () => {

@@ -95,6 +95,36 @@ const LINE_PX = 15;
 const LINES_PER_COLUMN = 4;
 const COLUMN_PX = 52;
 
+// Computer turns resolve a whole volley in one render. Keep simultaneous
+// totals on their own unit, with the individual hits in the battle record.
+export const ComputerDamageContext = createContext(false);
+
+function damageLabel(hit: DamageFloaterEntry): string {
+  return hit.location ? `-${hit.amount} ${hit.location}` : `-${hit.amount}`;
+}
+
+function volleyLabels(
+  hits: readonly DamageFloaterEntry[],
+): DamageFloaterEntry[] {
+  return (['armor', 'structure'] as const).flatMap(
+    (variant): DamageFloaterEntry[] => {
+      const group = hits.filter((hit) => (hit.variant ?? 'armor') === variant);
+      if (group.length < 2) return group;
+      const first = group[0];
+      return [
+        {
+          id: first.id,
+          variant,
+          amount: group.reduce((total, hit) => total + hit.amount, 0),
+          location: group.every((hit) => hit.location === first.location)
+            ? first.location
+            : undefined,
+        },
+      ];
+    },
+  );
+}
+
 interface ActiveFloater {
   readonly entry: DamageFloaterEntry;
   /** Place in the stack; a number keeps it until it fades. */
@@ -109,6 +139,7 @@ export function DamageFloater({
   // number still shows, static, for the same dwell.
   const reducedMotion = usePrefersReducedMotion();
   const playhead = useContext(DamagePlayheadContext);
+  const computer = useContext(ComputerDamageContext);
   const [floaters, setFloaters] = useState<readonly ActiveFloater[]>([]);
   const isPast = usePastEvents();
   // Null until the first run, which takes over the hits already drawn. So does
@@ -138,7 +169,11 @@ export function DamageFloater({
     // Forget hits the playhead moved off, so reaching them again shows them.
     seen.current = { ids: new Set(eligible.map(({ id }) => id)), isPast };
 
-    fresh.forEach((entry, index) =>
+    const labels =
+      computer && playhead === null && fresh.length > 1
+        ? volleyLabels(fresh)
+        : fresh;
+    labels.forEach((entry, index) =>
       later(() => {
         setFloaters((current) => {
           const others = current.filter(
@@ -155,7 +190,7 @@ export function DamageFloater({
         );
       }, index * STAGGER_MS),
     );
-  }, [entries, isPast, playhead]);
+  }, [entries, isPast, playhead, computer]);
 
   useEffect(
     () => () => {
@@ -212,9 +247,7 @@ export function DamageFloater({
                   paintOrder="stroke"
                   pointerEvents="none"
                 >
-                  {floater.location
-                    ? `-${floater.amount} ${floater.location}`
-                    : `-${floater.amount}`}
+                  {damageLabel(floater)}
                   {!reducedMotion && (
                     <>
                       <animate

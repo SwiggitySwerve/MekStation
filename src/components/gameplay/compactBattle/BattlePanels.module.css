@@ -346,7 +346,19 @@
 }
 .panel[data-battle-panel='unit'] .header {
   padding-left: 8px;
-  gap: 4px;
+  gap: 0;
+}
+/* The identity, record tabs and close control share one fixed row. Leave
+   the corners and round bar their share of the phone map. */
+.battle[data-phone-battle] > .panel[data-battle-panel='unit'] {
+  max-height: min(100%, max(90px, 27cqmax - 40px));
+  width: min(var(--sheet-width), 100cqmin - 8px);
+  max-width: 100%;
+}
+@container battle (orientation: landscape) and (height < 400px) {
+  .battle[data-finished][data-phone-battle] > .panel[data-battle-panel='unit'] {
+    max-height: min(100%, 112px);
+  }
 }
 .panel [data-armor-table] [role='table'] {
   overflow: clip;

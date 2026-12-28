@@ -464,6 +464,9 @@ test.describe('Demo Replay @game', () => {
     await page.keyboard.press('ArrowRight');
     await expect.poll(() => read.cursorView()).toEqual(views[firstMove]);
     await expect(read.currentEvent()).toContainText('Walked');
+    await expect(read.currentEvent()).toContainText(`Event ${firstMove + 1}`);
+    // The original sequence is already on the timeline.
+    await expect(read.currentEvent()).not.toContainText(/#\d+$/);
     await page.keyboard.press('ArrowLeft');
     await expect.poll(() => read.cursorView()).toEqual(views[firstMove - 1]);
     await controls.control('skip-back').click();

@@ -871,6 +871,16 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   await expect(sheet.getByTestId('pilot-name')).toBeHidden();
   await expect(weapons).toBeHidden();
   await expectTouchSquare(armor, jump, details);
+  for (const tab of [armor, jump, details]) {
+    await expect(tab.locator('svg')).toBeVisible();
+    await expect(tab).toHaveText('');
+  }
+  await armor.focus();
+  await armor.press('ArrowRight');
+  await expect(jump).toBeFocused();
+  await jump.press('Home');
+  await expect(armor).toBeFocused();
+  await expectClearBoard(page, 'Armor record');
   await expectNoOverlap(
     [
       { label: 'Title', locator: name },
@@ -894,6 +904,9 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   await expect(weapons.locator('[data-weapon-headings]')).toBeVisible();
   const rows = weapons.getByTestId(/^weapon-row-/);
   await expect(rows).toHaveCount(7);
+  await expectClearBoard(page, 'Weapon record');
+  await expect(rows.first()).toBeInViewport({ ratio: 1 });
+  await rows.last().scrollIntoViewIfNeeded();
   await expect(rows.last()).toBeInViewport({
     ratio: 1,
   });
@@ -901,10 +914,12 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   await fullNames.tap();
   await expect(fullNames).toHaveAttribute('aria-pressed', 'true');
   await expectReadableWeapons(sheet);
+  await rows.last().scrollIntoViewIfNeeded();
   await expect(rows.last()).toBeInViewport({ ratio: 1, timeout: 1600 });
   await page.screenshot({ path: info.outputPath('phone-unit-full-320.png') });
   await expect(name).toBeInViewport({ ratio: 1 });
   await details.tap();
+  await expectClearBoard(page, 'Pilot record');
   await expect(sheet.getByTestId('pilot-name')).toBeInViewport({ ratio: 1 });
   const quirks = sheet.locator('details').filter({ hasText: 'Quirks' });
   await expect(quirks).toHaveCount(1);
@@ -975,6 +990,7 @@ test('an open record leaves the focused unit and camera controls clear @game', a
         'Inspection at ' + width,
       );
     }).toPass({ timeout: 2500 });
+    if (width < 1440) await expectClearBoard(page, 'Open record');
     await page.screenshot({ path: info.outputPath('focus-' + width + '.png') });
   }
   // A manual zoom belongs to the player even when the drawer reopens.

@@ -118,34 +118,59 @@ export function NetworkedGmCorrection(
   props: INetworkedGmCorrectionProps,
 ): React.ReactElement {
   const [open, setOpen] = useState(false);
+  const restore = React.useRef(false);
   return (
     <BattleSection data-testid="networked-gm-correction">
-      <BattleAction
-        icon={open ? 'arrow-left' : 'edit'}
-        label="Correct a Value"
-        title={open ? 'Back to Match Details' : 'Correct a Value'}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      />
-      {open && <CorrectionForm {...props} />}
+      {open ? (
+        <CorrectionForm
+          {...props}
+          onBack={() => {
+            restore.current = true;
+            setOpen(false);
+          }}
+        />
+      ) : (
+        <BattleAction
+          ref={(button) => {
+            if (button && restore.current) {
+              restore.current = false;
+              button.focus();
+            }
+          }}
+          icon="edit"
+          label="Correct a Value"
+          aria-expanded={false}
+          onClick={() => setOpen(true)}
+        />
+      )}
     </BattleSection>
   );
 }
 
 function CorrectionForm({
+  onBack,
   session,
   unitNames,
   paused,
   hidden = false,
   canRewind,
   onCorrect,
-}: INetworkedGmCorrectionProps): React.ReactElement {
+}: INetworkedGmCorrectionProps & {
+  readonly onBack: () => void;
+}): React.ReactElement {
   const closed = closedToGmCorrections(session);
   const [commandId, setCommandId] =
     useState<GmTacticalCommandId>('gm.set-damage');
   const [chosenUnit, setChosenUnit] = useState<string | null>(null);
   const [entered, setEntered] = useState<GmCombatInterventionCorrection>();
   const [sent, setSent] = useState<ISentOrder>();
+  const back = (
+    <BattleAction
+      icon="arrow-left"
+      label="Back to Match Details"
+      onClick={onBack}
+    />
+  );
   const form = useFormInView<HTMLDivElement>('correct-a-value');
   const grid = useMemo(
     () => createRecoveredGridFromSession(session),
@@ -185,7 +210,10 @@ function CorrectionForm({
       data-correction-form=""
     >
       {closed ? (
-        <p className="px-2 text-sm">{closed}</p>
+        <BattleRow>
+          {back}
+          <span>{closed}</span>
+        </BattleRow>
       ) : (
         <>
           <div className={styles.values}>
@@ -231,6 +259,7 @@ function CorrectionForm({
             )}
           </div>
           <BattleRow className={styles.verdict}>
+            {back}
             <p
               role="status"
               className="min-w-0 flex-1 text-sm"

@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
 import {
+  fitCameraDistance,
   headingToAzimuth,
   nearestHeading,
   shortestTurn,
@@ -24,12 +25,12 @@ const SETTLE_EPSILON = 1e-3;
 export function CameraRig({
   headingStep,
   reducedMotion,
-  initialDistance,
+  extent,
   onHeadingChange,
 }: {
   readonly headingStep: MapIsometricRotationStep;
   readonly reducedMotion: boolean;
-  readonly initialDistance: number;
+  readonly extent: number;
   readonly onHeadingChange: (step: MapIsometricRotationStep) => void;
 }): null {
   const camera = useThree((state) => state.camera);
@@ -38,7 +39,13 @@ export function CameraRig({
   const azimuth = useRef(headingToAzimuth(headingStep));
   const targetAzimuth = useRef(azimuth.current);
   const polar = useRef(0.9);
-  const distance = useRef(initialDistance);
+  // Perspective uses the vertical field of view. On a narrow board fit
+  // the shorter axis, retaining the player's relative zoom on rotation.
+  const aspect = useThree(({ size }) =>
+    size.width > 0 && size.height > 0 ? size.width / size.height : 1,
+  );
+  const fit = fitCameraDistance(extent, aspect);
+  const zoom = useRef(1);
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   const onHeadingChangeRef = useRef(onHeadingChange);
@@ -46,10 +53,11 @@ export function CameraRig({
 
   const apply = (): void => {
     const s = Math.sin(polar.current);
+    const radius = fit * zoom.current;
     camera.position.set(
-      distance.current * s * Math.sin(azimuth.current),
-      distance.current * Math.cos(polar.current),
-      distance.current * s * Math.cos(azimuth.current),
+      radius * s * Math.sin(azimuth.current),
+      radius * Math.cos(polar.current),
+      radius * s * Math.cos(azimuth.current),
     );
     camera.lookAt(0, 0, 0);
   };
@@ -59,7 +67,7 @@ export function CameraRig({
   useLayoutEffect(() => {
     applyRef.current();
     invalidate();
-  }, [invalidate]);
+  }, [fit, invalidate]);
 
   useEffect(() => {
     targetAzimuth.current =
@@ -94,9 +102,9 @@ export function CameraRig({
     });
     const wheel = (e: WheelEvent): void => {
       e.preventDefault();
-      distance.current = Math.min(
-        120,
-        Math.max(6, distance.current * (1 + Math.sign(e.deltaY) * 0.1)),
+      zoom.current = Math.min(
+        120 / (Math.min(1, aspect) * fit),
+        Math.max(6 / fit, zoom.current * (1 + Math.sign(e.deltaY) * 0.1)),
       );
       invalidate();
     };
@@ -109,7 +117,7 @@ export function CameraRig({
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('contextmenu', contextMenu);
     };
-  }, [gl, invalidate]);
+  }, [aspect, fit, gl, invalidate]);
 
   useFrame((_, delta) => {
     const remaining = targetAzimuth.current - azimuth.current;

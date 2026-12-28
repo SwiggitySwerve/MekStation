@@ -97,15 +97,6 @@
 }
 .gmTools [data-testid='networked-gm-correction']:has([data-correction-form]) {
   flex-basis: 100%;
-  position: relative;
-}
-.gmTools
-  [data-testid='networked-gm-correction']
-  > button[aria-expanded='true'] {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  z-index: 1;
 }
 .correction {
   display: flex;
@@ -113,9 +104,6 @@
   min-height: 44px;
   max-height: var(--correction-height, 24rem);
   outline: none;
-}
-.correction > p:only-child {
-  padding-left: 48px;
 }
 .values {
   min-height: 0;
@@ -130,8 +118,8 @@
 .selectors:has([aria-expanded='true']) > div:not(:has([aria-expanded='true'])) {
   display: none;
 }
-.verdict {
-  margin-left: 44px;
+.correction .verdict {
+  padding-left: 0;
   border-top: 1px solid var(--tactical-border);
 }
 .verdict [role='status'] {

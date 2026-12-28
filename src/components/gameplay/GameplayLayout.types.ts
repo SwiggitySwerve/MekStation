@@ -63,8 +63,6 @@ export interface IGameplayMovementHover {
   readonly hoverUnreachable: boolean;
 }
 
-/** Extra commands around a read-only server projection. The normal battle
- * owns the map, draft and all phase controls in every mode. */
 /** Whose view it is: a watcher has no side, whatever side the board uses. */
 export const viewerSideOf = ({
   shellMode,
@@ -74,6 +72,15 @@ export const viewerSideOf = ({
   readonly playerSide: GameSide;
 }): GameSide | null => (shellMode === 'spectator' ? null : playerSide);
 
+export function isComputerBattle(view: {
+  readonly shellMode: ShellMode;
+  readonly serverBattle?: IServerBattleControls;
+}): boolean {
+  return view.shellMode === 'spectator' && !view.serverBattle;
+}
+
+/** Extra commands around a read-only server projection. The normal battle
+ * owns the map, draft and all phase controls in every mode. */
 export interface IServerBattleControls {
   readonly mode: 'hosted' | 'campaign';
   /** The player at this screen, where several may share a browser. */

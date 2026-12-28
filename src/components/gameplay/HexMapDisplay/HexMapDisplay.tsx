@@ -30,9 +30,12 @@ import {
   OptionalLayers,
   useLayerAvailability,
 } from './HexMapDisplay.optionalLayers';
-import { isometricSvgCameraControlAttributes } from './HexMapDisplay.projectionControls';
 import {
-  TabletopMovementPrices,
+  hasMapDetails,
+  isometricSvgCameraControlAttributes,
+} from './HexMapDisplay.projectionControls';
+import {
+  CompactMovementPrices,
   tabletopReachPrices,
 } from './HexMapDisplay.renderHexCell';
 import { MapSightLayers } from './HexMapDisplay.sight';
@@ -115,8 +118,8 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     handleTokenDoubleClick,
   } = board;
   const [showDetails, setShowDetails] = React.useState(false);
-  const compactTabletop =
-    interaction.projectionMode === 'tabletop' && !showDetails;
+  const compactLabels =
+    !showDetails && hasMapDetails(interaction.projectionMode, !!compact);
   const observer =
     selectedToken?.side === friendlySide &&
     isTokenVisibleToViewer(selectedToken) &&
@@ -172,7 +175,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
   return (
     <BoardProjectionProvider
       interaction={interaction}
-      compactTabletop={compactTabletop}
+      compactTabletop={compactLabels}
       tokens={tokens}
       moving={movementAnimationsByUnit}
       movementBands={props.movementBands}
@@ -288,7 +291,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                 observer={observer}
                 plannedHex={plannedHex}
                 areaVisible={areaVisible}
-                compactTabletop={compactTabletop}
+                compactTabletop={compactLabels}
               />
 
               <TerrainOverlayLayers
@@ -299,8 +302,8 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
               />
 
               {props.svgOverlayChildren}
-              {compactTabletop && !areaVisible && (
-                <TabletopMovementPrices
+              {compactLabels && !areaVisible && (
+                <CompactMovementPrices
                   hexes={renderedHexes}
                   tacticalMapProjectionLookup={reachPrices}
                   destination={destination}
@@ -389,7 +392,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
         </div>
         {!compact && (
           <MapHtmlOverlays
-            compactTabletop={compactTabletop}
+            compactTabletop={compactLabels}
             tokens={tokens}
             movementUsed={props.movementUsed}
             hoverUnreachable={props.hoverUnreachable ?? false}

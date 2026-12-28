@@ -798,6 +798,20 @@ describe('the total', () => {
   };
   const chip = (id: string) => by(`ledger-chip-${id}`);
 
+  it('points to the next selection while the volley is empty', () => {
+    board();
+    expect(by('shot-total')).toHaveTextContent('Pick a target');
+    choose('t1');
+    expect(by('shot-total')).not.toHaveTextContent('Pick a target');
+    press('weapon-less-laser-1');
+    press('weapon-less-laser-2');
+    expect(by('shot-total')).toHaveTextContent('Add a weapon');
+    expect(fire()).toBeDisabled();
+    press('weapon-more-laser-1');
+    expect(by('shot-total')).not.toHaveTextContent('Add a weapon');
+    expect(fire()).toBeEnabled();
+  });
+
   it('keeps Fire in view with its reason, and offers Hold Fire until something is aimed', () => {
     board();
     expect(fire()).toBeDisabled();

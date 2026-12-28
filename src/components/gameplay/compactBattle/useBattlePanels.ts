@@ -13,7 +13,7 @@ import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { BattlePanel, IBattleSurface, MapSection } from './BattleSurface';
 
 import { withholdUnmarkedFogTokens } from '../fogVisibility';
-import { viewerSideOf } from '../GameplayLayout.types';
+import { isComputerBattle, viewerSideOf } from '../GameplayLayout.types';
 import { isAnyDialogOpen } from '../help/tacticalShortcuts';
 import { isFocusableAlly } from '../HexMapDisplay/unitFocus';
 
@@ -214,7 +214,11 @@ export function useBattlePanels(
     setPanel(null);
     controls.handleToggleHelp();
   };
-  const identity = [session.id, turn, phase, active].join('/');
+  // Only a player’s orders belong to an activation. An observer can
+  // keep reading a sheet and following one unit while the AI plays.
+  const identity = isComputerBattle(view)
+    ? session.id
+    : [session.id, turn, phase, active].join('/');
   const previous = useRef(identity);
   const [focus, setFocus] = useState<{ id: string; turn: string } | null>(null);
   const allies = useMemo(

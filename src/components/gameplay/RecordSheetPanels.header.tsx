@@ -2,7 +2,8 @@
  * Identity header of the friendly gameplay record sheet: unit name, side
  * badge, destroyed state and the designation line.
  */
-import React from 'react';
+import React, { useContext } from 'react';
+import { createPortal } from 'react-dom';
 
 import { GameSide } from '@/types/gameplay';
 
@@ -10,6 +11,7 @@ import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
 
 import { useBattleSides } from './battleSidesContext';
 import { useBattleSurface } from './compactBattle/BattleSurface';
+import { SheetHosts } from './compactBattle/SheetNavigation';
 import {
   SHEET_DAMAGE_CHIP,
   SHEET_NUMBER,
@@ -58,8 +60,9 @@ export function RecordSheetHeader({
   const designationDuplicatesName =
     toIdentitySlug(designation) === toIdentitySlug(unitName);
   const pinned = armorRange !== undefined;
+  const heading = useContext(SheetHosts)?.heading;
   const Header = pinned ? 'div' : 'header';
-  return (
+  const identity = (
     <Header
       className={
         pinned ? 'min-w-0 flex-1 py-1' : `border-b pb-2 ${SHEET_TONE.border}`
@@ -75,6 +78,7 @@ export function RecordSheetHeader({
         <h2
           className={`text-card min-w-0 flex-1 leading-tight font-semibold tracking-tight break-words ${SHEET_TONE.textStrong}`}
           data-testid="record-sheet-unit-name"
+          title={unitName}
         >
           {unitName}
         </h2>
@@ -82,17 +86,24 @@ export function RecordSheetHeader({
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 pt-0.5">
             {side && <SideBadge side={side} pinned={pinned} />}
             {armorRange && (
-              <small className="text-xs tabular-nums">Armor {armorRange}</small>
+              <small className="text-xs tabular-nums" title="Armor locations">
+                {armorRange}
+              </small>
             )}
             {!loss && status}
           </div>
         )}
       </div>
+    </Header>
+  );
+  return (
+    <>
+      {pinned ? heading && createPortal(identity, heading) : identity}
       {loss && (
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-normal">
+        <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-normal">
           {status}
           {lost.length > 0 && <span>{lost.join(', ')} Lost</span>}
-        </div>
+        </header>
       )}
       {!designationDuplicatesName && (
         <div
@@ -103,7 +114,7 @@ export function RecordSheetHeader({
           </span>
         </div>
       )}
-    </Header>
+    </>
   );
 }
 
@@ -139,6 +150,7 @@ function SideBadge({
     <span
       className={`flex items-center gap-1 font-semibold ${pinned ? 'bg-transparent! text-xs' : 'rounded-full border px-2 py-px text-xs tracking-wider uppercase'} ${badge}`}
       data-testid="record-sheet-side-badge"
+      title={lobbySideName(side, sides, names)}
       data-side={side}
     >
       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />

@@ -7,6 +7,7 @@ import type { BattlePanelHost } from './useBattlePanels';
 
 import { ArrivalOrders } from '../ArrivalOrders';
 import { AttackIntentComposer } from '../AttackIntentComposer';
+import { isComputerBattle } from '../GameplayLayout.types';
 import { VolleyReview } from '../turnSequence/TurnReadout';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
@@ -215,8 +216,7 @@ export function RoundRoster({
         )}
       {roster}
 
-      {view.shellMode === 'spectator' &&
-        !view.serverBattle &&
+      {isComputerBattle(view) &&
         view.session.units.map((unit) => {
           const due = currentState.reinforcements?.[unit.id];
           return due ? (

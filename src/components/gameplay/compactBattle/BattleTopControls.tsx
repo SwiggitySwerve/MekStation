@@ -6,7 +6,7 @@ import { GameStatus } from '@/types/gameplay';
 import type { IBattlePanelControls } from './useBattlePanels';
 
 import { ArrivalPickPrompt } from '../ArrivalOrders';
-import { viewerSideOf } from '../GameplayLayout.types';
+import { isComputerBattle, viewerSideOf } from '../GameplayLayout.types';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import { turnStage, turnInstruction } from '../turnSequence/turnPresentation';
@@ -213,7 +213,7 @@ export function BattleTopControls({
         >
           {/* Round and phase head every battle; there is no page above them. */}
           <h1 className={styles.heading}>
-            {view.shellMode === 'spectator' && !view.serverBattle && (
+            {isComputerBattle(view) && (
               <span className="sr-only">AI vs AI · Spectator Mode </span>
             )}
             <button
@@ -321,7 +321,7 @@ export function BattleTopControls({
             />
           )}
           {view.serverBattle?.notice}
-          {finished && view.shellMode === 'spectator' && !view.serverBattle && (
+          {finished && isComputerBattle(view) && (
             <BattleRow data-battle-result="" data-testid="spectator-results">
               <AppIcon name="trophy" size="inline" />
               <span>

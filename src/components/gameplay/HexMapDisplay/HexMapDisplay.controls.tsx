@@ -39,7 +39,10 @@ import {
   availableLayerToggles,
   LayerToggle,
 } from './HexMapDisplay.layerToggles';
-import { canTurnCamera } from './HexMapDisplay.projectionControls';
+import {
+  canTurnCamera,
+  hasMapDetails,
+} from './HexMapDisplay.projectionControls';
 import {
   OverriddenBoardControls,
   View3dToggleButton,
@@ -238,7 +241,7 @@ function MapToolbar({
   }
 
   const mode = interaction.projectionMode;
-  const details = mode === 'tabletop' && (
+  const details = hasMapDetails(mode, compact) && (
     <DetailsToggle
       iconOnly={!!section}
       showDetails={showDetails}

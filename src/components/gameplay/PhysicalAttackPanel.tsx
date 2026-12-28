@@ -396,7 +396,6 @@ export function PhysicalAttackPanel({
       options={options}
       onRowHover={handleRowHover}
       onRowLeave={handleRowLeave}
-      onDeclare={declaration.declareOption}
       onPreview={declaration.togglePreview}
       previewedOption={previewedOption}
       preview={preview}

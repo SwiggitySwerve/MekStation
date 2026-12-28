@@ -202,14 +202,6 @@ export function useServerMelee({
                   preview: previewed === option ? undefined : rowKey(option),
                 });
             }}
-            onDeclare={(option) => {
-              if (
-                available &&
-                targetId &&
-                legalPhysicalOptions(options).includes(option)
-              )
-                setDraft({ key, targetId, preview: rowKey(option) });
-            }}
             previewedOption={previewed}
             previewId={PHYSICAL_ATTACK_PREVIEW_ID}
             preview={

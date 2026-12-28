@@ -170,6 +170,12 @@ export function ShootingControls({
   const hint = allKnown
     ? fireHint
     : 'Target no longer visible. Undo that order.';
+  let nextStep: string | undefined;
+  if (!gated && !refusal && intent.assignments.length === 0) {
+    if (!target && menu.enemies.length) nextStep = 'Pick a target';
+    if (menu.enemies.some((enemy) => enemy.id === target && enemy.reach > 0))
+      nextStep = 'Add a weapon';
+  }
   const quad = unit.isQuad ?? false;
   const phone = surface?.phone;
 
@@ -310,6 +316,7 @@ export function ShootingControls({
                 names={names}
                 canFire={fireEnabled && allKnown}
                 hint={hint}
+                nextStep={nextStep}
                 holdDisabled={gated}
                 undo={menu.undo}
                 onFire={onFire}

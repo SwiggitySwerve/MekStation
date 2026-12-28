@@ -827,6 +827,16 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       await page.keyboard.press('Escape');
       await expect(battleMenu(page)).toBeFocused();
 
+      // The initial perspective must keep both units inside a phone's sides.
+      const { enemy } = await unitIdsBySide(page);
+      const expectUnitsInView = async () => {
+        for (const id of [unitId, enemy]) {
+          const point = await projectUnit(page, id);
+          expect(point?.x).toBeGreaterThan(16);
+          expect(point?.x).toBeLessThan(viewport.width - 16);
+        }
+      };
+      await expectUnitsInView();
       const left = page.getByTestId('battle-view-3d-rotate-left');
       const right = page.getByTestId('battle-view-3d-rotate-right');
       for (const button of [left, right]) {
@@ -840,6 +850,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       await expect(host).toHaveAttribute('data-heading-step', '0');
       await right.click();
       await expect(host).toHaveAttribute('data-heading-step', '1');
+      await expectUnitsInView();
       await left.click();
       await expect(host).toHaveAttribute('data-heading-step', '0');
       await left.click();

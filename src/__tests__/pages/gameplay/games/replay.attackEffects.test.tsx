@@ -285,10 +285,10 @@ describe('Standalone replay load recovery', () => {
     await screen.findByTestId('replay-loaded-source');
     const detail = screen.getByRole('region', { name: 'Current Event' });
     expect(detail).toHaveTextContent(/Event\s*1\s*\/\s*2/);
-    expect(detail).toHaveTextContent('#10');
+    expect(screen.getByText('Seq #10')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
     expect(detail).toHaveTextContent(/Event\s*2\s*\/\s*2/);
-    expect(detail).toHaveTextContent('#87');
+    expect(screen.getByText('Seq #87')).toBeVisible();
   });
 
   it('reports only the shot and mount known at this cursor, including after a rewind', async () => {
@@ -332,7 +332,7 @@ describe('Standalone replay load recovery', () => {
     const detail = screen.getByRole('region', { name: 'Current Event' });
     const next = screen.getByRole('button', { name: /step forward/i });
     const checkShot = () => {
-      expect(detail).toHaveTextContent('#47');
+      expect(screen.getByText('Seq #47')).toBeVisible();
       expect(detail).toHaveTextContent(
         /Atlas AS7-D.*Medium Laser hit Stalker STK-3F/,
       );
@@ -345,7 +345,7 @@ describe('Standalone replay load recovery', () => {
     for (let i = 0; i < 3; i++) fireEvent.click(next);
     checkShot();
     fireEvent.click(next);
-    expect(detail).toHaveTextContent('#84');
+    expect(screen.getByText('Seq #84')).toBeVisible();
     expect(detail).not.toHaveTextContent('5 damage');
     fireEvent.click(screen.getByRole('button', { name: /step backward/i }));
     checkShot();
@@ -392,7 +392,7 @@ describe('Standalone replay load recovery', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Current Event' }));
     const detail = screen.getByRole('region', { name: 'Current Event' });
-    expect(detail).toHaveTextContent('#60');
+    expect(screen.getByText('Seq #60')).toBeVisible();
     expect(detail).toHaveTextContent('From 0,-2 to -1,0');
     fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
     expect(detail).toHaveTextContent(

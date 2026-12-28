@@ -7,8 +7,11 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GameStatus } from '@/types/gameplay';
 
+import type { GameplayLayoutProps } from './GameplayLayout.types';
+
 import { BattlePlayback } from './compactBattle/BattlePlayback';
 import { BattleWindow } from './compactBattle/BattleWindow';
+import { ComputerDamageContext } from './DamageFloater';
 import { GameplayLayout } from './GameplayLayout';
 import { useSpectatorPlayback } from './useSpectatorPlayback';
 
@@ -17,10 +20,17 @@ const speeds = [1, 2, 4] as const;
 
 /** Keep the controls outside the map's fit area. Both sides are driven by
  * stepSpectatorTurn and only the camera and record sheets take player input. */
-export function SpectatorView(): React.ReactElement {
+export function SpectatorView({
+  unitWeapons,
+}: Required<Pick<GameplayLayoutProps, 'unitWeapons'>>): React.ReactElement {
   const session = useGameplaySelector((s) => s.session);
   const interactiveSession = useGameplaySelector((s) => s.interactiveSession);
   const mode = useGameplaySelector((s) => s.spectatorMode);
+  const maxArmor = useGameplaySelector((s) => s.maxArmor);
+  const maxStructure = useGameplaySelector((s) => s.maxStructure);
+  const heatSinks = useGameplaySelector((s) => s.heatSinks);
+  const pilotNames = useGameplaySelector((s) => s.pilotNames);
+  const unitSpas = useGameplaySelector((s) => s.unitSpas);
   const completed = session?.currentState.status === GameStatus.Completed;
   const {
     playing,
@@ -43,15 +53,23 @@ export function SpectatorView(): React.ReactElement {
         <title>Spectator Mode - MekStation</title>
       </Head>
       <div className="min-h-0 flex-1" data-testid="spectator-map">
-        <GameplayLayout
-          session={session}
-          interactiveSession={interactiveSession}
-          shellMode="spectator"
-          isPlayerTurn={false}
-          selectedUnitId={null}
-          onUnitSelect={observe}
-          onAction={observe}
-        />
+        <ComputerDamageContext.Provider value>
+          <GameplayLayout
+            session={session}
+            interactiveSession={interactiveSession}
+            unitWeapons={unitWeapons}
+            maxArmor={maxArmor}
+            maxStructure={maxStructure}
+            heatSinks={heatSinks}
+            pilotNames={pilotNames}
+            unitSpas={unitSpas}
+            shellMode="spectator"
+            isPlayerTurn={false}
+            selectedUnitId={null}
+            onUnitSelect={observe}
+            onAction={observe}
+          />
+        </ComputerDamageContext.Provider>
       </div>
       <BattleWindow
         at="playback"

@@ -21,15 +21,9 @@
     grid-row-end: above-names;
   }
 }
-@container battle (width < 450px) and (height >= 600px) {
-  /* Keep the result above a phone sheet. With room for two columns, give
-   the sheet the left edge and centre the result in the space beside it. */
-  .battle[data-finished] .panel[data-battle-panel='unit'] {
-    max-height: min(100%, max(50cqh, 100cqh - var(--panel-bottom) - 286px));
-  }
-}
 @container battle (450px <= width < 82rem) {
-  .battle[data-finished] .panel[data-battle-panel='unit'] {
+  .battle[data-finished]:not([data-phone-battle])
+    .panel[data-battle-panel='unit'] {
     width: min(
       var(--inspection-width),
       100cqw - var(--panel-left) - var(--panel-right) - 204px

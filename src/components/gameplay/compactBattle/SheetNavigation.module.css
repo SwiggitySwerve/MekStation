@@ -1,80 +1,55 @@
-.identity,
-.footer {
-  flex: none;
-  min-width: 0;
-}
 .identity:empty,
-.footer:empty,
 .identity:not(:empty) + h2 {
   display: none;
 }
 .identity {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 0;
   color: var(--tactical-text);
   line-height: 1.15;
 }
-.identity h2 {
-  overflow-wrap: anywhere;
+.identity [data-testid='record-sheet-unit-name'] {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.identity button {
+  border-radius: 0;
+}
+/* A wrapping count shrinks the scroller and changes its own value. */
+.identity div:has(> [data-testid='record-sheet-side-badge']) {
+  max-width: 100%;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .identity [data-testid='record-sheet-side-badge'] {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.identity .names {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: var(--control-radius);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--tactical-text-strong);
-}
-.identity .names[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 1px currentColor;
-  color: var(--tactical-primary);
-  background: color-mix(in srgb, var(--tactical-text) 10%, transparent);
-}
-.footer .tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--tactical-border);
-  border-bottom: 0;
-  background: none;
-}
-.tabs > [role='tab'] {
-  justify-content: center;
   min-width: 0;
-  padding-inline: 4px;
-  color: var(--tactical-text);
-  font-size: 14px;
-  font-weight: 600;
+  overflow: hidden;
 }
-.tabs > [aria-selected='true'] {
-  background: color-mix(in srgb, var(--tactical-text) 10%, transparent);
+.identity [data-testid='record-sheet-side-badge'] > span {
+  flex: none;
+}
+.tabs {
+  display: flex;
+  flex: none;
+}
+.identity .tabs > button[aria-selected='true'],
+.identity button.names[aria-pressed='true'] {
   color: var(--tactical-primary);
-  border-color: currentColor;
-}
-.tabs > button:hover,
-.identity .names:hover {
-  background: color-mix(in srgb, var(--tactical-text) 10%, transparent);
+  border-bottom: 2px solid var(--tactical-primary);
 }
 .content [data-testid='weapons-section'],
 .content [data-testid='armor-structure-section'] {
   margin-block: 0;
 }
-@media (min-width: 768px) and (pointer: fine) {
-  .footer .tabs > [role='tab'],
-  .identity button.names {
-    min-height: 32px;
-  }
+.content [data-armor-table] [role='row'] {
+  padding-block: 4px;
 }
-@container battle (height < 620px) {
+@container battle (height < 620px) or (width < 360px) {
   .content [data-armor-table] [role='row'] {
     padding-block: 2px;
     line-height: 1.2;
@@ -86,6 +61,28 @@
   }
   .content [data-testid='weapons-section'] [role='row'] {
     padding-block: 2px;
+  }
+}
+
+/* Keep the first pilot reading visible on very short phones. */
+@container battle (height < 620px) {
+  .content [data-testid='pilot-status'] {
+    padding: 0 4px 4px;
+  }
+  .content [data-testid='pilot-wounds'] {
+    margin-top: 0;
+    padding-block: 0;
+  }
+  .content [data-testid='pilot-status'] > div:has([data-testid='pilot-name']) {
+    column-gap: 4px;
+    row-gap: 0;
+  }
+  .content [data-testid='pilot-name'] {
+    flex-basis: auto;
+  }
+  .content div:has(+ [data-testid='pilot-status']) {
+    margin-bottom: 0;
+    padding-top: 0;
   }
 }
 

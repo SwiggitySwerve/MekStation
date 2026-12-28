@@ -81,7 +81,7 @@ export function RevealNotice({
   };
   return (
     <BattleMessage
-      priority="waiting"
+      priority="contact"
       data-testid="reveal-notice"
       dismissLabel="Close reveal"
       onDismiss={answer}

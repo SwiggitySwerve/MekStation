@@ -310,7 +310,7 @@ function BoardStatus({
   return quiet ? (
     <div className="sr-only">{children}</div>
   ) : (
-    <BattleMessage priority="waiting" role="presentation">
+    <BattleMessage priority="recovery" role="presentation">
       {children}
     </BattleMessage>
   );

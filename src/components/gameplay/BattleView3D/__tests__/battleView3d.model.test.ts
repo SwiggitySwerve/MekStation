@@ -504,9 +504,26 @@ describe('camera headings', () => {
     expect(shortestTurn(Math.PI * 4, Math.PI / 3)).toBeCloseTo(Math.PI / 3);
   });
 
+  it.each([10, 22])(
+    'keeps the board of extent %i inside the horizontal field of view on a phone at any heading',
+    (extent) => {
+      const aspect = 390 / 844;
+      const halfAngle = Math.atan(aspect * Math.tan((20 * Math.PI) / 180));
+      expect(
+        fitCameraDistance(extent, aspect) * Math.sin(halfAngle),
+      ).toBeGreaterThanOrEqual(extent + 0.99);
+    },
+  );
+
+  it('keeps edge hexes visible without jumping when the viewport crosses square', () => {
+    const fits = [0.99, 1, 1.01].map((aspect) => fitCameraDistance(14, aspect));
+    expect(Math.max(...fits) - Math.min(...fits)).toBeLessThan(1);
+    expect(fits[1] * Math.sin(Math.PI / 9)).toBeGreaterThanOrEqual(14.99);
+  });
+
   it('fits the camera to the board size within bounds', () => {
-    expect(fitCameraDistance(0)).toBe(10);
-    expect(fitCameraDistance(20)).toBeCloseTo(44);
-    expect(fitCameraDistance(1000)).toBe(90);
+    expect(fitCameraDistance(0, 16 / 9)).toBe(10);
+    expect(fitCameraDistance(20, 16 / 9)).toBeCloseTo(44);
+    expect(fitCameraDistance(1000, 16 / 9)).toBe(90);
   });
 });

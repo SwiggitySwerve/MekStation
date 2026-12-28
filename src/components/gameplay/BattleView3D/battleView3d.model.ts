@@ -417,7 +417,17 @@ export function shortestTurn(from: number, to: number): number {
   return delta;
 }
 
-/** Initial orbit distance that fits a board of the given extent. */
-export function fitCameraDistance(extent: number): number {
-  return Math.min(90, Math.max(10, extent * 2 + 4));
+export const ORBIT_FOV = 40;
+
+/** Keep the normal tabletop framing when it fits. The
+ * horizontal frustum must clear the board, including the outer hex edges,
+ * at every orbit heading. The side plane is distance * sin(half-angle)
+ * from the centre, not distance * tan(half-angle). */
+export function fitCameraDistance(extent: number, aspect: number): number {
+  const halfAngle = Math.atan(aspect * Math.tan((ORBIT_FOV * Math.PI) / 360));
+  const horizontalFit = (extent + 1) / Math.sin(halfAngle);
+  return Math.min(
+    90 / Math.min(1, aspect),
+    Math.max(10, extent * 2 + 4, horizontalFit),
+  );
 }

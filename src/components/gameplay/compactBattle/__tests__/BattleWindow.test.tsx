@@ -105,10 +105,44 @@ it('routes store refusals into one live list and releases the listener on unmoun
   expect(screen.getAllByRole('list')).toHaveLength(1);
   expect(screen.getAllByRole('listitem')).toHaveLength(2);
   expect(screen.getByText('Cannot move')).toBeVisible();
-  fireEvent.click(screen.getAllByLabelText('Dismiss message')[0]);
+  const refusalRow = screen.getByText('Cannot move').closest('li')!;
+  fireEvent.click(within(refusalRow).getByLabelText('Dismiss message'));
   expect(screen.queryByText('Cannot move')).toBeNull();
   view.unmount();
   reportBattleFeedback(refusal);
   expect(fallback).toHaveBeenCalledWith(refusal);
   stop();
+});
+
+it('keeps a lost connection ahead of simultaneous loading and new contacts', () => {
+  render(
+    <BattleMessageProvider>
+      <BattleMessages expanded={false} />
+      <BattleMessage priority="recovery">Reconnect</BattleMessage>
+      <BattleMessage priority="contact">New contact</BattleMessage>
+      <BattleMessage priority="waiting">Loading unit data</BattleMessage>
+    </BattleMessageProvider>,
+  );
+  expect(screen.getByText('Reconnect')).toBeVisible();
+});
+
+it('shows a new contact ahead of a standing wait and describes folded messages', () => {
+  function Notices({ found }: { found: boolean }) {
+    return (
+      <BattleMessageProvider>
+        <MessageToggle open={false} onClick={jest.fn()} />
+        <BattleMessages expanded={false} />
+        <BattleMessage priority="waiting">A plays for B</BattleMessage>
+        {found && <BattleMessage priority="contact">New contact</BattleMessage>}
+      </BattleMessageProvider>
+    );
+  }
+  const view = render(<Notices found={false} />);
+  view.rerender(<Notices found />);
+  expect(screen.getByText('New contact')).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Show 1 unread message' }),
+  ).toHaveAccessibleDescription('A plays for B');
+  view.rerender(<Notices found={false} />);
+  expect(screen.getByText('A plays for B')).toBeVisible();
 });

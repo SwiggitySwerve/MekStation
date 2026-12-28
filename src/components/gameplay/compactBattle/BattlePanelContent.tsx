@@ -36,9 +36,6 @@ export function BattlePanelContent({
   const [sheetHeading, setSheetHeading] = React.useState<HTMLDivElement | null>(
     null,
   );
-  const [sheetFooter, setSheetFooter] = React.useState<HTMLDivElement | null>(
-    null,
-  );
   const { controls, session } = view;
   const minimapLabel = controls.minimapVisible
     ? 'Hide minimap'
@@ -208,9 +205,7 @@ export function BattlePanelContent({
         </div>
         <div hidden={panel !== 'unit'}>
           {panel === 'unit' && (
-            <SheetHosts.Provider
-              value={{ heading: sheetHeading, footer: sheetFooter, scrollBody }}
-            >
+            <SheetHosts.Provider value={{ heading: sheetHeading, scrollBody }}>
               <div data-testid="record-sheet-panel">
                 {inspectSheet(selected)}
               </div>
@@ -247,9 +242,6 @@ export function BattlePanelContent({
         </div>
         <BattleMenuPanel game={game} panels={panels} />
       </div>
-      {panel === 'unit' && (
-        <div className={sheetStyles.footer} ref={setSheetFooter} />
-      )}
     </BattleWindow>
   );
 }

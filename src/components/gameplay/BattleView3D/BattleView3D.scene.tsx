@@ -45,7 +45,7 @@ import { useHoverDispatch } from './BattleView3D.hover';
 import {
   buildBoard3D,
   buildTokens3D,
-  fitCameraDistance,
+  ORBIT_FOV,
   hexToWorld,
 } from './battleView3d.model';
 import { MapPinLayer3D } from './BattleView3D.pins';
@@ -225,10 +225,6 @@ export default function BattleView3DScene({
     [tokens, board, validTargetUnitIds],
   );
   const hover = useHoverDispatch(onHexHover);
-  const initialDistance = useMemo(
-    () => fitCameraDistance(board.extent),
-    [board.extent],
-  );
   const onContextLostRef = useRef(onContextLost);
   onContextLostRef.current = onContextLost;
   // R3F forces a context loss on its own canvas some time after unmount; the
@@ -255,7 +251,7 @@ export default function BattleView3DScene({
       flat
       frameloop="demand"
       dpr={[1, 1.5]}
-      camera={{ fov: 40, near: 0.5, far: 600 }}
+      camera={{ fov: ORBIT_FOV, near: 0.5, far: 600 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={handleCreated}
       onPointerMissed={() => hover(null)}
@@ -287,7 +283,7 @@ export default function BattleView3DScene({
       <CameraRig
         headingStep={headingStep}
         reducedMotion={reducedMotion}
-        initialDistance={initialDistance}
+        extent={board.extent}
         onHeadingChange={onHeadingChange}
       />
       <FrameSignal onFrame={onFrame} />

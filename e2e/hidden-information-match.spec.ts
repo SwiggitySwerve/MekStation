@@ -767,8 +767,7 @@ test('a host who only watches corrects a value, and each side reads what it may 
       name: 'Correct a Value',
       exact: true,
     });
-    if ((await edit.getAttribute('aria-expanded')) !== 'true')
-      await edit.click();
+    if (await edit.isVisible()) await edit.click();
     await expect(form.getByLabel('Correction', { exact: true })).toBeVisible();
   };
   const correctHeat = async (id: string, heat: number) => {
@@ -821,6 +820,11 @@ test('a host who only watches corrects a value, and each side reads what it may 
     await openForm();
     await chooseBattleValue(kind, { label: 'Heat or Ammo' });
 
+    // Return to the host tools to reveal the unit, then reopen the editor.
+    await form.getByRole('button', { name: 'Back to Match Details' }).click();
+    await expect(
+      form.getByRole('button', { name: 'Correct a Value' }),
+    ).toBeFocused();
     // Bravo is told everything of Alpha's unit; Alpha only sees Bravo's.
     const row = master.page.getByTestId(`reveal-opponent-${MINE}`);
     await row.locator('summary').click();
@@ -828,6 +832,8 @@ test('a host who only watches corrects a value, and each side reads what it may 
     await expect(row).toContainText('Bravo knows everything about this unit.', {
       timeout: 15_000,
     });
+    await openForm();
+    await chooseBattleValue(kind, { label: 'Heat or Ammo' });
     await correctHeat(MINE, 23);
     for (const seat of [alpha, bravo])
       await expect

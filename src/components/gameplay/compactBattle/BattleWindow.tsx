@@ -273,7 +273,14 @@ export function BattleAction({
   );
 }
 
-const importance = { blocked: 0, refusal: 1, recovery: 2, waiting: 3, news: 4 };
+const importance = {
+  blocked: 0,
+  refusal: 1,
+  recovery: 2,
+  contact: 3,
+  waiting: 4,
+  news: 5,
+};
 type Priority = keyof typeof importance;
 interface IEntry {
   readonly id: string;
@@ -359,6 +366,15 @@ export function MessageToggle({
       aria-label={label}
       aria-expanded={open}
       aria-controls="compact-battle-panel"
+      aria-live="polite"
+      aria-describedby={
+        open
+          ? undefined
+          : hidden
+              .filter((item) => !seen.includes(item))
+              .map((item) => item.id)
+              .join(' ')
+      }
       data-message-toggle=""
       data-map-fit-inset
       className={styles.action}
@@ -395,7 +411,7 @@ export function BattleMessages({
     >
       <ol aria-label="Battle messages">
         {entries.map(({ id, mount }, index) => (
-          <li key={id} hidden={!expanded && index > 0} ref={mount} />
+          <li key={id} id={id} hidden={!expanded && index > 0} ref={mount} />
         ))}
       </ol>
     </div>

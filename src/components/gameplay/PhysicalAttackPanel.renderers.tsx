@@ -109,13 +109,8 @@ interface OptionListProps {
   hasTarget: boolean;
   onRowHover: (option: IPhysicalAttackOption) => void;
   onRowLeave: () => void;
-  onDeclare: (option: IPhysicalAttackOption) => void;
-  /**
-   * Opens or closes the inline preview for a row. When given, each row's
-   * label becomes the control for it. Hosts that send straight from Declare
-   * (the server battle) leave it out.
-   */
-  onPreview?: (option: IPhysicalAttackOption) => void;
+  /** A tap opens the forecast. Only its confirm button sends the order. */
+  onPreview: (option: IPhysicalAttackOption) => void;
   /** The row whose preview is open. */
   previewedOption?: IPhysicalAttackOption | null;
   /** The preview shown under `previewedOption`'s row. */
@@ -205,8 +200,7 @@ interface OptionRowProps {
   option: IPhysicalAttackOption;
   onRowHover: (option: IPhysicalAttackOption) => void;
   onRowLeave: () => void;
-  onDeclare: (option: IPhysicalAttackOption) => void;
-  onPreview?: (option: IPhysicalAttackOption) => void;
+  onPreview: (option: IPhysicalAttackOption) => void;
   previewOpen: boolean;
   preview?: React.ReactNode;
   previewId?: string;
@@ -217,7 +211,6 @@ function PhysicalAttackOptionRow({
   option,
   onRowHover,
   onRowLeave,
-  onDeclare,
   onPreview,
   previewOpen,
   preview,
@@ -296,20 +289,16 @@ function PhysicalAttackOptionRow({
           type="button"
           disabled={!isEligible}
           id={physicalAttackPreviewToggleId(option)}
-          onClick={() => (onPreview ?? onDeclare)(option)}
-          aria-expanded={onPreview && isEligible ? previewOpen : undefined}
+          onClick={() => onPreview(option)}
+          aria-expanded={isEligible ? previewOpen : undefined}
           aria-controls={previewOpen ? previewId : undefined}
           aria-label={
-            onPreview && isEligible
+            isEligible
               ? `${previewOpen ? 'Hide' : 'Show'} ${attackLabel} preview`
-              : 'Declare ' + attackLabel
+              : attackLabel + ' unavailable'
           }
           className="flex min-h-11 w-full items-center justify-between gap-2 px-2 text-left text-sm"
-          data-testid={
-            onPreview
-              ? physicalAttackPreviewToggleId(option)
-              : 'physical-attack-declare-' + physicalAttackOptionKey(option)
-          }
+          data-testid={physicalAttackPreviewToggleId(option)}
         >
           {rowText}
         </button>
@@ -328,7 +317,6 @@ export function PhysicalAttackOptionList({
   hasTarget,
   onRowHover,
   onRowLeave,
-  onDeclare,
   onPreview,
   previewedOption,
   preview,
@@ -349,7 +337,6 @@ export function PhysicalAttackOptionList({
       option={option}
       onRowHover={onRowHover}
       onRowLeave={onRowLeave}
-      onDeclare={onDeclare}
       onPreview={onPreview}
       previewOpen={previewedOption === option}
       preview={preview}

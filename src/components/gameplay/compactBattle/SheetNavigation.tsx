@@ -7,16 +7,15 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-import { TabPanel, Tabs } from '@/components/ui/Tabs';
+import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 
 import type { WeaponNameMode } from '../weaponDisplayName';
 
+import { BattleAction } from './BattleWindow';
 import styles from './SheetNavigation.module.css';
 
 interface ISheetHosts {
   readonly heading: HTMLDivElement | null;
-  readonly footer: HTMLDivElement | null;
   readonly scrollBody: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -93,6 +92,21 @@ export function SheetNavigation({
   const idBase = useId();
   const [active, setActive] = useState<Section>('armor');
   const [full, setFull] = useState(false);
+  const tabs = [
+    { id: 'armor', icon: 'shield', label: small ? 'Status' : 'Armor' },
+    { id: 'weapons', icon: 'weapon', label: 'Weapons' },
+    { id: 'details', icon: 'info', label: 'Details' },
+  ] as const;
+  const onKeyDown = useTabKeyboardNavigation(tabs, active, (id) => {
+    const tab = tabs.find((item) => item.id === id);
+    if (!tab) return;
+    change(tab.id);
+    document.getElementById(idBase + '-' + id)?.focus({ preventScroll: true });
+  });
+  function change(section: Section) {
+    if (hosts?.scrollBody.current) hosts.scrollBody.current.scrollTop = 0;
+    setActive(section);
+  }
   const range = useArmorRange(hosts, active);
   if (!hosts)
     return (
@@ -101,51 +115,54 @@ export function SheetNavigation({
         {children(null)}
       </>
     );
-  const { heading, footer, scrollBody } = hosts;
-  const change = (section: Section) => {
-    if (scrollBody.current) scrollBody.current.scrollTop = 0;
-    setActive(section);
-  };
+  const { heading } = hosts;
   return (
     <>
+      {identity(range)}
       {heading &&
         createPortal(
           <>
-            {identity(range)}
             {active === 'weapons' && armed && (
-              <button
-                type="button"
+              <BattleAction
+                icon="list"
                 className={styles.names}
                 aria-pressed={full}
-                aria-label="Full Names"
+                label="Full Names"
                 title="Show full weapon and location names"
                 onClick={() => setFull(!full)}
-              >
-                <AppIcon name="list" size="control" aria-hidden="true" />
-              </button>
+              />
             )}
+            <div
+              role="tablist"
+              aria-label="Unit sections"
+              className={styles.tabs}
+              onKeyDown={onKeyDown}
+            >
+              {tabs.map(({ id, icon, label }) => (
+                <BattleAction
+                  key={id}
+                  icon={icon}
+                  label={label}
+                  role="tab"
+                  id={idBase + '-' + id}
+                  aria-selected={active === id}
+                  aria-controls={idBase}
+                  tabIndex={active === id ? 0 : -1}
+                  onClick={() => change(id)}
+                />
+              ))}
+            </div>
           </>,
           heading,
         )}
-      <TabPanel idBase={idBase} active={active} className={styles.content}>
+      <div
+        role="tabpanel"
+        id={idBase}
+        aria-labelledby={idBase + '-' + active}
+        className={styles.content}
+      >
         {children(active, full ? 'full' : 'compact')}
-      </TabPanel>
-      {footer &&
-        createPortal(
-          <Tabs<Section>
-            idBase={idBase}
-            active={active}
-            className={styles.tabs}
-            label="Unit sections"
-            tabs={[
-              { id: 'armor', label: small ? 'Status' : 'Armor' },
-              { id: 'weapons', label: 'Weapons' },
-              { id: 'details', label: 'Details' },
-            ]}
-            onChange={change}
-          />,
-          footer,
-        )}
+      </div>
     </>
   );
 }
