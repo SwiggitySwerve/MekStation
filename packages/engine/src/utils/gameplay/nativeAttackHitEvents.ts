@@ -76,9 +76,10 @@ export interface INativeAttackHit {
   readonly areaEffect?: 'open' | 'terrain';
   /**
    * What the hit is to armor where the weapon does not tell: an explosion's
-   * blast, or a homing round's direct hit.
+   * blast, a homing round's direct hit, or null for a blow with no damage
+   * type, such as a mine's.
    */
-  readonly hitKind?: ArmorHitKind;
+  readonly hitKind?: ArmorHitKind | null;
   /** The location struck makes a vehicle roll nothing for its motive system. */
   readonly sparesMotive?: boolean;
   /** A lance blow, which may pierce the armor it leaves. */
@@ -275,7 +276,7 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly aboard?: boolean;
   readonly fromFront?: boolean;
   readonly areaEffect?: INativeAttackHit['areaEffect'];
-  readonly hitKind?: ArmorHitKind;
+  readonly hitKind?: ArmorHitKind | null;
   readonly destroysRotor?: boolean;
   readonly sparesMotive?: boolean;
   /** The physical phase when left out. */

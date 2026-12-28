@@ -58,6 +58,7 @@
   "packages/engine/src/engine/__tests__/catalogHalvingArmor.scenario.test.ts": 2200,
   "packages/engine/src/engine/__tests__/catalogReactiveArmor.scenario.test.ts": 2100,
   "packages/engine/src/engine/__tests__/catalogSquadHitKinds.scenario.test.ts": 2900,
+  "packages/engine/src/engine/__tests__/catalogMinefields.scenario.test.ts": 1100,
   "packages/engine/src/engine/__tests__/catalogMmlFire.scenario.test.ts": 1800,
   "packages/engine/src/engine/__tests__/catalogPilotToHit.scenario.test.ts": 3430,
   "packages/engine/src/engine/__tests__/catalogPilotPsrAbilities.scenario.test.ts": 1650,
