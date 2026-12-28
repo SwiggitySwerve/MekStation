@@ -627,17 +627,18 @@ describe('useIntentComposerMap steps', () => {
     board: IHexGrid = grid,
     mover = capability,
     session?: IGameSession,
+    { orders = unit, optionalRules = [] as readonly string[] } = {},
   ) =>
     renderHook(() =>
       useIntentComposerMap({
         active: true,
         unitId: unit.id,
-        unit,
+        unit: orders,
         session,
         capability: mover,
         grid: board,
         environmentalConditions: undefined,
-        optionalRules: [],
+        optionalRules,
       }),
     ).result;
   const total = () =>
@@ -731,4 +732,43 @@ describe('useIntentComposerMap steps', () => {
       );
     },
   );
+
+  it('prices Hull Down from the feet on the way of a unit that lies prone', () => {
+    const prone = { ...unit, prone: true };
+    const map = plan(
+      grid,
+      { walkMP: 3, runMP: 5, jumpMP: 0, unitHeight: 1 },
+      buildSessionForHook({ unitState: prone }),
+      { orders: prone },
+    );
+    // 1 MP where it lies. On the way: up 2, a hex 1, hull down 2.
+    act(() => useGameplayStore.getState().addPostureAction('HULL_DOWN', 1));
+    const hexes = map.current.envelopeHexes.map(({ hex }) => hex.r);
+    expect(hexes).toContain(-1);
+    expect(hexes).not.toContain(-2);
+    act(() => map.current.steps.take('forward'));
+    expect(map.current.budgetOptions).toContainEqual(
+      expect.objectContaining({ mode: MovementType.Run, affordable: true }),
+    );
+  });
+
+  it('offers a sprint to where the unit then goes prone', () => {
+    const optionalRules = ['tacops_sprint'];
+    const session = buildSessionForHook({ unitState: unit });
+    const map = plan(
+      grid,
+      {
+        walkMP: 2,
+        runMP: 3,
+        jumpMP: 0,
+        unitHeight: 1,
+        movementHeatProfile: 'mek',
+      },
+      { ...session, config: { ...session.config, optionalRules } },
+      { optionalRules },
+    );
+    act(() => useGameplayStore.getState().addPostureAction('GO_PRONE', 1));
+    // A run of 3 pays for two hexes and the drop; a sprint of 4 for three.
+    expect(map.current.envelopeHexes.map(({ hex }) => hex.r)).toContain(-3);
+  });
 });

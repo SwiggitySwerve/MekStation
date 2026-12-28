@@ -263,6 +263,26 @@ export function postureMpCost(
     : item.mpCost;
 }
 
+/** The draft with Hull Down at the price it has once the unit moves first. */
+export function pricedForLeaving(
+  state: IMovementIntentState,
+): IMovementIntentState {
+  const dearer = (item: IIntentItem): boolean =>
+    item.kind === 'posture' &&
+    item.action === 'HULL_DOWN' &&
+    item.mpCost !== STANDING_HULL_DOWN_ENTRY_MP_COST;
+  return state.items.some(dearer)
+    ? {
+        ...state,
+        items: state.items.map((item) =>
+          dearer(item)
+            ? { ...item, mpCost: STANDING_HULL_DOWN_ENTRY_MP_COST }
+            : item,
+        ),
+      }
+    : state;
+}
+
 /** The draft's path indexes that belong to a leg walked backwards. */
 export function draftBackwardHexes(
   state: IMovementIntentState,

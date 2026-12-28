@@ -81,7 +81,6 @@ const SEAT_OF = {
 const ATLAS = 'player-1-atlas-as7-d';
 const MARAUDER = 'opponent-1-marauder-mad-3r';
 /** The viewer's tokens are not needed: the mover is always an occupant. */
-const NO_TOKENS: readonly IUnitToken[] = [];
 
 function matchMeta(): IMatchMeta {
   const now = '2026-12-17T00:00:00.000Z';
@@ -196,12 +195,7 @@ async function plannerFrom(mirror: IGameSession | null) {
     viewer,
     NO_ASSIGNED_CATALOG_UNITS,
   );
-  const context = networkedMoverContext(
-    session,
-    NO_TOKENS,
-    viewer,
-    capabilities,
-  );
+  const context = networkedMoverContext(session, viewer, capabilities);
   return { session, viewer, capabilities, context };
 }
 

@@ -168,7 +168,7 @@ describe('resuming a viewer from their delivery cursor', () => {
     });
     await host.restorePersistedViewerDeliveries();
     const generation = headOf(sockA.sent).streamGeneration;
-    const join = async (cursor: number) => {
+    const join = async (cursor: number, held = generation) => {
       const socket = makeSocket();
       await host.handleSessionJoin(
         socket,
@@ -177,7 +177,7 @@ describe('resuming a viewer from their delivery cursor', () => {
         matchId,
         cursor,
         REPLAY_FIDELITY_READER_MAX_VERSION,
-        generation,
+        held,
       );
       return socket;
     };
@@ -186,11 +186,19 @@ describe('resuming a viewer from their delivery cursor', () => {
     expect(back.sent).toContainEqual(
       expect.objectContaining({ kind: 'ReplayStart', replacesStream: true }),
     );
+    const whole = live.map((e, index) => [e.id, index]);
     expect(
       deliveredEvents(back).map((e) => [e.id, e.deliverySequence]),
-    ).toEqual(live.map((e, index) => [e.id, index]));
+    ).toEqual(whole);
     // From then on the numbers are the host's own again.
-    expect(deliveredEvents(await join(live.length - 1))).toEqual([]);
+    const renumbered = headOf(back.sent).streamGeneration;
+    expect(deliveredEvents(await join(live.length - 1, renumbered))).toEqual(
+      [],
+    );
+    // A second tab still counts by the old numbers: it starts again too.
+    expect(
+      deliveredEvents(await join(3)).map((e) => [e.id, e.deliverySequence]),
+    ).toEqual(whole);
   });
 
   it('still replays from the start for a viewer with no delivery record', async () => {

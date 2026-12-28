@@ -36,6 +36,7 @@ import type {
   IUnitRetreatedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
+  IUnitStuckPayload,
   IUnitToken,
 } from '@/types/gameplay';
 
@@ -60,6 +61,7 @@ import {
 } from '@/utils/gameplay/gameState/movementPosture';
 import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { logger } from '@/utils/logger';
 
@@ -304,6 +306,7 @@ function applyMovementDeclaredEvent(
 
   acc.position = payload.to;
   acc.facing = payload.facing;
+  Object.assign(acc, applyJumpUnstick(acc, payload.movementType));
   // The stance by the battle's own rule (`gameState/movementPosture.ts`).
   Object.assign(acc, declaredPosture(acc, payload));
   // An old hosted match shows an enemy's move after the phase that ended it.
@@ -325,9 +328,11 @@ function applyMoveEndEvent(
     Object.assign(acc, postureAfterInterruption(acc, cause));
   } else if (event.type === GameEventType.UnitStuck) {
     // A move that bogs down never reaches its drop or its hull down.
-    Object.assign(acc, endOfMoveProne({ ...acc, isStuck: true }), {
-      hullDown: false,
-    });
+    acc.isStuck = true;
+    acc.canUnstickByJumping =
+      (event.payload as IUnitStuckPayload).canUnstickByJumping === true;
+    acc.hullDown = false;
+    Object.assign(acc, endOfMoveProne(acc));
   } else {
     Object.assign(acc, endOfMoveProne(acc));
   }

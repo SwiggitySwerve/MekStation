@@ -350,6 +350,7 @@ const CANDIDATE_MODES: readonly MovementType[] = [
 function draftModes(
   state: IMovementIntentState,
   unit: IUnitGameState | undefined,
+  plottingRoute: boolean | undefined,
 ): readonly MovementType[] {
   if (draftRefusal(state, unit)) return [];
   if (draftsPosture(state, 'EVADE')) return [MovementType.Evade];
@@ -362,7 +363,9 @@ function draftModes(
   if (draftsPosture(state, 'GO_PRONE') && unit?.hullDown) {
     return [MovementType.Stationary];
   }
-  if (inPlacePostureDraft(state)) return [MovementType.Walk, MovementType.Run];
+  if (!plottingRoute && inPlacePostureDraft(state)) {
+    return [MovementType.Walk, MovementType.Run];
+  }
   return CANDIDATE_MODES;
 }
 
@@ -521,7 +524,7 @@ export function selectBudgetOptions(
     ((hasLocomotion || context.plottingRoute === true) &&
       capability.backward === true);
   const options: IBudgetOption[] = [];
-  for (const mode of draftModes(state, resolvedUnit)) {
+  for (const mode of draftModes(state, resolvedUnit, context.plottingRoute)) {
     if (goesBackward && !mayMoveBackward(capability, mode)) continue;
     // A unit that stays down turns at a walk or a run, or evades.
     if (

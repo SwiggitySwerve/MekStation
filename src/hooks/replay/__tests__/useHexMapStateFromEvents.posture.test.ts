@@ -156,6 +156,52 @@ describe('deriveHexMapStateFromEvents posture scenarios', () => {
       expect(tokenFor(events, 2, 'player-1')?.isProne).toBe(prone);
     });
 
+    it.each([
+      ['is free', undefined, MovementType.Walk, true],
+      ['bogged down', {}, MovementType.Walk, false],
+      [
+        'jumps out of the bog',
+        { canUnstickByJumping: true },
+        MovementType.Jump,
+        true,
+      ],
+    ])(
+      'a move shown after its phase drops a unit that %s',
+      (_name, stuck, movementType, prone) => {
+        const events: IGameEvent[] = [
+          makeStandardGameCreatedEvent(),
+          makeEvent({
+            sequence: 1,
+            type: GameEventType.UnitStuck,
+            payload: { unitId: 'player-1', ...stuck },
+          }),
+          makeEvent({
+            sequence: 2,
+            type: GameEventType.PhaseChanged,
+            payload: {
+              fromPhase: GamePhase.Movement,
+              toPhase: GamePhase.WeaponAttack,
+            },
+          }),
+          {
+            ...postureMovementEvent(3, {
+              unitId: 'player-1',
+              to: { q: 0, r: -1 },
+              path: [
+                { q: 0, r: 0 },
+                { q: 0, r: -1 },
+              ],
+              movementType,
+              goProneAttempt: true,
+            }),
+            phase: GamePhase.Movement,
+          },
+        ].filter((event) => stuck || event.type !== GameEventType.UnitStuck);
+
+        expect(tokenFor(events, 3, 'player-1')?.isProne).toBe(prone);
+      },
+    );
+
     it('goProne step in payload.steps renders the token prone (runner step chain)', () => {
       const events: IGameEvent[] = [
         makeStandardGameCreatedEvent(),

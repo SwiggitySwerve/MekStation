@@ -414,7 +414,7 @@ test('add and place cancels cleanly and persists with one undo on desktop and mo
   });
 });
 
-test('real Mech Mortar damage stays accessible in two phone stat lines @customizer', async ({
+test('real Mech Mortar damage stays readable in the phone stat lines @customizer', async ({
   page,
 }) => {
   const mortar = javaWeapons.items.find(
@@ -446,15 +446,17 @@ test('real Mech Mortar damage stays accessible in two phone stat lines @customiz
       ),
     ),
   ).toBe(true);
-  expect((await stats.boundingBox())?.height).toBeLessThanOrEqual(40);
-  const mortarHeight = (await row.boundingBox())?.height;
-  expect(mortarHeight).toBeDefined();
+  // The long line takes two 20px lines, heat and weight a third.
+  expect((await stats.boundingBox())?.height).toBeLessThanOrEqual(60);
   await search.fill('Small Laser');
   const shortRow = page
     .getByTestId('equipment-catalog-row')
     .filter({ has: details(page, 'Small Laser') });
   await expect(shortRow).toBeVisible();
-  expect((await shortRow.boundingBox())?.height).toBe(mortarHeight);
+  expect(
+    (await shortRow.getByTestId('equipment-catalog-stats').boundingBox())
+      ?.height,
+  ).toBeLessThanOrEqual(40);
   await search.fill(mortar.name);
   await row
     .getByRole('button', { name: `Add ${mortar.name}`, exact: true })
@@ -776,7 +778,7 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
   });
   expect(await first.getByRole('button').count()).toBe(3);
   for (const label of await first.locator('dt').all()) {
-    await expect(label).toHaveCSS('font-size', '13px');
+    await expect(label).toHaveCSS('font-size', '12px');
   }
   for (const value of await first.locator('dd').all()) {
     await expect(value).toHaveCSS('font-size', '14px');

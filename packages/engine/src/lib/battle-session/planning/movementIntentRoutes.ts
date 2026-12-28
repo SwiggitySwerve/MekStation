@@ -23,6 +23,7 @@ import {
   type IBudgetProjectionContext,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
+  pricedForLeaving,
   isGearedDraft,
   isProneTurnItem,
   movementLegPath,
@@ -343,7 +344,7 @@ export function selectIntentForNextWaypoint(
   intent: IMovementIntentState,
   unit: IUnitGameState,
 ): IMovementIntentState {
-  const unturned = selectIntentWithoutSameHexTurn(intent);
+  const unturned = pricedForLeaving(selectIntentWithoutSameHexTurn(intent));
   // A destination also gets a prone unit up, replacing a drafted prone turn.
   const withoutSameHexTurn = turnsWhileProne(unturned)
     ? {

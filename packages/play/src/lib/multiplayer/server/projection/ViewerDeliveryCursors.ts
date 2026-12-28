@@ -12,6 +12,7 @@
  */
 
 import { logger } from '@/utils/logger';
+import { generateUUID } from '@/utils/uuid';
 
 /**
  * Per-viewer unacked-frame cap.
@@ -79,11 +80,11 @@ export class ViewerDeliveryCursors {
   private readonly isolationResume = new Map<string, number>();
 
   /**
-   * Viewers numbered from zero again. Their stored rows describe the earlier
-   * stream, so nothing more is stored: after a restart they are sent the
-   * whole stream anyway.
+   * Viewers numbered from zero again, with a mark for that numbering. Their
+   * stored rows describe the earlier stream, so nothing more is stored: after
+   * a restart they are sent the whole stream anyway.
    */
-  private readonly unsaved = new Set<string>();
+  private readonly renumbered = new Map<string, string>();
 
   /** Viewers whose numbers come from storage, not yet held against the log. */
   private readonly restored = new Set<string>();
@@ -108,7 +109,7 @@ export class ViewerDeliveryCursors {
     if (authority >= 0 && this.isolationResume.get(playerId) === authority) {
       this.isolationResume.delete(playerId);
     }
-    if (this.unsaved.has(playerId)) return deliverySequence;
+    if (this.renumbered.has(playerId)) return deliverySequence;
     try {
       this.persist?.(playerId, deliverySequence, authority);
     } catch (error) {
@@ -208,7 +209,7 @@ export class ViewerDeliveryCursors {
    * viewer may be sent; asked once after a restart. Release v2.1.3 numbered
    * refused moves for the enemy too. They are no longer sent, and the client
    * would wait for that number. A viewer numbered again from zero for it keeps
-   * the old rows (`unsaved`), so the next restart finds it here again.
+   * the old rows (`renumbered`), so the next restart finds it here again.
    */
   restoredNumbersOutside(
     playerId: string,
@@ -299,6 +300,14 @@ export class ViewerDeliveryCursors {
     this.lastAcked.set(playerId, deliverySequence);
   }
 
+  /**
+   * Tells a numbering begun by `forget` from every earlier one, also from one
+   * before a restart: a tab that still counts by an old one must start again.
+   */
+  numberingMark(playerId: string): string | undefined {
+    return this.renumbered.get(playerId);
+  }
+
   /** How many frames this viewer has been sent. Test/observability. */
   issued(playerId: string): number {
     return (this.delivered.get(playerId) ?? []).length;
@@ -313,7 +322,7 @@ export class ViewerDeliveryCursors {
    * they are given another stream, sent whole from its start.
    */
   forget(playerId: string): void {
-    this.unsaved.add(playerId);
+    this.renumbered.set(playerId, generateUUID());
     this.restored.delete(playerId);
     this.delivered.delete(playerId);
     this.lastAcked.delete(playerId);
@@ -338,7 +347,7 @@ export class ViewerDeliveryCursors {
    * frames, including hidden facts the new head no longer holds.
    */
   discardAll(): void {
-    this.unsaved.clear();
+    this.renumbered.clear();
     this.restored.clear();
     this.delivered.clear();
     this.lastAcked.clear();

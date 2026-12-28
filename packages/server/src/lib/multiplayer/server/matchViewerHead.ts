@@ -29,6 +29,7 @@ export function matchViewerHead(
   stream?: FogAccess,
 ): MatchViewerHead | undefined {
   if (!journalEnabled && servedBranchId === null) return undefined;
+  const numbering = cursors.numberingMark(playerId);
   const streamGeneration = createHash('sha256')
     .update(
       JSON.stringify([
@@ -37,6 +38,7 @@ export function matchViewerHead(
         playerId,
         servedBranchId,
         ...(stream === undefined ? [] : [stream]),
+        ...(numbering === undefined ? [] : [numbering]),
       ]),
     )
     .digest('hex')

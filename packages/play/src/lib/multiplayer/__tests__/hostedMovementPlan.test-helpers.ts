@@ -14,7 +14,6 @@ import type {
   IMovementCapability,
   IMovementRangeHex,
   IUnitGameState,
-  IUnitToken,
 } from '@/types/gameplay';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
@@ -37,7 +36,6 @@ import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelop
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
-import { viewerKnownUnits } from '@/utils/gameplay/viewerTokenVisibility';
 
 /** What the planner needs about the active local mover. */
 export interface INetworkedMoverContext {
@@ -65,13 +63,11 @@ export function activeLocalMoverId(
 
 /**
  * The mover's planning context, or null when the movement capability for it
- * was not supplied: the planner never invents MP. Occupants are the units the
- * viewer's tokens show (`viewerKnownUnits`), so a fogged contact cannot shape
- * the preview; the mover itself is always included.
+ * was not supplied: the planner never invents MP. `buildMovementGrid` leaves
+ * out what the viewer cannot see, so a fogged contact cannot shape the preview.
  */
 export function networkedMoverContext(
   session: IGameSession,
-  tokens: readonly IUnitToken[],
   viewer: GameSide | null,
   capabilities: NetworkedMovementCapabilities | undefined,
 ): INetworkedMoverContext | null {
@@ -80,20 +76,11 @@ export function networkedMoverContext(
   const unit = session.currentState.units[unitId];
   const raw = capabilities.get(unitId);
   if (!unit || !raw) return null;
-  // What the screen shows as hidden is not in the viewer's battle.
-  const shown = viewerKnownUnits(session.currentState.units, tokens);
-  const seen: IGameSession = {
-    ...session,
-    currentState: {
-      ...session.currentState,
-      units: { ...shown, [unitId]: unit },
-    },
-  };
   const board = createRecoveredGridFromSession(session);
   const port: IGameplaySessionPort = {
     getGrid: () => board,
-    getSession: () => seen,
-    getState: () => seen.currentState,
+    getSession: () => session,
+    getState: () => session.currentState,
     getMovementCapability: (id) => capabilities.get(id) ?? null,
     isGameOver: () => false,
     getResult: () => null,
@@ -102,7 +89,7 @@ export function networkedMoverContext(
     unitId,
     unit,
     capability: resolveRuntimeMovementCapability(unit, raw) ?? raw,
-    grid: buildMovementGrid(port, seen, unit, viewer ?? undefined)!,
+    grid: buildMovementGrid(port, session, unit, viewer ?? undefined)!,
     hasJustStood: hasPendingStandaloneStandUp(session, unitId),
   };
 }
