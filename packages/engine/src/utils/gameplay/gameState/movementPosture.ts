@@ -93,9 +93,10 @@ export function endOfMoveProne(unit: IDropping): Partial<IUnitGameState> {
 }
 
 /**
- * What a move broken off does to the drop that was to end it. A move cut short
- * never reaches it. A mine, or mines found on the way, only break off the
- * order: the rest of the route is walked and the unit drops at its end
+ * What a move broken off does to the stance. A fall leaves the unit prone at
+ * once, before the event that says it fell. A move cut short never reaches the
+ * drop that was to end it. A mine, or mines found on the way, only break off
+ * the order: the rest of the route is walked and the unit drops at its end
  * (MovePathHandler.java:4095-4110, MovePath.java:925-928).
  */
 export function postureAfterInterruption(
@@ -103,5 +104,8 @@ export function postureAfterInterruption(
   cause: IMovementInterruptedPayload['cause'],
 ): Partial<IUnitGameState> {
   if (cause === 'mine' || cause === 'probe') return endOfMoveProne(unit);
-  return unit.goingProne ? { goingProne: undefined } : {};
+  return {
+    ...(cause === 'fall' ? { prone: true } : {}),
+    ...(unit.goingProne ? { goingProne: undefined } : {}),
+  };
 }

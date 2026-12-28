@@ -3,6 +3,7 @@ import {
   GameEventType,
   IGameEvent,
   IMovementDeclaredPayload,
+  IMovementInterruptedPayload,
   IUnitFellPayload,
   IUnitToken,
   MovementType,
@@ -71,6 +72,49 @@ describe('deriveHexMapStateFromEvents posture scenarios', () => {
         (t) => t.unitId === unitId,
       );
     }
+
+    it('a fall turns the token the way the unit fell', () => {
+      const events = [makeStandardGameCreatedEvent(), playerFell(1)];
+
+      expect(tokenFor(events, 1, 'player-1')?.facing).toBe(Facing.South);
+    });
+
+    it('a move broken off by a fall renders the token prone at once', () => {
+      const events: IGameEvent[] = [
+        makeStandardGameCreatedEvent(),
+        makeEvent({
+          sequence: 1,
+          type: GameEventType.MovementInterrupted,
+          payload: {
+            unitId: 'player-1',
+            cause: 'fall',
+            at: { q: 0, r: 0 },
+            facing: Facing.North,
+            hexesMoved: 1,
+            mpSpent: 1,
+            path: [{ q: 0, r: 0 }],
+          } satisfies IMovementInterruptedPayload,
+          actorId: 'player-1',
+        }),
+      ];
+
+      expect(tokenFor(events, 1, 'player-1')?.isProne).toBe(true);
+    });
+
+    // A unit that stays down is prone only if it is not hull down.
+    it('a fall ends hull down, so a later turn on the ground stays prone', () => {
+      const events = [
+        makeStandardGameCreatedEvent(),
+        postureMovementEvent(1, {
+          unitId: 'player-1',
+          hullDownEntryAttempt: true,
+        }),
+        playerFell(2),
+        postureMovementEvent(3, { unitId: 'player-1', stayProne: true }),
+      ];
+
+      expect(tokenFor(events, 3, 'player-1')?.isProne).toBe(true);
+    });
 
     it('voluntary go-prone (goProneAttempt) renders the token prone from that cursor onward', () => {
       const events: IGameEvent[] = [

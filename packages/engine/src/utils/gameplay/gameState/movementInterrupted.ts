@@ -57,8 +57,6 @@ export function applyMovementInterrupted(
         ...(payload.cause === 'skid' ? { skiddedThisTurn: true } : {}),
         ...(payload.roadBonusLost ? { roadBonusLost: true } : {}),
         ...postureAfterInterruption(unit, payload.cause),
-        // A screen told of the order after the fall would otherwise stand it up.
-        ...(payload.cause === 'fall' ? { prone: true } : {}),
         // A jump ends the turn where it lands (MovePathHandler.java:1882).
         ...(leavesMpToUse(payload.cause) &&
         payload.mpSpent !== undefined &&
