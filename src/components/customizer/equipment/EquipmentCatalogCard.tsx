@@ -338,8 +338,8 @@ interface StatField {
 const plainField = (text: string): StatField => ({ text });
 
 /**
- * One phone stat line: unbreakable fields joined by a dot. A line too long for
- * a narrow row goes on in a second one, so no range or minimum is cut.
+ * One phone stat line: unbreakable fields joined by a dot, so a narrow row
+ * truncates visually while its title preserves the full line.
  */
 function StatLine({
   fields,
@@ -348,7 +348,7 @@ function StatLine({
 }): React.ReactElement {
   return (
     <span
-      className="min-w-0"
+      className="min-w-0 truncate"
       title={fields.map((field) => field.text).join(' · ')}
     >
       {fields.map((field, index) => (

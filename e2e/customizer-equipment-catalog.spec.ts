@@ -414,7 +414,7 @@ test('add and place cancels cleanly and persists with one undo on desktop and mo
   });
 });
 
-test('real Mech Mortar damage stays readable in the phone stat lines @customizer', async ({
+test('real Mech Mortar damage stays accessible in two phone stat lines @customizer', async ({
   page,
 }) => {
   const mortar = javaWeapons.items.find(
@@ -437,26 +437,17 @@ test('real Mech Mortar damage stays readable in the phone stat lines @customizer
   const fullText = `Damage ${mortar.damage} · Range ${mortar.ranges.short}/${mortar.ranges.medium}/${mortar.ranges.long} · Min ${mortar.ranges.minimum}`;
   await expect(combat).toHaveAttribute('title', fullText);
   await expect(combat).toContainText(`Damage ${mortar.damage}`);
-  // A long line goes on in a second one; no range or minimum is cut.
-  await expect(combat).toContainText(`Min ${mortar.ranges.minimum}`);
-  expect(
-    await combat.evaluate((line) =>
-      [line, ...line.children].every(
-        (part) => part.scrollWidth <= part.clientWidth || !part.clientWidth,
-      ),
-    ),
-  ).toBe(true);
-  // The long line takes two 20px lines, heat and weight a third.
-  expect((await stats.boundingBox())?.height).toBeLessThanOrEqual(60);
+  await expect(combat).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(combat).toHaveCSS('white-space', 'nowrap');
+  expect((await stats.boundingBox())?.height).toBeLessThanOrEqual(40);
+  const mortarHeight = (await row.boundingBox())?.height;
+  expect(mortarHeight).toBeDefined();
   await search.fill('Small Laser');
   const shortRow = page
     .getByTestId('equipment-catalog-row')
     .filter({ has: details(page, 'Small Laser') });
   await expect(shortRow).toBeVisible();
-  expect(
-    (await shortRow.getByTestId('equipment-catalog-stats').boundingBox())
-      ?.height,
-  ).toBeLessThanOrEqual(40);
+  expect((await shortRow.boundingBox())?.height).toBe(mortarHeight);
   await search.fill(mortar.name);
   await row
     .getByRole('button', { name: `Add ${mortar.name}`, exact: true })
