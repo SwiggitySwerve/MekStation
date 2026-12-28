@@ -77,11 +77,11 @@ import {
 } from '@/types/multiplayer/Lobby';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import {
-  advancePhase,
   createGameSession,
   declareMovement,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { enterNextPhase } from '@/utils/gameplay/gameSessionCore';
 import { logger } from '@/utils/logger';
 
 import {
@@ -1008,9 +1008,14 @@ async function writePlayLog(
   let session = createGameSession(
     { mapRadius: 4, turnLimit: 5, victoryConditions: [], optionalRules: [] },
     units,
-    { id: log.matchId, createdAt: AT },
+    // The fog match's player declares without waiting for a turn.
+    {
+      id: log.matchId,
+      createdAt: AT,
+      sequencedTurns: !log.fogOfWar,
+    },
   );
-  session = advancePhase(startGame(session, GameSide.Player));
+  session = enterNextPhase(startGame(session, GameSide.Player));
   if (log.fogOfWar) {
     const from = session.currentState.units['u-p1'].position;
     session = declareMovement(
@@ -1024,7 +1029,7 @@ async function writePlayLog(
       0,
     );
   }
-  session = advancePhase(session);
+  session = enterNextPhase(session);
   const events = log.fogOfWar
     ? session.events.map((event, index) =>
         index === 2

@@ -61,6 +61,7 @@ it('persists spectator removal across SQLite reopen while retaining M-M12 viewer
       playerUnits: [],
       opponentUnits: [],
       gameUnits: [],
+      sequencedTurns: true,
     });
     await host.whenOpeningSaved();
     const frames: unknown[] = [];

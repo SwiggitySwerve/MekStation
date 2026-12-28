@@ -11,7 +11,6 @@ import {
   REPLAY_FIDELITY_RELOAD_REASON,
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
@@ -21,6 +20,7 @@ import {
   isolationGameUnit as gameUnit,
   isolationProbeSocket as makeSocket,
 } from './matchIsolationFixtures';
+import { playOn } from './sequencedHost.test-helpers';
 import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-resume-cursor';
@@ -64,6 +64,7 @@ async function seatedHost() {
       gameUnit('unit-foe', GameSide.Opponent),
     ],
     diceSeed: 9,
+    sequencedTurns: true,
   });
   await host.whenOpeningSaved();
 
@@ -83,23 +84,10 @@ async function seatedHost() {
   return { host, matchId: MATCH, sockA, store };
 }
 
-async function advance(
+const advance = (
   host: Awaited<ReturnType<typeof seatedHost>>['host'],
   n: number,
-): Promise<void> {
-  await host.handleIntent(
-    {
-      kind: 'Intent',
-      matchId: MATCH,
-      ts: nowIso(),
-      playerId: 'pA',
-      intentId: `adv-${n}`,
-      intent: { kind: 'AdvancePhase' },
-    } as unknown as IIntent,
-    'conn-a',
-    'pA',
-  );
-}
+): Promise<void> => playOn(host, MATCH, `adv-${n}`);
 
 describe('resuming a viewer from their delivery cursor', () => {
   it('refuses an older reader before sending the missing frame', async () => {
