@@ -123,9 +123,7 @@ export function VehicleEquipmentTab({
       data-testid="vehicle-equipment-tab"
     >
       {weightProblem && (
-        <p className={`${cs.text.valueNegative} text-[0.8125rem]`}>
-          {weightProblem}
-        </p>
+        <p className={`${cs.text.valueNegative} text-xs`}>{weightProblem}</p>
       )}
       {/* Equipment Browser Section */}
       <div

@@ -59,7 +59,7 @@ export const DEFAULT_LABEL_MODEL_BOUNDS: ILabelModelBounds = {
   halfWidth: 35.5,
 };
 /** Nearest neighbour centre spacing on screen at native size (world units). */
-const NEIGHBOUR_SPACING = 52.65;
+export const NEIGHBOUR_SPACING = 52.65;
 
 /** Below this zoom only selected, active and target units keep a name. */
 export const LABEL_NAME_MIN_SCALE = 0.5;

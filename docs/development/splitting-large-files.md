@@ -37,27 +37,27 @@ They hold players' data or running games, so review them strictly.
 
 Read from the outline of each file, not tried.
 
-| File                                                                             | Proposal                                                                                                                         |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `InteractiveSession.ts`                                                          | Opening and recovery to `InteractiveSession.open.ts`. Reaching 400 lines needs a design: callers would name the orders directly. |
-| `BotPlayer.ts`                                                                   | `playMovementPhase` and `playAttackPhase` to a file each.                                                                        |
-| `SimulationRunner.ts`                                                            | `run` is 457 lines: set-up, one turn, result.                                                                                    |
-| `weaponAttackHitResolution.ts`                                                   | One function of 609 lines: before the hit, spread of damage, critical hits and ammunition.                                       |
-| `validate-bv-crit-scan.ts`                                                       | One loop of 670 lines: a function for each kind of item.                                                                         |
-| `combatProjection.rangeHex.ts`                                                   | One function of 368 lines: the invalid states, the to-hit part, the result.                                                      |
-| `gameSessionAttackResolution.ts`                                                 | The body of the loop in `resolveDeclaration` becomes a function.                                                                 |
-| `GameSessionStateTypes.ts`                                                       | One interface; splitting it needs `extends`, and `check-domain-ownership` names the file.                                        |
-| `quirkModifiers/catalog.ts`                                                      | A table: quirks of weapons and of units.                                                                                         |
-| `unitMarketDesigns.ts`                                                           | A table: by unit type.                                                                                                           |
-| `shownEvents.unit.ts`, `EventLogDisplay.conditionText.ts`                        | One table each: two tables, joined.                                                                                              |
-| `CampaignSyncSession.ts`                                                         | `joinMember` and `resyncGuest` to `CampaignSyncSession.join.ts`.                                                                 |
-| `GameplayLayout.tsx`                                                             | Hooks for the tokens, the composer and the actions.                                                                              |
-| `GameplayLayout.mapPanel.tsx`, `SoloBattleBoard.tsx`, `NetworkedGameSurface.tsx` | The board, the controls and the orders as components of their own.                                                               |
-| `useGameMovementPlanning.ts`                                                     | The two hover functions to `useMovementHover.ts`.                                                                                |
-| `CampaignDashboardPage.tsx`                                                      | `handleGenerateMission` to a hook, the drawn part to a component.                                                                |
-| `CampaignRefitCommandBar.tsx`                                                    | The drawn part to a file of its own.                                                                                             |
-| `pre-battle.tsx`, `lobby/[roomCode].tsx`                                         | The drawn parts to `src/pages-modules/`.                                                                                         |
-| `useGameplayStore.ts`                                                            | `commitComposedMovement`, `setLocalMatchStatus` and `handleInteractiveTokenClick` to the parts that exist.                       |
+| File                                                      | Proposal                                                                                                                         |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `InteractiveSession.ts`                                   | Opening and recovery to `InteractiveSession.open.ts`. Reaching 400 lines needs a design: callers would name the orders directly. |
+| `BotPlayer.ts`                                            | `playMovementPhase` and `playAttackPhase` to a file each.                                                                        |
+| `SimulationRunner.ts`                                     | `run` is 457 lines: set-up, one turn, result.                                                                                    |
+| `weaponAttackHitResolution.ts`                            | One function of 609 lines: before the hit, spread of damage, critical hits and ammunition.                                       |
+| `validate-bv-crit-scan.ts`                                | One loop of 670 lines: a function for each kind of item.                                                                         |
+| `combatProjection.rangeHex.ts`                            | One function of 368 lines: the invalid states, the to-hit part, the result.                                                      |
+| `gameSessionAttackResolution.ts`                          | The body of the loop in `resolveDeclaration` becomes a function.                                                                 |
+| `GameSessionStateTypes.ts`                                | One interface; splitting it needs `extends`, and `check-domain-ownership` names the file.                                        |
+| `quirkModifiers/catalog.ts`                               | A table: quirks of weapons and of units.                                                                                         |
+| `unitMarketDesigns.ts`                                    | A table: by unit type.                                                                                                           |
+| `shownEvents.unit.ts`, `EventLogDisplay.conditionText.ts` | One table each: two tables, joined.                                                                                              |
+| `CampaignSyncSession.ts`                                  | `joinMember` and `resyncGuest` to `CampaignSyncSession.join.ts`.                                                                 |
+| `GameplayLayout.tsx`                                      | Hooks for the tokens, the composer and the actions.                                                                              |
+| `GameplayLayout.mapPanel.tsx`, `NetworkedGameSurface.tsx` | The board, the controls and the orders as components of their own.                                                               |
+| `useGameMovementPlanning.ts`                              | The two hover functions to `useMovementHover.ts`.                                                                                |
+| `CampaignDashboardPage.tsx`                               | `handleGenerateMission` to a hook, the drawn part to a component.                                                                |
+| `CampaignRefitCommandBar.tsx`                             | The drawn part to a file of its own.                                                                                             |
+| `pre-battle.tsx`, `lobby/[roomCode].tsx`                  | The drawn parts to `src/pages-modules/`.                                                                                         |
+| `useGameplayStore.ts`                                     | `commitComposedMovement`, `setLocalMatchStatus` and `handleInteractiveTokenClick` to the parts that exist.                       |
 
 These are at most 31 lines over, so one more helper, method or hook out is enough: `criticalSlotEquipment.ts`, `weaponAttackShots.ts`, `vehicle/mountedWeight.ts`, `DurableMatchStore.record.ts`, `SQLiteEventJournalWriter.ts`, `InMemoryMatchStore.ts`, `CampaignCoopRouteSurfaceConnected.tsx`, `UnitEditorWithRouting.tsx` and `CampaignCoopEntryPanel.tsx`. Better left as they are: `TerrainProperties.ts`, `validate-bv-ammo-rules.ts` and `HexMapDisplay.state.tsx`. `useHexMapStateFromEvents.ts` has no proposal.
 

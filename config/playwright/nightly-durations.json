@@ -813,7 +813,6 @@
     "[chromium] › tactical-action-menu.spec.ts › Tactical Action Menu @smoke @game @wave-7-2 › a right click or the menu key offers the orders on the map": 2880,
     "[chromium] › tactical-action-menu.spec.ts › Tactical Action Menu @smoke @game @wave-7-2 › command buttons carry data-command-id + data-command-category": 4409,
     "[chromium] › tactical-action-menu.spec.ts › Tactical Action Menu @smoke @game @wave-7-2 › dock renders command groups by category": 2691,
-    "[chromium] › tactical-action-menu.spec.ts › Tactical Action Menu @smoke @game @wave-7-2 › legacy ActionBar hidden compat-mount is also present (back-compat)": 2079,
     "[chromium] › tactical-command-journey.spec.ts › battle history drawer @game @command-screen › reads, searches and dismisses the desktop battle history without losing a movement draft": 24579,
     "[chromium] › tactical-command-journey.spec.ts › physical planning preserves pointer access to phase controls at 1018x876 @game @combat @command-screen": 5883,
     "[chromium] › tactical-command-journey.spec.ts › physical planning preserves pointer access to phase controls at 1280x720 @game @combat @command-screen": 6623,

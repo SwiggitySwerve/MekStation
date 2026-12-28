@@ -7,19 +7,21 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
-import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
+import { GameSide, type IUnitToken } from '@/types/gameplay';
 
 import { Minimap } from '../Minimap';
 import {
   MINIMAP_HOST_FRACTION,
-  MINIMAP_MIN_SIDE,
-  MINIMAP_SIZE,
   minimapBoundsForRadius,
-  minimapFitSide,
   minimapFrameSize,
   viewportRectOnMinimap,
   worldBoundsForRadius,
 } from '../minimapGeometry';
+import {
+  COMPACT_INSET_BOX,
+  COMPACT_INSET_MIN_WIDTH,
+  compactInsetPlacement,
+} from '../minimapInset';
 import { token } from './mechToken.test-helpers';
 
 function renderMinimap(tokens: readonly IUnitToken[] = []): void {
@@ -56,10 +58,9 @@ function stubRect(el: Element, rect: Rect): void {
 
 describe('Minimap frame and board', () => {
   it('fits its frame to the board, not a fixed square', () => {
-    const frame = minimapFrameSize(minimapBoundsForRadius(7));
-    expect(Math.max(frame.width, frame.height)).toBe(MINIMAP_SIZE);
+    const { frame } = compactInsetPlacement(minimapBoundsForRadius(7))!;
+    expect(frame.height).toBeCloseTo(COMPACT_INSET_BOX.height, 5);
     expect(frame.width).toBeLessThan(frame.height);
-    expect(MINIMAP_SIZE).toBeLessThan(200);
 
     renderMinimap();
     const svg = screen.getByTestId('minimap-svg');
@@ -220,10 +221,10 @@ describe('Minimap fits small map areas', () => {
     };
   }
 
-  it('keeps the 184px frame when the map area has room', () => {
+  it('keeps its full frame when the map area has room', () => {
     const minimap = renderInHost(1000, 600);
     const { width, height } = svgSize();
-    expect(Math.max(width, height)).toBeCloseTo(MINIMAP_SIZE, 5);
+    expect(Math.max(width, height)).toBeCloseTo(COMPACT_INSET_BOX.height, 5);
     expect(minimap).not.toHaveAttribute('data-minimap-yielded');
   });
 
@@ -232,7 +233,11 @@ describe('Minimap fits small map areas', () => {
     const { width, height } = svgSize();
     expect(width).toBeLessThanOrEqual(320 * MINIMAP_HOST_FRACTION.width);
     expect(height).toBeLessThanOrEqual(375 * MINIMAP_HOST_FRACTION.height);
-    expect(Math.max(width, height)).toBeGreaterThanOrEqual(MINIMAP_MIN_SIDE);
+    expect(height).toBeLessThan(COMPACT_INSET_BOX.height);
+    expect(Math.max(width, height)).toBeGreaterThanOrEqual(
+      (COMPACT_INSET_MIN_WIDTH * COMPACT_INSET_BOX.height) /
+        COMPACT_INSET_BOX.width,
+    );
     // The board keeps its aspect: one scale for both axes.
     const full = minimapFrameSize(minimapBoundsForRadius(7));
     expect(width / height).toBeCloseTo(full.width / full.height, 5);
@@ -244,20 +249,6 @@ describe('Minimap fits small map areas', () => {
     expect(minimap).toHaveAttribute('data-minimap-yielded', 'true');
     expect(minimap).toHaveAttribute('aria-hidden', 'true');
     expect(minimap.className).toMatch(/\bpointer-events-none\b/);
-  });
-
-  it('fits by the tighter of width and height', () => {
-    const bounds = minimapBoundsForRadius(7);
-    expect(minimapFitSide(bounds)).toBe(MINIMAP_SIZE);
-    expect(minimapFitSide(bounds, { width: 1000, height: 600 })).toBe(
-      MINIMAP_SIZE,
-    );
-    const short = minimapFrameSize(
-      bounds,
-      minimapFitSide(bounds, { width: 1000, height: 260 }) ?? 0,
-    );
-    expect(short.height).toBeCloseTo(260 * MINIMAP_HOST_FRACTION.height, 5);
-    expect(minimapFitSide(bounds, { width: 200, height: 375 })).toBeNull();
   });
 });
 
@@ -274,7 +265,7 @@ describe('Minimap colours', () => {
         expect(el.getAttribute(attr) ?? '').not.toMatch(rawHex);
       }
     }
-    expect(minimap.className).toMatch(/\bbg-tactical-surface\/90\b/);
+    expect(minimap.className).toMatch(/\bbg-tactical-surface\/60\b/);
     expect(screen.getByTestId('minimap-board')).toHaveAttribute(
       'fill',
       'var(--tactical-surface-raised)',
@@ -310,7 +301,7 @@ describe('Minimap viewport drag', () => {
       />,
     );
     const svg = screen.getByTestId('minimap-svg');
-    const frame = minimapFrameSize(minimapBoundsForRadius(7));
+    const { frame } = compactInsetPlacement(minimapBoundsForRadius(7))!;
     stubRect(svg, {
       left: 0,
       top: 0,

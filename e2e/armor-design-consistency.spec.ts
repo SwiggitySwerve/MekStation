@@ -200,13 +200,13 @@ test('armor designs retain distinct materials, common geometry and themed panels
   await expect(page.getByTestId('armor-allocation-footer')).toBeHidden();
   await expectCardBottomsAligned(page);
   // The location table sits beside the figure and selects like a plate.
-  // Its headers are single words, with the 13px shared-max note right under.
+  // Its headers are single words, with the 12px shared-max note right under.
   await expect(
     page.getByTestId('armor-location-table').getByRole('columnheader'),
   ).toHaveText(['Location', 'Front', 'Rear', 'Total']);
   await expect(page.getByTestId('armor-location-table-note')).toHaveCSS(
     'font-size',
-    '13px',
+    '12px',
   );
   const tableRow = page
     .getByTestId('armor-location-table')

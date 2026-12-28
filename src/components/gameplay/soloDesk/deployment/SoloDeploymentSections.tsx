@@ -42,6 +42,8 @@ export function OfferTerms({
       level={3}
       title="Offered Terms"
       note={chosen ? undefined : offer.name}
+      // Beside the contracts on a wide screen: the column divides already.
+      className={chosen ? 'md:border-t-0 md:pt-0' : ''}
     >
       <CampaignFactList facts={rows} />
     </CampaignPanel>

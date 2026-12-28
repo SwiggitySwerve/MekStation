@@ -1,3 +1,5 @@
+import type { AppIconName } from '@/components/ui/AppIcon';
+
 import {
   GamePhase,
   GameSide,
@@ -273,6 +275,23 @@ export function turnInstruction(
       return viewer === null
         ? `The turn ends. ${freeForAll ? 'Every side rolls' : 'Both sides roll'} initiative again.`
         : 'Finish this turn, then roll initiative again.';
+  }
+}
+
+/** The picture for what `advanceLabel` says. */
+export function advanceIcon(state: IGameState): AppIconName {
+  switch (state.phase) {
+    case GamePhase.Initiative:
+      return state.firstMover ? 'movement' : 'roll';
+    case GamePhase.Movement:
+    case GamePhase.WeaponAttack:
+      return 'lock';
+    case GamePhase.PhysicalAttack:
+      return 'swords';
+    case GamePhase.Heat:
+      return 'flame';
+    case GamePhase.End:
+      return 'end-turn';
   }
 }
 

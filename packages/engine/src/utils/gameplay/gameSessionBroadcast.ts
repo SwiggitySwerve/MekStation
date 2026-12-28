@@ -24,7 +24,6 @@ import { applyEvent } from './gameState';
 export function projectRevealedLocks(session: IGameSession): IGameState {
   const { currentState: state, events } = session;
   if (
-    !state.sequencedTurns ||
     !Object.values(state.units).some(
       (unit) => unit.lockState === LockState.Planning,
     )

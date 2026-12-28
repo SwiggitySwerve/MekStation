@@ -13,10 +13,22 @@ import { SoloOperationsScreen } from '../SoloOperationsScreen';
 import { respond } from './jsonReply.test-support';
 
 jest.mock('@/components/gameplay/soloBattle/SoloBattleBoard', () => ({
-  SoloBattleBoard: ({ onAction, busy }: ISoloBattleBoardProps) => (
-    <button disabled={busy} onClick={() => onAction({ kind: 'AdvancePhase' })}>
-      Propose action
-    </button>
+  SoloBattleBoard: ({
+    onAction,
+    busy,
+    campaignControls,
+    notice,
+  }: ISoloBattleBoardProps) => (
+    <>
+      <button
+        disabled={busy}
+        onClick={() => onAction({ kind: 'AdvancePhase' })}
+      >
+        Propose action
+      </button>
+      {notice}
+      {campaignControls}
+    </>
   ),
 }));
 jest.mock('@/components/gameplay/soloReview/SoloBattleReview', () => ({
@@ -391,7 +403,7 @@ it('refreshes a stale pilot proposal without resubmitting it against a changed r
       }),
     );
   render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
-  const form = await chooseReserve(user);
+  await chooseReserve(user);
   await user.click(button('Assign Pilot'));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Campaign changed',

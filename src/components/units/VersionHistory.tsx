@@ -16,7 +16,7 @@ import type { VersionLoad } from './useVersionHistory';
 const SHOWN_AT_FIRST = 10;
 
 const actionClasses =
-  'text-text-theme-secondary hover:text-accent hover:bg-surface-raised focus-visible:ring-accent inline-flex min-h-6! min-w-8 items-center justify-center rounded p-0! focus-visible:ring-2 pointer-coarse:min-h-11! pointer-coarse:min-w-11';
+  'text-text-theme-secondary hover:text-accent hover:bg-surface-raised focus-visible:ring-accent inline-flex min-h-6! min-w-8 items-center justify-center rounded-control p-0! focus-visible:ring-2 pointer-coarse:min-h-11! pointer-coarse:min-w-11';
 
 export interface IVersionHistoryProps {
   readonly history: VersionLoad<readonly IVersionMetadata[]>;

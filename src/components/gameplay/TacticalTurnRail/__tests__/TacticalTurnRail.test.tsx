@@ -102,6 +102,22 @@ describe('TacticalTurnRail force framing', () => {
     expect(screen.getByRole('list', { name: 'Opposing Force' })).toBeVisible();
   });
 
+  it('counts a captured unit apart from the withdrawn and operational ones', () => {
+    renderRail({
+      unitStates: {
+        ...UNIT_STATES,
+        'opposing-withdrawn': state('opposing-withdrawn', GameSide.Opponent, {
+          hasRetreated: true,
+          capturedBy: 'allied-live',
+        }),
+      },
+    });
+    const force = screen.getByRole('region', { name: 'Opposing Force' });
+    expect(force).toHaveTextContent('1 operational');
+    expect(force).toHaveTextContent('1 captured');
+    expect(force).not.toHaveTextContent('withdrawn');
+  });
+
   it('shows terminal labels without marking a terminal cursor current', () => {
     renderRail({ activeUnitId: 'allied-destroyed' });
     const eliminated = byId('rail-unit-allied-destroyed');
@@ -142,7 +158,7 @@ describe('TacticalTurnRail force framing', () => {
     },
   );
 
-  it.each(['gm', 'replay', 'spectator'] as const)(
+  it.each(['gm', 'spectator'] as const)(
     'uses fixed force labels in %s mode',
     (shellMode) => {
       renderRail({ shellMode, playerSide: GameSide.Opponent });
@@ -160,6 +176,11 @@ describe('TacticalTurnRail force framing', () => {
     [{ destroyed: true, isWithdrawing: true }, 'destroyed', 'Eliminated'],
     [{ isWithdrawing: true }, 'withdrawn', 'Withdrawn'],
     [{ hasRetreated: true }, 'withdrawn', 'Withdrawn'],
+    [
+      { hasRetreated: true, capturedBy: 'opposing-live' },
+      'captured',
+      'Captured',
+    ],
   ] as const)(
     'preserves terminal label precedence after ejection: %j',
     (flags, status, label) => {

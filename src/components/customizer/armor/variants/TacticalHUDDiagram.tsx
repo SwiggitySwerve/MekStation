@@ -42,12 +42,12 @@ function ConfiguredTacticalHUDDiagram(
 
   return (
     <div
-      className={`bg-surface-deep border-border-theme-subtle rounded-lg border p-4 ${className}`}
+      className={`bg-surface-deep border-edge-box rounded-box border p-4 ${className}`}
     >
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
-          <h3 className="font-mono text-sm font-bold tracking-wider text-slate-300">
+          <h3 className="font-mono text-sm font-semibold tracking-wider text-slate-300">
             ARMOR DIAGNOSTIC
           </h3>
           <ArmorDiagramQuickSettings />
@@ -102,12 +102,12 @@ function ConfiguredTacticalHUDDiagram(
 
       <div className="mt-3 flex justify-center gap-3 font-mono text-xs">
         <ArmorLegendSwatches
-          dotClass="h-2.5 w-2.5 rounded-sm"
+          dotClass="h-2.5 w-2.5 rounded-tag"
           textClass="text-text-theme-muted"
         />
       </div>
 
-      <div className="bg-surface-base/50 mt-3 flex items-center justify-between rounded px-2 py-1.5 font-mono text-xs">
+      <div className="bg-surface-base/50 rounded-tag mt-3 flex items-center justify-between px-2 py-1 font-mono text-xs">
         <div className="flex items-center gap-4">
           <span className="text-text-theme-muted">STATUS:</span>
           <span className={isOverAllocated ? 'text-red-400' : 'text-green-400'}>

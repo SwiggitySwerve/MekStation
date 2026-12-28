@@ -87,7 +87,7 @@ export function DropdownMenu({
           hoverOpened.current = true;
           onOpen();
         }}
-        className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+        className={`rounded-control flex items-center justify-center gap-2 px-3 py-2 text-sm font-normal transition-colors duration-150 ${
           isOpen || isAnyActive
             ? 'text-accent bg-accent/10'
             : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50'
@@ -105,13 +105,13 @@ export function DropdownMenu({
       </button>
 
       {iconOnly && !isOpen && (
-        <div className="bg-surface-raised text-text-theme-primary border-border-theme-subtle pointer-events-none invisible absolute top-full left-1/2 z-40 mt-2 -translate-x-1/2 rounded border px-2 py-1 text-xs whitespace-nowrap opacity-0 shadow-lg transition-all group-hover:visible group-hover:opacity-100">
+        <div className="bg-surface-raised text-text-theme-primary border-edge-box rounded-tag pointer-events-none invisible absolute top-full left-1/2 z-40 mt-2 -translate-x-1/2 border px-2 py-1 text-xs whitespace-nowrap opacity-0 shadow-lg transition-all group-hover:visible group-hover:opacity-100">
           {label}
         </div>
       )}
 
       <div
-        className={`bg-surface-base border-border-theme-subtle absolute top-full left-1/2 z-50 mt-1 min-w-[180px] origin-top -translate-x-1/2 rounded-lg border py-1 shadow-lg transition-all duration-150 ${isOpen ? 'visible scale-100 opacity-100' : 'invisible scale-95 opacity-0'} `}
+        className={`bg-surface-base border-edge-box rounded-control absolute top-full left-1/2 z-50 mt-1 min-w-[180px] origin-top -translate-x-1/2 border py-1 shadow-lg transition-all duration-150 ${isOpen ? 'visible scale-100 opacity-100' : 'invisible scale-95 opacity-0'} `}
         role="menu"
         onMouseLeave={onClose}
       >
@@ -120,7 +120,7 @@ export function DropdownMenu({
             key={item.href}
             href={item.href}
             prefetch={false}
-            className={`flex items-center gap-2.5 px-3 py-2.5 text-sm transition-colors duration-150 ${
+            className={`flex items-center gap-2 px-3 py-2 text-sm transition-colors duration-150 ${
               isPathActive(item.href)
                 ? 'text-accent bg-accent/10'
                 : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50'
@@ -154,7 +154,7 @@ export function NavLink({
     <Link
       prefetch={false}
       href={href}
-      className={`group relative flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+      className={`group rounded-control relative flex items-center justify-center gap-2 px-3 py-2 text-sm font-normal transition-colors duration-150 ${
         isActive
           ? 'text-accent bg-accent/10'
           : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50'
@@ -164,7 +164,7 @@ export function NavLink({
       <span className="h-5 w-5">{icon}</span>
       {!iconOnly && <span>{label}</span>}
       {iconOnly && (
-        <div className="bg-surface-raised text-text-theme-primary border-border-theme-subtle invisible absolute top-full z-50 mt-2 rounded border px-2 py-1 text-xs whitespace-nowrap opacity-0 shadow-lg transition-all group-hover:visible group-hover:opacity-100">
+        <div className="bg-surface-raised text-text-theme-primary border-edge-box rounded-tag invisible absolute top-full z-50 mt-2 border px-2 py-1 text-xs whitespace-nowrap opacity-0 shadow-lg transition-all group-hover:visible group-hover:opacity-100">
           {label}
         </div>
       )}

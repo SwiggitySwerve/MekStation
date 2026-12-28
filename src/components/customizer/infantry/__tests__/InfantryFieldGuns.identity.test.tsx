@@ -328,6 +328,20 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
     );
   });
 
+  it('names a gun by its catalog label, not by the code its file spells', () => {
+    const store = createInfantryStore(
+      loadCatalogState('clan-field-gun-point-tracked-clbx10-advanced'),
+    );
+    expect(store.getState().fieldGuns[0].name).toBe('CLLBXAC10');
+    renderFieldGunView(store);
+
+    const row = getFieldGunsPanel().querySelector(
+      '[data-assignment-id="inf-mount-1"]',
+    );
+    expect(row).toHaveTextContent('LB 10-X AC');
+    expect(row).not.toHaveTextContent('CLLBXAC10');
+  });
+
   it('removes native assigned ISThumper artillery and prunes orphaned ISThumperAmmo', () => {
     const store = createInfantryStore(
       loadCatalogState('mechanized-field-artillery-71st-mechanized'),

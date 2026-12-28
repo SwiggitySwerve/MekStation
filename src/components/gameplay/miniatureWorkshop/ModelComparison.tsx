@@ -37,7 +37,7 @@ import {
 import { workshopVariants } from './stockVariants';
 
 const utility =
-  'border-tactical-border text-tactical-text-secondary hover:bg-tactical-surface-raised focus-visible:ring-tactical-primary flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium focus-visible:ring-2 aria-pressed:bg-tactical-primary/10 aria-pressed:text-tactical-primary';
+  'border-tactical-border text-tactical-text-secondary hover:bg-tactical-surface-raised focus-visible:ring-tactical-primary flex min-h-11 items-center justify-center gap-2 rounded-control border px-3 text-sm font-normal focus-visible:ring-2 aria-pressed:bg-tactical-primary/10 aria-pressed:text-tactical-primary';
 
 const NO_MOUNTS: readonly IMiniatureMount[] = [];
 function SilhouetteGlyph(): React.ReactElement {
@@ -216,11 +216,11 @@ export function ModelComparison({
           setSilhouette(false);
         }
       }}
-      className="bg-tactical-surface border-tactical-border min-w-0 overflow-hidden rounded-2xl border"
+      className="bg-tactical-surface border-tactical-border rounded-box min-w-0 overflow-hidden border"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:px-5 sm:py-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:px-4 sm:py-4">
         <div>
-          <h2 className="text-tactical-text-strong text-xl font-semibold tracking-tight sm:text-2xl">
+          <h2 className="text-tactical-text-strong text-section tracking-tight">
             {item.chassis}
           </h2>
           <div className="text-tactical-text-secondary text-sm">
@@ -307,7 +307,7 @@ export function ModelComparison({
         <div className="flex flex-wrap gap-2">
           <select
             className={
-              utility + ' bg-tactical-surface min-w-32 pr-7 capitalize'
+              utility + ' bg-tactical-surface min-w-32 pr-8 capitalize'
             }
             aria-label="Pose"
             value={posture}

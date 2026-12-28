@@ -101,7 +101,7 @@ export function ScenarioGenerator({
   return (
     <div className="space-y-6">
       <Card>
-        <h3 className="text-text-theme-primary mb-4 text-lg font-medium">
+        <h3 className="text-text-theme-primary text-card mb-4">
           Generate Scenario
         </h3>
 
@@ -158,14 +158,14 @@ export function ScenarioGenerator({
           />
         </div>
 
-        <div className="bg-surface-raised/50 border-border-theme-subtle mt-4 rounded-lg border p-3">
+        <div className="border-edge-box mt-4 border-t pt-3">
           <div className="text-text-theme-secondary text-sm">
             Player Force:{' '}
-            <span className="text-text-theme-primary font-medium">
+            <span className="text-text-theme-primary font-normal">
               {plural(playerUnitCount, 'unit')}
             </span>{' '}
             |{' '}
-            <span className="text-text-theme-primary font-medium">
+            <span className="text-text-theme-primary font-normal">
               {playerBV.toLocaleString()} BV
             </span>
           </div>

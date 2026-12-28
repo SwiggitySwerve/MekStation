@@ -12,6 +12,7 @@ import {
   Badge,
   PageLayout,
   Card,
+  cardLinkClasses,
   Button,
   EmptyState,
   LoadingCards,
@@ -54,6 +55,9 @@ interface CampaignCardProps {
   onAdopt?: () => void;
 }
 
+const campaignPath = ({ id, solo }: CampaignListEntry): string =>
+  solo ? soloOperationsPath(id) : `/gameplay/campaigns/${id}`;
+
 function CampaignCard({
   campaign,
   onClick,
@@ -72,13 +76,27 @@ function CampaignCard({
   );
   return (
     <Card
-      className="hover:border-border-theme-strong flex h-full cursor-pointer flex-col transition-colors"
+      variant="interactive"
+      className="flex h-full flex-col"
       onClick={onClick}
       data-testid={`campaign-card-${campaign.id}`}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-text-theme-primary min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
-          {campaign.name}
+        <h2 className="text-text-theme-primary text-card min-w-0 [overflow-wrap:anywhere]">
+          {/* Covers the card. The card opens the campaign itself, because it
+              loads the save first; a new tab follows the link. */}
+          <Link
+            prefetch={false}
+            href={campaignPath(campaign)}
+            onClick={(event) => {
+              if (event.ctrlKey || event.metaKey || event.shiftKey)
+                event.stopPropagation();
+              else event.preventDefault();
+            }}
+            className={cardLinkClasses}
+          >
+            {campaign.name}
+          </Link>
         </h2>
         {readOnly && <Badge variant="warning">Read Only</Badge>}
         {campaign.solo && <Badge variant="amber">Solo Campaign Battles</Badge>}
@@ -92,6 +110,7 @@ function CampaignCard({
           action={
             <Button
               variant="secondary"
+              className="relative z-10"
               data-testid={`campaign-adopt-${campaign.id}`}
               onClick={(event) => {
                 // The card itself navigates; adopting is a different intent.
@@ -128,14 +147,6 @@ function CampaignCard({
           <span>{plural(campaign.missionsCount, 'Mission')}</span>
         )}
       </div>
-      <Button
-        variant="ghost"
-        className="mt-2 self-start"
-        aria-label={`${readOnly ? 'Check Save' : 'Open'} — ${campaign.name}`}
-        rightIcon={<AppIcon name="arrow-right" size="inline" />}
-      >
-        {readOnly ? 'Check Save' : 'Open'}
-      </Button>
     </Card>
   );
 }
@@ -194,9 +205,9 @@ function CampaignListOmissionsNotice({
                 href={`/gameplay/campaigns/${encodeURIComponent(id)}`}
                 prefetch={false}
                 aria-label={name || 'Unnamed Campaign'}
-                className="border-border-theme-strong/60 hover:bg-surface-raised flex h-full min-h-11 items-center justify-between gap-2 rounded-md border px-2 py-1 md:pointer-fine:min-h-8"
+                className="border-edge-press hover:bg-surface-raised rounded-control flex h-full min-h-11 items-center justify-between gap-2 border px-2 py-1 md:pointer-fine:min-h-8"
               >
-                <span className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
+                <span className="text-card min-w-0 [overflow-wrap:anywhere]">
                   {name || 'Unnamed Campaign'}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
@@ -208,9 +219,7 @@ function CampaignListOmissionsNotice({
         </ul>
       }
     >
-      <h2 className="text-base font-semibold">
-        Needs Attention ({omitted.length})
-      </h2>
+      <h2 className="text-card">Needs Attention ({omitted.length})</h2>
     </Notice>
   );
 }
@@ -298,15 +307,11 @@ export default function CampaignsListPage(): React.ReactElement {
 
   const handleCampaignClick = useCallback(
     async (campaign: CampaignListEntry) => {
-      if (campaign.solo) {
-        await router.push(soloOperationsPath(campaign.id));
-        return;
-      }
       const isActiveCampaign = store.getState().campaign?.id === campaign.id;
-      if (!isActiveCampaign) {
+      if (!campaign.solo && !isActiveCampaign) {
         await useCampaignPersistenceStore.getState().loadCampaign(campaign.id);
       }
-      router.push(`/gameplay/campaigns/${campaign.id}`);
+      await router.push(campaignPath(campaign));
     },
     [router, store],
   );
@@ -322,7 +327,6 @@ export default function CampaignsListPage(): React.ReactElement {
       <PageLayout
         title="Campaigns"
         subtitle="Go on with a campaign, or start a new one."
-        maxWidth="wide"
       >
         <LoadingCards count={3} className="md:grid-cols-2 lg:grid-cols-3" />
       </PageLayout>
@@ -353,7 +357,6 @@ export default function CampaignsListPage(): React.ReactElement {
     <PageLayout
       title="Campaigns"
       subtitle="Go on with a campaign, or start a new one."
-      maxWidth="wide"
       backLink="/gameplay"
       backLabel="Back to Gameplay"
       headerContent={isEmpty ? undefined : newCampaign}

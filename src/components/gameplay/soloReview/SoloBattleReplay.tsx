@@ -203,10 +203,10 @@ function ReplayCursor({
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="border-border-theme-subtle bg-surface-raised/40 mt-2 rounded-lg border p-3"
+        className="border-edge-box mt-2 border-y py-3"
         data-testid="solo-review-event-cursor"
       >
-        <p className="text-text-theme-primary text-sm font-medium">
+        <p className="text-text-theme-primary text-sm font-normal">
           {position}
         </p>
         <p className="text-text-theme-muted text-xs">{context}</p>

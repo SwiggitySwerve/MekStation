@@ -8,7 +8,6 @@ export function ForceLoadingState(): React.ReactElement {
       title="Loading..."
       backLink="/gameplay/forces"
       backLabel="Back to Roster"
-      maxWidth="wide"
     >
       <LoadingState message="Loading force..." />
     </PageLayout>

@@ -8,7 +8,11 @@ import { expect, type Page } from '@playwright/test';
 import type { IMatchEvent } from './play-box-record';
 
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
-import { aimWheelIfTarget, battlePhase } from './helpers/sharedBattle';
+import {
+  aimWheelIfTarget,
+  phaseLine,
+  openOrders,
+} from './helpers/sharedBattle';
 import { nextOrder, waitForTurnUpdate } from './play-box-orders';
 
 const alpha = ['player-1', 'player-2', 'player-3', 'player-4'];
@@ -56,7 +60,7 @@ export async function playHidden(players: Page[], record: () => IMatchEvent[]) {
     const before = record();
     if (before.at(-1)?.type === 'game_ended') break;
 
-    const phase = (await battlePhase(host).innerText()).split('\n')[0];
+    const phase = await phaseLine(host);
     const round = Number(phase.match(/Round (\d+)/)?.[1]);
     // One side can display the phase lock while the other still owes orders.
     const pending =
@@ -69,8 +73,7 @@ export async function playHidden(players: Page[], record: () => IMatchEvent[]) {
     const next = await nextOrder(players, pending);
     if (!next) continue;
     const { action, actor, choosing } = next;
-    if ((await battlePhase(host).innerText()).split('\n')[0] !== phase)
-      continue;
+    if ((await phaseLine(host)) !== phase) continue;
     const label = await action.evaluateAll((nodes) => nodes[0]?.textContent);
     if (label == null) continue;
     // Revealing a contact may offset a completed activation in the count.
@@ -96,11 +99,11 @@ export async function playHidden(players: Page[], record: () => IMatchEvent[]) {
     } else if (
       phase.includes('Shooting') &&
       choosing &&
-      (await actor.getByTestId('weapon-wheel-grip').isVisible())
+      (await actor.getByTestId('attack-intent-composer').isVisible())
     ) {
       const aim = await aimWheelIfTarget(actor);
       if (aim) {
-        await expect(token(actor, aim.targetId!)).toBeVisible();
+        await expect(token(actor, aim.targetId)).toBeVisible();
         console.log('Firing', aim.targetId);
         await aim.fire.click();
       } else await action.click();
@@ -177,9 +180,7 @@ async function move(page: Page, retreat: boolean) {
   console.log('Walk', id);
   if (!id) throw Error('No walk');
   await plotGroundRoute(page, 'mouse', id);
-  const walk = page.getByTestId('budget-option-walk');
-  if (!(await walk.isVisible()))
-    await page.getByTestId('compact-orders').click();
+  const walk = (await openOrders(page)).getByTestId('budget-option-walk');
   await walk.click();
   await page.getByTestId('movement-lock-in-btn').click();
 }

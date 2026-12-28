@@ -109,7 +109,7 @@ function AerospaceCustomizerInner({
 
         {/* Diagram side panel (large screens) */}
         <div
-          className="border-border-theme bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block"
+          className="border-edge-box bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block"
           data-testid="aerospace-diagram-sidebar"
         >
           <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">

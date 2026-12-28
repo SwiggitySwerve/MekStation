@@ -235,6 +235,9 @@ describe('the play page and the camera', () => {
         <H.GameplayLayout {...shared} selectedUnitId="unit-player-1" />
       </Profiler>,
     );
+    H.fireEvent.click(H.screen.getByTestId('compact-map'));
+    H.fireEvent.click(H.screen.getByRole('button', { name: 'Show minimap' }));
+    H.fireEvent.click(H.screen.getByTestId('compact-map'));
     const frame = () =>
       H.screen.getByTestId('minimap-viewport-rect').getAttribute('width');
     const before = frame();

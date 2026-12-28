@@ -180,7 +180,7 @@ export function MissionCard({
       {waiting && (
         <WaitingContractStart campaign={campaign} contract={contract} />
       )}
-      <div className="text-text-theme-primary flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+      <div className="text-text-theme-primary flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {contract && (
           <>
             <CampaignFact icon="players" word="Employer">
@@ -248,7 +248,7 @@ export function MissionCard({
       )}
 
       {running && (contract || (!offersBattles && !battleOpen)) && (
-        <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
+        <div className="border-edge-box mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
           {contract && (
             <EndContractButton contract={contract} battleOpen={battleOpen} />
           )}
@@ -262,7 +262,7 @@ export function MissionCard({
           {!offersBattles && !battleOpen && !waiting && !recheck && (
             <>
               {extra && !started && (
-                <p className="text-text-theme-secondary order-first w-full text-[13px]">
+                <p className="text-text-theme-secondary order-first w-full text-xs">
                   No battle is offered now. You can fight an extra one, which
                   counts like any other.
                 </p>
@@ -332,7 +332,6 @@ export default function MissionsPage(): React.ReactElement {
     <PageLayout
       title="Missions"
       subtitle={campaign.name}
-      maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
       hideBreadcrumbsOnPhone
     >

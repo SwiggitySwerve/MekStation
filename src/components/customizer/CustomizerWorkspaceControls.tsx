@@ -25,7 +25,7 @@ export function CustomizerWorkspaceControls({
   // 2px margin puts this glyph 24px past the unit menu's, and the last
   // button's right edge on the Loadout rail's controls below.
   const buttonClass =
-    'group text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary relative ml-0.5 hidden h-11 w-11 shrink-0 items-center justify-center rounded !p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] md:flex';
+    'group text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary relative ml-0.5 hidden h-11 w-11 shrink-0 items-center justify-center rounded-control !p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] md:flex';
   const content = (
     <>
       {leading}

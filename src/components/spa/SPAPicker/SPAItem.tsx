@@ -136,7 +136,7 @@ function SPACostBadge({
 }): React.ReactElement {
   if (spa.isFlaw && spa.xpCost !== null) {
     return (
-      <span className="rounded bg-emerald-900/30 px-2 py-0.5 text-xs font-semibold text-emerald-300">
+      <span className="rounded-tag bg-emerald-900/30 px-2 py-0.5 text-xs font-semibold text-emerald-300">
         +{Math.abs(spa.xpCost)} XP
       </span>
     );
@@ -144,7 +144,7 @@ function SPACostBadge({
 
   if (spa.xpCost === null) {
     return (
-      <span className="bg-surface-raised/50 text-text-theme-primary rounded px-2 py-0.5 text-xs font-semibold">
+      <span className="bg-surface-raised/50 text-text-theme-primary rounded-tag px-2 py-0.5 text-xs font-semibold">
         {spa.isOriginOnly ? 'Origin-Only' : 'No XP'}
       </span>
     );
@@ -157,7 +157,7 @@ function SPACostBadge({
 
   return (
     <span
-      className={`rounded px-2 py-0.5 text-xs font-semibold tabular-nums ${colorClass}`}
+      className={`rounded-tag px-2 py-0.5 text-xs font-semibold tabular-nums ${colorClass}`}
     >
       {spa.xpCost} XP
     </span>
@@ -182,18 +182,18 @@ function SPAHeader({
           {spa.displayName}
         </h4>
         {spa.isOriginOnly && (
-          <span className="rounded border border-amber-600/40 bg-amber-900/20 px-1.5 py-0.5 text-xs font-medium tracking-wide text-amber-300 uppercase">
+          <span className="rounded-tag border border-amber-600/40 bg-amber-900/20 px-2 py-0.5 text-xs font-normal tracking-wide text-amber-300 uppercase">
             Origin-Only
           </span>
         )}
         {spa.isFlaw && (
-          <span className="rounded border border-rose-600/40 bg-rose-900/20 px-1.5 py-0.5 text-xs font-medium tracking-wide text-rose-300 uppercase">
+          <span className="rounded-tag border border-rose-600/40 bg-rose-900/20 px-2 py-0.5 text-xs font-normal tracking-wide text-rose-300 uppercase">
             Flaw
           </span>
         )}
         <span
           aria-label={`Source: ${spa.source}`}
-          className="border-border-theme-subtle bg-surface-base text-text-theme-secondary rounded border px-1.5 py-0.5 text-xs font-medium tracking-wide uppercase"
+          className="border-edge-box bg-surface-base text-text-theme-secondary rounded-tag border px-2 py-0.5 text-xs font-normal tracking-wide uppercase"
         >
           {spa.source}
         </span>
@@ -240,7 +240,7 @@ function SPADesignationPrompt({
     <div
       role="group"
       aria-label="Choose designation"
-      className="border-border-theme-subtle bg-surface-base flex flex-wrap items-center gap-2 rounded border p-2"
+      className="border-edge-box bg-surface-base rounded-control flex flex-wrap items-center gap-2 border p-2"
     >
       {optionSet.deferred ? (
         <p className="text-text-theme-secondary text-xs">
@@ -306,10 +306,10 @@ export function SPAItem({
   return (
     <li
       data-testid={`spa-item-${spa.id}`}
-      className={`flex flex-col gap-2 rounded-lg border p-3 transition-colors ${
+      className={`rounded-control flex flex-col gap-2 border p-3 transition-colors ${
         presentation.disabled
-          ? 'border-border-theme-subtle/40 bg-surface-raised/20 opacity-60'
-          : 'border-border-theme-subtle bg-surface-raised/40 hover:border-accent/40'
+          ? 'border-edge-box bg-surface-raised/20 opacity-60'
+          : 'border-edge-box bg-surface-raised/40 hover:border-accent/40'
       }`}
     >
       <div className="flex items-start justify-between gap-3">

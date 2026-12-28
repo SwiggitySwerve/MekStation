@@ -165,7 +165,6 @@ export function SinglePlayerMissionLaunchSurface({
     <PageLayout
       title="Mission Launch"
       subtitle={`${loadedCampaign.name} - ${missionDisplayName}`}
-      maxWidth="wide"
       breadcrumbs={breadcrumbs}
       hideBreadcrumbsOnPhone
     >
@@ -320,7 +319,6 @@ export function CoopMissionLaunchSurface({
     <PageLayout
       title="Co-op Mission Launch"
       subtitle={`${loadedCampaign.name} - ${missionDisplayName}`}
-      maxWidth="wide"
       breadcrumbs={breadcrumbs}
       hideBreadcrumbsOnPhone
     >
@@ -467,7 +465,7 @@ export function CoopMissionLaunchSurface({
           {guest && !battle && (
             <p
               data-testid="coop-guest-ground"
-              className="border-border-theme-subtle text-text-theme-secondary max-w-xl rounded border px-3 py-2 text-sm font-medium"
+              className="border-edge-box text-text-theme-secondary rounded-control max-w-xl border px-3 py-2 text-sm font-normal"
             >
               Ground · {groundText}
             </p>

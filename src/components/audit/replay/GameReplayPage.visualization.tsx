@@ -44,10 +44,10 @@ export function ReplayVisualization({
   if (replay.totalEvents === 0) {
     return (
       <Card className="max-h-full w-full max-w-lg overflow-auto p-4 text-center lg:p-8">
-        <div className="bg-surface-raised mx-auto mb-6 hidden h-20 w-20 items-center justify-center rounded-2xl lg:flex">
+        <div className="bg-surface-raised rounded-box mx-auto mb-6 hidden h-20 w-20 items-center justify-center lg:flex">
           <AppIcon name="play" size="feature" className="text-accent" />
         </div>
-        <h2 className="text-text-theme-primary mb-3 text-xl font-bold">
+        <h2 className="text-text-theme-primary text-section mb-3">
           No Replay Loaded
         </h2>
         <p className="text-text-theme-secondary text-sm">
@@ -92,10 +92,10 @@ export function ReplayVisualization({
 
   return (
     <Card className="max-h-full w-full max-w-lg overflow-auto p-4 text-center lg:p-8">
-      <div className="bg-surface-raised mx-auto mb-6 hidden h-20 w-20 items-center justify-center rounded-2xl lg:flex">
+      <div className="bg-surface-raised rounded-box mx-auto mb-6 hidden h-20 w-20 items-center justify-center lg:flex">
         <AppIcon name="play" size="feature" className="text-accent" />
       </div>
-      <h2 className="text-text-theme-primary mb-3 text-xl font-bold">
+      <h2 className="text-text-theme-primary text-section mb-3">
         Event {replay.currentIndex + 1} of {replay.totalEvents}
       </h2>
       {currentLine && (
@@ -103,7 +103,7 @@ export function ReplayVisualization({
           <ReplayEventText line={currentLine} />
         </p>
       )}
-      <div className="border-border-theme-subtle mt-6 border-t pt-4">
+      <div className="border-edge-box mt-6 border-t pt-4">
         <p className="text-text-theme-muted text-xs">
           Open a <code>.jsonl</code> battle log in replay details to see the hex
           map.

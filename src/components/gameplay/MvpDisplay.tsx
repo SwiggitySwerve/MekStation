@@ -39,10 +39,10 @@ export function MvpDisplay({
   if (!mvp) {
     return (
       <div
-        className="bg-surface-base border-border-theme-subtle rounded-lg border p-6 text-center"
+        className="bg-surface-base border-edge-box rounded-box border p-6 text-center"
         data-testid="mvp-display-empty"
       >
-        <Heading className="text-text-theme-secondary mb-2 text-sm font-medium tracking-wider uppercase">
+        <Heading className="text-text-theme-secondary mb-2 text-sm font-semibold tracking-wider uppercase">
           Match MVP
         </Heading>
         <p className="text-text-theme-muted text-sm">
@@ -58,16 +58,16 @@ export function MvpDisplay({
 
   return (
     <div
-      className="bg-surface-base border-accent rounded-lg border-2 p-6 shadow-lg"
+      className="bg-surface-base border-accent rounded-box border-2 p-6 shadow-lg"
       data-testid="mvp-display"
     >
-      <Heading className="text-accent mb-4 text-sm font-bold tracking-wider uppercase">
+      <Heading className="text-accent mb-4 text-sm font-semibold tracking-wider uppercase">
         Match MVP
       </Heading>
       <div className="mb-4">
         {pilot && (
           <div
-            className="text-text-theme-primary text-2xl font-bold"
+            className="text-text-theme-primary text-section"
             data-testid="mvp-pilot-name"
           >
             {pilot}
@@ -76,8 +76,8 @@ export function MvpDisplay({
         <div
           className={
             pilot
-              ? 'text-text-theme-secondary text-base'
-              : 'text-text-theme-primary text-2xl font-bold'
+              ? 'text-text-theme-secondary text-sm'
+              : 'text-text-theme-primary text-section'
           }
           data-testid="mvp-unit-name"
         >
@@ -90,7 +90,7 @@ export function MvpDisplay({
             Damage Dealt
           </dt>
           <dd
-            className="text-text-theme-primary mt-1 text-xl font-semibold"
+            className="text-text-theme-primary text-section mt-1"
             data-testid="mvp-damage-dealt"
           >
             {mvp.damageDealt}
@@ -101,7 +101,7 @@ export function MvpDisplay({
             Kills
           </dt>
           <dd
-            className="text-text-theme-primary mt-1 text-xl font-semibold"
+            className="text-text-theme-primary text-section mt-1"
             data-testid="mvp-kills"
           >
             {mvp.kills}
@@ -112,7 +112,7 @@ export function MvpDisplay({
             Damage Taken
           </dt>
           <dd
-            className="text-text-theme-primary mt-1 text-xl font-semibold"
+            className="text-text-theme-primary text-section mt-1"
             data-testid="mvp-damage-taken"
           >
             {mvp.damageReceived}

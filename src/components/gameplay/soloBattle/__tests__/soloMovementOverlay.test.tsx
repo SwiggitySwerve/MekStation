@@ -5,7 +5,6 @@
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import {
   open,
   opponentId,
@@ -17,13 +16,9 @@ import {
 } from '@/lib/campaign/battle/__tests__/driveCampaignBattle.test-helpers';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { type ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
-import { Facing, GamePhase, MovementType } from '@/types/gameplay';
-import { coordToKey } from '@/utils/gameplay/hexMath';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+import { GamePhase } from '@/types/gameplay';
 
 import { SoloBattleBoard } from '../SoloBattleBoard';
-import { MovementControls } from '../SoloBattleControls';
-import { soloMovementBands } from '../soloMovementOverlay';
 
 function board(battle: ICampaignBattle, activeUnitId?: string | null) {
   return render(
@@ -57,42 +52,6 @@ beforeAll(() => {
     open({ damaged: false, mapRadius: 9, sequencedTurns: true }),
     activation(GamePhase.Movement, playerId),
   );
-});
-
-describe('soloMovementBands', () => {
-  it('bands walk and run together from the mover’s origin, whatever mode is chosen', () => {
-    const { session, deployment } = legacyMove;
-    const { movementByUnit } = projectSoloRoster(deployment.playerAdapted);
-    const cells = soloMovementBands(
-      session,
-      movementByUnit,
-      playerId,
-      createRecoveredGridFromSession(session),
-    );
-    const modes = new Set(cells.map((cell) => cell.mode));
-    expect(modes).toEqual(new Set(['walk', 'run']));
-    const origin = session.currentState.units[playerId].position;
-    const start = cells.find(
-      (cell) => coordToKey(cell.hex) === coordToKey(origin),
-    );
-    expect(start).toMatchObject({ mode: 'walk', evasion: 0 });
-    expect(
-      cells.some((cell) => cell.edges.some((edge) => edge.kind === 'evasion')),
-    ).toBe(true);
-  });
-
-  it('draws nothing for a unit this player does not command', () => {
-    const { session, deployment } = legacyMove;
-    const { movementByUnit } = projectSoloRoster(deployment.playerAdapted);
-    expect(
-      soloMovementBands(
-        session,
-        movementByUnit,
-        opponentId,
-        createRecoveredGridFromSession(session),
-      ),
-    ).toEqual([]);
-  });
 });
 
 describe('Solo Operations movement overlay', () => {
@@ -130,77 +89,5 @@ describe('Solo Operations movement overlay', () => {
     expect(arrow).toHaveAttribute('data-unit-id', playerId);
     expect(arrow).toHaveAttribute('data-state', 'pending');
     expect(arrow).toHaveAttribute('data-mode', 'run');
-  });
-});
-
-describe('Solo Operations move consequences', () => {
-  it('states defense, heat and own-fire cost before the order is sent', () => {
-    board(legacyMove);
-    fireEvent.click(screen.getByRole('radio', { name: /Run/ }));
-    const select = screen.getByLabelText('Destination') as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: select.options[1].value } });
-    const line = screen.getByTestId('solo-move-consequences');
-    expect(line).toHaveTextContent(
-      /^Heat \+\d+ · Defense \+\d+ · Your fire \+2$/,
-    );
-    expect(line).toHaveAccessibleDescription(
-      /Enemies need \+\d+ to hit this unit\. This unit’s attacks take \+2\./,
-    );
-  });
-
-  it('warns of each piloting roll with its target number and hazardous hex', () => {
-    const { session, deployment } = legacyMove;
-    const { movementByUnit } = projectSoloRoster(deployment.playerAdapted);
-    const unit = session.currentState.units[playerId];
-    const destination = { q: unit.position.q, r: unit.position.r - 1 };
-    const chosen = {
-      hex: destination,
-      mpCost: 2,
-      reachable: true,
-      movementType: MovementType.Run,
-    };
-    render(
-      <MovementControls
-        movement={movementByUnit.get(playerId)!}
-        unit={unit}
-        movementType={MovementType.Run}
-        backward={false}
-        onBackward={jest.fn()}
-        destinations={[chosen]}
-        chosen={chosen}
-        facing={Facing.North}
-        busy={false}
-        onMovementType={jest.fn()}
-        onDestination={jest.fn()}
-        onFacing={jest.fn()}
-        onAction={jest.fn()}
-        order={{
-          kind: 'accepted',
-          mpCost: 2,
-          forecast: {
-            heatGenerated: 2,
-            attackerToHitModifier: 2,
-            evasion: 1,
-            checks: [
-              {
-                reason: 'Running on pavement',
-                hex: { q: 3, r: -1 },
-                step: 1,
-                targetNumber: 7,
-                additionalModifier: 0,
-              },
-            ],
-          },
-        }}
-      />,
-    );
-    expect(screen.getByTestId('solo-move-consequences')).toHaveTextContent(
-      'Heat +2 · Defense +1 · Your fire +2',
-    );
-    expect(
-      screen.getByRole('list', { name: 'Piloting rolls' }),
-    ).toHaveTextContent(
-      'Run: piloting roll at hex 3,-1 (TN 7) — Running on pavement',
-    );
   });
 });

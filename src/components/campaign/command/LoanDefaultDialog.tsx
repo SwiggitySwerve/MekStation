@@ -164,7 +164,7 @@ export function LoanDefaultDialog({
             the {formatCBills(loan.remainingBalance)} still owed are gone:
           </p>
           <ul
-            className="text-text-theme-primary list-disc pl-5"
+            className="text-text-theme-primary list-disc pl-4"
             data-testid="loan-default-list"
           >
             {namesOf(choice).map((name, index) => (

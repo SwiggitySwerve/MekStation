@@ -14,11 +14,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 import '@testing-library/jest-dom';
-import {
-  HINT_STORAGE_KEY,
-  HotkeyHelpOverlay,
-  HotkeyHintBadge,
-} from '@/components/gameplay/help/HotkeyHelpOverlay';
+import { HotkeyHelpOverlay } from '@/components/gameplay/help/HotkeyHelpOverlay';
 import { useMapInteraction } from '@/components/gameplay/HexMapDisplay/useMapInteraction';
 import { Minimap } from '@/components/gameplay/minimap/Minimap';
 import {
@@ -407,17 +403,5 @@ describe('minimapGeometry', () => {
       MINIMAP_FRAME,
     );
     expect(zoomed.width).toBeLessThan(wide.width);
-  });
-});
-
-describe('HotkeyHintBadge', () => {
-  beforeEach(() => {
-    // Ensure the "seen" flag is cleared so the badge mounts.
-    window.localStorage.removeItem(HINT_STORAGE_KEY);
-  });
-
-  it('mounts when the user has not seen the hint yet', () => {
-    render(<HotkeyHintBadge />);
-    expect(screen.queryByRole('status')).toBeInTheDocument();
   });
 });

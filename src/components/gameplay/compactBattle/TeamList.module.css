@@ -1,4 +1,4 @@
-/* Team list additions; base row styling stays in CompactBattle.module.css. */
+/* Team list additions; the base row is in BattleRoster.module.css. */
 .item {
   min-height: 44px;
 }

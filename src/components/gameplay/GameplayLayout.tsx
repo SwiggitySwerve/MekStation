@@ -1,6 +1,6 @@
 /**
  * Gameplay Layout Component
- * Main split-view layout for the gameplay interface.
+ * Works out what the battle screen shows; `PlayableBattle` lays it out.
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
@@ -30,8 +30,6 @@ import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTarg
 import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
-import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
-import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import {
   buildViewerVisibility,
   isUnitHiddenFromViewer,
@@ -58,10 +56,11 @@ import {
   withoutOthersRefusedMoves,
 } from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
-import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
-import { buildPhaseAdvanceControl } from './GameplayLayout.phaseAdvance';
+import {
+  buildPhaseAdvanceControl,
+  useGmAdvanceKey,
+} from './GameplayLayout.phaseAdvance';
 import { GameplayLayoutView } from './GameplayLayout.render';
-import { useResponsiveRecordSheet } from './GameplayLayout.sections';
 import {
   buildSelectedUnitModel,
   resolveSelectedMovementCapability,
@@ -77,6 +76,7 @@ import {
   recordSheetHeatDissipation,
 } from './recordSheetLiveFacts';
 import {
+  advanceIcon,
   advanceLabel,
   attackPassReason,
 } from './turnSequence/turnPresentation';
@@ -88,7 +88,7 @@ export type { GameplayLayoutProps } from './GameplayLayout.types';
 const NO_TARGETS: readonly string[] = [];
 
 /**
- * Main gameplay layout with split view.
+ * The one battle screen: new battles, hosted and campaign ones, and old saves.
  */
 export function GameplayLayout({
   session: recorded,
@@ -125,16 +125,9 @@ export function GameplayLayout({
   const { currentState, config, units } = session;
   const { compact, phoneLayout, battleLayout } = useBattlePresentation(
     session.id,
-    Boolean(
-      currentState.sequencedTurns &&
-      (shellMode === 'combat' ||
-        shellMode === 'spectator' ||
-        shellMode === 'gm') &&
-      (serverBattle?.source ?? interactiveSession),
-    ),
   );
   // The game master corrects units here and plots nothing.
-  const gmTools = shellMode === 'gm' && (compact || !!battleLayout);
+  const gmTools = shellMode === 'gm';
   // The unit they pick is kept apart from the player's selection, which would
   // drop the orders drafted for the unit whose turn it is.
   const [gmPick, setGmPick] = useState<string | null>(null);
@@ -170,7 +163,10 @@ export function GameplayLayout({
         limb: undefined,
       }
     : localPhysicalPlan;
-  const phaseQueueProjection = usePhaseQueueProjection(session);
+  const phaseQueueProjection = usePhaseQueueProjection(
+    session,
+    serverBattle?.freeOrder,
+  );
   const source = serverBattle?.source ?? interactiveSession;
   const othersCommand = serverBattle?.commandedBy;
   const commandedBy = useCallback(
@@ -180,11 +176,8 @@ export function GameplayLayout({
         : othersCommand?.(unitId),
     [session, othersCommand],
   );
-  const { layout, containerRef, startDragging, handleEventLogCollapsedChange } =
-    useGameplayLayoutPanelState(currentState.phase);
+  const [eventLogCollapsed, setEventLogCollapsed] = useState(true);
   const [mapInteraction, reportMapInteraction] = useMapActions();
-  const { isNarrow, drawerOpen, handleToggleDrawer } =
-    useResponsiveRecordSheet();
 
   const eventActorLookup = useMemo(() => buildEventActorLookup(units), [units]);
   // The same board every time, until the side learns that the ground changed.
@@ -579,7 +572,11 @@ export function GameplayLayout({
       onAction,
     });
     return control && currentState.sequencedTurns
-      ? { ...control, label: advanceLabel(currentState) }
+      ? {
+          ...control,
+          label: advanceLabel(currentState),
+          icon: advanceIcon(currentState),
+        }
       : control;
   }, [
     currentState,
@@ -591,6 +588,15 @@ export function GameplayLayout({
     units,
   ]);
   const advance = serverBattle ? serverBattle.advance : phaseAdvanceControl;
+  useGmAdvanceKey({
+    enabled:
+      gmTools &&
+      !serverBattle &&
+      isPlayerTurn &&
+      commandGate?.available !== false,
+    phase: currentState.phase,
+    onAction,
+  });
   const automaticSteps = useBattleAutomaticSteps({
     // Hosted and peer matches wait for people; old saves keep their buttons.
     allowed: Boolean(
@@ -641,8 +647,8 @@ export function GameplayLayout({
   });
   const controls = useGameplayLayoutControls({
     arrival: arrivalPick.arrival,
-    // A phone has no room for the minimap in the older layout either.
-    compact: compact || phoneLayout,
+    choices: serverBattle?.freeOrder?.open,
+    compact,
     battleLayout,
     tokens,
     selectedUnitId,
@@ -755,15 +761,6 @@ export function GameplayLayout({
     tokens,
   ]);
 
-  const projectedToHit = commandPreviewInputs.combatInfo?.toHitNumber;
-  const legacyHitChance =
-    !attackComposerActive && activeTargetId && projectedToHit !== undefined
-      ? getTwoD6HitProbability(
-          projectedToHit,
-          hasGunneryAptitude(selectedUnitModel.selectedUnit?.abilities),
-        )
-      : null;
-
   const battleScreen = (
     <GameplayLayoutView
       serverBattle={serverBattle}
@@ -790,12 +787,7 @@ export function GameplayLayout({
       playerSide={playerSide}
       selectedUnitId={selectedUnitId}
       onUnitSelect={selectUnit}
-      isNarrow={isNarrow}
-      drawerOpen={drawerOpen}
-      onToggleDrawer={handleToggleDrawer}
-      layout={layout}
-      containerRef={containerRef}
-      onStartDragging={startDragging}
+      layout={{ eventLogCollapsed }}
       tokens={tokens}
       movementEvents={fogEvents}
       visibleEvents={visibleEvents}
@@ -833,7 +825,6 @@ export function GameplayLayout({
           : physicalAttackIntent
       }
       interactivePhase={interactivePhase}
-      hitChance={legacyHitChance}
       maxArmor={maxArmor}
       maxStructure={maxStructure}
       pilotNames={pilotNames}
@@ -847,7 +838,7 @@ export function GameplayLayout({
       attackComposerContext={attackComposerContext}
       phaseAdvanceControl={advance}
       automaticSteps={automaticSteps}
-      onEventLogCollapsedChange={handleEventLogCollapsedChange}
+      onEventLogCollapsedChange={setEventLogCollapsed}
     />
   );
   return (

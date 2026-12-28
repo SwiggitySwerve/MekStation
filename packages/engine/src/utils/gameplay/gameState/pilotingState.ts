@@ -11,7 +11,7 @@ import {
   LockState,
 } from '@/types/gameplay';
 import { applyFallPosture } from '@/utils/gameplay/movement/fallPosture';
-import { clearStuck } from '@/utils/gameplay/movement/stuckState';
+import { applyUnstickRoll } from '@/utils/gameplay/movement/stuckState';
 import { withDeclaredMovementAttack } from '@/utils/gameplay/physicalAttacks/chargeAndFire';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 import { withPendingPsr } from '@/utils/gameplay/pilotingSkillRolls/pendingRolls';
@@ -91,11 +91,7 @@ export function applyPSRResolved(
         },
       };
     }
-    // A passed movement-start swamp recovery roll frees the unit (MegaMek
-    // TWGameManager.doTryUnstuck); a failed one leaves it stuck.
-    return payload.passed && payload.reasonCode === PSRTrigger.SwampUnstuck
-      ? clearStuck(resolved)
-      : resolved;
+    return applyUnstickRoll(resolved, payload);
   });
 }
 

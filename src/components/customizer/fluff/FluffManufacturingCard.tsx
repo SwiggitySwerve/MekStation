@@ -85,7 +85,7 @@ export function FluffManufacturingCard({
       </div>
 
       <h4
-        className={`${cs.text.subsection} border-border-theme mt-5 mb-3 border-t pt-4`}
+        className={`${cs.text.subsection} border-edge-box mt-4 mb-3 border-t pt-4`}
       >
         System Manufacturers
       </h4>
@@ -111,7 +111,7 @@ export function FluffManufacturingCard({
       </div>
 
       {editable && (
-        <div className="border-border-theme mt-4 flex flex-col gap-3 border-t pt-4">
+        <div className="border-edge-box mt-4 flex flex-col gap-3 border-t pt-4">
           {/* Side labels, like every other field in this column. */}
           <NameValueRow
             id={fieldId('New System')}

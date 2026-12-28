@@ -70,7 +70,7 @@ export function ReplaySpeedSelector({
         ref={buttonRef}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
-        className={`bg-surface-raised/60 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme touch-target flex items-center justify-center gap-1 rounded-lg border px-2 py-2 transition-all duration-150 sm:gap-2 sm:px-3 ${isOpen ? 'ring-accent/30 border-border-theme ring-2' : ''} `}
+        className={`bg-surface-raised/60 border-edge-press hover:bg-surface-raised hover:border-border-theme-strong touch-target rounded-control flex items-center justify-center gap-1 border px-2 py-2 transition-all duration-150 sm:gap-2 sm:px-3 ${isOpen ? 'ring-accent/30 border-edge-press ring-2' : ''} `}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`Playback Speed: ${formatSpeed(speed)}`}
@@ -92,7 +92,7 @@ export function ReplaySpeedSelector({
       {isOpen && (
         <div
           ref={dropdownRef}
-          className={`bg-surface-raised/95 border-border-theme animate-in fade-in slide-in-from-top-2 absolute top-full right-0 z-50 mt-1 max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-w-[120px] overflow-y-auto overscroll-contain rounded-lg border py-1 shadow-xl backdrop-blur-md duration-150`}
+          className="bg-surface-raised/95 border-edge-box animate-in fade-in slide-in-from-top-2 rounded-control absolute top-full right-0 z-50 mt-1 max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-w-[120px] overflow-y-auto overscroll-contain border py-1 shadow-xl backdrop-blur-md duration-150"
           role="listbox"
           aria-label="Select Playback Speed"
         >

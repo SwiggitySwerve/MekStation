@@ -127,14 +127,14 @@ export function ArmorDiagramPreview({
     >
       {showLabel && (
         <div className="mb-2">
-          <div className="text-sm font-medium text-white">{info.name}</div>
+          <div className="text-sm font-normal text-white">{info.name}</div>
           <div className="text-text-theme-secondary text-xs">
             {info.description}
           </div>
         </div>
       )}
       <div
-        className={`overflow-hidden rounded-lg transition-all ${
+        className={`rounded-control overflow-hidden transition-all ${
           isSelected
             ? 'ring-accent ring-offset-surface-deep ring-2 ring-offset-2'
             : onClick

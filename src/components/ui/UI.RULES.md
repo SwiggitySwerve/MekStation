@@ -1,6 +1,6 @@
 # Shared parts of the UI
 
-One part per job, in this folder. A screen composes parts; it does not draw its own dialog, field, table, spinner, empty state, notice or icon. Import from `@/components/ui`. Correct parts do not make a good screen yet: [UI score](UI-SCORE.md) has the button roles, the order of a page and how a screen is judged.
+One part per job, in this folder. A screen composes parts; it does not draw its own dialog, field, table, spinner, empty state, notice or icon. Import from `@/components/ui`. Correct parts do not make a good screen yet: [UI score](UI-SCORE.md) has the button roles, the order of a page and how a screen is judged. Space, corners, edges, heights and the look of a choice are in the [design system](DESIGN-SYSTEM.md).
 
 | Job                                              | Part                                                            | Example                                                                                  |
 | ------------------------------------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -28,6 +28,11 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 | State, category or tech base of a thing          | `Badge`, `TechBaseBadge`, `WeightClassBadge`                    | `<Badge variant="red" size="sm">Destroyed</Badge>`                                       |
 | Several named values                             | `StatList`, `StatRow`                                           | `<StatRow label="Walk" value={4} />`                                                     |
 | Sections that a phone folds into one button      | `SectionPicker`                                                 | `<SectionPicker label="Armor" position={3} total={7}>{(list) => …}</SectionPicker>`      |
+| Page                                             | `PageLayout`, or `PageFrame` with a header of its own           | `<PageLayout title="Pilots" subtitle="Your roster">`                                     |
+| Card that is one press                           | `PressCard`                                                     | `<PressCard href="/units">`                                                              |
+| Card that is one press and holds other controls  | `Card variant="interactive"`, `cardLinkClasses` on its title    | `<Link href={href} className={cardLinkClasses}>`                                         |
+| Sign of an area of the app                       | `AreaTile`                                                      | `<AreaTile area="units" />`                                                              |
+| Card or row that is chosen                       | `choiceClasses`                                                 | `<button aria-pressed={on} className={choiceClasses(on)}>`                               |
 | Titled box                                       | `CardSection` in a `Card`                                       | `<CardSection asCard title="Movement">`                                                  |
 | Steps of a wizard                                | `StepIndicator`                                                 | `<StepIndicator steps={['Type', 'Review']} current={0} />`                               |
 | Line that opens                                  | `Disclosure`                                                    | `<Disclosure title="Raw Data">`                                                          |
@@ -48,7 +53,7 @@ The meaning decides the look, not the wish to be seen.
 | Danger    | `danger`         | Loses something: delete, remove, forfeit. Opens a question         | Red text and outline |
 | Confirm   | `danger-confirm` | The answer to that question, inside the question only              | Filled red           |
 
-- One size: 32 px high with a mouse, 44 px for touch and on a phone-sized screen; one radius, one text size. `IconButton` and compact fields follow the same rule (`controlSize.ts`).
+- One size and one text size: 32 px high with a mouse, 44 px for touch and on a phone-sized screen (`controlSize.ts`). There is no `size` prop. `IconButton` and compact fields follow it.
 - 8 px between buttons (`gap-2`).
 - Off: a filled button keeps its fill, dimmed; the others get a faint outline and dimmed text. The reason stands beside the button, not only in a tooltip.
 - A label never looks like a button. A state is a `Badge` or plain text, a button is what it does.
@@ -59,7 +64,7 @@ The meaning decides the look, not the wish to be seen.
 - An error is a `Notice`, never an `EmptyState`: "nothing found" and "could not load" are different. A field's own error goes into its `error`.
 - `ActionMenu` opens below, above or beside its button. Mark what it must never cover, such as a bar with the next step, with `data-menu-avoid`.
 - `ConfirmDialog` only for what cannot be undone. The button says what it does, never "OK".
-- Compact: 13 px rows of about 28 px with a mouse, at least 36 px for touch (`pointer-coarse:`).
+- Compact: 12 px rows of about 28 px with a mouse, at least 36 px for touch (`pointer-coarse:`).
 - Labels in Title Case, sentences in sentence case. Strong colours stay; colour is never the only sign.
 - Every control has a name and a visible focus ring, and works with the keyboard.
 - A part that needs more than two or three options to serve everyone is two parts.

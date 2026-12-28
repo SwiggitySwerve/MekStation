@@ -64,7 +64,7 @@ export function SoloRecoveryReview({
     >
       <div className="space-y-3">
         {quote.details.length > 0 && (
-          <ul className="text-text-theme-secondary list-disc space-y-0.5 pl-5 text-sm">
+          <ul className="text-text-theme-secondary list-disc space-y-0.5 pl-4 text-sm">
             {quote.details.map((line, index) => (
               <li key={index}>{withCampaignDates(line)}</li>
             ))}
@@ -74,7 +74,7 @@ export function SoloRecoveryReview({
         {quote.checks && (
           <div data-testid="recovery-checks">
             <h4 className={subheadingClass}>Checks During These Days</h4>
-            <ul className="text-text-theme-secondary mt-1 list-disc space-y-0.5 pl-5 text-sm break-words">
+            <ul className="text-text-theme-secondary mt-1 list-disc space-y-0.5 pl-4 text-sm break-words">
               {quote.checks.lines.map((line) => (
                 <li key={line}>{withCampaignDates(line)}</li>
               ))}
@@ -115,7 +115,7 @@ export function SoloRecoveryReview({
         {quote.readiness.length > 0 && (
           <div>
             <h4 className={subheadingClass}>Readiness after this order</h4>
-            <ul className="mt-1 space-y-1.5 text-sm">
+            <ul className="mt-1 space-y-2 text-sm">
               {quote.readiness.map((row) => {
                 const unit = desk.units.find(
                   (u) => u.unit.unitId === row.unitId,
@@ -126,7 +126,7 @@ export function SoloRecoveryReview({
                     data-testid={`recovery-readiness-${row.unitId}`}
                     className="flex flex-wrap items-center gap-x-2 gap-y-1"
                   >
-                    <span className="text-text-theme-primary font-medium">
+                    <span className="text-text-theme-primary font-normal">
                       {unit?.unit.unitName ?? 'Unknown unit'}
                       {recoveryUnitSuffix(desk, row.unitId)}
                     </span>{' '}

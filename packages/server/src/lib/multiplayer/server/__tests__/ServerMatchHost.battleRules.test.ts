@@ -9,16 +9,16 @@ import { rulesFingerprint } from '@/constants/appVersion';
 import { adapted } from '@/engine/__tests__/catalogBattle';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
+  networkedGroundRange,
+  networkedMoverContext,
+  previewNetworkedMove,
+} from '@/lib/multiplayer/__tests__/hostedMovementPlan.test-helpers';
+import {
   declareMovementIntent,
   endPhaseIntent,
   passActivationIntent,
   toServerIntent,
 } from '@/lib/multiplayer/gameIntentMap';
-import {
-  networkedGroundRange,
-  networkedMoverContext,
-  previewNetworkedMove,
-} from '@/lib/multiplayer/hostedMovementPlan';
 import { buildHostGameUnitFromAdapted } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -244,7 +244,6 @@ async function hosted(battle: IBattle) {
       const mirror = sockets.get(HOST)!.mirror();
       const context = networkedMoverContext(
         mirror,
-        [],
         GameSide.Player,
         capabilities,
       );

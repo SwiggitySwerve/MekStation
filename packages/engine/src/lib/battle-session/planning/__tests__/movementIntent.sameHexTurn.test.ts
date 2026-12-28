@@ -290,3 +290,22 @@ describe('drafted turn while prone', () => {
     });
   });
 });
+
+describe('going hull down after a turn', () => {
+  it('costs the standing price, whatever posture the order was picked in', () => {
+    // Picked while prone for 1 MP. The turn is paid from the feet, so is this.
+    const picked = addPostureActionReducer(
+      INITIAL_MOVEMENT_INTENT_STATE,
+      'HULL_DOWN',
+      1,
+    );
+    expect(selectLedgerTotalMp(picked)).toBe(1);
+
+    const turned = turn(picked, Facing.Northeast, 1);
+    expect(turned.items.map((item) => item.kind)).toEqual([
+      'posture',
+      'locomotion',
+    ]);
+    expect(selectLedgerTotalMp(turned)).toBe(3);
+  });
+});

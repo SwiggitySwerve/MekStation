@@ -72,7 +72,7 @@ export function VehicleArmorDiagram({
 
   return (
     <div
-      className={`bg-surface-base border-border-theme-subtle flex min-w-0 flex-col gap-4 rounded-lg border p-4 ${className}`}
+      className={`bg-surface-base border-edge-box rounded-box flex min-w-0 flex-col gap-4 border p-4 ${className}`}
       data-testid="vehicle-armor-diagram"
     >
       {/* Top-down vehicle schematic */}

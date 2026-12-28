@@ -147,7 +147,7 @@ const TopBar: React.FC = () => {
   if (router.pathname.startsWith('/customizer')) {
     return (
       <header
-        className="bg-surface-base border-border-theme relative z-40 flex h-14 shrink-0 items-center gap-1 border-b px-1 max-sm:[--spacing:4px] sm:px-2 md:h-12 md:gap-0 print:hidden"
+        className="bg-surface-base border-edge-box relative z-40 flex h-14 shrink-0 items-center gap-1 border-b px-1 max-sm:[--spacing:4px] sm:px-2 md:h-12 md:gap-0 print:hidden"
         data-testid="customizer-command-header"
       >
         <CustomizerAppMenu
@@ -173,10 +173,12 @@ const TopBar: React.FC = () => {
   return (
     <>
       <header
-        className="bg-surface-base border-border-theme-subtle sticky top-0 z-40 h-14 border-b print:hidden"
+        className="bg-surface-base border-edge-box sticky top-0 z-40 h-14 border-b print:hidden"
         data-testid="app-top-bar"
       >
-        <div className="flex h-full items-center px-4">
+        {/* 16 px wider than the page frame, so the drawn logo, which has its own
+            empty edge, stands over the page title. */}
+        <div className="mx-auto flex h-full max-w-[99rem] items-center px-4">
           {/* Left: Logo + Brand */}
           <Link
             prefetch={false}
@@ -203,7 +205,7 @@ const TopBar: React.FC = () => {
               <Link
                 prefetch={false}
                 href="/settings"
-                className={`rounded-lg p-2 transition-colors duration-150 ${
+                className={`rounded-control p-2 transition-colors duration-150 ${
                   isPathActive('/settings')
                     ? 'text-accent bg-accent/10'
                     : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50'
@@ -216,7 +218,7 @@ const TopBar: React.FC = () => {
                 href={PROJECT_REPOSITORY_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 rounded-lg p-2 transition-colors"
+                className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 rounded-control p-2 transition-colors"
                 aria-label="GitHub"
               >
                 <AppIcon name="github" />
@@ -226,7 +228,7 @@ const TopBar: React.FC = () => {
             {/* Mobile: Hamburger */}
             <button
               onClick={openMobile}
-              className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg p-2 transition-colors md:hidden"
+              className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 rounded-control flex min-h-11 min-w-11 shrink-0 items-center justify-center p-2 transition-colors md:hidden"
               aria-label="Open menu"
             >
               <AppIcon name="menu" />

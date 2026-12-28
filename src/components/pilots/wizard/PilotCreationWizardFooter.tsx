@@ -42,7 +42,7 @@ export function PilotCreationWizardFooter({
     hasCreationFailed || currentStep === 'mode' ? onClose : onBack;
 
   return (
-    <div className="border-border-theme-subtle bg-surface-deep/50 flex flex-wrap items-center justify-end gap-2 border-t px-6 py-4">
+    <div className="border-edge-box bg-surface-deep/50 flex flex-wrap items-center justify-end gap-2 border-t px-6 py-4">
       <Button
         variant="ghost"
         onClick={handleBackClick}

@@ -71,14 +71,14 @@ export function StructureTabChassisSection({
   return (
     <div className={`${cs.panel.main} ${STRUCTURE_CARD}`}>
       {/* Same inline title + subtitle header as Mobility and Cooling. */}
-      <div className="border-border-theme mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b pb-3">
+      <div className="border-edge-box mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b pb-3">
         <h3 className={cs.text.cardTitle}>Chassis</h3>
         <p className={`${cs.text.secondary} m-0`}>
           Core structure and drive system
         </p>
       </div>
 
-      <div className="space-y-5">
+      <div className="space-y-4">
         {/* "Frame", not a second "Chassis" under the card title. */}
         <section aria-labelledby="chassis-configuration-heading">
           <h4

@@ -19,12 +19,12 @@ export function CampaignFactList({
 }): React.ReactElement {
   return (
     <dl
-      className={`grid gap-x-6 gap-y-1 text-[13px] ${className}`}
+      className={`grid gap-x-6 gap-y-1 text-xs ${className}`}
       data-testid={testId}
     >
       {facts.map(({ label, icon, value }) => (
         <div key={label} className="flex items-start justify-between gap-3">
-          <dt className="text-text-theme-secondary flex items-center gap-1.5 whitespace-nowrap">
+          <dt className="text-text-theme-secondary flex items-center gap-2 whitespace-nowrap">
             {icon && <AppIcon name={icon} size="inline" className="shrink-0" />}
             {label}
           </dt>

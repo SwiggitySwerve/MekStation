@@ -54,12 +54,12 @@ function SelectedUnitRow({
   const asset = body && stockModel(unit.unitId, choice);
   return (
     <li
-      className="bg-surface-raised border-border-theme-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"
+      className="flex flex-wrap items-center justify-between gap-2"
       data-testid={`${side}-selected-unit-${unit.unitId}`}
     >
       {asset && <ModelThumbnail asset={asset} className="size-14 shrink-0" />}
       <div className="min-w-0 flex-1">
-        <p className="text-text-theme-primary text-sm font-medium">
+        <p className="text-text-theme-primary text-sm font-normal">
           {unit.designation}
         </p>
         <p className="text-text-theme-muted text-xs">

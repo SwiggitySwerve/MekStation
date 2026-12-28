@@ -100,8 +100,8 @@ function ScenarioSummary({
   readonly scenario: IResultsScenario;
 }): React.ReactElement {
   return (
-    <div className="bg-surface-base/50 mt-4 rounded-lg p-4">
-      <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
+    <div className="bg-surface-base/50 rounded-box mt-4 p-4">
+      <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
         Scenario
       </h4>
       <p className="text-text-theme-primary">{scenario.template.name}</p>
@@ -128,7 +128,7 @@ function UnitsPanel({
           No units in this battle.
         </p>
       ) : (
-        <div className="divide-border-theme/50 divide-y">
+        <div className="divide-edge-box divide-y">
           {units.map(({ unit, forceType }) => (
             <UnitStatusRow
               key={unit.instanceId}

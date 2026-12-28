@@ -217,7 +217,7 @@ export function CampaignRefitCommandBar({
 
   return (
     <section
-      className="border-border-theme bg-surface-base flex flex-wrap items-start justify-between gap-3 border-b px-3 py-3"
+      className="border-edge-box bg-surface-base flex flex-wrap items-start justify-between gap-3 border-b px-3 py-3"
       data-testid="campaign-refit-command-bar"
     >
       <div className="min-w-0">
@@ -240,7 +240,7 @@ export function CampaignRefitCommandBar({
             is available on hover (title). The full context text stays in the DOM
             so it remains glanceable and assertable. */}
         <p
-          className="text-text-theme-primary mt-1 text-xs font-medium"
+          className="text-text-theme-primary mt-1 text-xs font-normal"
           data-testid="campaign-refit-change-count"
         >
           {changeCount} change{changeCount === 1 ? '' : 's'} to this unit
@@ -291,7 +291,7 @@ export function CampaignRefitCommandBar({
                   <button
                     type="button"
                     onClick={() => onTabChange(tab)}
-                    className="rounded border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
+                    className="rounded-control border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
                   >
                     {TAB_LABELS[tab]}: {message}
                   </button>

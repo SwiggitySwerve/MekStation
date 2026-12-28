@@ -39,12 +39,12 @@ export function UnitEquipmentCard({
         <table className="w-full">
           <thead className="bg-surface-base/50">
             <tr className="text-text-theme-secondary text-left text-xs">
-              <th className="px-4 py-2 font-medium">Equipment</th>
-              <th className="px-4 py-2 font-medium">Location</th>
-              <th className="px-4 py-2 font-medium">Notes</th>
+              <th className="px-4 py-2 font-normal">Equipment</th>
+              <th className="px-4 py-2 font-normal">Location</th>
+              <th className="px-4 py-2 font-normal">Notes</th>
             </tr>
           </thead>
-          <tbody className="divide-border-theme/50 divide-y">
+          <tbody className="divide-edge-box divide-y">
             {unit.equipment.map((eq, index) => (
               <tr key={index} className="hover:bg-surface-raised/20">
                 <td className="text-text-theme-primary px-4 py-3">

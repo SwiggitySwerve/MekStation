@@ -1,5 +1,5 @@
 /** The date a new campaign begins on, with common years one click away. */
-import { Button, Input } from '@/components/ui';
+import { Button, Input, pressedTint } from '@/components/ui';
 import {
   campaignStartProblem,
   COMMON_CAMPAIGN_STARTS,
@@ -43,6 +43,7 @@ export function CampaignStartField({
             type="button"
             variant="secondary"
             aria-pressed={date === value}
+            className={pressedTint}
             onClick={() => onChange(date)}
           >
             {label}

@@ -1,24 +1,48 @@
+import { cleanup } from '@testing-library/react';
+
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import { fogViewOf } from '@/testing/fogViewOf';
 import { Facing } from '@/types/gameplay';
 
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
-const { GameSide, createDemoSession, renderLayout, screen, layoutElement } = H;
+const {
+  GamePhase,
+  GameSide,
+  createDemoSession,
+  fireEvent,
+  openUnitSheet,
+  renderLayout,
+  screen,
+} = H;
 
 type IGameSession = H.IGameSession;
 describe('12.1 Token selection swaps record sheet', () => {
+  afterEach(() => {
+    cleanup();
+    useGameplayStore.getState().reset();
+  });
+
   it("shows the selected unit's name and updates when selection changes", () => {
-    // First render with player unit selected.
-    const { rerender, session } = renderLayout({
+    // While units shoot, a pick of an enemy aims at it instead.
+    const demo = createDemoSession();
+    const session: IGameSession = {
+      ...demo,
+      currentState: { ...demo.currentState, phase: GamePhase.Movement },
+    };
+    useGameplayStore.setState({ session });
+    renderLayout({
+      session,
       selectedUnitId: 'unit-player-1',
     });
 
+    openUnitSheet();
     const header1 = screen.getByTestId('record-sheet-unit-name');
     expect(header1).toHaveTextContent(/Atlas/i);
 
-    // Re-render with the opponent unit selected; the record sheet's
-    // unit name header must swap to reflect the new selection.
-    rerender(layoutElement({ session, selectedUnitId: 'unit-opponent-1' }));
+    // The player picks the opponent in the turn order: the sheet follows.
+    fireEvent.click(screen.getByTestId('compact-panel-close'));
+    openUnitSheet('unit-opponent-1');
 
     // Wave 7.2 PR-F: opponent units now route through TacticalUnitInspector
     // (applies opponent intel redaction per spec) instead of the legacy

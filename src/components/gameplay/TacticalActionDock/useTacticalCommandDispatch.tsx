@@ -33,6 +33,8 @@ interface IPendingCommand {
   readonly command: ITacticalCommand;
   readonly ctx: ITacticalCommandDispatchInputs['ctx'];
   readonly trigger?: HTMLButtonElement;
+  /** Asked beside the unit, where its button stands. */
+  readonly onBoard: boolean;
 }
 
 interface ITacticalCommandDispatchSurface {
@@ -66,6 +68,8 @@ export function useTacticalCommandDispatch(
   inputs: Omit<ITacticalCommandDispatchInputs, 'onConfirmCommand'>,
 ): ITacticalCommandDispatchSurface {
   const surface = useBattleSurface();
+  const systems = useRef(surface?.systems);
+  systems.current = surface?.systems;
   const [pending, setPending] = useState<IPendingCommand | null>(null);
   const [amount, setAmount] = useState(1);
   // Clear synchronously before committing: a second activation cannot reuse approval.
@@ -81,13 +85,25 @@ export function useTacticalCommandDispatch(
   const dismiss = useCallback(() => {
     const trigger = pendingRef.current?.trigger;
     disarm();
-    if (trigger?.isConnected) trigger.focus();
+    if (!trigger?.isConnected) return;
+    if (trigger.closest('[hidden]')) {
+      // The phone restores the movement drawer on the next render.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body && trigger.isConnected)
+          trigger.focus();
+      });
+    } else trigger.focus();
   }, [disarm]);
 
   const requestConfirmation = useCallback(
     (command: ITacticalCommand, trigger?: HTMLButtonElement) => {
       if (pendingRef.current) return;
-      const next = { command, trigger, ctx: currentInputs.current.ctx };
+      const next = {
+        command,
+        trigger,
+        ctx: currentInputs.current.ctx,
+        onBoard: systems.current?.contains(trigger ?? null) === true,
+      };
       pendingRef.current = next;
       setPending(next);
       setAmount(command.confirmationAmount?.max ?? 1);
@@ -103,21 +119,18 @@ export function useTacticalCommandDispatch(
   const leavesBattle = pending !== null && isDangerCommand(pending.command);
   const inBattleMenu = surface && leavesBattle;
   // The board hides the dock while a unit shoots, and a dialog inside it. An
-  // order given beside the unit is confirmed there too, and so is one from the
-  // "Unit actions" of a moving unit, whose panel hides the dock as well.
-  const besideUnit =
-    surface?.systems?.contains(pending?.trigger ?? null) === true;
+  // order given beside the unit is confirmed there too.
   const askOnBoard =
-    besideUnit ||
-    (!!surface?.systems &&
-      surface.actions?.contains(pending?.trigger ?? null) === true);
+    surface?.systems?.contains(pending?.trigger ?? null) === true;
   const unitOnly =
-    besideUnit ||
+    askOnBoard ||
     leavesBattle ||
     pending?.command.id.startsWith(SWITCH_EQUIPMENT_COMMAND) === true;
   const available =
     pending !== null &&
     (!inBattleMenu || surface.panel === 'menu') &&
+    // Another screen size draws the button anew: the question goes with it.
+    (!pending.onBoard || askOnBoard) &&
     stillStands(pending.ctx, inputs.ctx, unitOnly) &&
     resolveAvailability(pending.command, inputs.ctx, inputs.commandGate)
       .available;

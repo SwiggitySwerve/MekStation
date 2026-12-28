@@ -148,7 +148,7 @@ export function BuildStatusLabel({
           {/* A full word space before the amount, also in the tight phone
               chip ("Runs Hot +11", never "Hot+11"). */}
           {headlineNote.amount && (
-            <span className={`shrink-0 ${compact ? 'ml-[3px]' : ''}`}>
+            <span className={`shrink-0 ${compact ? 'ml-[4px]' : ''}`}>
               {headlineNote.amount}
             </span>
           )}

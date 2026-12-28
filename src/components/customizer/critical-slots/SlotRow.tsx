@@ -55,7 +55,7 @@ function SlotContextMenu({
 }: SlotContextMenuProps): React.ReactElement {
   return (
     <SlotContextMenuShell x={x} y={y} menuHeight={100} onClose={onClose}>
-      <div className="border-border-theme-subtle text-text-theme-secondary max-w-[200px] truncate border-b px-3 py-1 text-xs">
+      <div className="border-edge-box text-text-theme-secondary max-w-[200px] truncate border-b px-3 py-1 text-xs">
         {slotName}
       </div>
       <button
@@ -63,7 +63,7 @@ function SlotContextMenu({
           onUnassign();
           onClose();
         }}
-        className="text-accent hover:bg-surface-raised w-full px-3 py-1.5 text-left text-sm transition-colors pointer-coarse:min-h-11"
+        className="text-accent hover:bg-surface-raised w-full px-3 py-1 text-left text-sm transition-colors pointer-coarse:min-h-11"
       >
         Unassign
       </button>
@@ -253,7 +253,7 @@ export const SlotRow = memo(function SlotRow({
         aria-label={getSlotAriaLabel(slot)}
         aria-selected={isSelected}
         style={getSlotColorStyle(slot)}
-        className={`focus-visible:ring-accent my-0.5 flex items-center rounded-sm border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ${getCursorClasses(interactivityState)} ${getOpacityClasses({ isDragging, isFixedOnOmni })} ${styleClasses} ${selectionClasses} ${getSlotSizeClasses(compact)} ${getMergedSlotClasses(slot)}`}
+        className={`focus-visible:ring-accent rounded-tag my-0.5 flex items-center border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ${getCursorClasses(interactivityState)} ${getOpacityClasses({ isDragging, isFixedOnOmni })} ${styleClasses} ${selectionClasses} ${getSlotSizeClasses(compact)} ${getMergedSlotClasses(slot)}`}
         onClick={onClick}
         onDoubleClick={() => handleSlotDoubleClick({ canUnassign, onRemove })}
         onContextMenu={(e) =>
@@ -299,7 +299,7 @@ export const SlotRow = memo(function SlotRow({
         {!isMultiSlotEquipment(slot) && (
           <span
             aria-hidden="true"
-            className="mr-1 w-4 flex-shrink-0 pr-1 text-right text-sm text-inherit tabular-nums lg:pointer-fine:text-[13px]"
+            className="mr-1 w-4 flex-shrink-0 pr-1 text-right text-sm text-inherit tabular-nums lg:pointer-fine:text-xs"
           >
             {slot.index + 1}
           </span>

@@ -417,7 +417,6 @@ function proneBattle(piloting: number, mpSpent?: number): InteractiveSession {
   }
   (battle as unknown as { session: IGameSession }).session = session;
   act(() => store().setSession(session));
-  act(() => screen.getByTestId('compact-orders').click());
   return battle;
 }
 
@@ -434,8 +433,9 @@ const NO_REACH =
 
 it('offers the next stand-up beside the other moves after a failed try', () => {
   const battle = proneBattle(12);
-  // Before the first try the stand-up waits under More movement options.
-  expect(screen.getByTestId('posture-action-STAND_UP')).not.toBeVisible();
+  // Nothing opens the postures: they stand on the wide board from the start.
+  expect(screen.queryByTestId('compact-orders')).toBeNull();
+  expect(screen.getByTestId('posture-action-STAND_UP')).toBeVisible();
 
   act(() => store().standActiveUnit());
   expect(battle.getState().units[MINE].prone).toBe(true);

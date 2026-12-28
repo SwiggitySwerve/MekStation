@@ -55,8 +55,8 @@ export function IdentityStep({
         />
 
         {isStatblockMode && (
-          <div className="border-border-theme-subtle border-t pt-4">
-            <h4 className="text-text-theme-secondary mb-4 text-sm font-medium">
+          <div className="border-edge-box border-t pt-4">
+            <h4 className="text-text-theme-secondary mb-4 text-sm font-semibold">
               Combat Skills
             </h4>
             <div className="space-y-4">

@@ -54,8 +54,8 @@ interface CategoryConfig {
 }
 
 const CHIP_CLASS =
-  'focus-visible:outline-accent inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px]';
-const CHIP_SELECTED = 'border-accent text-accent font-medium';
+  'focus-visible:outline-accent inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 border-b-2 px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px]';
+const CHIP_SELECTED = 'border-accent text-accent font-normal';
 const CHIP_IDLE =
   'border-transparent text-text-theme-secondary hover:bg-surface-raised/30 hover:text-text-theme-primary';
 
@@ -175,7 +175,7 @@ export function CompactFilterBar({
   return (
     <div className={`flex shrink-0 flex-col ${className}`}>
       <div
-        className="border-border-theme flex min-h-12 shrink-0 flex-wrap items-center gap-y-0 border-b px-3 py-0.5 sm:gap-x-2"
+        className="border-edge-box flex min-h-12 shrink-0 flex-wrap items-center gap-y-0 border-b px-3 py-0.5 sm:gap-x-2"
         data-testid="equipment-search-controls"
       >
         {/* Wide screens give Search its own row, so the Filters summary and
@@ -285,7 +285,7 @@ export function CompactFilterBar({
           </p>
         </EquipmentControlPopover>
       </div>
-      <div className="border-border-theme-subtle flex min-w-0 border-b">
+      <div className="border-edge-box flex min-w-0 border-b">
         <div
           ref={categoriesRef}
           onScroll={updateCategoryOverflow}
@@ -360,7 +360,7 @@ export function CompactFilterBar({
               <AppIcon name="chevron-left" size="control" aria-hidden="true" />
             )}
             {hiddenCategoryCount > 0 && (
-              <span className="text-xs font-medium">
+              <span className="text-xs font-normal">
                 +{hiddenCategoryCount}
               </span>
             )}

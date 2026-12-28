@@ -206,7 +206,6 @@ export default function CustomUnitsListPage(): React.ReactElement {
           ? `${filteredUnits.length} of ${folderUnits.length} designs match.`
           : 'Open a design to check or edit it.'
       }
-      maxWidth="wide"
       headerContent={
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setImportOpen(true)}>Import Unit</Button>

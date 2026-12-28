@@ -1,6 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { battlePanel, expectBattleRoot } from './sharedBattle';
+import {
+  battlePanel,
+  expectBattleRoot,
+  expectPanelClosed,
+} from './sharedBattle';
 
 /** Check the actual text boxes, including the cells reachable by scrolling. */
 export async function expectReadableRoster(page: Page): Promise<void> {
@@ -77,6 +81,8 @@ const OPTIONAL_EDGE_CONTROLS = [
   'compact-hold',
   'compact-pass',
   'compact-orders',
+  'facing-picker-trigger',
+  'undo-step',
 ] as const;
 
 async function visibleEdgeControls(page: Page): Promise<string[]> {
@@ -158,11 +164,21 @@ export async function openBattleRoster(
   return { panel, rail };
 }
 
-/** Escape closes the turn order and returns focus to the phase pill. */
+/**
+ * Escape closes the turn order and returns focus to the phase pill. A wide
+ * board in a movement turn puts its speeds back in the panel; otherwise the
+ * panel goes.
+ */
 export async function closeBattleRoster(page: Page): Promise<void> {
   const status = page.getByTestId('compact-status');
   await page.keyboard.press('Escape');
-  await expect(battlePanel(page)).toBeHidden();
+  await expect(status).toHaveAttribute('aria-expanded', 'false');
+  if (await page.getByTestId('movement-step').count())
+    await expect(battlePanel(page)).toHaveAttribute(
+      'data-battle-panel',
+      'orders',
+    );
+  else await expectPanelClosed(page);
   await expect(page.getByTestId('tactical-turn-rail')).toBeHidden();
   await expect(status).toHaveAttribute('aria-expanded', 'false');
   await expect(status).toBeFocused();

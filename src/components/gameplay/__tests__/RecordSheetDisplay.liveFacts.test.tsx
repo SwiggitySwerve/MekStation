@@ -26,6 +26,26 @@ it.each([
 );
 
 describe('record sheet weapons follow live critical damage', () => {
+  it('names each weapon column and keeps ammunition with its own weapon', () => {
+    renderSheet({});
+    const table = screen.getByRole('table', { name: 'Weapons' });
+    expect(
+      Array.from(
+        table.querySelectorAll('[role="columnheader"]'),
+        (cell) => cell.textContent,
+      ),
+    ).toEqual(['Weapon', 'Loc', 'Heat', 'Dmg', 'Range']);
+    const ammo = screen.getAllByTestId(/^weapon-ammo-/);
+    expect(ammo.length).toBeGreaterThan(0);
+    for (const counter of ammo) {
+      const name = counter.closest('[role="rowheader"]');
+      expect(
+        name?.querySelector('[data-testid^="weapon-name-"]'),
+      ).toBeInTheDocument();
+      expect(counter).toHaveTextContent(/^Ammo \d+$/);
+    }
+  });
+
   it('marks a weapon destroyed by a critical hit during play', () => {
     renderSheet({
       componentDamage: {
@@ -37,10 +57,9 @@ describe('record sheet weapons follow live critical damage', () => {
       'data-destroyed',
       'true',
     );
-    // WeaponRow renders its badges in both the mobile and desktop layouts.
-    const marks = screen.getAllByTestId('weapon-destroyed-weapon-1');
+    const mark = screen.getByTestId('weapon-destroyed-weapon-1');
     // The name is struck through, the word that says why is not.
-    for (const mark of marks) expect(mark.closest('.line-through')).toBeNull();
+    expect(mark.closest('.line-through')).toBeNull();
     expect(screen.getByTestId('weapon-name-weapon-1')).toHaveClass(
       'line-through',
     );
@@ -71,9 +90,7 @@ describe('record sheet weapons follow live critical damage', () => {
     const row = screen.getByTestId('weapon-row-weapon-1');
     expect(row).toHaveAttribute('data-jammed', 'true');
     expect(row).toHaveAttribute('data-destroyed', 'false');
-    expect(
-      screen.getAllByTestId('weapon-jammed-weapon-1').length,
-    ).toBeGreaterThan(0);
+    expect(screen.getByTestId('weapon-jammed-weapon-1')).toBeInTheDocument();
   });
 });
 

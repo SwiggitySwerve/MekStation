@@ -235,9 +235,9 @@ it('says that the host declined and leaves asking again to the guest', () => {
 it('writes every page in the typeface of the app', () => {
   show((res) => writeWaitingPage(res, 'Umbrella', 'battle-A'));
   const app = readFileSync('src/styles/globals.css', 'utf8');
-  const [, face] = /font-family: (Arial[^;]*);/.exec(app)!;
+  const [, face] = /--font-app: ('IBM Plex Sans'[^;]*);/.exec(app)!;
   for (const part of [document.body, document.querySelector('a')!])
-    expect(getComputedStyle(part).fontFamily).toBe(face);
+    expect(getComputedStyle(part).fontFamily.replaceAll('"', "'")).toBe(face);
 });
 
 it.each([

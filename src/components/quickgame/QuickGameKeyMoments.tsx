@@ -156,8 +156,8 @@ export function KeyMomentsCard({
 
   return (
     <Card>
-      <div className="border-border-theme border-b p-4">
-        <h3 className="text-text-theme-primary font-medium">Key Moments</h3>
+      <div className="border-edge-box border-b p-4">
+        <h3 className="text-text-theme-primary font-semibold">Key Moments</h3>
       </div>
       <div className="space-y-2 p-4">
         {keyMoments.length === 0 ? (
@@ -166,9 +166,9 @@ export function KeyMomentsCard({
               No key moments recorded.
             </p>
             {emptyStateDetail ? (
-              <div className="border-border-theme/50 bg-surface-base/30 rounded-lg border p-3">
+              <div className="border-edge-box border-t pt-3">
                 <div className="flex items-center gap-2">
-                  <span className="bg-surface-raised text-text-theme-secondary rounded px-1.5 py-0.5 text-xs font-bold">
+                  <span className="bg-surface-raised text-text-theme-secondary rounded-tag px-2 py-0.5 text-xs font-semibold">
                     End
                   </span>
                   <span className="text-text-theme-muted text-xs">
@@ -223,16 +223,16 @@ function KeyMomentRow({
   const tierStyles = {
     1: {
       container: 'border-amber-700/40 bg-amber-900/20',
-      badge: 'bg-amber-600 text-on-accent font-bold',
+      badge: 'bg-amber-600 text-on-accent font-semibold',
       text: 'text-text-theme-primary',
     },
     2: {
-      container: 'border-border-theme/50 bg-surface-base/30',
-      badge: 'bg-surface-raised text-text-theme-primary font-bold',
+      container: 'border-edge-box bg-surface-base/30',
+      badge: 'bg-surface-raised text-text-theme-primary font-semibold',
       text: 'text-text-theme-secondary',
     },
     3: {
-      container: 'border-border-theme/30 bg-surface-base/20',
+      container: 'border-edge-box bg-surface-base/20',
       badge: 'bg-surface-raised text-text-theme-secondary',
       text: 'text-text-theme-muted',
     },
@@ -241,7 +241,7 @@ function KeyMomentRow({
   const facts = momentFacts(moment, units);
 
   return (
-    <div className={`rounded-lg border p-1 ${tierStyles.container}`}>
+    <div className={`rounded-control border p-1 ${tierStyles.container}`}>
       <LogRow
         icon={icon}
         iconClassName={iconClassName}
@@ -261,13 +261,13 @@ function KeyMomentRow({
           </span>
         }
         result={
-          <span className="text-text-theme-muted flex items-center gap-1.5 text-xs">
+          <span className="text-text-theme-muted flex items-center gap-1 text-xs">
             <span>
               <KindSign kind="turns" word="Turn" /> {moment.turn}
             </span>
             <span
               title={`Tier ${moment.tier}`}
-              className={`relative rounded px-1.5 ${tierStyles.badge}`}
+              className={`rounded-tag relative px-2 ${tierStyles.badge}`}
             >
               <span className="sr-only">Tier </span>
               {moment.tier}

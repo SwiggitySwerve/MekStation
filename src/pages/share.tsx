@@ -107,7 +107,7 @@ export default function ManageShareLinksPage(): React.ReactElement {
       header: 'Label',
       cell: (link) => (
         <div className="flex flex-col">
-          <span className="text-text-theme-primary font-medium">
+          <span className="text-text-theme-primary font-normal">
             {link.label || 'Untitled'}
           </span>
           <span className="text-text-theme-secondary text-xs md:hidden">
@@ -197,7 +197,6 @@ export default function ManageShareLinksPage(): React.ReactElement {
       <PageLayout
         title="Share Links"
         subtitle={shareLinksSubtitle(links.length)}
-        maxWidth="wide"
         backLink={{ href: '/', label: 'Home' }}
       >
         <DesignHandOverNote />

@@ -294,7 +294,6 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
       title="Unit Database"
       subtitle="Canonical units from all eras"
       breadcrumbs={[{ label: 'Units' }]}
-      maxWidth="full"
     >
       <UnitsFilters
         filters={filters}

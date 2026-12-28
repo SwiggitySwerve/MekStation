@@ -25,18 +25,18 @@ import { TechBase } from '@/types/enums/TechBase';
 const styles = {
   // Base button styles
   button: {
-    base: 'px-2 py-1 text-xs font-medium transition-colors',
-    baseLarge: 'px-4 py-2 text-sm font-medium transition-colors',
+    base: 'px-2 py-1 text-xs font-normal transition-colors',
+    baseLarge: 'px-4 py-2 text-sm font-normal transition-colors',
     inactive:
       'bg-surface-raised text-text-theme-secondary hover:bg-surface-base hover:text-text-theme-primary',
     disabled: 'opacity-50 cursor-not-allowed',
     enabled: 'cursor-pointer',
-    borderLeft: 'border-l border-border-theme-strong',
+    borderLeft: 'border-l border-edge-press',
   },
 
   // Tech base colors (active state)
   techBase: {
-    innerSphere: 'bg-green-600 text-white',
+    innerSphere: 'bg-green-700 text-white',
     clan: 'bg-red-600 text-white',
     mixed: 'bg-purple-600 text-white',
   },
@@ -44,19 +44,19 @@ const styles = {
   // Container styles
   container: {
     panel:
-      'bg-surface-base rounded-lg border border-border-theme overflow-hidden',
-    header: 'px-4 py-3 border-b border-border-theme bg-surface-base',
+      'bg-surface-base rounded-control border border-edge-box overflow-hidden',
+    header: 'px-4 py-3 border-b border-edge-box bg-surface-base',
     buttonGroup:
-      'inline-flex rounded-md overflow-hidden border border-border-theme-strong',
+      'inline-flex rounded-control overflow-hidden border border-edge-press',
     rowEven: 'bg-surface-base',
     rowOdd: 'bg-surface-base/50',
   },
 
   // Text styles
   text: {
-    title: 'text-lg font-semibold text-text-theme-primary',
+    title: 'text-card text-text-theme-primary',
     subtitle: 'text-xs text-text-theme-secondary mt-0.5',
-    label: 'text-sm font-medium text-text-theme-primary',
+    label: 'text-sm font-normal text-text-theme-primary',
     value: 'text-sm text-text-theme-primary',
     valueMuted: 'text-sm text-text-theme-secondary',
   },
@@ -295,14 +295,14 @@ export function TechBaseConfiguration({
       </div>
 
       {/* Column Headers */}
-      <div className="border-border-theme text-text-theme-muted flex items-center justify-between border-b px-4 py-2 text-xs font-medium tracking-wider uppercase">
+      <div className="border-edge-box text-text-theme-muted flex items-center justify-between border-b px-4 py-2 text-xs font-normal tracking-wider uppercase">
         <div className="w-24 flex-shrink-0">Component</div>
         <div className="flex-1 text-center">Selection</div>
         <div className="w-[88px] flex-shrink-0 text-center">Tech Base</div>
       </div>
 
       {/* Component Rows */}
-      <div className="divide-border-theme/50 divide-y">
+      <div className="divide-edge-box divide-y">
         {COMPONENT_ORDER.map((component, index) => (
           <ComponentRow
             key={component}

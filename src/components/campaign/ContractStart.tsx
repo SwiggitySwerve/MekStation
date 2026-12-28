@@ -18,7 +18,7 @@ interface ContractStartProps {
   readonly contract: IContract;
 }
 
-const TEXT = 'text-text-theme-secondary mt-1 text-[13px]';
+const TEXT = 'text-text-theme-secondary mt-1 text-xs';
 
 /** On an offer: the journey, and the day the contract would start. */
 export function OfferStart({
@@ -54,7 +54,7 @@ export function WaitingContractStart({
     arrivesOn !== undefined && currentDate < new Date(arrivesOn);
   return (
     <div className="mb-2" data-testid={`contract-start-${contract.id}`}>
-      <p className="text-text-theme-primary text-[13px]">
+      <p className="text-text-theme-primary text-xs">
         Starts on {start}. Until then there are no battles and no pay.
       </p>
       {way && (
@@ -70,7 +70,7 @@ export function WaitingContractStart({
         <Link
           prefetch={false}
           href={`/gameplay/campaigns/${encodeURIComponent(campaign.id)}/starmap`}
-          className="inline-flex items-center text-[13px] text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
+          className="inline-flex items-center text-xs text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
         >
           Open the Star Map
         </Link>

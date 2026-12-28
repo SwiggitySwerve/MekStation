@@ -73,20 +73,20 @@ function CasualtyColumn({
 }: CasualtyColumnProps): React.ReactElement {
   return (
     <div
-      className="border-border-theme bg-surface-deep/30 flex flex-col gap-3 rounded-md border p-4"
+      className="border-edge-box flex flex-col gap-3 border-t pt-3"
       data-testid={testId}
     >
       <h4 className="text-text-theme-primary text-sm font-semibold">{title}</h4>
       <div className="text-text-theme-secondary grid grid-cols-2 gap-2 text-xs">
         <div className="flex flex-col">
           <span className="text-text-theme-muted">Mech Destroyed</span>
-          <span className="text-text-theme-primary text-base font-semibold">
+          <span className="text-text-theme-primary text-card">
             {pct(destroyedFreq)}
           </span>
         </div>
         <div className="flex flex-col">
           <span className="text-text-theme-muted">Heat Shutdown</span>
-          <span className="text-text-theme-primary text-base font-semibold">
+          <span className="text-text-theme-primary text-card">
             {pct(shutdownFreq)}
           </span>
         </div>
@@ -99,7 +99,7 @@ function CasualtyColumn({
         {rows.length === 0 ? (
           <span className="text-text-theme-muted text-xs">No unit data</span>
         ) : (
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex flex-col gap-2">
             {rows.map((row) => (
               <li
                 key={row.unitId}

@@ -35,6 +35,7 @@ import {
 const UNAVAILABLE_ICON: Partial<Record<UnitRailStatus, AppIconName>> = {
   destroyed: 'close',
   withdrawn: 'arrow-right',
+  captured: 'prisoner',
   skipped: 'remove',
 };
 

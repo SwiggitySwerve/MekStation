@@ -322,9 +322,7 @@ export function AcquisitionsPanel({
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-text-theme-primary text-base font-semibold">
-              Orders
-            </h2>
+            <h2 className="text-text-theme-primary text-card">Orders</h2>
             <CampaignFact
               icon="calendar"
               word="Current campaign date"

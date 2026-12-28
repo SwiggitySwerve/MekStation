@@ -5,9 +5,11 @@ import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import {
   GamePhase,
   GameSide,
+  MovementType,
   TerrainType,
   type IHexTerrain,
 } from '@/types/gameplay';
+import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 import {
@@ -17,6 +19,7 @@ import {
 
 import { stepCampaignAutomation } from '../campaignAutomation';
 import {
+  CampaignActionRefused,
   createCampaignBattle,
   resolveCampaignAction,
   type ICampaignBattle,
@@ -154,6 +157,41 @@ export const vtolBattle = (): ICampaignBattle =>
 /** The same 'Mech, about to shoot. */
 export const shootingAmmunitionBattle = (): ICampaignBattle =>
   holdUntil(battleOf(ATLAS, ARCHER), GamePhase.WeaponAttack, playerId);
+
+/** This unit runs as near to the other one as it may. */
+function close(battle: ICampaignBattle, unitId: string): ICampaignBattle {
+  const { units } = battle.session.currentState;
+  const { position, facing } = units[unitId];
+  const goal = units[unitId === playerId ? opponentId : playerId].position;
+  const near = hexesInRange(position, 5)
+    .filter((hex) => hexDistance(hex, goal) > 0)
+    .sort((a, b) => hexDistance(a, goal) - hexDistance(b, goal));
+  for (const to of near)
+    try {
+      return resolveCampaignAction(battle, {
+        kind: 'Move',
+        unitId,
+        to,
+        facing,
+        movementType: MovementType.Run,
+      });
+    } catch (error) {
+      if (!(error instanceof CampaignActionRefused)) throw error;
+    }
+  throw new Error(`${unitId} cannot run`);
+}
+
+/** The same 'Mech, about to strike with its fists or feet. */
+export function meleeAmmunitionBattle(): ICampaignBattle {
+  const moved = close(ammunitionBattle(), playerId);
+  return holdUntil(
+    campaignActivation(moved.session) === opponentId
+      ? close(moved, opponentId)
+      : moved,
+    GamePhase.PhysicalAttack,
+    playerId,
+  );
+}
 
 /** Plays until `done` holds, the battle ends, or 90 steps pass. */
 function advance(

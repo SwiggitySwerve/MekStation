@@ -50,7 +50,11 @@ import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { logger } from '@/utils/logger';
 
-import { plannedMover, useIntentComposerMap } from './useIntentComposerMap';
+import {
+  plannedMover,
+  useIntentComposerMap,
+  type IMovementSteps,
+} from './useIntentComposerMap';
 
 const EMPTY_OPTIONAL_RULES: readonly string[] = [];
 const EMPTY_PATH: readonly IHexCoordinate[] = [];
@@ -92,6 +96,8 @@ interface MovementPlanningResult {
   readonly finalFacing: Facing | null;
   /** Pop the final leg (Backspace / last-waypoint-click). */
   readonly handleWaypointBackspace: () => void;
+  /** One hex forward or backward (the directional pad). */
+  readonly steps: IMovementSteps;
   /** Set the final facing at the last waypoint (Facing Picker Overlay). */
   readonly handleFacingSelect: (facing: Facing) => void;
 }
@@ -419,6 +425,7 @@ export function useGameMovementPlanning({
     lastWaypointHex: intentComposer.lastWaypointHex,
     finalFacing: intentComposer.finalFacing,
     handleWaypointBackspace: intentComposer.handleBackspace,
+    steps: intentComposer.steps,
     handleFacingSelect: intentComposer.handleFacingSelect,
   };
 }

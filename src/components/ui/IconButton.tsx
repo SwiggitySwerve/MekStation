@@ -30,7 +30,7 @@ export function IconButton({
       type={type}
       aria-label={label}
       title={label}
-      className={`focus-visible:ring-accent text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary inline-flex ${CONTROL_SQUARE} shrink-0 items-center justify-center rounded p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed ${className}`}
+      className={`focus-visible:ring-accent text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary inline-flex ${CONTROL_SQUARE} rounded-control shrink-0 items-center justify-center p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed ${className}`}
     >
       <AppIcon name={icon} size={iconSize} />
     </button>

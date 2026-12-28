@@ -113,7 +113,7 @@ function PriceSection({
         </div>
         <div
           role="row"
-          className={`text-text-theme-secondary hidden gap-3 px-2 text-xs font-medium @[52rem]:grid ${columns}`}
+          className={`text-text-theme-secondary hidden gap-3 px-2 text-xs font-normal @[52rem]:grid ${columns}`}
         >
           <div role="columnheader">Group</div>
           {techs.map((one) => (

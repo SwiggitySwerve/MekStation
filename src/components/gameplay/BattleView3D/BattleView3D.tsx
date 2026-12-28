@@ -139,10 +139,9 @@ export function BattleView3D({
       />
       {/* Top right: the map tools corner (navigation, battle log and layout)
           owns the top-left corner and
-          the Orbit toolbar the bottom right; the unit tray covers the right
-          edge by --tactical-tray-width on wide layouts. */}
+          the Orbit toolbar the bottom right. */}
       <div
-        className="absolute top-2 right-2 z-10 flex items-center gap-1 lg:top-4 lg:right-4 lg:mr-[var(--tactical-tray-width,0px)]"
+        className="absolute top-2 right-2 z-10 flex items-center gap-1 lg:top-4 lg:right-4"
         data-testid="battle-view-3d-heading-controls"
       >
         <button

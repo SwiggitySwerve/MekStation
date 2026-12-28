@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { PhaseAdvanceControlProps } from '../TacticalTurnRail.types';
 
@@ -53,7 +53,6 @@ describe('sequenced lock action styling', () => {
   it('keeps a blocked lock action outlined, disabled and explained', () => {
     render(
       <PhaseAdvanceControl
-        compact
         control={control({
           label: 'Lock Shooting',
           disabled: true,
@@ -65,8 +64,10 @@ describe('sequenced lock action styling', () => {
 
     expect(lockButton()).toBeDisabled();
     expect(lockButton()).not.toHaveClass('bg-tactical-primary');
-    expect(lockButton()).toHaveClass('bg-transparent', 'h-11', 'max-sm:w-11');
+    expect(lockButton()).toHaveClass('bg-transparent', 'h-11');
+    // A blocked action must not advertise a key that would do nothing.
     expect(lockButton()).not.toHaveAttribute('aria-keyshortcuts');
+    expect(within(lockButton()).queryByText('Enter')).toBeNull();
     expect(lockButton()).toHaveAccessibleDescription(
       'Resolve required actions before advancing: Atlas: fire',
     );
@@ -74,6 +75,36 @@ describe('sequenced lock action styling', () => {
 });
 
 describe('one press to advance', () => {
+  it('is one primary action that names its key in the tooltip', () => {
+    render(<PhaseAdvanceControl control={control({ label: 'End Phase' })} />);
+    expect(lockButton()).toHaveAttribute('title', 'End Phase (Enter)');
+    expect(lockButton()).toHaveAttribute('aria-keyshortcuts', 'Enter');
+    expect(lockButton()).toHaveAttribute('data-emphasis', 'primary');
+    expect(screen.getAllByRole('button', { name: /End Phase/ })).toHaveLength(
+      1,
+    );
+  });
+
+  it('is a picture where it has one, with its words for screen readers', () => {
+    const shown = { label: 'End Turn', icon: 'end-turn' } as const;
+    const { rerender } = render(
+      <PhaseAdvanceControl control={control(shown)} />,
+    );
+    const icon = () => lockButton().querySelector('[data-icon-name]');
+    expect(icon()).toHaveAttribute('data-icon-name', 'end-turn');
+    expect(lockButton()).toHaveAccessibleName('End Turn');
+    expect(within(lockButton()).getByText('End Turn')).toHaveClass('sr-only');
+    // A wait keeps its words: they say who acts.
+    rerender(
+      <PhaseAdvanceControl
+        control={control({ ...shown, waiting: true, disabled: true })}
+        waitingText="Dana’s Turn"
+      />,
+    );
+    expect(icon()).toHaveAttribute('data-icon-name', 'clock');
+    expect(screen.getByText('Dana’s Turn')).not.toHaveClass('sr-only');
+  });
+
   it.each(['click', 'Enter'])(
     'advances on the first %s, asking nothing',
     (by) => {

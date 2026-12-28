@@ -81,7 +81,7 @@ export function ContractPanel({
             <div className="flex items-center justify-between">
               <span className="text-text-theme-secondary">Name</span>
               <span
-                className="text-text-theme-primary font-medium"
+                className="text-text-theme-primary font-normal"
                 data-testid="contract-name"
               >
                 {contractName}

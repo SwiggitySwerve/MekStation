@@ -15,7 +15,7 @@ import type { MechConfigType } from '@/types/construction/MechConfigType';
 
 import { Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { pressedTint } from '@/components/units/pressedTint';
+import { pressedTint } from '@/components/ui/choice';
 import {
   resolveArmorDiagramVariant,
   useCustomizerSettingsStore,
@@ -106,16 +106,16 @@ export function ArmorDiagramSettings({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => setDraftArmorDiagramVariant(variant)}
-                className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors ${
+                className={`rounded-control flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${
                   isSelected
-                    ? 'bg-accent/20 border-accent border'
-                    : 'bg-surface-raised/30 hover:bg-surface-raised hover:border-border-theme border border-transparent'
+                    ? 'bg-accent/15 border-accent border'
+                    : 'bg-surface-raised/30 hover:bg-surface-raised hover:border-border-theme-strong border border-transparent'
                 }`}
               >
                 <VariantThumbnail variant={variant} />
                 <div className="min-w-0 flex-1">
                   <div
-                    className={`text-sm font-medium ${isSelected ? 'text-accent' : 'text-text-theme-primary'}`}
+                    className={`text-sm font-normal ${isSelected ? 'text-accent' : 'text-text-theme-primary'}`}
                   >
                     {info.name}
                   </div>
@@ -139,7 +139,7 @@ export function ArmorDiagramSettings({
 
       {/* Save indicator */}
       {hasUnsavedCustomizer && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+        <div className="rounded-control mt-4 flex flex-wrap items-center justify-between gap-2 border border-amber-500/30 bg-amber-500/10 p-3">
           <div className="flex items-center gap-2">
             <AppIcon
               name="info"

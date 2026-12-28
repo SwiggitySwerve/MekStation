@@ -195,7 +195,7 @@ function StandaloneRecordSheetViewer(
       zoomState={zoomState}
       footer={
         <RecordSheetPreviewZoomControls
-          className="border-border-theme-subtle bg-surface-base border-t p-1.5 sm:justify-end"
+          className="border-edge-box bg-surface-base border-t p-2 sm:justify-end"
           zoom={zoom}
           mode={mode}
           onZoomIn={zoomIn}

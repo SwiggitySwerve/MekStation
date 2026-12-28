@@ -4,6 +4,7 @@ import type { IHexCoordinate, IINarcPodState } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { Button, Notice, Select } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   iNarcPodDisplayName,
   iNarcPodTargetKey,
@@ -79,12 +80,14 @@ export function PhysicalAttackCommitNotices({
 }
 
 interface TargetListProps {
+  readonly eligibleCount: number;
   meleeTargets: readonly MeleeTarget[];
   selectedTargetId?: string;
   onSelectTarget: (target: MeleeTarget) => void;
 }
 
 export function PhysicalAttackTargetList({
+  eligibleCount,
   meleeTargets,
   selectedTargetId,
   onSelectTarget,
@@ -116,14 +119,19 @@ export function PhysicalAttackTargetList({
               role="radio"
               aria-checked={isSelected}
               onClick={() => onSelectTarget(target)}
-              className={`min-h-[36px] w-full rounded border px-2 py-1 text-left ${
+              className={`flex min-h-[36px] w-full items-center justify-between gap-1 rounded border px-2 py-1 text-left ${
                 isSelected
                   ? 'border-accent bg-accent/20 text-accent'
                   : 'text-text-theme-primary border-border-theme-subtle bg-surface-base hover:bg-surface-base'
               }`}
               data-testid={`physical-attack-target-${target.id}`}
             >
-              {target.name}
+              <span className="min-w-0 wrap-anywhere">{target.name}</span>
+              {isSelected && eligibleCount > 0 && (
+                <span aria-hidden="true" className="shrink-0 text-xs">
+                  {eligibleCount} {eligibleCount === 1 ? 'attack' : 'attacks'} ↓
+                </span>
+              )}
             </button>
           </li>
         );
@@ -200,25 +208,25 @@ function optionReasonTooltip(option: IPhysicalAttackOption): string {
     .join('; ');
 }
 
-/**
- * Blocked attacks carry a non-finite TN (no roll can hit), so show
- * "TN blocked" rather than "TN Infinity+".
- */
+/** No attainable roll exists for a blocked attack. Its reason explains why. */
 function optionTargetNumberLabel(option: IPhysicalAttackOption): string {
   const tn = option.toHit.finalToHit;
-  return Number.isFinite(tn) ? `TN ${tn}+` : 'TN blocked';
+  return Number.isFinite(tn) ? `TN ${tn}+` : 'Blocked';
+}
+
+function armSide(arm: IPhysicalAttackOption): string {
+  return arm.limb === 'leftArm' ? 'Left' : 'Right';
 }
 
 /** The option's roll as a screen reader hears it, with what a hit does. */
 function optionSpokenFigures(option: IPhysicalAttackOption): string {
   if (option.arms) {
     return option.arms
-      .map(optionSpokenFigures)
-      .join(' and')
-      .replace(' and — ', ' and ');
+      .map((arm) => armSide(arm) + ' ' + optionSpokenFigures(arm))
+      .join(' and ');
   }
   if (needsNoRoll(option.attackType, option.toHit.finalToHit)) return '';
-  const roll = ` — ${optionTargetNumberLabel(option)}`;
+  const roll = optionTargetNumberLabel(option);
   if (dealsNoDamage(option.attackType)) return roll;
   const { targetDamage } = option.damage;
   const effect =
@@ -229,18 +237,18 @@ function optionSpokenFigures(option: IPhysicalAttackOption): string {
 
 function optionAriaLabel(
   option: IPhysicalAttackOption,
-  isEligible: boolean,
+  showRoll: boolean,
   reasonTooltip: string,
 ): string {
   const label = attackTypeLabel(option.attackType, option.limb);
-  return `${label}${optionSpokenFigures(option)}${
-    isEligible ? '' : ` (disabled: ${reasonTooltip})`
+  const figures = showRoll ? optionSpokenFigures(option) : '';
+  return `${label}${figures ? ' — ' + figures : ''}${
+    reasonTooltip ? ` (disabled: ${reasonTooltip})` : ''
   }`;
 }
 
 /** The roll, then what a hit does; an attack without damage has only its roll. */
 function optionDamageSummary(option: IPhysicalAttackOption): string {
-  if (option.arms) return option.arms.map(optionDamageSummary).join(' + ');
   if (needsNoRoll(option.attackType, option.toHit.finalToHit)) return '';
   if (dealsNoDamage(option.attackType)) return optionTargetNumberLabel(option);
   const selfDamage =
@@ -280,6 +288,9 @@ function PhysicalAttackOptionRow({
   const isEligible = option.restrictionsFailed.length === 0;
   const reasonTooltip = optionReasonTooltip(option);
   const attackLabel = attackTypeLabel(option.attackType, option.limb);
+  const showRoll =
+    !needsNoRoll(option.attackType, option.toHit.finalToHit) &&
+    (Number.isFinite(option.toHit.finalToHit) || !reasonTooltip);
   const rowText = (
     <>
       <span
@@ -291,17 +302,29 @@ function PhysicalAttackOptionRow({
       >
         {attackLabel}
       </span>
-      {!needsNoRoll(option.attackType, option.toHit.finalToHit) && (
-        <span className="text-text-theme-muted">
-          <RollText text={optionDamageSummary(option)} />
-          <PhysicalAttackEffect
-            attackType={option.attackType}
-            separator={' — '}
-          />
-        </span>
-      )}
+      {showRoll &&
+        (option.arms ? (
+          <span className="text-text-theme-secondary flex flex-wrap gap-x-2">
+            {option.arms.map((arm) => (
+              <span key={arm.limb} className="inline-block">
+                <b>{armSide(arm).charAt(0)}</b>{' '}
+                <RollText text={optionDamageSummary(arm)} />
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="text-text-theme-muted">
+            <RollText text={optionDamageSummary(option)} />
+            <PhysicalAttackEffect
+              attackType={option.attackType}
+              separator={' — '}
+            />
+          </span>
+        ))}
       {!isEligible && reasonTooltip && (
-        <span className="text-xs text-red-400">{reasonTooltip}</span>
+        <span className="text-text-theme-secondary text-xs">
+          {reasonTooltip}
+        </span>
       )}
     </>
   );
@@ -310,7 +333,7 @@ function PhysicalAttackOptionRow({
     <li
       tabIndex={isEligible ? 0 : -1}
       role="group"
-      aria-label={optionAriaLabel(option, isEligible, reasonTooltip)}
+      aria-label={optionAriaLabel(option, showRoll, reasonTooltip)}
       onMouseEnter={() => isEligible && onRowHover(option)}
       onMouseLeave={onRowLeave}
       onFocus={() => isEligible && onRowHover(option)}
@@ -328,11 +351,7 @@ function PhysicalAttackOptionRow({
       }}
     >
       <div
-        className={`flex items-center justify-between gap-2 rounded border px-2 py-1 ${
-          isEligible
-            ? 'border-border-theme-subtle bg-surface-base'
-            : 'border-border-theme-subtle bg-surface-base opacity-60'
-        }`}
+        className="border-border-theme-subtle bg-surface-base flex items-center justify-between gap-2 rounded border px-2 py-1"
         title={reasonTooltip || undefined}
         data-testid={`physical-attack-option-${option.attackType}-${option.limb ?? 'body'}`}
         data-eligible={isEligible ? 'true' : 'false'}
@@ -345,17 +364,17 @@ function PhysicalAttackOptionRow({
             aria-expanded={previewOpen}
             aria-controls={previewOpen ? previewId : undefined}
             aria-label={`${previewOpen ? 'Hide' : 'Show'} ${attackLabel} preview`}
-            className="focus-visible:outline-accent flex min-h-11 flex-1 cursor-pointer flex-col justify-center rounded !px-0 text-left text-xs focus-visible:outline-2"
+            className="focus-visible:outline-accent flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col justify-center rounded !px-0 text-left text-xs focus-visible:outline-2"
             data-testid={physicalAttackPreviewToggleId(option)}
           >
             {rowText}
           </button>
         ) : (
-          <div className="flex flex-1 flex-col text-xs">{rowText}</div>
+          <div className="flex min-w-0 flex-1 flex-col text-xs">{rowText}</div>
         )}
         <Button
           type="button"
-          variant="primary"
+          variant="secondary"
           onClick={() => onDeclare(option)}
           disabled={!isEligible}
           aria-label={`Declare ${attackLabel}`}
@@ -421,8 +440,10 @@ export function PhysicalAttackSkipButton({
         onClick={onSkip}
         className="flex-1"
         data-testid="physical-attack-skip-button"
+        aria-label="Skip"
+        title="Skip the melee attack"
       >
-        Skip
+        <AppIcon name="no-melee" className="size-5" />
       </Button>
     </div>
   );

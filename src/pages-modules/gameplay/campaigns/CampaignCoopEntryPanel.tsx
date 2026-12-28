@@ -292,7 +292,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
       <Link
         prefetch={false}
         href="/settings#vault"
-        className="font-medium underline underline-offset-2"
+        className="font-normal underline underline-offset-2"
       >
         Set up your vault identity in Settings
       </Link>
@@ -355,7 +355,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           <Link
             prefetch={false}
             href={`/gameplay/campaigns/${retainedCampaignId}`}
-            className="mt-3 inline-block text-sm font-medium text-sky-300 underline underline-offset-2"
+            className="mt-3 inline-block text-sm font-normal text-sky-300 underline underline-offset-2"
           >
             Open created co-op campaign
           </Link>
@@ -434,7 +434,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
           onChange={(e) => setJoinCode(e.target.value)}
           placeholder="ABC-DEF"
           disabled={joinBusy}
-          className="font-mono text-lg tracking-widest uppercase"
+          className="text-card font-mono tracking-widest uppercase"
         />
         <LocalSeatCredentialPanel onChoice={setJoinChoice} />
         {(asksPassword || joinChoice !== 'primary') && (

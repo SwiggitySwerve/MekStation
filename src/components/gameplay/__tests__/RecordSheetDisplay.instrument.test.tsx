@@ -82,6 +82,13 @@ function renderSheet(
 }
 
 describe('friendly record sheet instrument', () => {
+  it('explains an empty weapon list without an empty table', () => {
+    renderSheet();
+    const section = within(screen.getByTestId('weapons-section'));
+    expect(section.getByText('No weapons')).toBeVisible();
+    expect(section.queryByRole('table')).toBeNull();
+  });
+
   it('is a named region keyed to the selected unit', () => {
     renderSheet();
     const region = screen.getByRole('region', { name: 'Atlas record sheet' });

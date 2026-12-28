@@ -70,6 +70,7 @@ export function BattleShotMarkers({
         mapId={mapId}
       />
     );
+  if (surface?.shooting?.facingStep?.pending) return null;
   if (!surface?.shooting && !surface?.aim) return null;
   const visible = tokens.filter(
     (t) => isTokenVisibleToViewer(t) && !t.isDestroyed,

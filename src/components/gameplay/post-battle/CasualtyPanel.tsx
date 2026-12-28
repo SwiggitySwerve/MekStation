@@ -62,12 +62,12 @@ function CasualtyRow({
     pilotName && unitName !== pilotName && !unitName.endsWith(`(${pilotName})`);
   return (
     <li
-      className="border-border-theme-subtle border-b py-3 last:border-b-0"
+      className="border-edge-box border-b py-3 last:border-b-0"
       data-testid={`casualty-row-${delta.unitId}`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-text-theme-primary font-medium">{unitName}</div>
+          <div className="text-text-theme-primary font-normal">{unitName}</div>
           {pilotBelow && (
             <div className="text-text-theme-secondary text-xs">{pilotName}</div>
           )}
@@ -150,7 +150,7 @@ export function CasualtyPanel({
             No casualties — all units returned intact.
           </p>
         ) : (
-          <ul className="divide-border-theme-subtle">
+          <ul className="divide-edge-box">
             {casualties.map((delta) => (
               <CasualtyRow
                 key={delta.unitId}

@@ -293,14 +293,12 @@ export function EngineRatingSummary({
   readonly tonnage: number;
 }): React.ReactElement {
   return (
-    <div
-      className={`${STRUCTURE_ROW_GRID} border-border-theme-subtle border-t pt-3`}
-    >
+    <div className={`${STRUCTURE_ROW_GRID} border-edge-box border-t pt-3`}>
       <span className={`text-sm ${cs.text.label} ${STRUCTURE_LABEL_CELL}`}>
         Engine Rating
       </span>
       <span
-        className={`text-sm tabular-nums ${isAtMaxEngineRating ? 'text-accent font-bold' : cs.text.value}`}
+        className={`text-sm tabular-nums ${isAtMaxEngineRating ? 'text-accent font-semibold' : cs.text.value}`}
       >
         {engineRating}
       </span>
@@ -308,7 +306,7 @@ export function EngineRatingSummary({
         {isAtMaxEngineRating ? 'Maximum' : 'Derived'}
       </span>
       <p
-        className="text-text-theme-secondary col-span-full m-0 text-[13px] leading-snug tabular-nums"
+        className="text-text-theme-secondary col-span-full m-0 text-xs leading-snug tabular-nums"
         data-testid="structure-engine-rating-formula"
       >
         Rating = Walk MP × tonnage ({walkMP} × {tonnage} = {engineRating})

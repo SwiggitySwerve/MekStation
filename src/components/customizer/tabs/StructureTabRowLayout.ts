@@ -26,7 +26,7 @@ export const STRUCTURE_ROW_GRID =
  */
 export const STRUCTURE_LABEL_CELL = 'col-start-1 row-start-1';
 
-export const STRUCTURE_ROW_LABEL = `${cs.text.label} font-medium ${STRUCTURE_LABEL_CELL}`;
+export const STRUCTURE_ROW_LABEL = `${cs.text.label} font-normal ${STRUCTURE_LABEL_CELL}`;
 
 /** Width of every control: fills the control column, never wider than 360px. */
 export const STRUCTURE_CONTROL_WIDTH = 'w-full max-w-[22.5rem]';
@@ -44,14 +44,14 @@ export const STRUCTURE_READONLY_ROW = `flex shrink-0 items-center ${STRUCTURE_CO
 export const STRUCTURE_READONLY_SPACER = 'w-11 shrink-0';
 
 export const STRUCTURE_READONLY_FIELD =
-  'text-text-theme-primary bg-surface-deep inline-flex min-h-11 min-w-11 flex-1 items-center justify-center gap-2 rounded border border-transparent px-2 text-sm tabular-nums';
+  'text-text-theme-primary bg-surface-deep inline-flex min-h-11 min-w-11 flex-1 items-center justify-center gap-2 rounded-control border border-transparent px-2 text-sm tabular-nums';
 
 /**
  * Meta readout (weight / slots, "-> n final") beside the control. Narrow cards
  * put it on the label's line, right-aligned, where it uses the 14px body step.
  */
 const STRUCTURE_META_BASE =
-  'text-sm whitespace-nowrap text-text-theme-secondary tabular-nums col-start-1 row-start-1 justify-self-end @[32rem]:col-start-3 @[32rem]:text-[13px]';
+  'text-sm whitespace-nowrap text-text-theme-secondary tabular-nums col-start-1 row-start-1 justify-self-end @[32rem]:col-start-3';
 
 export const STRUCTURE_META = `${STRUCTURE_META_BASE} @[32rem]:justify-self-auto`;
 
@@ -60,7 +60,7 @@ export const STRUCTURE_META_END = `${STRUCTURE_META_BASE} @[32rem]:text-right`;
 
 /** Helper text (ranges, hints) directly under its control. */
 export const STRUCTURE_HELP =
-  'text-[13px] leading-snug text-text-theme-secondary @[32rem]:col-start-2 @[32rem]:col-end-4';
+  'text-xs leading-snug text-text-theme-secondary @[32rem]:col-start-2 @[32rem]:col-end-4';
 
 /** Vertical rhythm between rows in a card (one 44px control plus its helper line). */
 export const STRUCTURE_ROW_STACK = 'space-y-2';

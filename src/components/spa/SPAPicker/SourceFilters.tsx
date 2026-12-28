@@ -26,10 +26,10 @@ export function SourceFilters({
 }: SourceFiltersProps): React.ReactElement {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-text-theme-muted text-xs font-medium tracking-wide uppercase">
+      <span className="text-text-theme-muted text-xs font-normal tracking-wide uppercase">
         Sources
       </span>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         {sources.map((source) => {
           const isActive = active.has(source);
           return (
@@ -39,10 +39,10 @@ export function SourceFilters({
               aria-pressed={isActive}
               aria-label={`Toggle source filter: ${source}`}
               onClick={() => onToggle(source)}
-              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-full border px-3 py-1 text-xs font-normal transition-colors ${
                 isActive
-                  ? 'border-accent/40 bg-accent/20 text-accent'
-                  : 'border-border-theme-subtle bg-surface-raised text-text-theme-secondary hover:text-text-theme-primary'
+                  ? 'border-accent bg-accent/15 text-accent'
+                  : 'border-edge-press bg-surface-raised text-text-theme-secondary hover:text-text-theme-primary'
               }`}
             >
               {source}

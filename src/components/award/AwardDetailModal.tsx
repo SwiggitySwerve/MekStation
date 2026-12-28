@@ -103,15 +103,15 @@ export function AwardDetailModal({
         />
 
         {/* Header with Icon */}
-        <div className="border-border-theme-subtle relative border-b px-6 pt-8 pb-6 text-center">
+        <div className="border-edge-box relative border-b px-6 pt-8 pb-6 text-center">
           {/* Decorative glow for legendary */}
           {award.rarity === AwardRarity.Legendary && isEarned && (
-            <div className="absolute inset-0 rounded-t-lg bg-gradient-to-b from-amber-500/10 to-transparent" />
+            <div className="rounded-t-control absolute inset-0 bg-gradient-to-b from-amber-500/10 to-transparent" />
           )}
 
           {/* Award Icon */}
           <div
-            className={`relative inline-flex h-24 w-24 items-center justify-center rounded-full border-2 ${rarityBg} ${isEarned ? `${rarityColor} ring-4 ${rarityRing}` : 'text-text-theme-muted opacity-50'} mb-4 text-2xl font-bold uppercase`}
+            className={`relative inline-flex h-24 w-24 items-center justify-center rounded-full border-2 ${rarityBg} ${isEarned ? `${rarityColor} ring-4 ${rarityRing}` : 'text-text-theme-muted opacity-50'} text-section mb-4 uppercase`}
           >
             {isEarned ? iconLetter : <AppIcon name="lock" size="feature" />}
           </div>
@@ -119,7 +119,7 @@ export function AwardDetailModal({
           {/* Award Name */}
           <h2
             id={titleId}
-            className={`mb-2 text-lg font-bold ${isEarned ? 'text-text-theme-primary' : 'text-text-theme-muted'}`}
+            className={`text-card mb-2 ${isEarned ? 'text-text-theme-primary' : 'text-text-theme-muted'}`}
           >
             {isEarned ? award.name : '???'}
           </h2>
@@ -172,7 +172,7 @@ export function AwardDetailModal({
                   <span className="text-text-theme-muted text-xs">
                     Career Progress
                   </span>
-                  <span className="text-text-theme-secondary text-xs font-medium tabular-nums">
+                  <span className="text-text-theme-secondary text-xs font-normal tabular-nums">
                     {progress.progress.current} / {progress.progress.target}
                   </span>
                 </div>
@@ -195,7 +195,7 @@ export function AwardDetailModal({
 
           {/* Earned Info */}
           {isEarned && pilotAward && (
-            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-4">
+            <div className="rounded-box border border-emerald-500/20 bg-emerald-500/10 p-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20">
                   <AppIcon
@@ -205,7 +205,7 @@ export function AwardDetailModal({
                   />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-emerald-400">
+                  <p className="text-sm font-normal text-emerald-400">
                     Award Earned
                   </p>
                   <p className="text-text-theme-muted text-xs">
@@ -223,7 +223,7 @@ export function AwardDetailModal({
 
           {/* Not Earned Hint */}
           {!isEarned && (
-            <div className="bg-surface-deep border-border-theme-subtle rounded-lg border p-4">
+            <div className="border-edge-box border-t pt-3">
               <div className="flex items-center gap-3">
                 <div className="bg-surface-raised flex h-10 w-10 items-center justify-center rounded-full">
                   <AppIcon
@@ -233,7 +233,7 @@ export function AwardDetailModal({
                   />
                 </div>
                 <div>
-                  <p className="text-text-theme-secondary text-sm font-medium">
+                  <p className="text-text-theme-secondary text-sm font-normal">
                     Not Yet Earned
                   </p>
                 </div>

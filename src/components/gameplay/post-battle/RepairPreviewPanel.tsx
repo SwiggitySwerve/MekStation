@@ -129,7 +129,7 @@ export function RepairPreviewPanel({
       <CardSection title="Repair Preview" titleColor="cyan">
         <div className="space-y-3">
           <div
-            className="bg-surface-raised/30 flex items-center justify-between rounded-md p-3 text-sm"
+            className="bg-surface-raised/30 rounded-control flex items-center justify-between p-3 text-sm"
             data-testid="repair-totals"
           >
             <div>
@@ -137,7 +137,7 @@ export function RepairPreviewPanel({
                 Repair Tickets
               </div>
               <div
-                className="text-text-theme-primary font-mono text-lg"
+                className="text-text-theme-primary text-card font-mono"
                 data-testid="repair-ticket-count"
               >
                 {tickets.length}
@@ -148,7 +148,7 @@ export function RepairPreviewPanel({
                 Tech-Hours
               </div>
               <div
-                className="font-mono text-lg text-cyan-400"
+                className="text-card font-mono text-cyan-400"
                 data-testid="repair-total-hours"
               >
                 {formatTechHours(totalHours)}
@@ -165,11 +165,11 @@ export function RepairPreviewPanel({
             </div>
           ) : null}
 
-          <ul className="divide-border-theme-subtle">
+          <ul className="divide-edge-box">
             {groups.map((g) => (
               <li
                 key={g.label}
-                className="border-border-theme-subtle flex items-center justify-between border-b py-2 last:border-b-0"
+                className="border-edge-box flex items-center justify-between border-b py-2 last:border-b-0"
                 data-testid={`repair-group-${g.kind}`}
               >
                 <div className="flex items-center gap-3">

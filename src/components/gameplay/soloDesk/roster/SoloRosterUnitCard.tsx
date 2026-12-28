@@ -78,7 +78,7 @@ function ConditionTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
-        <caption className="text-text-theme-primary py-1 text-left font-medium">
+        <caption className="text-text-theme-primary py-1 text-left font-normal">
           {caption}
         </caption>
         <thead className="text-text-theme-secondary">
@@ -99,7 +99,7 @@ function ConditionTable({
         </thead>
         <tbody className="text-text-theme-primary">
           {group.rows.map((row) => (
-            <tr key={row.key} className="border-border-theme-subtle border-t">
+            <tr key={row.key} className="border-edge-box border-t">
               <th scope="row" className={`${cellClass} text-left font-normal`}>
                 {row.label}
               </th>
@@ -201,9 +201,9 @@ export function RepairItems({
         return (
           <li
             key={ticket.ticketId}
-            className="bg-surface-raised/40 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-1 text-xs"
+            className="bg-surface-raised/40 rounded-control flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1 text-xs"
           >
-            <span className="text-text-theme-primary font-medium">
+            <span className="text-text-theme-primary font-normal">
               {repairWorkLabel(ticket)}
             </span>
             {showUnit ? (
@@ -240,7 +240,7 @@ export function SoloRosterUnitCard({
   return (
     <article
       aria-labelledby={headingId}
-      className="border-border-theme-subtle space-y-3 border-t pt-3"
+      className="border-edge-box space-y-3 border-t pt-3"
       data-testid={`solo-roster-unit-${entry.unit.unitId}`}
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -301,7 +301,7 @@ export function SoloRosterUnitCard({
       {entry.reasons.length > 0 ? (
         <ul
           aria-label={`Eligibility notes for ${name}`}
-          className="text-text-theme-secondary list-disc space-y-0.5 pl-5 text-xs"
+          className="text-text-theme-secondary list-disc space-y-0.5 pl-4 text-xs"
         >
           {entry.reasons.map((reason) => (
             <li key={`${reason.code}:${reason.message}`}>{reason.message}</li>

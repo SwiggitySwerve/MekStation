@@ -115,7 +115,7 @@ export function VehicleCustomizer({
             </div>
 
             {/* Diagram side panel (large screens) */}
-            <div className="border-border-theme bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block">
+            <div className="border-edge-box bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block">
               <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
                 Vehicle Overview
               </h3>

@@ -35,7 +35,7 @@ const attack = {
     },
   ],
 };
-function harness() {
+function harness(sequencedTurns = true) {
   const unit = {
     side: GameSide.Player,
     lockState: LockState.Planning,
@@ -57,7 +57,7 @@ function harness() {
       events,
       currentState: {
         phase: GamePhase.WeaponAttack,
-        sequencedTurns: true,
+        sequencedTurns,
         units: { red, blue: unit, green: unit, ally: red },
       },
       config: {},
@@ -171,7 +171,7 @@ it.each(['no events', 'invalid', 'different actor'] as const)(
   },
 );
 
-it.each([
+const REFUSED = [
   ['duplicate weapon', { targetId: 'green', weaponIds: ['left'] }],
   ['missing weapon', { targetId: 'green', weaponIds: ['unknown'] }],
   ['friendly target', { targetId: 'ally', weaponIds: ['right'] }],
@@ -186,21 +186,40 @@ it.each([
   ],
   ['unknown target', { targetId: 'unknown', weaponIds: ['right'] }],
   ['wildcard', { targetId: 'green', weaponIds: ['all-weapons'] }],
-] as const)(
-  'refuses %s before twisting or declaring the first group',
-  (_, group) => {
-    const { session, torsoTwist, applyAttack, applyVolley } = harness();
-    const intent = AttackIntentSchema.parse({
-      ...attack,
-      kind: 'Attack',
-      secondaryTargets: [group],
-    });
-    expect(() => dispatchToEngine(session, intent)).toThrow();
-    expect(torsoTwist).not.toHaveBeenCalled();
-    expect(applyVolley).not.toHaveBeenCalled();
-    expect(applyAttack).not.toHaveBeenCalled();
-  },
-);
+] as const;
+
+// A battle from before v2.2 has no turns by unit and gets the same checks.
+describe.each([true, false])('with turns by unit: %s', (sequencedTurns) => {
+  it('gives the engine the whole order', () => {
+    const { session, torsoTwist, applyVolley } = harness(sequencedTurns);
+    dispatchToEngine(
+      session,
+      AttackIntentSchema.parse({ ...attack, kind: 'Attack' }),
+    );
+    expect(torsoTwist).toHaveBeenCalledWith('red', 5);
+    expect(applyVolley).toHaveBeenCalledWith('red', [
+      expect.objectContaining({ targetId: 'blue', aimedLocation: 'head' }),
+      ...attack.secondaryTargets,
+    ]);
+  });
+
+  it.each(REFUSED)(
+    'refuses %s before twisting or declaring the first group',
+    (_, group) => {
+      const { session, torsoTwist, applyAttack, applyVolley } =
+        harness(sequencedTurns);
+      const intent = AttackIntentSchema.parse({
+        ...attack,
+        kind: 'Attack',
+        secondaryTargets: [group],
+      });
+      expect(() => dispatchToEngine(session, intent)).toThrow();
+      expect(torsoTwist).not.toHaveBeenCalled();
+      expect(applyVolley).not.toHaveBeenCalled();
+      expect(applyAttack).not.toHaveBeenCalled();
+    },
+  );
+});
 it('rejects malformed extensions instead of silently sending part of an order', () => {
   for (const value of [
     { secondaryFacing: 6 },

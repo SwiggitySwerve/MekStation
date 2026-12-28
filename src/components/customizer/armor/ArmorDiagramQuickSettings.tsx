@@ -99,12 +99,12 @@ export function ArmorDiagramQuickSettings({
     <div className={`relative ${className}`} ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="bg-surface-raised/50 hover:bg-surface-raised border-border-theme-subtle hover:border-border-theme flex min-h-11 items-center gap-1.5 rounded border px-2 py-1 text-sm transition-colors"
+        className="bg-surface-raised/50 hover:bg-surface-raised border-edge-press hover:border-border-theme-strong rounded-control flex min-h-11 items-center gap-2 border px-2 py-1 text-sm transition-colors"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
         <span className="text-text-theme-secondary">Silhouette:</span>
-        <span className="text-text-theme-primary font-medium">
+        <span className="text-text-theme-primary font-normal">
           {currentLabel}
         </span>
         <AppIcon
@@ -117,7 +117,7 @@ export function ArmorDiagramQuickSettings({
 
       {isOpen && (
         <div
-          className="bg-surface-base border-border-theme absolute top-full left-0 z-50 mt-1 w-36 overflow-hidden rounded-lg border shadow-xl"
+          className="bg-surface-base border-edge-box rounded-control absolute top-full left-0 z-50 mt-1 w-36 overflow-hidden border shadow-xl"
           role="listbox"
         >
           {ALL_VARIANTS.map((variant) => {
@@ -127,7 +127,7 @@ export function ArmorDiagramQuickSettings({
               <button
                 key={variant}
                 onClick={() => handleSelect(variant)}
-                className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm transition-colors ${
+                className={`flex min-h-8 w-full items-center justify-between px-3 py-1 text-left text-sm transition-colors ${
                   isSelected
                     ? 'bg-accent/20 text-accent'
                     : 'text-text-theme-primary hover:bg-surface-raised'

@@ -468,7 +468,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
       backLink={readOnly || repair ? '/gameplay/campaigns' : undefined}
       backLabel="Back to Campaigns"
       subtitle={`Faction: ${factionName(campaign.factionId)}`}
-      maxWidth="wide"
       headerContent={
         <>
           {repair && !readOnly && (
@@ -639,7 +638,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         {deleteError}
       </Notice>
 
-      <div className="border-border-theme-subtle mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
+      <div className="border-edge-box mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
         <p className="text-text-theme-secondary text-sm">
           Created {new Date(campaign.createdAt).toLocaleDateString()}
         </p>

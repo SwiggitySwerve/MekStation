@@ -16,7 +16,6 @@ import React from 'react';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { Facing } from '@/types/gameplay';
 
-import { FacingDial } from './FacingPicker.dial';
 import { FACING_ARROW_PATHS, FACING_LABELS } from './FacingPicker.model';
 
 export interface FacingPickerProps {
@@ -24,12 +23,6 @@ export interface FacingPickerProps {
   selected: Facing | null;
   /** Callback fired when a facing is picked */
   onSelect: (facing: Facing) => void;
-  /**
-   * Screen heading (degrees clockwise from screen up) of each facing in the
-   * current view. When given, the picker becomes a dial whose arrows point
-   * where the miniature will face; the six choices stay canonical.
-   */
-  headingFor?: (facing: Facing) => number;
 }
 
 interface FacingButtonProps {
@@ -73,17 +66,7 @@ function FacingButton({
 export function FacingPicker({
   selected,
   onSelect,
-  headingFor,
 }: FacingPickerProps): React.ReactElement {
-  if (headingFor) {
-    return (
-      <FacingDial
-        selected={selected}
-        onSelect={onSelect}
-        headingFor={headingFor}
-      />
-    );
-  }
   const cell = (facing: Facing, arrow: FacingButtonProps['arrow']) => (
     <FacingButton
       facing={facing}

@@ -65,7 +65,7 @@ export function LifecycleStateBanner({
       // may announce only the changed words, which turns "you are up to
       // date" into a fragment that means nothing on its own.
       aria-atomic="true"
-      className={`mb-3 rounded-lg border px-3 py-2 text-xs ${LIFECYCLE_TONE[state]}`}
+      className={`rounded-control mb-3 border px-3 py-2 text-xs ${LIFECYCLE_TONE[state]}`}
     >
       {message}
     </p>

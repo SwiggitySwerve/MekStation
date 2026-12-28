@@ -10,7 +10,11 @@ import {
   readBattleDraft as draft,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
-import { closeBattlePanel, mapTools } from './helpers/sharedBattle';
+import {
+  closeBattlePanel,
+  expectPanelClosed,
+  mapTools,
+} from './helpers/sharedBattle';
 
 const SIZE = { width: 1024, height: 768 };
 const SEED = 987;
@@ -152,8 +156,9 @@ test('eight-unit desktop roster opens from the shared phase pill over a full-wid
   expect(focused.events).toBe(before.events);
   expect(focused.items).toEqual(before.items);
   expect(focused.attack).toEqual(before.attack);
-  if (await panel.isVisible()) await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
+  if ((await panel.getAttribute('data-battle-panel')) === 'team')
+    await page.keyboard.press('Escape');
+  await expectPanelClosed(page);
   await expect(pill).toBeFocused();
   await expectFullMap(page);
 

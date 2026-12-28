@@ -3,10 +3,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
-import {
-  HINT_STORAGE_KEY,
-  HotkeyHintBadge,
-} from '@/components/gameplay/help/HotkeyHelpOverlay';
 import { HEX_WIDTH, hexToPixel } from '@/constants/hexMap';
 import { GameSide, MovementType } from '@/types/gameplay';
 import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
@@ -28,7 +24,6 @@ import {
 import { makeFitToken as token } from './mapTokens.test-helpers';
 import {
   inside,
-  parseLayerTransform,
   screenCentre,
   stubSizerFromMount,
 } from './mapViewport.test-helpers';
@@ -532,12 +527,11 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     });
   });
 
-  it('frames the units clear of the shortcut hint and the control row in a phone-sized map', () => {
-    // The 375 px layout's map panel: the hint sits top-left, the control
-    // row spans the bottom. Rects are relative to the sizer at (0, 0); the
-    // hint is the badge's measured size at 375.
+  it('frames the units clear of a panel over the board and the control row in a phone-sized map', () => {
+    // A phone's map: a panel sits top-left, the control row spans the bottom.
+    // Rects are relative to the sizer at (0, 0).
     sizerBox = { width: 375, height: 224 };
-    const hintRect = { x: 8, y: 8, width: 193.8, height: 46 };
+    const panelRect = { x: 8, y: 8, width: 193.8, height: 46 };
     const rowRect = { x: 8, y: 164, width: 359, height: 52 };
     const realHtml = HTMLElement.prototype.getBoundingClientRect;
     jest
@@ -545,8 +539,8 @@ describe('HexMapDisplay fit-to-units default camera', () => {
       .mockImplementation(function (this: HTMLElement) {
         const id = this.getAttribute('data-testid');
         const r =
-          id === 'hotkey-hint-badge'
-            ? hintRect
+          id === 'corner-panel'
+            ? panelRect
             : id === 'zoom-controls'
               ? rowRect
               : null;
@@ -563,9 +557,8 @@ describe('HexMapDisplay fit-to-units default camera', () => {
           toJSON: () => ({}),
         } as DOMRect;
       });
-    window.localStorage.removeItem(HINT_STORAGE_KEY);
     // Framed clear of the row alone, the north-west unit lands under the
-    // hint, so this pins the hint inset (asserted below).
+    // panel, so this pins the panel inset (asserted below).
     const column = [
       token({ unitId: 'north-west', position: { q: -1, r: -1 } }),
       token({ unitId: 'south-east', position: { q: 1, r: 1 } }),
@@ -580,10 +573,10 @@ describe('HexMapDisplay fit-to-units default camera', () => {
         onInteractionReady={(next) => {
           interaction = next;
         }}
-        overlayChildren={<HotkeyHintBadge />}
+        overlayChildren={<div data-testid="corner-panel" data-map-fit-inset />}
       />,
     );
-    expect(screen.queryByTestId('hotkey-hint-badge')).not.toBeNull();
+    expect(screen.queryByTestId('corner-panel')).not.toBeNull();
     expect(interaction!.zoom).toBeGreaterThan(1);
 
     for (const t of column) {
@@ -591,10 +584,10 @@ describe('HexMapDisplay fit-to-units default camera', () => {
       expect(inside(centre, { x: 0, y: 0, width: 375, height: 224 })).toBe(
         true,
       );
-      expect(inside(centre, hintRect)).toBe(false);
+      expect(inside(centre, panelRect)).toBe(false);
       expect(inside(centre, rowRect)).toBe(false);
     }
-    // Without the hint inset the north-west unit would sit under the hint.
+    // Without the panel inset the north-west unit would sit under the panel.
     const board = buildMapViewBox(PHONE_RADIUS);
     const rowOnly = fitCameraToHexes({
       hexes: column.map((t) => t.position),
@@ -610,7 +603,7 @@ describe('HexMapDisplay fit-to-units default camera', () => {
           column[0],
           sizerBox,
         ),
-        hintRect,
+        panelRect,
       ),
     ).toBe(true);
 

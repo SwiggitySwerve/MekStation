@@ -40,14 +40,14 @@ export function EncounterDetailLoadingState(): React.ReactElement {
         <SkeletonFormSection title="Forces">
           <div className="mb-4">
             <SkeletonText width="w-24" className="mb-2" />
-            <div className="bg-surface-raised/50 space-y-2 rounded-lg p-3">
+            <div className="bg-surface-raised/50 rounded-control space-y-2 p-3">
               <SkeletonText width="w-32" />
               <SkeletonText width="w-48" />
             </div>
           </div>
           <div>
             <SkeletonText width="w-28" className="mb-2" />
-            <div className="bg-surface-raised/50 space-y-2 rounded-lg p-3">
+            <div className="bg-surface-raised/50 rounded-control space-y-2 p-3">
               <SkeletonText width="w-32" />
               <SkeletonText width="w-48" />
             </div>
@@ -159,17 +159,14 @@ export function EncounterForcesCard({
     <Card data-testid="forces-card">
       <CardSection title="Forces" className="mb-4" />
 
-      <div className="mb-4" data-testid="player-force-section">
-        <h3 className="text-text-theme-secondary mb-2 text-sm font-medium">
+      <div data-testid="player-force-section">
+        <h3 className="text-text-theme-secondary mb-2 text-sm font-semibold">
           Player Force
         </h3>
         {encounter.playerForce ? (
-          <div
-            className="bg-surface-raised border-border-theme-subtle rounded-lg border p-3"
-            data-testid="player-force-info"
-          >
+          <div data-testid="player-force-info">
             <div
-              className="text-text-theme-primary font-medium"
+              className="text-text-theme-primary font-normal"
               data-testid="player-force-name"
             >
               {encounterForceName(encounter, 'player') || 'Selected'}
@@ -183,10 +180,7 @@ export function EncounterForcesCard({
             </div>
           </div>
         ) : (
-          <div
-            className="border-border-theme-subtle rounded-lg border-2 border-dashed p-3"
-            data-testid="player-force-empty"
-          >
+          <div data-testid="player-force-empty">
             <p className="text-text-theme-muted text-sm">
               No player force selected
             </p>
@@ -202,17 +196,17 @@ export function EncounterForcesCard({
         )}
       </div>
 
-      <div data-testid="opponent-force-section">
-        <h3 className="text-text-theme-secondary mb-2 text-sm font-medium">
+      <div
+        className="border-edge-box mt-3 border-t pt-3"
+        data-testid="opponent-force-section"
+      >
+        <h3 className="text-text-theme-secondary mb-2 text-sm font-semibold">
           Opponent Force
         </h3>
         {encounter.opponentForce ? (
-          <div
-            className="bg-surface-raised border-border-theme-subtle rounded-lg border p-3"
-            data-testid="opponent-force-info"
-          >
+          <div data-testid="opponent-force-info">
             <div
-              className="text-text-theme-primary font-medium"
+              className="text-text-theme-primary font-normal"
               data-testid="opponent-force-name"
             >
               {encounterForceName(encounter, 'opponent') || 'Selected'}
@@ -226,11 +220,8 @@ export function EncounterForcesCard({
             </div>
           </div>
         ) : encounter.opForConfig ? (
-          <div
-            className="bg-surface-raised border-border-theme-subtle rounded-lg border p-3"
-            data-testid="opfor-config-info"
-          >
-            <div className="text-text-theme-primary font-medium">
+          <div data-testid="opfor-config-info">
+            <div className="text-text-theme-primary font-normal">
               Generated OpFor
             </div>
             <div className="text-text-theme-muted mt-1 text-sm">
@@ -240,10 +231,7 @@ export function EncounterForcesCard({
             </div>
           </div>
         ) : (
-          <div
-            className="border-border-theme-subtle rounded-lg border-2 border-dashed p-3"
-            data-testid="opponent-force-empty"
-          >
+          <div data-testid="opponent-force-empty">
             <p className="text-text-theme-muted text-sm">
               No opponent configured
             </p>
@@ -276,18 +264,16 @@ export function EncounterBattleSettingsCard({
       <CardSection title="Battle Settings" className="mb-4" />
 
       {template && (
-        <div
-          className="bg-accent/10 border-accent/20 mb-4 rounded-lg border p-3"
+        <p
+          className="text-accent mb-4 text-sm"
           data-testid="encounter-template"
         >
-          <div className="text-accent text-sm">
-            Using Template: {template.name}
-          </div>
-        </div>
+          Using Template: {template.name}
+        </p>
       )}
 
       <div className="mb-4" data-testid="map-config-section">
-        <h3 className="text-text-theme-secondary mb-2 text-sm font-medium">
+        <h3 className="text-text-theme-secondary mb-2 text-sm font-semibold">
           Map
         </h3>
         <div className="text-text-theme-primary text-sm" data-testid="map-size">
@@ -319,7 +305,7 @@ export function EncounterBattleSettingsCard({
       </div>
 
       <div data-testid="victory-conditions-section">
-        <h3 className="text-text-theme-secondary mb-2 text-sm font-medium">
+        <h3 className="text-text-theme-secondary mb-2 text-sm font-semibold">
           Victory Conditions
         </h3>
         {encounter.victoryConditions.length > 0 ? (

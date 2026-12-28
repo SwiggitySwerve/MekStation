@@ -1,6 +1,4 @@
 /** Facing order, compass names and screen-angle math the dial suites expect. */
-import { screen } from '@testing-library/react';
-
 import { Facing } from '@/types/gameplay';
 
 export const ALL_FACINGS = [
@@ -20,13 +18,6 @@ export const LABELS: Record<Facing, string> = {
   [Facing.Southwest]: 'SW',
   [Facing.Northwest]: 'NW',
 };
-
-export function pressed(): Facing[] {
-  return ALL_FACINGS.filter(
-    (f) =>
-      screen.getByTestId(`facing-${f}`).getAttribute('aria-pressed') === 'true',
-  );
-}
 
 /** Degrees clockwise from screen up, in [0, 360). */
 export function bearing(dx: number, dy: number): number {

@@ -39,7 +39,7 @@ export function PriceGroupRow({
     <div
       role="row"
       data-testid={`price-row-${group.id}`}
-      className={`border-border-theme-subtle grid grid-cols-1 gap-1 rounded border px-2 py-1 @[52rem]:gap-3 @[52rem]:rounded-none @[52rem]:border-0 @[52rem]:border-t ${columns}`}
+      className={`border-edge-box rounded-tag grid grid-cols-1 gap-1 border px-2 py-1 @[52rem]:gap-3 @[52rem]:rounded-none @[52rem]:border-0 @[52rem]:border-t ${columns}`}
     >
       <div
         role="rowheader"
@@ -57,7 +57,7 @@ export function PriceGroupRow({
           <span className="w-9 shrink-0 pointer-coarse:w-11" />
         )}
         <div className="min-w-0 py-2">
-          <div className="text-text-theme-primary text-sm font-medium">
+          <div className="text-text-theme-primary text-sm font-normal">
             {group.label}
           </div>
           {group.description ? (

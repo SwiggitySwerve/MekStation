@@ -567,7 +567,7 @@ test('critical locations fit below pinned tools and offer one phone location pil
         await label.evaluate((element) =>
           parseFloat(getComputedStyle(element).fontSize),
         ),
-      ).toBe(13);
+      ).toBe(12);
     }
     await expect(
       page.getByRole('button', { name: 'Colour Key', exact: true }),
@@ -811,7 +811,7 @@ test('phone issue card stays compact and orders errors before warnings @customiz
         )
         .map((span) => parseFloat(getComputedStyle(span).fontSize)),
     );
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(13);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
 });
 
 test('heat explanations reconcile and phone navigation keeps issue badges @customizer', async ({

@@ -57,7 +57,7 @@ export function PrisonersPanel({
       note={
         capacity && (
           <>
-            <span className="text-text-theme-primary font-medium">
+            <span className="text-text-theme-primary font-normal">
               {places > guarded ? 'Places Used' : 'Held'} / Capacity: {places} /{' '}
               {capacity.total}
             </span>{' '}

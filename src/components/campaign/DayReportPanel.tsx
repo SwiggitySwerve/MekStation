@@ -314,7 +314,7 @@ export function DayReportPanel({
     <Card className="border-l-accent mb-6 border-l-4">
       <div className="p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-text-theme-primary text-base font-semibold">
+          <h3 className="text-text-theme-primary text-card">
             {isMultiDay
               ? `Day Report — ${reports.length} days processed`
               : `Day Report — ${formatCampaignDate(reports[0].date)}`}
@@ -342,19 +342,16 @@ export function DayReportPanel({
 
         {isMultiDay && (
           <div className="mt-4">
-            <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
+            <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
               Per-day breakdown
             </h4>
-            <div className="space-y-2">
+            <div className="divide-edge-box divide-y">
               {reports.filter(hasReportEvents).map((report) => (
-                <details
-                  key={report.date.toISOString()}
-                  className="border-border-theme-subtle rounded border"
-                >
-                  <summary className="text-text-theme-primary cursor-pointer px-2 py-1 text-xs font-semibold pointer-coarse:py-3">
+                <details key={report.date.toISOString()}>
+                  <summary className="text-text-theme-primary cursor-pointer py-2 text-xs font-semibold pointer-coarse:py-3">
                     {formatCampaignDate(report.date)}
                   </summary>
-                  <div className="border-border-theme-subtle border-t p-1">
+                  <div className="pb-2">
                     <DayReportDayBody
                       costs={report.costs}
                       healedPersonnel={report.healedPersonnel}

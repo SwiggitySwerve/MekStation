@@ -95,7 +95,7 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
         )}
         <div className="min-w-0">
           <p
-            className={`flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium ${isOpen ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
+            className={`flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm font-normal ${isOpen ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {seat.occupant
@@ -108,8 +108,8 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
               <span
                 className={
                   props.isOwn
-                    ? 'text-base font-semibold whitespace-nowrap'
-                    : 'text-text-theme-secondary text-sm font-normal whitespace-nowrap'
+                    ? 'font-semibold whitespace-nowrap'
+                    : 'text-text-theme-secondary whitespace-nowrap'
                 }
               >
                 {props.isHostSeat && (
@@ -133,7 +133,7 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {!isOpen && (
-          <span className={`inline-flex items-center gap-1.5 text-sm ${tone}`}>
+          <span className={`inline-flex items-center gap-2 text-sm ${tone}`}>
             <AppIcon name={icon} size="inline" aria-hidden="true" />
             {readiness}
           </span>

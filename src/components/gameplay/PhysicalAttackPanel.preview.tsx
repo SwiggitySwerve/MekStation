@@ -16,7 +16,7 @@ import type {
   PhysicalHitTable,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-import { Button, Checkbox, Notice } from '@/components/ui';
+import { Button, Checkbox, IconButton, Notice } from '@/components/ui';
 import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
 import { blowsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
@@ -24,6 +24,7 @@ import { withDamageOnSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
+import { useBattleSurface } from './compactBattle/BattleSurface';
 import { signed } from './MovementIntentComposer/movementConsequences';
 import {
   attackTypeLabel,
@@ -75,7 +76,7 @@ function TargetNumberSection({
   );
   return (
     <div
-      className="bg-surface-base border-border-theme-subtle rounded border p-2"
+      className="border-border-theme-subtle border-t pt-2"
       data-testid="physical-forecast-tn-section"
     >
       <div className="flex items-center justify-between">
@@ -119,6 +120,14 @@ function TargetNumberSection({
   );
 }
 
+/** The new preview follows its row, often below a short phone drawer.
+ * Reveal the heading once, without moving to the Declare button. */
+function showPreview(node: HTMLElement | null): void {
+  if (!node) return;
+  node.focus({ preventScroll: true });
+  node.scrollIntoView?.({ block: 'start' });
+}
+
 export function PhysicalAttackPreview({
   attackInput,
   limb,
@@ -129,6 +138,7 @@ export function PhysicalAttackPreview({
   zweihanderTwoHanded = false,
   onZweihanderTwoHandedChange,
 }: PhysicalAttackPreviewProps): React.ReactElement {
+  const phone = useBattleSurface()?.phone;
   const blows = blowsOfOrder(attackInput, limb).map((blow) => ({
     blow,
     toHit: calculatePhysicalToHit(blow),
@@ -148,6 +158,8 @@ export function PhysicalAttackPreview({
   return (
     <section
       id={PHYSICAL_ATTACK_PREVIEW_ID}
+      ref={phone ? showPreview : undefined}
+      tabIndex={phone ? -1 : undefined}
       className="bg-surface-raised border-border-theme-subtle flex flex-col gap-2 rounded border p-2"
       aria-label="Physical attack preview"
       data-testid="physical-attack-preview"
@@ -200,7 +212,7 @@ export function PhysicalAttackPreview({
 
           {!dealsNoDamage(attackInput.attackType) && (
             <div
-              className="bg-surface-base border-border-theme-subtle rounded border p-2"
+              className="border-border-theme-subtle border-t pt-2"
               data-testid="physical-forecast-damage-section"
             >
               <div className="flex items-center justify-between">
@@ -242,14 +254,16 @@ export function PhysicalAttackPreview({
         </>
       )}
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          type="button"
+      <div
+        className="flex flex-wrap items-center justify-end gap-2"
+        data-forecast-actions
+      >
+        <IconButton
+          icon="close"
+          label="Close Preview"
           onClick={onClose}
           data-testid="physical-forecast-back-button"
-        >
-          Close Preview
-        </Button>
+        />
         <Button
           type="button"
           variant="primary"

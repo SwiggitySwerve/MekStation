@@ -19,6 +19,7 @@ import React from 'react';
 import type { IUseMultiplayerSessionResult } from '@/hooks/useMultiplayerSession';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 
+import { openMatchDetails } from '@/components/multiplayer/__tests__/matchDetails.test-support';
 import { commitGmCombatRewind } from '@/lib/multiplayer/client/commitGmCombatRewind';
 import { previewGmCombatRewind } from '@/lib/multiplayer/client/previewGmCombatRewind';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
@@ -273,9 +274,9 @@ describe('multiplayer lobby page - the host GM rewind control', () => {
       entries: [],
     });
     render(<LobbyPage />);
-    fireEvent.click(
-      await screen.findByTestId('networked-gm-rewind-preview-btn'),
-    );
+    await screen.findByTestId('compact-menu');
+    openMatchDetails();
+    fireEvent.click(screen.getByTestId('networked-gm-rewind-preview-btn'));
     const confirm = await screen.findByTestId('gm-rewind-confirm');
     await waitFor(() => expect(confirm).toBeEnabled());
     fireEvent.change(screen.getByLabelText('Private Reason (GM Only)'), {
@@ -298,6 +299,7 @@ describe('multiplayer lobby page - the host GM rewind control', () => {
     await waitFor(() =>
       expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
     );
+    openMatchDetails();
     for (const testId of GM_TESTIDS) {
       expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }
@@ -335,6 +337,7 @@ describe('multiplayer spectate page - the host GM rewind control', () => {
     await waitFor(() =>
       expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
     );
+    openMatchDetails();
     for (const testId of GM_TESTIDS) {
       expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }

@@ -350,6 +350,7 @@ const CANDIDATE_MODES: readonly MovementType[] = [
 function draftModes(
   state: IMovementIntentState,
   unit: IUnitGameState | undefined,
+  plottingRoute: boolean | undefined,
 ): readonly MovementType[] {
   if (draftRefusal(state, unit)) return [];
   if (draftsPosture(state, 'EVADE')) return [MovementType.Evade];
@@ -362,7 +363,9 @@ function draftModes(
   if (draftsPosture(state, 'GO_PRONE') && unit?.hullDown) {
     return [MovementType.Stationary];
   }
-  if (inPlacePostureDraft(state)) return [MovementType.Walk, MovementType.Run];
+  if (!plottingRoute && inPlacePostureDraft(state)) {
+    return [MovementType.Walk, MovementType.Run];
+  }
   return CANDIDATE_MODES;
 }
 
@@ -521,7 +524,7 @@ export function selectBudgetOptions(
     ((hasLocomotion || context.plottingRoute === true) &&
       capability.backward === true);
   const options: IBudgetOption[] = [];
-  for (const mode of draftModes(state, resolvedUnit)) {
+  for (const mode of draftModes(state, resolvedUnit, context.plottingRoute)) {
     if (goesBackward && !mayMoveBackward(capability, mode)) continue;
     // A unit that stays down turns at a walk or a run, or evades.
     if (
@@ -604,9 +607,11 @@ export function selectBudgetOptions(
       selectLedgerTotalMpForMode(state, mode) +
       implicitStandingCost +
       (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0);
-    // A drop or hull down in place has the one gait its MP gives it.
+    // A drop or hull down in place has the one gait its MP gives it. A route
+    // still to be plotted may take any.
     if (
       resolvedUnit &&
+      !context.plottingRoute &&
       inPlacePostureDraft(state) &&
       (mode === MovementType.Walk || mode === MovementType.Run) &&
       mode !==
@@ -667,7 +672,7 @@ export function selectRouteCheckedBudgetOptions(
 ): readonly IBudgetOption[] {
   const options = selectBudgetOptions(state, context);
   const posture = inPlacePostureDraft(state);
-  if (routeCheck && posture) {
+  if (routeCheck && posture && !context.plottingRoute) {
     return checkPostureBudgets(options, context, routeCheck.grid, posture);
   }
   if (!routeCheck || !hasGroundMovementInIntent(state)) return options;

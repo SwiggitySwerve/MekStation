@@ -474,6 +474,32 @@ describe('CoverShotPreview', () => {
   });
 });
 
+it('keeps the roll and terrain in separate gaps when the map key leaves no room for both in one row', () => {
+  const { x, y } = lifted(TARGET);
+  const occupied = [{ x: x - 10, y: y - 10, width: 20, height: 20 }];
+  const viewport = { x: x - 40, y: y - 55, width: 80, height: 110 };
+  const { getByTestId } = render(
+    <TabletopProjectionContext.Provider value={stubProjection}>
+      <TabletopFootprintsContext.Provider value={{ occupied, viewport }}>
+        <svg>
+          <CoverShotPreview
+            combat={combat({
+              toHitModifiers: [...OPEN_MODIFIERS, LIGHT_WOODS],
+            })}
+          />
+        </svg>
+      </TabletopFootprintsContext.Provider>
+    </TabletopProjectionContext.Provider>,
+  );
+  const roll = getByTestId('cover-shot-preview-need');
+  const terrain = getByTestId('cover-shot-preview-terrain');
+  expect(roll).toHaveTextContent('7+ → 8+');
+  expect(terrain).toHaveTextContent('+1');
+  const top = (el: Element) =>
+    Number(el.querySelector('rect')!.getAttribute('y'));
+  expect(Math.abs(top(roll) - top(terrain))).toBeGreaterThanOrEqual(18);
+});
+
 it('slides the roll into a narrow gap between the portrait controls and a second unit', () => {
   const { x, y } = lifted(TARGET);
   const occupied = [

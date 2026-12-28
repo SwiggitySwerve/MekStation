@@ -129,11 +129,8 @@ it('asks nothing of the map or of what holds it', () => {
 
 it('ends no :has() rule in a part that matches any element', () => {
   expect(
-    selectors.filter(
-      ({ selector }) =>
-        /(^|[\s>+~])(\*|:not)$/.test(outline(selector)) &&
-        // The row of icon orders: measured, it restyles nothing on the map.
-        !selector.startsWith('.systems:has('),
+    selectors.filter(({ selector }) =>
+      /(^|[\s>+~])(\*|:not)$/.test(outline(selector)),
     ),
   ).toEqual([]);
 });
@@ -158,8 +155,17 @@ describe('a changed attribute of the battle frame', () => {
 
   it('has rules to guard in the sheets of the battle and its map tools', () => {
     const files = startsAt('panel|shooting').map(({ file }) => file);
-    expect(files.join()).toContain('CompactBattle.module.css');
-    expect(files.join()).toContain('MapTools.module.css');
+    for (const sheet of [
+      'CompactBattle',
+      'BattleNotices',
+      'BattleRoster',
+      'BattleSystems',
+      'FinishedBattle',
+      'TurnBar',
+      'UnitChip',
+      'MapTools',
+    ])
+      expect(files.join()).toContain(`${sheet}.module.css`);
   });
 
   it('starts no rule that ends in any element', () => {

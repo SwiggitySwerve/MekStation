@@ -4,10 +4,9 @@
 
 import type { WeightClass } from '@/types/enums/WeightClass';
 
+import type { GameSide } from './GameSessionInterfaces';
 import type { IHexCoordinate, Facing } from './HexGridInterfaces';
 import type { ArmorPipState, ChassisArchetype } from './UnitSpriteTypes';
-
-import { GamePhase, type GameSide } from './GameSessionInterfaces';
 
 export type PanelEmphasis = 'map' | 'recordSheet' | 'balanced';
 
@@ -128,23 +127,6 @@ export function defaultMapLayers(
   return projection === 'tabletop'
     ? setMapLayerVisibility(DEFAULT_MAP_LAYER_STATE, 'elevation', false)
     : DEFAULT_MAP_LAYER_STATE;
-}
-
-/**
- * Get layout config for a given phase.
- */
-export function getLayoutForPhase(phase: GamePhase): Partial<ILayoutConfig> {
-  switch (phase) {
-    case GamePhase.Movement:
-      return { emphasis: 'map', mapPanelWidth: 74 };
-    case GamePhase.WeaponAttack:
-    case GamePhase.PhysicalAttack:
-      return { emphasis: 'map', mapPanelWidth: 68 };
-    case GamePhase.Heat:
-      return { emphasis: 'map', mapPanelWidth: 64 };
-    default:
-      return { emphasis: 'map', mapPanelWidth: 70 };
-  }
 }
 
 /**

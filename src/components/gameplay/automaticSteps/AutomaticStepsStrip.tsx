@@ -103,7 +103,7 @@ export function AutomaticStepsStrip({
     <section
       aria-label="Automatic Steps"
       data-testid="automatic-steps"
-      // While closed, a phone draws it as a tool button (CompactBattle.module.css)
+      // While closed, a phone draws it as a tool button (BattleNotices.module.css)
       // and the map frames the units clear of it.
       data-folded={folded || undefined}
       data-map-fit-inset={open ? undefined : ''}

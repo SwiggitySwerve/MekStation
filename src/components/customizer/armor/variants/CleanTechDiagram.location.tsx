@@ -232,7 +232,7 @@ function CleanTechRearSection({
         x={position.center.x}
         y={geometry.rearY + geometry.rearHeight / 2 + 4}
         textAnchor="middle"
-        className="pointer-events-none fill-white font-bold"
+        className="pointer-events-none fill-white font-semibold"
         style={{ fontSize: '12px' }}
       >
         {rear}
@@ -299,7 +299,7 @@ export function CleanTechLocation({
         x={center.x}
         y={getFrontValueY(position, geometry.frontHeight, isHead, showRear)}
         textAnchor="middle"
-        className="pointer-events-none fill-white font-bold"
+        className="pointer-events-none fill-white font-semibold"
         style={{
           fontSize: getFrontValueFontSize(isHead, showRear, position.width),
         }}

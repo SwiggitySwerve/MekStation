@@ -23,7 +23,7 @@ export function ArmorAllocationFooter({
   const over = unallocatedPoints < 0;
   return (
     <div
-      className={`border-border-theme-subtle bg-surface-deep flex flex-col gap-2 rounded border px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4 ${className}`}
+      className={`border-edge-box bg-surface-deep rounded-control flex flex-col gap-2 border px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4 ${className}`}
       data-testid="armor-allocation-footer"
     >
       <div className="flex items-baseline justify-between gap-x-4 text-xs sm:justify-start">

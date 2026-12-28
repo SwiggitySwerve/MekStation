@@ -9,7 +9,7 @@ import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVe
 export function ReplayReloadRequired(): ReactElement {
   const router = useRouter();
   return (
-    <div className="mx-auto max-w-2xl min-w-0 px-4 py-8">
+    <div className="page-edges min-w-0 py-6 *:max-w-2xl">
       <Notice action={<Button onClick={() => router.reload()}>Reload</Button>}>
         {REPLAY_FIDELITY_RELOAD_REASON}
       </Notice>

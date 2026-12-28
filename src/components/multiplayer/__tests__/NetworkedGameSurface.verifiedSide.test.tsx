@@ -77,21 +77,21 @@ function renderSurface(verifiedLocalSide?: GameSide): void {
   );
 }
 
+const endPhase = () => screen.queryByRole('button', { name: 'Lock Movement' });
+
 describe('NetworkedGameSurface verified local side', () => {
   it('lets a seatless co-op participant command on the server-assigned side', () => {
     renderSurface(GameSide.Player);
-    expect(screen.getByTestId('advance-phase-button')).not.toBeDisabled();
+    expect(endPhase()).toBeEnabled();
   });
 
   it('gives a seatless viewer with no verified side no commands', () => {
     renderSurface(undefined);
-    const control = screen.queryByTestId('advance-phase-button');
-    if (control) expect(control).toBeDisabled();
+    expect(endPhase()).toBeNull();
   });
 
   it('does not command when the verified side is not the acting side', () => {
     renderSurface(GameSide.Opponent);
-    const control = screen.queryByTestId('advance-phase-button');
-    if (control) expect(control).toBeDisabled();
+    expect(endPhase()).toBeNull();
   });
 });

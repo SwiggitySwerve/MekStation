@@ -82,10 +82,7 @@ it.each<[ResultAuthority, readonly string[]]>([
     const choice = screen.getByRole('button', { name });
     expect(group).toContainElement(choice);
     expect(choice).toBeEnabled();
-    expect(choice).toHaveClass(
-      'text-text-theme-primary',
-      'border-border-theme-strong/60',
-    );
+    expect(choice).toHaveClass('text-text-theme-primary', 'border-edge-press');
   }
   fireEvent.click(screen.getByRole('button', { name: labels[1] }));
   expect(onDeclare).not.toHaveBeenCalled();

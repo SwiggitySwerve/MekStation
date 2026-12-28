@@ -1,14 +1,9 @@
 /**
  * TacticalTurnRail
  *
- * Horizontal top-band rail that displays the activation order for the
- * current phase. Replaces `PhaseBanner` above the board.
- *
- * Layout (desktop — one compact dark-ink strip, hairline dividers):
- *   [Round N / PHASE · pending] [Allied force chips] [Opposing force chips]
- *   [Morale] [Primary advance]
- * Narrow viewports stack: header row (phase, status, advance, drawer), then
- * one horizontally scrolling row per force, then a one-line morale readout.
+ * The activation order of the current phase: one group of unit cells per
+ * force, then the morale of each. It is a panel of its own beside the board,
+ * which already has the phase and the action to advance it.
  *
  * Unit cells (compact grid, short unique name only; status words stay in
  * the accessible name and tooltip):
@@ -31,7 +26,6 @@ import React, { useMemo } from 'react';
 
 import { getPhaseRailLabel } from '@/components/gameplay/EventLogDisplay.helpers';
 import { MoraleIndicator } from '@/components/gameplay/MoraleIndicator';
-import { AppIcon } from '@/components/ui/AppIcon';
 import { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
 import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 
@@ -40,8 +34,6 @@ import type {
   TacticalTurnRailProps,
 } from './TacticalTurnRail.types';
 
-import { PassActivation } from './PassActivation';
-import { PhaseAdvanceControl } from './TacticalTurnRail.advance';
 import { ForceGroup } from './TacticalTurnRail.forceGroup';
 import { railForces } from './TacticalTurnRail.forces';
 import { shortUnitLabels } from './TacticalTurnRail.labels';
@@ -73,34 +65,7 @@ export function getPhaseBgClass(phase: GamePhase): string {
   }
 }
 
-interface BlockerBadgeProps {
-  readonly count: number;
-  readonly phase: GamePhase;
-}
-
-function BlockerBadge({
-  count,
-  phase,
-}: BlockerBadgeProps): React.ReactElement | null {
-  if (count === 0) return null;
-
-  const phaseLabel = getPhaseRailLabel(phase).toLowerCase();
-
-  return (
-    <div
-      className="text-tactical-primary flex flex-shrink-0 items-center gap-1 text-[10px] font-semibold tabular-nums"
-      data-testid="rail-blocker-badge"
-      aria-label={`${count} unit${count === 1 ? '' : 's'} awaiting ${phaseLabel}`}
-      role="status"
-    >
-      <span className="font-bold">{count}</span>
-      <span>pending</span>
-    </div>
-  );
-}
-
 export function TacticalTurnRail({
-  rosterOnly = false,
   projection,
   gameUnits,
   unitStates,
@@ -109,19 +74,13 @@ export function TacticalTurnRail({
   turn,
   phase,
   stageLabel,
-  phaseHelp,
-  goal,
-  passControl,
   isHiddenFromViewer,
   selectedUnitId,
   onUnitSelect,
   onInspectDestroyed,
-  drawer,
-  phaseAdvanceControl,
   battleMorale,
   className = '',
 }: TacticalTurnRailProps): React.ReactElement {
-  const phaseStripe = getPhaseBgClass(phase);
   const phaseLabel = stageLabel ?? getPhaseRailLabel(phase);
 
   const railUnits: IRailUnit[] = useMemo(() => {
@@ -151,9 +110,6 @@ export function TacticalTurnRail({
     });
   }, [projection, gameUnits, unitStates, isHiddenFromViewer]);
 
-  // Replay mode: show a label indicating read-only historical state.
-  const isReplayMode = shellMode === 'replay';
-  const isSpectatorMode = shellMode === 'spectator';
   const sides = battleSides(gameUnits);
   const freeForAll = isFreeForAll(sides);
   const forces = railForces(sides, playerSide, shellMode === 'combat').map(
@@ -206,120 +162,12 @@ export function TacticalTurnRail({
     <div
       className={`${RAIL_SURFACE_CLASS} flex flex-shrink-0 flex-col gap-1 border-b px-2 py-1 ${railHeight} lg:flex-row lg:items-stretch lg:gap-0 lg:px-0 lg:py-0 ${RAIL_HAIRLINE_CLASS} ${className}`}
       data-testid="tactical-turn-rail"
-      data-floating-roster={rosterOnly || undefined}
-      data-map-fit-inset={rosterOnly ? '' : undefined}
+      data-floating-roster
+      data-map-fit-inset=""
       data-phase={phase}
       role="region"
       aria-label={`Turn ${turn} — ${phaseLabel} phase activation rail`}
     >
-      {/* On small screens keep the phase and action groups intact if they wrap. */}
-      {!rosterOnly && (
-        <div className="flex w-full flex-shrink-0 flex-wrap items-center gap-x-1 gap-y-1 lg:contents">
-          <div
-            className="flex min-w-0 flex-[1_1_auto] items-center gap-1.5 lg:flex-none lg:gap-2 lg:pr-3"
-            data-testid="rail-header-status"
-          >
-            {/* Phase colour survives as a thin stripe, not a full-band fill. */}
-            <span
-              className={`${phaseStripe} h-9 w-[3px] flex-shrink-0 rounded-full lg:h-auto lg:self-stretch lg:rounded-none`}
-              aria-hidden="true"
-              data-testid="rail-phase-stripe"
-            />
-            <div className="flex min-w-0 flex-col leading-tight">
-              <div className="flex items-baseline gap-2 whitespace-nowrap">
-                <span
-                  className="text-tactical-text-muted text-[10px] font-semibold tracking-[0.1em] uppercase tabular-nums"
-                  data-testid="turn-number"
-                >
-                  Round {turn}
-                </span>
-                {(shellMode === 'combat' || shellMode === 'gm') && (
-                  <BlockerBadge
-                    count={projection.blockers.length}
-                    phase={phase}
-                  />
-                )}
-              </div>
-              {/* `phase-name` testid preserved from PhaseBanner (smoke + SR contract). */}
-              <span
-                className="text-tactical-text-strong text-[13px] font-bold tracking-[0.03em] whitespace-nowrap uppercase sm:text-[15px]"
-                data-testid="phase-name"
-                title={phaseHelp}
-                aria-description={phaseHelp}
-              >
-                {phaseLabel}
-              </span>
-            </div>
-            {goal && (
-              <div className="text-tactical-text-muted flex flex-col text-[11px] font-medium whitespace-nowrap">
-                <span data-testid="battle-goal" title={goal.detail}>
-                  {goal.label}
-                </span>
-                {goal.standing && (
-                  <span
-                    className="text-tactical-text-strong tabular-nums"
-                    data-testid="battle-standing"
-                  >
-                    {goal.standing}
-                  </span>
-                )}
-              </div>
-            )}
-            {isReplayMode && (
-              <span
-                className="border-tactical-border-strong text-tactical-text flex-shrink-0 rounded-[3px] border px-1.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase"
-                data-testid="rail-mode-badge-replay"
-                aria-label="Replay mode — read only"
-              >
-                Replay
-              </span>
-            )}
-            {isSpectatorMode && (
-              <span
-                className="border-tactical-border-strong text-tactical-text flex-shrink-0 rounded-[3px] border px-1.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase"
-                data-testid="rail-mode-badge-spectator"
-                aria-label="Spectator mode"
-              >
-                Spectator
-              </span>
-            )}
-          </div>
-          <div
-            className="ml-auto flex flex-wrap justify-end gap-1.5 lg:contents"
-            data-testid="rail-header-actions"
-          >
-            {passControl && <PassActivation control={passControl} />}
-            {phaseAdvanceControl && (
-              <PhaseAdvanceControl
-                key={`${turn}-${phase}-${phaseAdvanceControl.label}`}
-                control={phaseAdvanceControl}
-                compact={!!passControl && phaseAdvanceControl.disabled}
-                className={`lg:order-last lg:border-l lg:px-2 ${RAIL_HAIRLINE_CLASS}`}
-              />
-            )}
-            {/* Mobile drawer toggle (preserved from PhaseBanner) */}
-            {drawer && (
-              <button
-                type="button"
-                onClick={drawer.onToggleDrawer}
-                className="border-tactical-border-strong text-tactical-text hover:bg-tactical-surface-hover focus-visible:outline-tactical-text-strong flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[3px] border !px-0 text-xs font-semibold tracking-wide uppercase focus-visible:outline focus-visible:outline-2 lg:hidden"
-                data-testid="record-sheet-drawer-toggle"
-                title={drawer.isDrawerOpen ? 'Close Sheet' : 'Record Sheet'}
-                aria-label={
-                  drawer.isDrawerOpen ? 'Close Sheet' : 'Record Sheet'
-                }
-                aria-expanded={drawer.isDrawerOpen}
-                aria-controls="record-sheet-drawer"
-              >
-                <AppIcon
-                  name={drawer.isDrawerOpen ? 'close' : 'document'}
-                  className="h-5 w-5"
-                />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
       {/* Force roster: stacked rows on phones, side by side when space permits. */}
       <div
         className={`sm:divide-tactical-border lg:border-tactical-border grid w-full min-w-0 gap-1 sm:gap-0 sm:divide-x lg:h-full lg:flex-1 lg:border-l ${stripColumns}`}

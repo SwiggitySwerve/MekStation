@@ -57,7 +57,7 @@ export function FluffSectionIndex({
       // so it stays in reach on the long narrative. It bleeds over the tab's
       // padding with an opaque page background so text scrolls under it.
       <div
-        className="bg-surface-deep border-border-theme-subtle sticky top-0 z-10 -mx-4 -mt-4 flex items-center gap-3 border-b px-4 py-2 @[64rem]:hidden"
+        className="bg-surface-deep border-edge-box sticky top-0 z-10 -mx-4 -mt-4 flex items-center gap-3 border-b px-4 py-2 @[64rem]:hidden"
         data-testid="fluff-jump-bar"
       >
         {/* The same size as the other field labels. */}
@@ -102,7 +102,7 @@ export function FluffSectionIndex({
                 event.preventDefault();
                 onJump(id);
               }}
-              className={`group hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:ring-accent flex min-h-11 min-w-0 items-center gap-2 rounded px-2 text-sm focus-visible:ring-2 focus-visible:outline-none ${
+              className={`group hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:ring-accent rounded-control flex min-h-11 min-w-0 items-center gap-2 px-2 text-sm focus-visible:ring-2 focus-visible:outline-none ${
                 status.empty
                   ? 'text-text-theme-secondary'
                   : 'text-text-theme-primary'

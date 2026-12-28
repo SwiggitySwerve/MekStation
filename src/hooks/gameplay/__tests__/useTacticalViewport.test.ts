@@ -11,7 +11,7 @@
  *     runs in jsdom which always has `window`.
  */
 
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
 import { useTacticalViewport } from '../useTacticalViewport';
 
@@ -37,6 +37,26 @@ function setViewport(width: number, height: number): void {
 // =============================================================================
 
 describe('useTacticalViewport — breakpoint resolution', () => {
+  it('applies the new layout before a roster can be scrolled on the old one', () => {
+    setViewport(768, 844);
+    const { result } = renderHook(() => useTacticalViewport());
+    expect(result.current.breakpoint).toBe('tablet');
+
+    const resize = (width: number, height: number) => {
+      setViewport(width, height);
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+    };
+
+    resize(390, 844);
+    expect(result.current.breakpoint).toBe('phone');
+    resize(844, 390);
+    expect(result.current.breakpoint).toBe('constrained-height');
+    resize(1024, 768);
+    expect(result.current.breakpoint).toBe('laptop');
+  });
+
   it.each([
     ['returns phone breakpoint for width < 768 px', 375, 812, 'phone'],
     ['returns tablet breakpoint for width 768–1023 px', 768, 1024, 'tablet'],

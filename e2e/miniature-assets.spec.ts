@@ -17,6 +17,8 @@ import {
   battlePanel,
   declineActivation,
   mapTools,
+  moveStep,
+  openOrders,
 } from './helpers/sharedBattle';
 
 // Let the missing-file test intercept the real first request even when the
@@ -374,22 +376,23 @@ test('Quick Game keeps the selected stock design and displays its chosen miniatu
   );
   await closeBattleRoster(page);
   await expect(page.getByTestId('desktop-battle')).toBeVisible();
-  const orders = page.getByTestId('compact-orders');
-  await expect(orders).toBeEnabled();
+  await expect(moveStep(page)).toHaveAttribute(
+    'data-move-step',
+    'plot-or-stay',
+  );
   await expect.poll(async () => (await draft(page)).actor).toBe(argus.id);
   await expectArgus(page, table, 'desktop-battle');
   await shot(page, info, 'argus-selected-movement');
 
   await plotGroundRoute(page, 'mouse');
-  await orders.click();
+  await openOrders(page);
   await page.getByTestId('budget-option-run').click();
   const edge = page.getByTestId('facing-picker-glyph');
   await expect(edge).toHaveAttribute('data-facing', /^[0-5]$/);
   const next = (Number(await edge.getAttribute('data-facing')) + 1) % 6;
   const turn = page.getByTestId('facing-picker-trigger');
-  await turn.click();
+  if ((await turn.getAttribute('aria-expanded')) !== 'true') await turn.click();
   await page.getByRole('button', { name: 'Turn right', exact: true }).click();
-  await turn.click();
   await expect(edge).toHaveAttribute('data-facing', String(next));
   await checkDraftMarks(page, next);
   const staged = await draft(page);

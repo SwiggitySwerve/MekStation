@@ -60,7 +60,7 @@ function ConfiguredCleanTechDiagram({
 
   return (
     <div
-      className={`bg-surface-base border-border-theme-subtle rounded-lg border p-4 ${className}`}
+      className={`bg-surface-base border-edge-box rounded-box border p-4 ${className}`}
     >
       <DiagramHeader title="Armor Allocation" />
 

@@ -146,6 +146,8 @@ export async function launchOneVersusOne(input: {
   readonly guestName: string;
   readonly hostPassword: string;
   readonly guestPassword: string;
+  /** Optional catalog choices by seat, as shown on the Create Match page. */
+  readonly units?: Readonly<Record<string, string>>;
   /**
    * Create-form turn limit. Default 5 matches the other packs; E2E-14
    * passes 50 because a 5-turn match ends before unacked can reach 64.
@@ -184,7 +186,7 @@ export async function launchOneVersusOne(input: {
     await hostPage.getByLabel('Map radius').fill(String(input.mapRadius ?? 4));
     await hostPage.getByLabel('Turn limit').fill(input.turnLimit ?? '5');
     const { hostToken, match } = await captureMatchCreation(hostPage, () =>
-      createMatch(hostPage),
+      createMatch(hostPage, input.units),
     );
     await hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
       timeout: 30_000,

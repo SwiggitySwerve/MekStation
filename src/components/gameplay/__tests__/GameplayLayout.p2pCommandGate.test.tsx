@@ -15,9 +15,10 @@ import React from 'react';
 
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 
-import { GameSide } from '@/types/gameplay';
+import { GamePhase, GameSide } from '@/types/gameplay';
 
 import {
+  BATTLE_KINDS,
   createDemoHeatSinks,
   createDemoMaxArmor,
   createDemoMaxStructure,
@@ -25,20 +26,29 @@ import {
   createDemoSession,
   createDemoUnitSpas,
   createDemoWeapons,
+  createInteractiveSessionStub,
   GameplayLayout,
 } from './addInteractiveCombatCoreUI.smoke.test-helpers';
+
+type BattleKind = (typeof BATTLE_KINDS)[number][1];
 
 const REFUSAL = 'The host left the match. Commands wait for their return.';
 
 function renderLayout(
+  kind: BattleKind,
   commandGate?: CommandAvailability,
   onAction: (actionId: string, payload?: unknown) => void = jest.fn(),
 ) {
-  const session = createDemoSession();
+  const base = createDemoSession();
+  const session = kind({
+    ...base,
+    currentState: { ...base.currentState, phase: GamePhase.Movement },
+  });
   render(
     <GameplayLayout
       session={session}
-      selectedUnitId={null}
+      interactiveSession={createInteractiveSessionStub(session)}
+      selectedUnitId="unit-player-1"
       onUnitSelect={jest.fn()}
       onAction={onAction}
       isPlayerTurn={true}
@@ -54,17 +64,18 @@ function renderLayout(
   );
 }
 
-function commandButtons(): readonly HTMLElement[] {
-  return screen
-    .getAllByRole('button')
-    .filter((button) =>
-      (button.getAttribute('data-testid') ?? '').startsWith('command-btn-'),
-    );
+/** Every order the battle holds, also those in a panel that is not open. */
+function commandButtons(): readonly HTMLButtonElement[] {
+  return Array.from(
+    document.querySelectorAll<HTMLButtonElement>(
+      'button[data-testid^="command-btn-"]',
+    ),
+  );
 }
 
-describe('GameplayLayout command gate plumbing', () => {
+describe.each(BATTLE_KINDS)('command gate plumbing in %s', (_name, kind) => {
   it('disables every dock command when the gate refuses', () => {
-    renderLayout({ available: false, reason: REFUSAL });
+    renderLayout(kind, { available: false, reason: REFUSAL });
     const buttons = commandButtons();
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) {
@@ -76,7 +87,7 @@ describe('GameplayLayout command gate plumbing', () => {
     // Finding #42's lesson: a description naming no element in the
     // document reaches nobody. The dock already writes the id; this row
     // proves the gate's words are what lands in it.
-    renderLayout({ available: false, reason: REFUSAL });
+    renderLayout(kind, { available: false, reason: REFUSAL });
     for (const button of commandButtons()) {
       const describedBy = button.getAttribute('aria-describedby');
       expect(describedBy).not.toBeNull();
@@ -90,7 +101,7 @@ describe('GameplayLayout command gate plumbing', () => {
     // The single-player carve-out at the dock: an absent gate must keep
     // the pre-19.2 behaviour rather than silently refusing commands
     // that were always safe.
-    renderLayout(undefined);
+    renderLayout(kind, undefined);
     const enabled = commandButtons().filter(
       (button) => !button.hasAttribute('disabled'),
     );
@@ -120,10 +131,10 @@ describe('GameplayLayout command gate plumbing', () => {
       throw new Error('Native confirmation must not block tactical commands');
     });
     const onAction = jest.fn();
-    renderLayout({ available: false, reason: REFUSAL }, onAction);
+    renderLayout(kind, { available: false, reason: REFUSAL }, onAction);
 
     for (const button of commandButtons()) {
-      (button as HTMLButtonElement).disabled = false;
+      button.disabled = false;
       button.click();
     }
 
@@ -144,30 +155,43 @@ describe('GameplayLayout command gate plumbing', () => {
       throw new Error('Native confirmation must not block tactical commands');
     });
     const onAction = jest.fn();
-    renderLayout(undefined, onAction);
+    renderLayout(kind, undefined, onAction);
     let confirmedCommands = 0;
 
-    for (const button of commandButtons()) {
-      (button as HTMLButtonElement).disabled = false;
-      act(() => button.click());
-      const dialog = screen.queryByRole('dialog');
-      if (!dialog) continue;
+    // Orders stand in their own panel, and those that leave the battle in the
+    // menu. Either asks for a second press in place or in a dialog.
+    const question = () =>
+      document.querySelector<HTMLElement>('[data-order-confirmation]') ??
+      screen.queryByRole('dialog');
+    for (const { dataset } of commandButtons()) {
+      const press = () => {
+        const button = screen.getByTestId(dataset.testid!) as HTMLButtonElement;
+        const owner = dataset.commandId === 'utility.eject' ? 'menu' : 'orders';
+        if (screen.getByTestId('compact-panel').dataset.battlePanel !== owner)
+          fireEvent.click(screen.getByTestId(`compact-${owner}`));
+        button.disabled = false;
+        act(() => button.click());
+      };
+      press();
+      const asked = question();
+      if (!asked) continue;
 
       const callsBefore = onAction.mock.calls.length;
-      fireEvent.click(within(dialog).getByRole('button', { name: /^Cancel$/ }));
+      fireEvent.click(within(asked).getByText('Cancel'));
       expect(onAction).toHaveBeenCalledTimes(callsBefore);
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(question()).toBeNull();
 
-      act(() => button.click());
-      const reopenedDialog = screen.getByRole('dialog');
+      press();
       fireEvent.click(
-        within(reopenedDialog).getByRole('button', { name: /^Confirm / }),
+        within(question()!).getByRole('button', { name: /^Confirm / }),
       );
       expect(onAction).toHaveBeenCalledTimes(callsBefore + 1);
       confirmedCommands += 1;
     }
 
-    expect(confirmedCommands).toBeGreaterThan(0);
+    // Turning left and right, and leaving the unit.
+    expect(confirmedCommands).toBe(3);
+    expect(onAction).toHaveBeenCalled();
     expect(confirmSpy).not.toHaveBeenCalled();
     confirmSpy.mockRestore();
   });

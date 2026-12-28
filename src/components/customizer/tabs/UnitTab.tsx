@@ -102,7 +102,7 @@ export function UnitTab({
   return (
     <div
       ref={tabRef}
-      className={`group flex min-h-11 max-w-[220px] min-w-[140px] shrink-0 items-center gap-1 rounded-t border-b-2 pl-2 transition-colors lg:max-w-[320px] ${isActive ? 'max-sm:w-full max-sm:max-w-full max-sm:min-w-0 max-sm:gap-0 max-sm:pl-1' : ''} ${
+      className={`group rounded-t-tag flex min-h-11 max-w-[220px] min-w-[140px] shrink-0 items-center gap-1 border-b-2 pl-2 transition-colors lg:max-w-[320px] ${isActive ? 'max-sm:w-full max-sm:max-w-full max-sm:min-w-0 max-sm:gap-0 max-sm:pl-1' : ''} ${
         isActive
           ? 'border-accent bg-surface-raised text-text-theme-primary'
           : 'text-text-theme-secondary [@media(hover:hover)]:hover:text-text-theme-primary border-transparent bg-transparent'
@@ -118,7 +118,7 @@ export function UnitTab({
             onChange={(e) => setEditName(e.target.value)}
             onBlur={submitRename}
             onKeyDown={handleKeyDown}
-            className="bg-surface-raised text-text-theme-primary focus-visible:ring-accent w-full rounded px-1 py-0.5 text-sm outline-none focus-visible:ring-2"
+            className="bg-surface-raised text-text-theme-primary focus-visible:ring-accent rounded-control w-full px-1 py-0.5 text-sm outline-none focus-visible:ring-2"
             onClick={(e) => e.stopPropagation()}
           />
         ) : (
@@ -137,16 +137,16 @@ export function UnitTab({
               .join(' \u00b7 ')}
             onClick={onSelect}
             onDoubleClick={handleDoubleClick}
-            className="focus-visible:outline-text-theme-primary flex min-h-11 w-full min-w-0 items-center gap-2 rounded text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] max-sm:!px-0 max-sm:!py-0 max-sm:leading-4"
+            className="focus-visible:outline-text-theme-primary rounded-control flex min-h-11 w-full min-w-0 items-center gap-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] max-sm:!px-0 max-sm:!py-0 max-sm:leading-4"
           >
             <span
               data-unit-tab-name
-              className="min-w-0 truncate max-sm:text-[0.8125rem] max-sm:leading-tight max-sm:font-medium"
+              className="min-w-0 truncate max-sm:text-xs max-sm:leading-tight max-sm:font-normal"
             >
               {tab.name}
             </span>
             {tab.techBaseMode && (
-              <span className="flex shrink-0 max-sm:hidden [&>span]:!px-1 [&>span]:!py-0 [&>span]:!text-[10px]">
+              <span className="flex shrink-0 max-sm:hidden [&>span]:!px-1 [&>span]:!py-0 [&>span]:!text-xs">
                 <TechBaseBadge {...getTechBaseModeBadge(tab.techBaseMode)} />
               </span>
             )}
@@ -170,7 +170,7 @@ export function UnitTab({
       {canClose && !isEditing && (
         <button
           onClick={handleCloseClick}
-          className="text-text-theme-secondary hover:bg-border-theme active:bg-border-theme-strong hover:text-text-theme-primary flex h-11 w-11 shrink-0 items-center justify-center rounded !p-0 transition-colors"
+          className="text-text-theme-secondary hover:bg-border-theme active:bg-border-theme-strong hover:text-text-theme-primary rounded-control flex h-11 w-11 shrink-0 items-center justify-center !p-0 transition-colors"
           title="Close (Ctrl+W)"
           aria-label={`Close ${tab.name}`}
         >

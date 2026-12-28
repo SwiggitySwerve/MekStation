@@ -1,7 +1,7 @@
 /**
- * Compact facing bubble: a camera-relative hex glyph that opens Turn left and
- * Turn right bubbles to its left, closes back onto itself, and takes arrow
- * keys, while the world facings it emits stay canonical.
+ * Directional pad: a camera-relative hex glyph with steps above and below it
+ * and turns beside it. It folds onto the glyph and takes the arrow keys, while
+ * the world facings it emits stay canonical.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
@@ -108,7 +108,7 @@ describe('compactFacingGlyph', () => {
 });
 
 describe('FacingPickerOverlay compact bubble', () => {
-  it('closes to one transparent 44px in-flow bubble', () => {
+  it('closes to one 44px in-flow button that takes its look from the battle', () => {
     const toggleTurning = jest.fn();
     renderCompact(
       compact({ turning: false, toggleTurning }),
@@ -131,11 +131,15 @@ describe('FacingPickerOverlay compact bubble', () => {
     const trigger = screen.getByTestId('facing-picker-trigger');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveAccessibleName('Final facing NE');
-    expect(trigger).toHaveAttribute('title', 'Final facing NE');
-    expect(trigger.className.split(/\s+/)).toEqual(
-      expect.arrayContaining(['size-11', 'bg-transparent']),
+    expect(trigger).toHaveAttribute(
+      'title',
+      'Final facing NE. Click to open the pad',
     );
-    expect(trigger.className).not.toMatch(/\bbg-(?!transparent)/);
+    expect(trigger.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['size-11']),
+    );
+    // Its glass, rim and corner are the shared ones (BattleButton.module.css).
+    expect(trigger.className).not.toMatch(/\b(bg|ring|rounded|border)-/);
     expect(screen.getByTestId('facing-picker-selection')).toHaveTextContent(
       'NE',
     );
@@ -158,8 +162,9 @@ describe('FacingPickerOverlay compact bubble', () => {
     expect(toggleTurning).toHaveBeenCalledTimes(1);
   });
 
-  it('opens Turn left and Turn right bubbles left of the trigger', () => {
+  it('opens a cross: turns beside the facing, steps above and below it', () => {
     const onSelect = jest.fn();
+    const take = jest.fn();
     renderCompact(
       compact({ turning: true, toggleTurning: jest.fn() }),
       <FacingPickerOverlay
@@ -167,6 +172,7 @@ describe('FacingPickerOverlay compact bubble', () => {
         inPlace
         selected={Facing.North}
         onSelect={onSelect}
+        steps={{ can: { forward: true, backward: true }, take }}
       />,
       0,
     );
@@ -176,29 +182,85 @@ describe('FacingPickerOverlay compact bubble', () => {
     const trigger = screen.getByTestId('facing-picker-trigger');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(trigger).toHaveAccessibleName('Turn in place N');
-    expect(trigger.className.split(/\s+/)).toContain('order-last');
+    expect(trigger).toHaveClass('col-start-2', 'row-start-2');
 
-    const left = screen.getByRole('button', { name: 'Turn left' });
-    const right = screen.getByRole('button', { name: 'Turn right' });
-    for (const button of [left, right]) {
-      expect(button).toHaveAttribute(
-        'title',
-        button.getAttribute('aria-label'),
-      );
-      expect(button.className.split(/\s+/)).toEqual(
-        expect.arrayContaining(['size-11', 'bg-transparent']),
-      );
-      expect(button.className).not.toContain('order-last');
+    const place = {
+      'Step forward': ['col-start-2', 'row-start-1'],
+      'Step backward': ['col-start-2', 'row-start-3'],
+      'Turn left': ['col-start-1', 'row-start-2'],
+      'Turn right': ['col-start-3', 'row-start-2'],
+    };
+    for (const [name, cell] of Object.entries(place)) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveClass('size-11', ...cell);
+      expect(button).toHaveAttribute('title', name);
+      // The picture is the whole face of the button.
+      expect(button).toHaveTextContent('');
+      expect(button.querySelector('[data-icon-name]')).not.toBeNull();
     }
     expect(trigger).toHaveAttribute(
       'aria-controls',
-      left.parentElement?.getAttribute('id'),
+      screen.getByTestId('direction-pad').id,
     );
 
-    fireEvent.click(right);
+    const press = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name }));
+    press('Turn right');
     expect(onSelect).toHaveBeenLastCalledWith(Facing.Northeast);
-    fireEvent.click(left);
+    press('Turn left');
     expect(onSelect).toHaveBeenLastCalledWith(Facing.Northwest);
+    press('Step forward');
+    expect(take).toHaveBeenLastCalledWith('forward');
+    press('Step backward');
+    expect(take).toHaveBeenLastCalledWith('backward');
+    // Undo is not a direction: it stands in the bottom row of the board.
+    expect(screen.queryByRole('button', { name: /undo/i })).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(5);
+  });
+
+  it('leaves a blocked step in place, says why and does nothing', () => {
+    const take = jest.fn();
+    renderCompact(
+      compact({ turning: true, toggleTurning: jest.fn() }),
+      <FacingPickerOverlay
+        anchorHex={HEX}
+        selected={Facing.North}
+        onSelect={jest.fn()}
+        steps={{ can: { forward: true, backward: false }, take }}
+      />,
+    );
+    const back = screen.getByRole('button', { name: 'Step backward' });
+    expect(back).toHaveAttribute('aria-disabled', 'true');
+    expect(back).toHaveAttribute(
+      'title',
+      'Step backward: no room or movement left',
+    );
+    // Focus stays where the player's hand is.
+    back.focus();
+    expect(back).toHaveFocus();
+    fireEvent.click(back);
+    expect(take).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: 'Step forward' }),
+    ).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('steps with ArrowUp and ArrowDown without scrolling the page', () => {
+    const take = jest.fn();
+    renderCompact(
+      compact({ turning: true, toggleTurning: jest.fn() }),
+      <FacingPickerOverlay
+        anchorHex={HEX}
+        selected={Facing.North}
+        onSelect={jest.fn()}
+        steps={{ can: { forward: true, backward: true }, take }}
+      />,
+    );
+    const trigger = screen.getByTestId('facing-picker-trigger');
+    expect(fireEvent.keyDown(trigger, { key: 'ArrowUp' })).toBe(false);
+    expect(take).toHaveBeenLastCalledWith('forward');
+    expect(fireEvent.keyDown(trigger, { key: 'ArrowDown' })).toBe(false);
+    expect(take).toHaveBeenLastCalledWith('backward');
   });
 
   it('adjusts with ArrowLeft and ArrowRight without leaking to the map', () => {

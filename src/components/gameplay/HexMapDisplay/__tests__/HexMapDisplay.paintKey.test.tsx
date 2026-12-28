@@ -158,9 +158,12 @@ describe('map key', () => {
   });
 });
 
-it('starts folded in a battle and keeps the choice from phase to phase', async () => {
-  const board = (moving: boolean) => (
-    <BattleSurface.Provider value={{} as IBattleSurface}>
+it('stands with the map tools in a battle, folded behind its icon, and keeps the choice from phase to phase', async () => {
+  const map = document.body.appendChild(document.createElement('div'));
+  const board = (moving: boolean, mapSection = 'View') => (
+    <BattleSurface.Provider
+      value={{ map, mapSection } as unknown as IBattleSurface}
+    >
       <HexMapDisplay
         radius={2}
         tokens={[actor]}
@@ -179,14 +182,34 @@ it('starts folded in a battle and keeps the choice from phase to phase', async (
   );
   const { rerender } = render(board(true));
   await flush();
+  // The only one on the screen, and never over the board.
   const button = () => screen.getByRole('button', { name: 'Map Key' });
-  expect(button()).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(button());
+  const body = () => map.querySelector<HTMLElement>('[data-key-body]')!;
+  const stands = (open: boolean) => {
+    expect(map.contains(button())).toBe(true);
+    expect(button().querySelector('[data-icon-name="map-key"]')).not.toBeNull();
+    expect(button().textContent).toBe('');
+    expect(button().getAttribute('aria-expanded')).toBe(String(open));
+    expect(body().hidden).toBe(!open);
+  };
+  stands(false);
   rerender(board(false));
   await flush();
+  stands(false);
+  fireEvent.click(button());
+  stands(true);
+  expect(within(body()).getByTestId('mp-legend')).toBeTruthy();
   rerender(board(true));
   await flush();
-  expect(button()).toHaveAttribute('aria-expanded', 'true');
+  stands(true);
+  expect(within(body()).getByText('Walk Reach')).toBeTruthy();
+  rerender(board(true, 'Terrain'));
+  await flush();
+  expect(screen.queryByRole('button', { name: 'Map Key' })).toBeNull();
+  rerender(board(true));
+  await flush();
+  stands(true);
+  map.remove();
 });
 
 describe('movement key and map key over a small map', () => {

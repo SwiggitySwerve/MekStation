@@ -5,12 +5,12 @@ import { HEX_HEIGHT, HEX_SIZE, HEX_WIDTH } from '@/constants/hexMap';
 import { buildMapViewBox } from '../HexMapDisplay/useMapInteraction.camera';
 
 /**
- * Longest side of the minimap frame in CSS pixels. The other side follows
+ * Longest side of a minimap frame in CSS pixels when no placement gives one
+ * (`compactInsetPlacement`). The other side follows
  * the board's aspect (`minimapFrameSize`), so the frame carries no dead
  * letterbox padding.
  */
 export const MINIMAP_SIZE = 184;
-export const MINIMAP_MARGIN = 12;
 
 /** World units of board-coloured breathing room around the outer hexes. */
 export const MINIMAP_BOARD_MARGIN = HEX_SIZE * 0.4;
@@ -76,36 +76,8 @@ export function minimapFrameSize(
   return { width: bounds.width * scale, height: bounds.height * scale };
 }
 
-/**
- * Largest share of the map area the minimap frame may cover on each axis.
- * At 320px wide the frame stays within 112px, clear of the board's left
- * half where unit labels sit; full size needs a map area at least ~526px
- * wide and ~368px tall.
- */
+/** Largest share of the map area the minimap frame may cover on each axis. */
 export const MINIMAP_HOST_FRACTION = { width: 0.35, height: 0.5 } as const;
-
-/** Below this longest side the locator is unreadable and yields instead. */
-export const MINIMAP_MIN_SIDE = 88;
-
-/**
- * The longest frame side (for `minimapFrameSize`) that fits the map area:
- * `MINIMAP_SIZE` when the host has room or is unmeasured, smaller on narrow
- * or short hosts, and `null` when even `MINIMAP_MIN_SIDE` does not fit.
- */
-export function minimapFitSide(
-  bounds: IWorldBounds,
-  host?: { readonly width: number; readonly height: number },
-): number | null {
-  if (!host || host.width <= 0 || host.height <= 0) return MINIMAP_SIZE;
-  if (bounds.width <= 0 || bounds.height <= 0) return MINIMAP_SIZE;
-  const longest = Math.max(bounds.width, bounds.height);
-  const side = Math.min(
-    MINIMAP_SIZE,
-    ((host.width * MINIMAP_HOST_FRACTION.width) / bounds.width) * longest,
-    ((host.height * MINIMAP_HOST_FRACTION.height) / bounds.height) * longest,
-  );
-  return side >= MINIMAP_MIN_SIDE ? side : null;
-}
 
 /**
  * Convert a click position on the minimap (in CSS pixels relative to

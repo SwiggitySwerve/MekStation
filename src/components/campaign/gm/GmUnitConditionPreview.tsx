@@ -86,8 +86,8 @@ export function GmUnitConditionPreview({
     >
       {changes.length > 0 ? (
         <div>
-          <h4 className="text-text-theme-primary font-medium">Changes</h4>
-          <ul className="mt-1 list-disc space-y-1 pl-5">
+          <h4 className="text-text-theme-primary font-semibold">Changes</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
             {changes.map(({ label, from, to }, index) => (
               <li
                 key={index}
@@ -112,8 +112,8 @@ export function GmUnitConditionPreview({
       ) : null}
       {repairs.length > 0 ? (
         <div>
-          <h4 className="text-text-theme-primary font-medium">Repairs</h4>
-          <ul className="mt-1 list-disc space-y-1 pl-5">
+          <h4 className="text-text-theme-primary font-semibold">Repairs</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
             {repairs.map((effect) => (
               <RepairRow key={effect.ticketId} {...effect} />
             ))}

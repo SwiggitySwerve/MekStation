@@ -116,7 +116,7 @@ export function QuickSimControls({
 }): React.ReactElement {
   return (
     <section
-      className="border-border-theme bg-surface-deep/40 mb-6 flex flex-wrap items-end justify-between gap-3 rounded-lg border p-4"
+      className="border-edge-box bg-surface-deep/40 rounded-box mb-6 flex flex-wrap items-end justify-between gap-3 border p-4"
       aria-labelledby="qsim-controls-heading"
     >
       <fieldset
@@ -137,8 +137,8 @@ export function QuickSimControls({
               onClick={() => onRunCountChange(count)}
               className={
                 runCount === count
-                  ? 'rounded-md border border-blue-500 bg-blue-600/30 px-4 py-2 text-sm font-medium text-white'
-                  : 'border-border-theme bg-surface-base text-text-theme-secondary hover:bg-surface-raised rounded-md border px-4 py-2 text-sm font-medium'
+                  ? 'rounded-control border border-blue-500 bg-blue-600/30 px-4 py-2 text-sm font-normal text-white'
+                  : 'border-edge-press bg-surface-base text-text-theme-secondary hover:bg-surface-raised rounded-control border px-4 py-2 text-sm font-normal'
               }
               data-testid={`quick-sim-runs-${count}`}
             >
@@ -195,7 +195,7 @@ export function QuickSimProgress({
 
   return (
     <section
-      className="border-border-theme bg-surface-deep/40 mb-6 flex flex-col gap-2 rounded-lg border p-4"
+      className="border-edge-box bg-surface-deep/40 rounded-box mb-6 flex flex-col gap-2 border p-4"
       data-testid="quick-sim-progress-surface"
     >
       <div className="text-text-theme-secondary flex items-center justify-between text-sm">
@@ -234,7 +234,7 @@ export function QuickSimProgress({
 export function QuickSimPreDispatch(): React.ReactElement {
   return (
     <div
-      className="border-border-theme bg-surface-deep/20 text-text-theme-secondary rounded-lg border border-dashed p-8 text-center text-sm"
+      className="border-edge-box bg-surface-deep/20 text-text-theme-secondary rounded-box border border-dashed p-8 text-center text-sm"
       data-testid="quick-sim-pre-dispatch"
     >
       Choose a batch size and press Start to estimate outcome probabilities.

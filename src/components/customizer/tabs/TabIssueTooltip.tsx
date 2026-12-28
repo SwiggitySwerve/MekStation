@@ -69,7 +69,7 @@ export function TabIssueTooltip({
         maxWidth: TOOLTIP_MAX_WIDTH,
         transform: 'translateX(-50%)',
       }}
-      className="border-border-theme bg-surface-raised text-text-theme-primary pointer-events-none z-[60] rounded-md border px-3 py-2 text-xs leading-[18px] shadow-lg"
+      className="border-edge-box bg-surface-raised text-text-theme-primary rounded-control pointer-events-none z-[60] border px-3 py-2 text-xs leading-[18px] shadow-lg"
     >
       {tooltip.lines.map((line) => (
         <p key={line}>{line}</p>

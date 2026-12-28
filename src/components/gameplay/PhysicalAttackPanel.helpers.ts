@@ -86,7 +86,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TargetNotInFrontArc: 'Target must be in the front arc',
   InvalidBrushOffTarget: 'Brush-off requires swarming infantry or an iNARC pod',
   TerrainNotClearOrPavement: 'Thrash requires clear or pavement terrain',
-  TacOpsTripDisabled: 'Trip Attacks is switched off in this battle',
+  TacOpsTripDisabled: 'Trip attacks are disabled for this battle',
   TacOpsJumpJetAttackDisabled: 'TacOps Jump Jet Attack option is disabled',
   TacOpsGrapplingDisabled: 'Grappling is switched off in this battle',
   CommonImpossible: 'Common physical attack state blocks this attack',

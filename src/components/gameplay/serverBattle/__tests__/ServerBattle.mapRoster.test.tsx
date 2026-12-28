@@ -1,5 +1,5 @@
 /**
- * The map receives the same disclosure decision with and without the live HUD.
+ * The map receives the same disclosure decision for sequenced and older battles.
  */
 import { render, screen } from '@testing-library/react';
 
@@ -44,7 +44,7 @@ function battle(sequencedTurns: boolean) {
 beforeEach(() => jest.mocked(GameplayMapPanel).mockClear());
 
 it.each([true, false])(
-  'keeps hosted equipment for orders only with sequenced turns %s',
+  'keeps hosted equipment for orders only, in the one screen, with sequenced turns %s',
   (sequenced) => {
     render(
       <ServerBattle
@@ -53,9 +53,7 @@ it.each([true, false])(
         playerSide={GameSide.Player}
       />,
     );
-    expect(!!screen.queryByTestId(/^(desktop|compact)-battle$/)).toBe(
-      sequenced,
-    );
+    expect(screen.queryByTestId(/^(desktop|compact)-battle$/)).not.toBeNull();
     expect(Object.keys(board().unitWeapons)).toEqual([playerId]);
     expect(board().unitWeapons[playerId].length).toBeGreaterThan(0);
     expect(board().miniatureRoster).toBeNull();

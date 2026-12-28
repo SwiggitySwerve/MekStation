@@ -38,7 +38,8 @@ function buildSession(phase: GamePhase): IGameSession {
     pilotWounds: 0,
     pilotConscious: true,
     destroyed: false,
-    lockState: LockState.Planning,
+    // Everybody has acted, so the phase may end.
+    lockState: LockState.Locked,
   });
   return {
     id: 'game-1',

@@ -73,7 +73,7 @@ function OwnedAbilityRow({
   // the row exists and remove it during creation.
   if (!spa) {
     return (
-      <li className="border-border-theme-subtle bg-surface-raised/20 flex items-center justify-between rounded-lg border p-3">
+      <li className="flex items-center justify-between">
         <span className="text-text-theme-muted text-sm">
           Unknown ability: {abilityRef.abilityId}
         </span>
@@ -89,7 +89,7 @@ function OwnedAbilityRow({
   return (
     <li
       data-testid={`owned-spa-${spa.id}`}
-      className="border-border-theme-subtle bg-surface-raised/40 flex flex-col gap-2 rounded-lg border p-3 transition-colors sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -246,9 +246,7 @@ export function PilotAbilitiesPanel({
   return (
     <Card variant="dark">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-text-theme-primary text-lg font-semibold">
-          Abilities
-        </h3>
+        <h3 className="text-text-theme-primary text-card">Abilities</h3>
         {!embedded && (
           <Badge variant="amber" size="sm">
             {availableXp} XP available
@@ -283,7 +281,7 @@ export function PilotAbilitiesPanel({
               Abilities cannot be removed after creation.
             </p>
           )}
-          <ul className="mt-4 flex flex-col gap-2" aria-label="Owned abilities">
+          <ul className="divided mt-4" aria-label="Owned abilities">
             {ownedRows.map(({ abilityRef, spa }) => (
               <OwnedAbilityRow
                 key={abilityRef.abilityId}

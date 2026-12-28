@@ -204,7 +204,7 @@ export function HomeDoorPanel({
       <section
         data-testid="home-door-control"
         aria-label="Home Network"
-        className="border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border-b px-2 py-1 text-sm"
+        className="border-edge-box bg-surface-deep text-text-theme-secondary shrink-0 border-b px-2 py-1 text-sm"
       >
         <div className="flex items-center justify-center gap-2 leading-tight">
           <div className="min-w-0">
@@ -250,7 +250,7 @@ export function HomeDoorPanel({
     : seatsFull && !status.open && !status.closedBecause && !error;
   const title = rejoining ? 'Help Friends Rejoin' : 'Home Network';
   const closedStatus = rejoining && (
-    <span className="ml-auto font-medium text-amber-200">
+    <span className="ml-auto font-normal text-amber-200">
       {elsewhere ? 'Closed for This Game' : 'Home Network Closed'}
     </span>
   );
@@ -260,12 +260,12 @@ export function HomeDoorPanel({
     </span>
   );
   const layout = waiting
-    ? 'mt-3 w-full max-w-sm rounded-lg p-2 text-left [overflow-wrap:anywhere]'
+    ? 'mt-3 w-full max-w-sm rounded-control p-2 text-left [overflow-wrap:anywhere]'
     : inBattle
       ? 'max-h-[45dvh] overflow-y-auto overscroll-contain px-2 py-1'
       : folded
-        ? 'max-w-full rounded-lg'
-        : 'w-full rounded-lg p-3';
+        ? 'max-w-full rounded-control'
+        : 'w-full rounded-box p-4';
   const advice = showGuidance && <p>Friends rejoin in the same browser.</p>;
   const invitation = isOpen && (
     <>
@@ -278,7 +278,7 @@ export function HomeDoorPanel({
       <span>
         Invitation Code{' '}
         <span
-          className={`text-text-theme-primary font-mono text-base select-all ${inBattle ? 'font-semibold' : ''}`}
+          className={`text-text-theme-primary font-mono text-sm select-all ${inBattle ? 'font-semibold' : ''}`}
         >
           {`${status.code.slice(0, 4)} ${status.code.slice(4)}`}
         </span>
@@ -323,7 +323,7 @@ export function HomeDoorPanel({
               </div>
               <Disclosure
                 title="Invitation for Other Devices"
-                className="border-border-theme-subtle [&>summary]:text-text-theme-primary col-span-full min-w-0 border-b [&>div]:px-0 [&>div]:pb-1 [&>summary]:px-0 [&>summary]:py-0 [&>summary]:leading-tight [&>summary]:font-semibold"
+                className="border-edge-box [&>summary]:text-text-theme-primary col-span-full min-w-0 border-b [&>div]:px-0 [&>div]:pb-1 [&>summary]:px-0 [&>summary]:py-0 [&>summary]:leading-tight [&>summary]:font-semibold"
               >
                 {!friendAway && advice}
                 <p>
@@ -426,7 +426,7 @@ export function HomeDoorPanel({
             {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
           </Button>
           {waiting && addresses.length > 0 ? (
-            <Disclosure title="Network Help" className="rounded-lg">
+            <Disclosure title="Network Help" className="rounded-control">
               <p id={reasonId}>
                 {address && 'Check that your friends use this network. '}
                 You’ll get a new code if they need one.
@@ -453,7 +453,7 @@ export function HomeDoorPanel({
         data-testid="home-door-control"
         data-match-actions={inBattle || undefined}
         aria-label={title}
-        className={`border-border-theme bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout}`}
+        className={`border-edge-box bg-surface-deep text-text-theme-secondary shrink-0 border text-sm ${layout}`}
       >
         <div className={inBattle && folded ? 'mx-auto max-w-3xl' : 'min-w-0'}>
           {!folded && !inBattle && (
@@ -467,7 +467,7 @@ export function HomeDoorPanel({
                   {closedStatus}
                 </>
               }
-              className="rounded-lg"
+              className="rounded-control"
               onOpenChange={(open) => {
                 // Keep the invitation above the lobby's sticky launch bar.
                 if (open && !inBattle)

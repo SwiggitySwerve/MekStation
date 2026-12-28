@@ -73,18 +73,18 @@ export function GlobalLoadoutTrayEquipmentGroup({
         aria-expanded={isExpanded}
         aria-label={`${isExpanded ? 'Hide' : 'Show'} ${count} instances of ${groupName}`}
         title={`${count} identical items. ${isExpanded ? 'Hide' : 'Show'} each one.`}
-        className="focus-visible:ring-text-theme-primary hover:bg-surface-raised flex min-h-11 w-full items-stretch gap-1.5 rounded-md !py-0 !pr-0 !pl-6 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+        className="focus-visible:ring-text-theme-primary hover:bg-surface-raised rounded-control flex min-h-11 w-full items-stretch gap-2 !py-0 !pr-0 !pl-6 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
       >
         <span className="flex min-w-0 flex-1 flex-col justify-center py-1">
-          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2">
             <span
-              className="border-border-theme bg-surface-base text-text-theme-primary shrink-0 rounded border px-1.5 text-xs leading-5 font-semibold tabular-nums"
+              className="border-edge-box bg-surface-base text-text-theme-primary rounded-tag shrink-0 border px-2 text-xs leading-5 font-semibold tabular-nums"
               aria-hidden="true"
             >
               {count}&times;
             </span>
             <span
-              className={`min-w-0 leading-tight font-medium break-words text-inherit ${trayStyles.text.primary}`}
+              className={`min-w-0 leading-tight font-normal break-words text-inherit ${trayStyles.text.primary}`}
             >
               {representative.name}
             </span>
@@ -117,7 +117,7 @@ export function GlobalLoadoutTrayEquipmentGroup({
       </button>
 
       {isExpanded && (
-        <div className="border-border-theme-subtle/50 border-t px-1 py-1">
+        <div className="border-edge-box border-t px-1 py-1">
           {items.map((item) => renderItem(item, item.instanceId))}
         </div>
       )}

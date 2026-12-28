@@ -214,8 +214,8 @@ export function ImportData({
   readonly importing: IImporting;
 }): React.ReactElement {
   return (
-    <section className="border-border-theme-subtle space-y-3 border-t pt-4">
-      <h3 className="text-text-theme-primary text-lg font-semibold">Import</h3>
+    <section className="border-edge-box space-y-3 border-t pt-4">
+      <h3 className="text-text-theme-primary text-card">Import</h3>
       <p className="text-text-theme-secondary text-sm">
         Bring back an export file. You see what it holds before anything
         changes.

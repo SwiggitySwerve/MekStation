@@ -14,11 +14,9 @@
  * mounted opener. Every key except `?` stops at the dialog, so no commit,
  * posture, waypoint or board command behind it can act while it is open.
  *
- *
  * Touch: on a coarse primary pointer the dialog opens with a Touch group
  * above the keyboard groups, worded for the layout that hosts it (compact
- * battle, desktop battle or the standard board, read from BattleSurface), and
- * the keyboard-only `?` hint badge does not render (nor mark itself seen).
+ * battle, desktop battle or the standard board, read from BattleSurface).
  *
  * Battle: every PlayableBattle uses the round battle controls at any width,
  * so the dialog also carries a short Battle Screen guide to them
@@ -26,15 +24,8 @@
  * that clicks stand in for taps and the wheel zooms.
  */
 
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
 import { trapFocus } from '@/components/ui/ModalOverlay';
 
 import { ShotSymbolKey } from '../AttackIntentComposer/ShotSymbols';
@@ -53,18 +44,7 @@ import {
   REMOVE_LAST_WAYPOINT_KEY,
 } from './tacticalShortcuts';
 
-const HINT_STORAGE_KEY = 'mekstation.camera.hotkeyHintSeen';
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
-
-function markHintSeen(): void {
-  try {
-    window.localStorage.setItem(HINT_STORAGE_KEY, '1');
-  } catch {
-    // localStorage can throw in locked-down contexts (Safari
-    // private mode, etc.). Ignoring is safe — the worst outcome is
-    // that the hint reappears next session.
-  }
-}
 
 /** 2D pinch/pan (useMapInteraction) and 3D drag orbit (orbitPointer). */
 const TOUCH_CAMERA =
@@ -83,7 +63,10 @@ function touchHelp(
       TOUCH_CAMERA,
     ];
   return [
-    'Tap a hex to plot a move, then open Orders to choose a mode and tap Lock In.',
+    // Only a wide board shows the speeds; a tablet opens them like a phone.
+    surface.desktop
+      ? 'Tap a hex to plot a move, choose a speed, then tap the gold check.'
+      : 'Tap a hex to plot a move, tap the speed button to choose a speed, then tap the gold check.',
     TOUCH_INSPECT,
     'Tap the Mech name to see your roster. Pick an ally to focus the camera or tap the focused ally to see the battlefield.',
     TOUCH_CAMERA,
@@ -259,16 +242,6 @@ export function HotkeyHelpOverlay({
   open,
   onClose,
 }: HotkeyHelpOverlayProps): React.ReactElement | null {
-  // Mark the hint as "seen" the first time the overlay is ever
-  // opened. We do this as a side-effect of `open === true` so either
-  // the user pressing `?` OR the host opening the modal
-  // programmatically counts.
-  useEffect(() => {
-    if (!open) return;
-    if (typeof window === 'undefined') return;
-    markHintSeen();
-  }, [open]);
-
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   useHelpModalFocus(open, dialogRef, closeRef, onClose);
@@ -387,61 +360,3 @@ export function HotkeyHelpOverlay({
     </div>
   );
 }
-
-export function HotkeyHintBadge(): React.ReactElement | null {
-  const [visible, setVisible] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem(HINT_STORAGE_KEY) !== '1';
-    } catch {
-      return false;
-    }
-  });
-  // The badge only teaches the `?` key, so touch screens skip it without
-  // marking it seen (a later keyboard session still gets the hint).
-  const coarse = useCoarsePointer();
-  const shown = visible && !coarse;
-
-  const dismiss = useCallback(() => {
-    markHintSeen();
-    setVisible(false);
-  }, []);
-
-  // Auto-dismiss after ~8 seconds so the badge is unobtrusive. We
-  // also set the storage flag as part of auto-dismiss so a user who
-  // ignored the badge still won't see it again next session.
-  useEffect(() => {
-    if (!shown) return;
-    const t = window.setTimeout(dismiss, 8000);
-    return () => window.clearTimeout(t);
-  }, [shown, dismiss]);
-
-  if (!shown) return null;
-
-  return (
-    <div
-      className="border-border-theme bg-surface-deep/90 text-text-theme-primary pointer-events-auto absolute top-2 right-auto bottom-auto left-2 flex items-center justify-center gap-2 rounded-full border px-2 py-1 text-[11px] whitespace-nowrap shadow-lg lg:top-auto lg:right-auto lg:bottom-4 lg:left-1/2 lg:-translate-x-1/2 lg:px-3 lg:py-1.5 lg:text-xs"
-      data-testid="hotkey-hint-badge"
-      data-map-fit-inset
-      role="status"
-    >
-      <span className="lg:hidden">
-        Press <KeyCap label="?" /> for shortcuts.
-      </span>
-      <span className="hidden lg:inline">
-        Press <KeyCap label="?" /> for shortcuts.{' '}
-        <KeyCap label={ARC_TOGGLE_LABEL} /> arcs, <KeyCap label="L" /> LOS.
-      </span>
-      <button
-        type="button"
-        onClick={dismiss}
-        className="text-text-theme-secondary hover:bg-surface-base rounded px-1"
-        aria-label="Dismiss shortcut hint"
-      >
-        <AppIcon name="close" size="inline" aria-hidden="true" />
-      </button>
-    </div>
-  );
-}
-
-export { HINT_STORAGE_KEY };

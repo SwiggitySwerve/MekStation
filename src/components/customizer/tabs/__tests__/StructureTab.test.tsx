@@ -175,12 +175,12 @@ describe('StructureTab', () => {
       screen.getAllByTestId('structure-heat-sink-weight-help')[1].lastChild,
     ).toHaveTextContent(/^First 10 weigh nothing$/);
     unmount();
-    // Helper lines are at least 13px.
+    // Helper lines are at least 12px.
     expect(screen.getByTestId('structure-heat-sink-weight-help')).toHaveClass(
-      'text-[13px]',
+      'text-xs',
     );
     expect(screen.getByTestId('structure-engine-rating-formula')).toHaveClass(
-      'text-[13px]',
+      'text-xs',
     );
   });
 
@@ -205,11 +205,11 @@ describe('StructureTab', () => {
     // disabled control.
     expect(run).toHaveClass(
       'border',
-      'rounded',
+      'rounded-control',
       'border-transparent',
       'bg-surface-deep',
     );
-    expect(run).not.toHaveClass('border-border-theme-subtle');
+    expect(run).not.toHaveClass('border-edge-press');
     expect(run).toHaveTextContent('8');
     expect(run).toHaveClass('min-h-11', 'flex-1');
     // Laid out like the stepper: same row width, and spacers where the - and

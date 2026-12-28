@@ -2,7 +2,7 @@
  * Live UI integration & user-boundary regression tests for Phase 2 F2:
  * proves that `GameplayLayout` -> `TacticalActionDock` -> `MovementIntentComposer`
  * forwards actual `environmentalConditions`, `unit`, `session`, and current
- * paid standalone stand-up status into budget chips, CostLedger, BudgetResolver,
+ * paid standalone stand-up status into BudgetResolver
  * and PosturePalette without double-charging stand MP.
  *
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
@@ -63,7 +63,9 @@ import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import type { IMovementComposerContext } from '../composer.types';
 
+import { BATTLE_KINDS } from '../../__tests__/addInteractiveCombatCoreUI.smoke.test-helpers';
 import { MovementIntentComposer } from '../MovementIntentComposer';
+import { routePrices } from './routePrices.test-helpers';
 
 const ORIGIN = { q: 0, r: 0 };
 
@@ -227,208 +229,174 @@ function renderGameplayLayoutWithComposer(params: {
   return render(gameplayLayout(params.session, params.capability));
 }
 
-describe('GameplayLayout -> MovementIntentComposer live context wiring', () => {
-  beforeEach(() => {
-    useGameplayStore.getState().reset();
-  });
-
-  it('forwards live session environmentalConditions into budget chips and resolver (high gravity, and gravity zeroing Jump)', () => {
-    // 4-hex composed leg: at 1.0g Jump (5 MP) fits; at 1.5g Jump scales 5 -> 3 MP (over by 1, omitted from resolver).
-    useGameplayStore.setState({
-      movementIntent: appendWaypointReducer(
-        INITIAL_MOVEMENT_INTENT_STATE,
-        makeLeg(4, 4),
-        Facing.North,
-      ),
+describe.each(BATTLE_KINDS)(
+  'GameplayLayout -> MovementIntentComposer live context wiring in %s',
+  (_name, kind) => {
+    beforeEach(() => {
+      useGameplayStore.getState().reset();
     });
 
-    const highGravSession = makeSession({
-      environmentalConditions: createEnvironmentalConditions({ gravity: 1.5 }),
-    });
-    const { rerender } = renderGameplayLayoutWithComposer({
-      session: highGravSession,
-      capability: jumperCapability,
-    });
-
-    expect(screen.getByTestId('ledger-budget-jump')).toHaveAttribute(
-      'data-budget-mp',
-      '3',
-    );
-    expect(screen.getByTestId('ledger-budget-jump')).toHaveAttribute(
-      'data-budget-affordability',
-      'over',
-    );
-    expect(screen.getByTestId('ledger-budget-jump')).toHaveTextContent(
-      'Jump 3 (over by 1)',
-    );
-    expect(screen.queryByTestId('budget-option-jump')).not.toBeInTheDocument();
-    // Gravity slows walking too: the same leg now takes a run.
-    expect(screen.queryByTestId('budget-option-walk')).not.toBeInTheDocument();
-    expect(screen.getByTestId('budget-option-run')).toBeInTheDocument();
-
-    // Gravity reducing jumpMP 2 -> 0 omits Jump chip and Jump option completely.
-    const weakJumper: IMovementCapability = {
-      ...jumperCapability,
-      jumpMP: 2,
-    };
-    const crushingSession = makeSession({
-      environmentalConditions: createEnvironmentalConditions({
-        gravity: 4,
-      }),
-    });
-    rerender(gameplayLayout(crushingSession, weakJumper));
-
-    expect(screen.queryByTestId('ledger-budget-jump')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('budget-option-jump')).not.toBeInTheDocument();
-  });
-
-  it('forwards live pending standalone UnitStood into GameplayLayout budget chips, paid ledger row, Forced Run, and Jump omission', () => {
-    const stoodSession = makeSession({
-      turn: 1,
-      events: [stoodEvent(1)],
-    });
-
-    renderGameplayLayoutWithComposer({
-      session: stoodSession,
-      capability: jumperCapability,
-    });
-
-    // Empty composition with paid 2 MP standalone stand:
-    // Ledger shows non-removable Stand Up (paid) 2 MP, total 2 MP, Walk 4 (2 left), Run 6 (4 left), Jump omitted.
-    expect(screen.getByTestId('ledger-row-paid-stand-up')).toHaveTextContent(
-      'Stand Up (paid)',
-    );
-    expect(screen.getByTestId('ledger-row-paid-stand-up')).toHaveAttribute(
-      'data-ledger-row-mp',
-      '2',
-    );
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '2 MP',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveTextContent(
-      'Walk 4 (2 left)',
-    );
-    expect(screen.getByTestId('ledger-budget-run')).toHaveTextContent(
-      'Run 6 (4 left)',
-    );
-    expect(screen.queryByTestId('ledger-budget-jump')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('budget-option-jump')).not.toBeInTheDocument();
-
-    // Compose a 3-hex leg (2 paid stand + 3 leg = 5 MP): Walk over by 1, Run forced with 1 left, Jump still omitted.
-    act(() => {
+    it('forwards live session environmentalConditions into the speeds (high gravity, and gravity zeroing Jump)', () => {
+      // 4-hex composed leg: at 1.0g Jump (5 MP) fits; at 1.5g Jump scales 5 -> 3 MP (over by 1, omitted from resolver).
       useGameplayStore.setState({
         movementIntent: appendWaypointReducer(
           INITIAL_MOVEMENT_INTENT_STATE,
-          makeLeg(3, 3),
+          makeLeg(4, 4),
           Facing.North,
         ),
       });
-    });
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '5 MP',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveAttribute(
-      'data-budget-affordability',
-      'over',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveTextContent(
-      'Walk 4 (over by 1)',
-    );
-    expect(screen.getByTestId('ledger-budget-run')).toHaveTextContent(
-      'Run 6 (1 left)',
-    );
-    expect(screen.getByTestId('budget-forced-badge-run')).toBeInTheDocument();
-    expect(screen.queryByTestId('budget-option-walk')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('budget-option-jump')).not.toBeInTheDocument();
 
-    // Overspent 5-hex leg (2 paid stand + 5 leg = 7 > Run 6): over-budget flag & Lock-In blocked.
-    act(() => {
-      useGameplayStore.setState({
-        movementIntent: appendWaypointReducer(
-          INITIAL_MOVEMENT_INTENT_STATE,
-          makeLeg(5, 5),
-          Facing.North,
-        ),
+      const highGravSession = kind(
+        makeSession({
+          environmentalConditions: createEnvironmentalConditions({
+            gravity: 1.5,
+          }),
+        }),
+      );
+      const { rerender } = renderGameplayLayoutWithComposer({
+        session: highGravSession,
+        capability: jumperCapability,
       });
-    });
-    expect(
-      screen.getByTestId('movement-cost-ledger-recompute-flag'),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('movement-lock-in-btn')).toBeDisabled();
-  });
 
-  it('restores normal budgets when UnitStood was consumed in live session and still omits Jump when re-proned by UnitFell', () => {
-    const consumedSession = makeSession({
-      turn: 1,
-      events: [
-        stoodEvent(1, 1),
-        createMovementDeclaredEvent(
-          'live-composer-session',
-          2,
-          1,
-          'unit-a',
-          ORIGIN,
-          ORIGIN,
-          Facing.North,
-          MovementType.Stationary,
-          0,
-          0,
-          [ORIGIN],
-        ),
-      ],
-    });
-    const { rerender } = renderGameplayLayoutWithComposer({
-      session: consumedSession,
-      capability: jumperCapability,
+      // Gravity slows walking too: the same leg now takes a run.
+      expect(routePrices()).toEqual({ run: '4 of 5 MP' });
+
+      // One hex shorter, the jump fits its 3 MP exactly.
+      act(() => {
+        useGameplayStore.setState({
+          movementIntent: appendWaypointReducer(
+            INITIAL_MOVEMENT_INTENT_STATE,
+            makeLeg(3, 3),
+            Facing.North,
+          ),
+        });
+      });
+      expect(routePrices()).toMatchObject({ jump: '3 of 3 MP' });
+
+      // Gravity reducing jumpMP 2 -> 0 takes the Jump option away.
+      const weakJumper: IMovementCapability = {
+        ...jumperCapability,
+        jumpMP: 2,
+      };
+      const crushingSession = kind(
+        makeSession({
+          environmentalConditions: createEnvironmentalConditions({
+            gravity: 4,
+          }),
+        }),
+      );
+      rerender(gameplayLayout(crushingSession, weakJumper));
+
+      expect(routePrices()).not.toHaveProperty('jump');
     });
 
-    expect(
-      screen.queryByTestId('ledger-row-paid-stand-up'),
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '0 MP',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveTextContent(
-      'Walk 4 (4 left)',
-    );
-    expect(screen.getByTestId('ledger-budget-jump')).toHaveTextContent(
-      'Jump 5 (5 left)',
-    );
+    it('forwards live pending standalone UnitStood into the speeds: the paid price, Forced Run, and no Jump', () => {
+      const stoodSession = kind(
+        makeSession({
+          turn: 1,
+          events: [stoodEvent(1)],
+        }),
+      );
 
-    // Re-prone after UnitFell: no retained stand MP before composing STAND_UP, Jump omitted while prone.
-    const fellSession = makeSession({
-      turn: 1,
-      unit: makeUnit({ prone: true }),
-      events: [
-        stoodEvent(1, 1),
-        createUnitFellEvent(
-          'live-composer-session',
-          2,
-          1,
-          GamePhase.Movement,
-          'unit-a',
-          0,
-          Facing.North,
-          0,
-          undefined,
-          'Fell again',
-        ),
-      ],
+      renderGameplayLayoutWithComposer({
+        session: stoodSession,
+        capability: jumperCapability,
+      });
+
+      // Nothing composed: the paid 2 MP stand already counts, and nobody jumps.
+      expect(routePrices()).toEqual({ walk: '2 of 4 MP', run: '2 of 6 MP' });
+
+      // Compose a 3-hex leg (2 paid stand + 3 leg = 5 MP): Walk over by 1, Run forced with 1 left, Jump still omitted.
+      act(() => {
+        useGameplayStore.setState({
+          movementIntent: appendWaypointReducer(
+            INITIAL_MOVEMENT_INTENT_STATE,
+            makeLeg(3, 3),
+            Facing.North,
+          ),
+        });
+      });
+      expect(routePrices()).toEqual({ run: '5 of 6 MP' });
+      expect(screen.getByTestId('budget-forced-badge-run')).toBeInTheDocument();
+
+      // Overspent 5-hex leg (2 paid stand + 5 leg = 7 > Run 6): no speed is left and Lock-In is blocked.
+      act(() => {
+        useGameplayStore.setState({
+          movementIntent: appendWaypointReducer(
+            INITIAL_MOVEMENT_INTENT_STATE,
+            makeLeg(5, 5),
+            Facing.North,
+          ),
+        });
+      });
+      expect(routePrices()).toEqual({});
+      expect(
+        screen.getByTestId('movement-budget-resolver-none'),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('movement-lock-in-btn')).toBeDisabled();
     });
-    rerender(gameplayLayout(fellSession));
 
-    expect(
-      screen.queryByTestId('ledger-row-paid-stand-up'),
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '0 MP',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveTextContent(
-      'Walk 4 (4 left)',
-    );
-    expect(screen.queryByTestId('ledger-budget-jump')).not.toBeInTheDocument();
-  });
-});
+    it('restores normal budgets when UnitStood was consumed in live session and still omits Jump when re-proned by UnitFell', () => {
+      const consumedSession = kind(
+        makeSession({
+          turn: 1,
+          events: [
+            stoodEvent(1, 1),
+            createMovementDeclaredEvent(
+              'live-composer-session',
+              2,
+              1,
+              'unit-a',
+              ORIGIN,
+              ORIGIN,
+              Facing.North,
+              MovementType.Stationary,
+              0,
+              0,
+              [ORIGIN],
+            ),
+          ],
+        }),
+      );
+      const { rerender } = renderGameplayLayoutWithComposer({
+        session: consumedSession,
+        capability: jumperCapability,
+      });
+
+      expect(routePrices()).toEqual({
+        walk: '0 of 4 MP',
+        run: '0 of 6 MP',
+        jump: '0 of 5 MP',
+      });
+
+      // Re-prone after UnitFell: no retained stand MP before composing STAND_UP, Jump omitted while prone.
+      const fellSession = kind(
+        makeSession({
+          turn: 1,
+          unit: makeUnit({ prone: true }),
+          events: [
+            stoodEvent(1, 1),
+            createUnitFellEvent(
+              'live-composer-session',
+              2,
+              1,
+              GamePhase.Movement,
+              'unit-a',
+              0,
+              Facing.North,
+              0,
+              undefined,
+              'Fell again',
+            ),
+          ],
+        }),
+      );
+      rerender(gameplayLayout(fellSession));
+
+      expect(routePrices()).toEqual({ walk: '0 of 4 MP', run: '0 of 6 MP' });
+    });
+  },
+);
 
 describe('MovementIntentComposer user-boundary invariants', () => {
   beforeEach(() => {
@@ -450,8 +418,8 @@ describe('MovementIntentComposer user-boundary invariants', () => {
     };
   }
 
-  it('never double-charges STAND_UP when already in ledger alongside hasJustStood, and overrides stale hasJustStood via live session', () => {
-    // 1. STAND_UP already in ledger + hasJustStood: true -> single 2 MP charge, no duplicate paid row, Jump omitted.
+  it('never double-charges STAND_UP when already composed alongside hasJustStood, and overrides stale hasJustStood via live session', () => {
+    // 1. STAND_UP already in ledger + hasJustStood: true -> single 2 MP charge, Jump omitted.
     useGameplayStore.setState({
       movementIntent: appendWaypointReducer(
         addPostureActionReducer(INITIAL_MOVEMENT_INTENT_STATE, 'STAND_UP', 2),
@@ -466,17 +434,7 @@ describe('MovementIntentComposer user-boundary invariants', () => {
       />,
     );
 
-    expect(
-      screen.queryByTestId('ledger-row-paid-stand-up'),
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '4 MP',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveAttribute(
-      'data-budget-affordability',
-      'exhausted',
-    );
-    expect(screen.queryByTestId('ledger-budget-jump')).not.toBeInTheDocument();
+    expect(routePrices()).toEqual({ walk: '4 of 4 MP', run: '4 of 6 MP' });
 
     // 2. Prior-turn UnitStood + stale hasJustStood: true -> live session overrides stale flag.
     act(() => {
@@ -501,18 +459,11 @@ describe('MovementIntentComposer user-boundary invariants', () => {
       />,
     );
 
-    expect(
-      screen.queryByTestId('ledger-row-paid-stand-up'),
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '3 MP',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveTextContent(
-      'Walk 4 (1 left)',
-    );
-    expect(screen.getByTestId('ledger-budget-jump')).toHaveTextContent(
-      'Jump 5 (2 left)',
-    );
+    expect(routePrices()).toEqual({
+      walk: '3 of 4 MP',
+      run: '3 of 6 MP',
+      jump: '3 of 5 MP',
+    });
   });
 
   it('clears a pending Jump pick immediately when environmentalConditions or stand-up status makes Jump unaffordable', () => {
@@ -631,13 +582,7 @@ describe('MovementIntentComposer user-boundary invariants', () => {
       />,
     );
 
-    expect(screen.getByTestId('ledger-row-paid-stand-up')).toHaveAttribute(
-      'data-ledger-row-mp',
-      '1',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveTextContent(
-      'Walk 1 (0 left)',
-    );
+    expect(routePrices()).toMatchObject({ walk: '1 of 1 MP' });
     const lockInBtn = screen.getByTestId('movement-lock-in-btn');
     expect(lockInBtn).toBeEnabled();
     fireEvent.click(lockInBtn);

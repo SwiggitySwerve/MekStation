@@ -30,7 +30,7 @@ export function FamilySectionBar({
   return (
     <>
       <div
-        className={`${styles.sectionBar} bg-surface-base border-border-theme flex h-[45px] shrink-0 items-center gap-1 border-b px-1 sm:px-0`}
+        className={`${styles.sectionBar} bg-surface-base border-edge-box flex h-[45px] shrink-0 items-center gap-1 border-b px-1 sm:px-0`}
       >
         <CustomizerTabs {...tabs} spread className="min-w-0 flex-1" />
         {unitId && (
@@ -41,7 +41,7 @@ export function FamilySectionBar({
         {checks && (
           // Wide screens: the checks stand over the side panel, whose divider
           // they continue.
-          <div className="border-border-theme-subtle flex shrink-0 items-center self-stretch md:w-64 md:border-l md:px-2">
+          <div className="border-edge-box flex shrink-0 items-center self-stretch md:w-64 md:border-l md:px-2">
             {checks}
           </div>
         )}

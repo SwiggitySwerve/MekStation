@@ -116,7 +116,7 @@ export function UnitsFilters({
               ].filter(Boolean).length
             }
             onToggle={onToggleAdvancedFilters}
-            className="flex-1 max-md:order-first"
+            className="md:max-xl:quiet-start max-md:order-first max-md:flex-1 xl:flex-1"
           />
           {Object.values(filters).some(Boolean) && (
             <Button onClick={onClearFilters}>Clear</Button>
@@ -125,10 +125,10 @@ export function UnitsFilters({
       </div>
 
       {showAdvancedFilters && (
-        <div className="border-border-theme-subtle mt-4 border-t pt-4">
+        <div className="border-edge-box mt-4 border-t pt-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="text-text-theme-secondary mb-1.5 block text-sm">
+              <label className="text-text-theme-secondary mb-1 block text-sm">
                 Design Year
               </label>
               <div className="flex items-center gap-2">
@@ -155,7 +155,7 @@ export function UnitsFilters({
             </div>
 
             <div>
-              <label className="text-text-theme-secondary mb-1.5 block text-sm">
+              <label className="text-text-theme-secondary mb-1 block text-sm">
                 Tonnage
               </label>
               <div className="flex items-center gap-2">
@@ -184,7 +184,7 @@ export function UnitsFilters({
             </div>
 
             <div>
-              <label className="text-text-theme-secondary mb-1.5 block text-sm">
+              <label className="text-text-theme-secondary mb-1 block text-sm">
                 Battle Value
               </label>
               <div className="flex items-center gap-2">

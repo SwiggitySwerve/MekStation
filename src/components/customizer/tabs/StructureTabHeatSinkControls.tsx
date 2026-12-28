@@ -61,7 +61,7 @@ export function HeatSinkSection({
       {/* Two lines: where the heat sinks sit, then what they weigh. Helper
           text uses the 13px helper step of the other Structure rows. */}
       <div
-        className="text-text-theme-secondary space-y-0.5 text-[13px] leading-snug"
+        className="text-text-theme-secondary space-y-0.5 text-xs leading-snug"
         data-testid="structure-heat-sink-weight-help"
       >
         <p className="m-0">
@@ -201,7 +201,7 @@ function BaseChassisHeatSinkControl({
     baseChassisHeatSinks === -1 ? integralHeatSinks : baseChassisHeatSinks;
 
   return (
-    <div className="border-border-theme-subtle border-t pt-3">
+    <div className="border-edge-box border-t pt-3">
       <div className={STRUCTURE_ROW_GRID}>
         <label
           className={STRUCTURE_ROW_LABEL}
@@ -214,7 +214,7 @@ function BaseChassisHeatSinkControl({
             type="button"
             onClick={() => onChange(-1)}
             disabled={readOnly}
-            className={`border-border-theme min-h-11 rounded border px-3 py-1 text-sm font-medium ${
+            className={`border-edge-press rounded-control min-h-11 border px-3 py-1 text-sm font-normal ${
               baseChassisHeatSinks === -1
                 ? 'bg-accent text-on-accent'
                 : 'bg-surface-deep text-text-theme-muted hover:bg-surface-raised'

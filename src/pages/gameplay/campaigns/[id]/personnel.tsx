@@ -258,7 +258,6 @@ export default function PersonnelPage(): React.ReactElement {
     <PageLayout
       title="Personnel"
       subtitle={campaign.name}
-      maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
       hideBreadcrumbsOnPhone
     >

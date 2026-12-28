@@ -1,6 +1,7 @@
 /**
  * Multiplayer lobby room-code surface.
  */
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -19,7 +20,7 @@ import {
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { RoomCode } from '@/components/multiplayer/RoomCode';
 import { useForgetNotice } from '@/components/multiplayer/useHomeDoor';
-import { Button, LoadingState, Notice } from '@/components/ui';
+import { Button, buttonClasses, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import {
   SIGN_IN_EXPIRED,
@@ -130,7 +131,7 @@ function useInviteResolution(roomCode: string | null): {
           }
           setResolveError({
             missing: true,
-            message: 'Room code not found or expired',
+            message: 'Room Code Not Found or Expired',
           });
           return;
         }
@@ -195,21 +196,36 @@ function LobbyResolveError({
   readonly onRetry: () => void;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
-      <MatchPageHeader
-        title={error.missing ? 'Lobby Not Found' : 'Could Not Open the Lobby'}
-      />
-      <Notice
-        action={
-          !error.missing && (
-            <Button variant="primary" onClick={onRetry}>
-              Try Again
-            </Button>
-          )
-        }
-      >
-        {error.message}
-      </Notice>
+    <div className="text-text-theme-primary page-edges py-6 *:max-w-2xl">
+      {error.missing ? (
+        <MatchPageHeader
+          title={error.message}
+          recovery={
+            <div className="mt-3 mb-6">
+              <p className="mb-3 text-sm text-balance">
+                Already playing? Sign in if asked, then choose Return or Resume
+                Battle.
+              </p>
+              <Link href="/multiplayer" className={buttonClasses('primary')}>
+                Find My Battle
+              </Link>
+            </div>
+          }
+        />
+      ) : (
+        <>
+          <MatchPageHeader title="Could Not Open the Lobby" />
+          <Notice
+            action={
+              <Button variant="primary" onClick={onRetry}>
+                Try Again
+              </Button>
+            }
+          >
+            {error.message}
+          </Notice>
+        </>
+      )}
     </div>
   );
 }
@@ -253,7 +269,7 @@ function LobbyJoiningState({
   readonly onReconnect: (() => void) | null;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
+    <div className="text-text-theme-primary page-edges py-6 *:max-w-2xl">
       <MatchPageHeader title="Lobby" />
       {onReconnect || loadFailed ? (
         <ConnectionLost loadFailed={loadFailed} onReconnect={onReconnect} />
@@ -276,7 +292,7 @@ function LobbyClosedState({
   return (
     <div
       data-testid="multiplayer-lobby-closed"
-      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
+      className="text-text-theme-primary page-edges py-6 *:max-w-2xl"
     >
       <MatchPageHeader title="Lobby Ended" />
       <Notice tone="info">
@@ -314,7 +330,7 @@ function LobbyFullState({
   return (
     <div
       data-testid="multiplayer-lobby-full"
-      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
+      className="text-text-theme-primary page-edges py-6 *:max-w-2xl"
     >
       <MatchPageHeader title="Lobby Full" />
       <Notice
@@ -634,11 +650,8 @@ export default function LobbyPage(): React.ReactElement {
   if (hasLaunched(session.lobbyState)) {
     const placement = completed ? 'board' : homeNetworkPlacement(session);
     const state = session.mirrorSession?.currentState;
-    // A legacy board or an incomplete mirror may have no result card.
-    const exitLocation =
-      state?.result && (state.sequencedTurns || session.status === 'closed')
-        ? 'result'
-        : 'header';
+    // An incomplete mirror has no result card.
+    const exitLocation = state?.result ? 'result' : 'header';
     const homeDoor = (
       <HomeDoorControl
         matchId={resolution.matchId}
@@ -708,7 +721,7 @@ export default function LobbyPage(): React.ReactElement {
     <div
       data-testid="multiplayer-lobby-page"
       data-layout="lobby"
-      className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8"
+      className="text-text-theme-primary page-edges flex min-h-full flex-col pt-4 *:max-w-4xl md:min-h-0 md:py-6 [&>fieldset>*]:max-w-4xl"
     >
       {reconnecting && (
         <ConnectionLost

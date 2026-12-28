@@ -34,12 +34,15 @@ export function RecordSheetHeader({
   destroyed,
   locations,
   side,
+  armorRange,
 }: {
   readonly unitName: string;
   readonly designation: string;
   readonly destroyed: boolean;
   readonly locations: RecordSheetLocationProjection;
   readonly side: GameSide | undefined;
+  /** Set for the pinned sheet, empty when all location rows fit. */
+  readonly armorRange?: string;
 }): React.ReactElement {
   const loss = !!useBattleSurface()?.finished && destroyed;
   // List known losses without inferring which one destroyed the unit.
@@ -54,9 +57,21 @@ export function RecordSheetHeader({
   );
   const designationDuplicatesName =
     toIdentitySlug(designation) === toIdentitySlug(unitName);
+  const pinned = armorRange !== undefined;
+  const Header = pinned ? 'div' : 'header';
   return (
-    <header className={`border-b pb-2.5 ${SHEET_TONE.border}`}>
-      <div className="flex items-start gap-2">
+    <Header
+      className={
+        pinned ? 'min-w-0 flex-1 py-1' : `border-b pb-2.5 ${SHEET_TONE.border}`
+      }
+    >
+      <div
+        className={
+          pinned
+            ? 'flex flex-col items-start gap-0.5'
+            : 'flex items-start gap-2'
+        }
+      >
         <h2
           className={`min-w-0 flex-1 text-base leading-tight font-semibold tracking-tight break-words ${SHEET_TONE.textStrong}`}
           data-testid="record-sheet-unit-name"
@@ -65,7 +80,10 @@ export function RecordSheetHeader({
         </h2>
         {(side || destroyed) && (
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 pt-0.5">
-            {side && <SideBadge side={side} />}
+            {side && <SideBadge side={side} pinned={pinned} />}
+            {armorRange && (
+              <small className="text-xs tabular-nums">Armor {armorRange}</small>
+            )}
             {!loss && status}
           </div>
         )}
@@ -85,7 +103,7 @@ export function RecordSheetHeader({
           </span>
         </div>
       )}
-    </header>
+    </Header>
   );
 }
 
@@ -107,13 +125,19 @@ function sideBadgeClasses(side: GameSide): readonly [string, string] {
       ];
 }
 
-function SideBadge({ side }: { readonly side: GameSide }): React.ReactElement {
+function SideBadge({
+  side,
+  pinned,
+}: {
+  readonly side: GameSide;
+  readonly pinned: boolean;
+}): React.ReactElement {
   const sides = useBattleSides();
   const names = useBattleSurface()?.finished?.sideNames;
   const [badge, dot] = sideBadgeClasses(side);
   return (
     <span
-      className={`flex items-center gap-1 rounded-full border px-2 py-px text-[10px] font-semibold tracking-wider uppercase ${badge}`}
+      className={`flex items-center gap-1 font-semibold ${pinned ? 'bg-transparent! text-xs' : 'rounded-full border px-2 py-px text-[10px] tracking-wider uppercase'} ${badge}`}
       data-testid="record-sheet-side-badge"
       data-side={side}
     >

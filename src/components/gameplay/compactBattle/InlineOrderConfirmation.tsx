@@ -46,7 +46,7 @@ export function InlineOrderConfirmation({
       data-order-confirmation
       aria-labelledby={heading}
       aria-describedby={children ? description : undefined}
-      className="border-tactical-border bg-tactical-surface text-tactical-text-strong flex w-full min-w-0 flex-col gap-2 rounded-lg border p-2 text-sm"
+      className="border-tactical-border bg-tactical-surface text-tactical-text-strong rounded-control flex w-full min-w-0 flex-col gap-2 border p-2 text-sm"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
         event.preventDefault();

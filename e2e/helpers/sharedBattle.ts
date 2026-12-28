@@ -2,12 +2,17 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { confirmFacing, compareTargets } from './mobileBattle';
+
 export const battlePanel = (page: Page): Locator =>
   page.getByTestId('compact-panel');
 export const battleMenu = (page: Page): Locator =>
   page.getByTestId('compact-menu');
 export const battlePhase = (page: Page): Locator =>
   page.getByTestId('compact-status');
+/** "Round 2 Movement" while the battle runs, however the bar draws it. */
+export const phaseLine = async (page: Page): Promise<string> =>
+  ((await battlePhase(page).textContent()) ?? '').replace(/\s+/g, ' ').trim();
 export const battleAdvance = (page: Page): Locator =>
   page.getByTestId('sp-advance-phase-button');
 /**
@@ -36,12 +41,85 @@ export async function expectBattleRoot(
   return root;
 }
 
+/**
+ * What the moving unit has to do next, in `data-move-step`. A phone has it on
+ * the button that opens the speeds. A wide board has no such button and says
+ * it to a screen reader only.
+ */
+export const moveStep = (page: Page): Locator =>
+  page.locator(
+    '[data-testid="movement-step"], [data-testid="compact-orders"][data-move-step]',
+  );
+
+/** Only there while a wide board shows the speeds for the whole move. */
+const standingSpeeds = (page: Page): Locator =>
+  page.getByTestId('movement-step');
+
+/**
+ * The orders of the acting unit. A wide board shows them for the whole move,
+ * unless another panel stands in their place. Everywhere else a button opens
+ * them.
+ */
 export async function openOrders(page: Page): Promise<Locator> {
   const panel = battlePanel(page);
-  if ((await panel.getAttribute('data-battle-panel')) !== 'orders')
-    await page.getByTestId('compact-orders').click();
+  const opener = page.getByTestId('compact-orders');
+  await expect(opener.or(standingSpeeds(page))).toBeAttached();
+  if ((await panel.getAttribute('data-battle-panel')) !== 'orders') {
+    if (await opener.count()) await opener.click();
+    else await page.keyboard.press('Escape');
+  }
   await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
   return panel;
+}
+
+/**
+ * Back to the board. A phone folds the orders away and focus returns to their
+ * button. On a wide board there is nothing to close: Escape leaves the speeds
+ * where they are.
+ */
+export async function leaveOrders(page: Page): Promise<void> {
+  const panel = battlePanel(page);
+  await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
+  const stands = (await standingSpeeds(page).count()) > 0;
+  await page.keyboard.press('Escape');
+  if (stands) {
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
+    return;
+  }
+  await expect(panel).toBeHidden();
+  await expect(page.getByTestId('compact-orders')).toBeFocused();
+}
+
+/**
+ * The route's price for the chosen speed, without opening anything: on the
+ * chip beside the unit and on the speed button.
+ */
+export async function expectMovePrice(
+  page: Page,
+  mode: string,
+  spent: number,
+  capacity: number,
+): Promise<void> {
+  const chip = page
+    .getByTestId('focused-movement-effects')
+    .locator('[data-effect="route"]');
+  await expect(chip).toBeInViewport({ ratio: 1 });
+  await expect(chip).toHaveText(`${spent}/${capacity}`);
+  await expect(chip).toHaveAttribute(
+    'title',
+    `${mode} ${spent} of ${capacity} MP`,
+  );
+  const speed = page.getByTestId('budget-option-' + mode.toLowerCase());
+  await expect(speed).toBeInViewport({ ratio: 1 });
+  await expect(speed).toHaveAttribute('aria-pressed', 'true');
+  await expect(speed).toHaveAttribute(
+    'title',
+    new RegExp(`^${mode} · Up to ${capacity} MP · `),
+  );
+  await expect(speed).toHaveAccessibleDescription(
+    new RegExp(`Route uses ${spent} of ${capacity} MP\\.`),
+  );
 }
 
 /** Open the Battle menu and return the history button it reveals. */
@@ -92,12 +170,29 @@ export async function openBattleDetails(
   }).toPass({ timeout: 15_000 });
 }
 
-export async function closeBattlePanel(page: Page): Promise<void> {
-  await page.keyboard.press('Escape');
-  await expect(battlePanel(page)).toBeHidden();
+/**
+ * Nothing the player opened covers the board. During a move on a wide board
+ * the speeds come back in the place of the panel that closed.
+ */
+export async function expectPanelClosed(page: Page): Promise<void> {
+  const panel = battlePanel(page);
+  await expect
+    .poll(async () => {
+      if (!(await panel.isVisible())) return 'closed';
+      const shown = await panel.getAttribute('data-battle-panel');
+      return shown === 'orders' && (await standingSpeeds(page).count())
+        ? 'closed'
+        : shown;
+    })
+    .toBe('closed');
 }
 
-/** Switch groups through the visible rail without moving the camera. */
+export async function closeBattlePanel(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expectPanelClosed(page);
+}
+
+/** The same map actions are in the phone menu or the desktop rail. */
 export async function mapTools(
   page: Page,
   section: 'View' | 'Terrain' | 'Targeting',
@@ -106,12 +201,31 @@ export async function mapTools(
     section === 'View' ? 'compact-map' : 'compact-' + section.toLowerCase(),
   );
   const panel = battlePanel(page);
+  if (await page.locator('[data-phone-battle]').isVisible()) {
+    if ((await panel.getAttribute('data-map-section')) === section)
+      return panel;
+    if (!(await trigger.isVisible())) {
+      if (await panel.isVisible()) await closeBattlePanel(page);
+      await battleMenu(page).click();
+    }
+  }
   await expect(trigger).toBeVisible();
   if ((await trigger.getAttribute('aria-expanded')) !== 'true')
     await trigger.click();
   await expect(panel).toHaveAttribute('data-map-section', section);
   await expect(panel).toBeInViewport({ ratio: 1 });
   return panel;
+}
+
+/** The key to the movement bands, folded behind Map Key in the View tools. */
+export async function openMovementKey(page: Page): Promise<Locator> {
+  const view = await mapTools(page, 'View');
+  const toggle = view.getByRole('button', { name: 'Map Key', exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true')
+    await toggle.click();
+  const key = view.getByTestId('mp-legend');
+  await expect(key).toBeInViewport({ ratio: 1 });
+  return key;
 }
 
 export async function reviewShots(page: Page): Promise<Locator> {
@@ -126,46 +240,65 @@ export async function reviewShots(page: Page): Promise<Locator> {
   return review;
 }
 
-/** Use the selected ready mount and a real, reachable target. Nothing
- * is submitted until the caller clicks the explicit Fire button. */
-export async function aimWheelAtFirstTarget(
-  page: Page,
-): Promise<{ id: string; targetId: string | null; fire: Locator }> {
+export interface IBattleAimed {
+  /** The first weapon ordered, and every one of them. */
+  readonly id: string;
+  readonly ids: readonly string[];
+  readonly targetId: string;
+  readonly fire: Locator;
+}
+
+/** Choose the nearest enemy in reach. Every weapon that reaches it is ordered
+ * with it. Nothing is submitted until the caller clicks the Fire button. */
+export async function aimWheelAtFirstTarget(page: Page): Promise<IBattleAimed> {
   const aim = await aimWheelIfTarget(page);
-  expect(aim, 'a target for the weapon').not.toBeNull();
+  expect(aim, 'an enemy in reach').not.toBeNull();
   return aim!;
 }
 
-/** The same, or null when the weapon reaches nobody from here. */
+/** The same, or null when no weapon reaches anybody from here. */
 export async function aimWheelIfTarget(
   page: Page,
-): Promise<{ id: string; targetId: string | null; fire: Locator } | null> {
-  const wheel = page.getByTestId('weapon-wheel-grip');
+): Promise<IBattleAimed | null> {
+  await confirmFacing(page);
   const fire = page.getByTestId('volley-fire-button');
-  await expect(wheel).toBeVisible();
   await expect(fire).toBeDisabled();
-  await wheel.click();
-  const mount = page.locator(
-    'button[data-current][data-testid^="weapon-toggle-"]',
-  );
-  const id = (await mount.getAttribute('data-testid'))!.slice(
-    'weapon-toggle-'.length,
-  );
-  await mount.click();
-  const targets = page.getByTestId('compact-targets');
+  const targets = await compareTargets(page);
   const target = targets.getByRole('button').first();
-  await expect(target.or(targets.getByText(/^No targets for/))).toBeVisible();
+  const noTargets = targets.getByText('No Valid Targets');
+  await expect(target.or(noTargets)).toBeVisible();
   if (!(await target.isVisible())) return null;
-  await expect(target).toHaveAccessibleName(/\d+\+.*\d+%/);
-  const targetId = await target.getAttribute('data-target-unit');
+  await expect(target).toHaveAccessibleName(/\d+ weapons? can reach$/);
+  const reach = await target.getAttribute('data-reach');
+  const targetId = (await target.getAttribute('data-target-unit'))!;
   await target.click();
-  await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
+  if (await page.locator('[data-phone-battle]').isVisible()) {
+    await page.getByTestId('shot-details').click();
+    await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
+    await closeBattlePanel(page);
+  } else {
+    await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
+  }
   await expect(page.getByTestId('attack-focused-target')).toHaveAttribute(
     'data-target-id',
-    targetId!,
+    targetId,
   );
   await expect(page.getByTestId('compact-shot-results')).toBeHidden();
-  await expect(fire).toHaveText('Fire 1');
   await expect(fire).toBeEnabled();
-  return { id, targetId, fire };
+  const ids = await orderedWeapons(page);
+  // A prone 'Mech fires one arm, so not all that could reach need be ordered.
+  expect(ids.length).toBeGreaterThan(0);
+  expect(ids.length).toBeLessThanOrEqual(Number(reach));
+  await expect(fire).toHaveText(String(ids.length));
+  return { id: ids[0], ids, targetId, fire };
+}
+
+/** The weapons that the menu shows as aimed at the chosen enemy, in a local
+ * battle or on a server. */
+async function orderedWeapons(page: Page): Promise<readonly string[]> {
+  return page
+    .locator('[data-aimed-weapons]')
+    .evaluateAll((rows) =>
+      rows.flatMap((row) => row.getAttribute('data-aimed-weapons')!.split(' ')),
+    );
 }

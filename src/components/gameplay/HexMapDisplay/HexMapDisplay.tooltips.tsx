@@ -8,6 +8,7 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
+import type { IMovementUsed } from '../overlays/waypointBadge';
 import type { IsometricTerrainOccluderInfo } from './projection';
 
 import { CombatDetailRows } from './HexMapDisplay.combatDetailRows';
@@ -45,6 +46,8 @@ interface MapHtmlOverlaysProps {
   readonly compactTabletop?: boolean;
   /** Map tokens; the compact tooltip names only targets the viewer can see. */
   readonly tokens?: readonly IUnitToken[];
+  /** What an earlier move of this turn used of every price shown. */
+  readonly movementUsed?: IMovementUsed;
 }
 
 function renderMapHoverTooltip({
@@ -56,6 +59,7 @@ function renderMapHoverTooltip({
   hoverIsometricOccluderInfo,
   compactTabletop = false,
   tokens,
+  movementUsed,
 }: MapHtmlOverlaysProps): React.ReactElement | null {
   if (compactTabletop) {
     return (
@@ -66,6 +70,7 @@ function renderMapHoverTooltip({
         hoverTerrainInfo={hoverTerrainInfo}
         hoverProjectionInfo={hoverProjectionInfo}
         tokens={tokens}
+        movementUsed={movementUsed}
       />
     );
   }
@@ -172,7 +177,7 @@ function UnreachableHoverTooltip({
 }): React.ReactElement {
   return (
     <div
-      className="bg-surface-deep/90 text-text-theme-primary pointer-events-none absolute top-2 left-1/2 max-w-[260px] -translate-x-1/2 rounded px-2 py-1 text-xs font-medium shadow"
+      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[260px] -translate-x-1/2 px-2 py-1 text-xs font-medium shadow"
       data-testid="hex-unreachable-tooltip"
       role="tooltip"
     >
@@ -203,7 +208,7 @@ function MovementHoverTooltip({
 
   return (
     <div
-      className="bg-surface-deep/90 text-text-theme-primary pointer-events-none absolute top-2 left-1/2 max-w-[300px] -translate-x-1/2 rounded px-3 py-2 text-xs shadow"
+      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[300px] -translate-x-1/2 px-3 py-2 text-xs shadow"
       data-testid="hex-movement-tooltip"
       role="tooltip"
     >
@@ -259,7 +264,7 @@ function CombatHoverTooltip({
 
   return (
     <div
-      className="bg-surface-deep/90 text-text-theme-primary pointer-events-none absolute top-2 left-1/2 max-w-[300px] -translate-x-1/2 rounded px-3 py-2 text-xs shadow"
+      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[300px] -translate-x-1/2 px-3 py-2 text-xs shadow"
       data-testid="hex-combat-tooltip"
       role="tooltip"
     >

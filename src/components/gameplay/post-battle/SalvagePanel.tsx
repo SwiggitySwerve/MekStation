@@ -91,11 +91,11 @@ function CandidateRow({
 }): React.ReactElement {
   return (
     <li
-      className="border-border-theme-subtle flex items-center justify-between border-b py-2 last:border-b-0"
+      className="border-edge-box flex items-center justify-between border-b py-2 last:border-b-0"
       data-testid={`salvage-candidate-${candidate.unitId}`}
     >
       <div>
-        <div className="text-text-theme-primary text-sm font-medium">
+        <div className="text-text-theme-primary text-sm font-normal">
           {candidate.designation}
         </div>
         <div className="text-text-theme-secondary mt-0.5 text-xs">
@@ -158,7 +158,7 @@ export function SalvagePanel({
           className="mb-4 grid grid-cols-2 gap-4 text-sm"
           data-testid="salvage-totals"
         >
-          <div className="bg-surface-raised/30 rounded-md p-3">
+          <div className="bg-surface-raised/30 rounded-control p-3">
             <div className="text-text-theme-secondary text-xs">
               Your Company
             </div>
@@ -169,7 +169,7 @@ export function SalvagePanel({
               <Amount value={report.totalValueMercenary} />
             </div>
           </div>
-          <div className="bg-surface-raised/30 rounded-md p-3">
+          <div className="bg-surface-raised/30 rounded-control p-3">
             <div className="text-text-theme-secondary text-xs">Employer</div>
             <div
               className="mt-1 whitespace-nowrap text-cyan-400 tabular-nums"

@@ -144,7 +144,7 @@ function PrestigeList({
           data-testid={`prestige-row-${record.unitId}`}
           actions={
             <>
-              <div className="bg-surface-raised h-2 w-32 overflow-hidden rounded">
+              <div className="bg-surface-raised rounded-tag h-2 w-32 overflow-hidden">
                 <div
                   className="bg-accent h-full"
                   style={{

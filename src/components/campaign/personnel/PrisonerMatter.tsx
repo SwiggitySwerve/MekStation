@@ -109,7 +109,7 @@ export function PrisonerMatter({
 
   return (
     <div className="mt-3" data-testid="prisoner-matter">
-      <h3 className="text-text-theme-primary font-medium">{title}</h3>
+      <h3 className="text-text-theme-primary font-semibold">{title}</h3>
       <p className="text-text-theme-secondary text-sm">{description}</p>
       <ul className="mt-2 space-y-2">
         {answers.map((answer) => (

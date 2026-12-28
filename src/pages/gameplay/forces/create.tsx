@@ -13,6 +13,7 @@ import {
   Textarea,
   Badge,
   Notice,
+  choiceClasses,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useForceSelector } from '@/stores/useForceStore';
@@ -65,14 +66,10 @@ function ForceTypeCard({
       onClick={onClick}
       data-testid={`force-type-${option.type}`}
       aria-pressed={isSelected}
-      className={`rounded-lg border-2 p-4 text-left transition-all duration-200 ${
-        isSelected
-          ? 'border-accent bg-accent/10'
-          : 'border-border-theme-subtle hover:border-border-theme bg-surface-raised/50'
-      } `}
+      className={`rounded-box flex flex-col p-4 text-left transition-colors ${choiceClasses(isSelected)}`}
     >
       <div className="mb-2 flex items-start justify-between gap-2">
-        <h3 className="text-text-theme-primary font-bold">
+        <h3 className="text-text-theme-primary font-semibold">
           {getForceTypeName(option.type)}
         </h3>
         <Badge variant={isSelected ? 'amber' : 'slate'} size="sm">
@@ -156,7 +153,7 @@ export default function CreateForcePage(): React.ReactElement {
       backLink="/gameplay/forces"
       backLabel="Back to Roster"
     >
-      <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-6">
+      <form onSubmit={handleSubmit} className="max-w-3xl space-y-6">
         <Notice>{error}</Notice>
 
         <div className="space-y-4">
@@ -192,7 +189,7 @@ export default function CreateForcePage(): React.ReactElement {
         </div>
 
         <fieldset>
-          <legend className="text-text-theme-primary mb-3 text-lg font-semibold">
+          <legend className="text-text-theme-primary text-card mb-3">
             Force Type
           </legend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -208,14 +205,14 @@ export default function CreateForcePage(): React.ReactElement {
         </fieldset>
 
         {/* Actions */}
-        <div className="border-border-theme-subtle flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+        <div className="border-edge-box flex flex-wrap items-center justify-end gap-2 border-t pt-4">
           <Button
             type="button"
             variant="ghost"
             onClick={handleCancel}
             disabled={isLoading}
             data-testid="cancel-btn"
-            className="mr-auto"
+            className="quiet-start mr-auto"
           >
             Cancel
           </Button>

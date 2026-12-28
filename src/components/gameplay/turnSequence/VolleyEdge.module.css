@@ -17,7 +17,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  gap: 4px;
   flex-basis: auto;
 }
 .edge [aria-live] > *,
@@ -25,8 +25,8 @@
   background: color-mix(in srgb, var(--tactical-surface) 88%, transparent);
   color: var(--tactical-text-strong);
   box-shadow: var(--button-rim);
-  border-radius: 16px;
-  padding: 5px 10px;
+  border-radius: var(--control-radius);
+  padding: 4px 8px;
   text-shadow: 0 1px 2px #0007;
   margin: 0;
   overflow-wrap: anywhere;
@@ -43,7 +43,7 @@
 }
 .edge [aria-live] + div {
   flex-shrink: 0;
-  gap: 2px;
+  gap: 4px;
 }
 .edge button,
 .pager button {
@@ -110,9 +110,9 @@
   flex-direction: column;
   background: var(--hud-surface);
   box-shadow: var(--button-rim);
-  border-radius: 12px;
-  padding: 4px 7px;
-  gap: 3px;
+  border-radius: var(--control-radius);
+  padding: 4px 8px;
+  gap: 4px;
   overflow-wrap: anywhere;
 }
 .finished p {

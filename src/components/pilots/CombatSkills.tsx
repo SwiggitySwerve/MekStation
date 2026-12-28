@@ -62,7 +62,7 @@ function SkillRow({
       className={`flex items-center gap-3 py-3 ${trade ? 'flex-wrap' : ''}`}
     >
       <span
-        className={`w-8 text-center text-2xl font-bold tabular-nums ${skillTextClass(value)}`}
+        className={`text-section w-8 text-center tabular-nums ${skillTextClass(value)}`}
       >
         {value}
       </span>
@@ -122,7 +122,7 @@ export function CombatSkills({
   return (
     <Card variant="dark">
       <CardSection title={title}>
-        <ul className="divide-border-theme-subtle divide-y">
+        <ul className="divide-edge-box divide-y">
           <SkillRow
             skill="gunnery"
             value={skills.gunnery}

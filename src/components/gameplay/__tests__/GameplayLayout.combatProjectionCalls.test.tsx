@@ -72,63 +72,70 @@ describe('GameplayLayout whole-map combat projection calls per selection (perf P
     });
   });
 
-  it('projects the whole map once for a selection and not again for a target', () => {
-    const session = H.createWeaponPhaseSession(2);
-    const grid = H.createMinimalGrid(session.config.mapRadius);
-    const mapHexes = grid.hexes.size;
-    const interactiveSession = {
-      ...H.createInteractiveSessionStub(session, grid),
-      getState: () => session.currentState,
-    } as unknown as ReturnType<typeof H.createInteractiveSessionStub>;
-    const unitWeapons = {
-      ...H.createDemoWeapons(),
-      'unit-player-1': [H.createSmallLaser()],
-    };
+  it.each(H.BATTLE_KINDS)(
+    'projects the whole map once for a selection in %s and not again for a target',
+    (_name, kind) => {
+      const session = kind(H.createWeaponPhaseSession(2));
+      const grid = H.createMinimalGrid(session.config.mapRadius);
+      const mapHexes = grid.hexes.size;
+      const interactiveSession = {
+        ...H.createInteractiveSessionStub(session, grid),
+        getState: () => session.currentState,
+      } as unknown as ReturnType<typeof H.createInteractiveSessionStub>;
+      const unitWeapons = {
+        ...H.createDemoWeapons(),
+        'unit-player-1': [H.createSmallLaser()],
+      };
 
-    const view = H.renderLayout({
-      session,
-      selectedUnitId: null,
-      unitWeapons,
-      interactiveSession,
-    });
-    coreProjection.mockClear();
+      const view = H.renderLayout({
+        session,
+        selectedUnitId: null,
+        unitWeapons,
+        interactiveSession,
+      });
+      coreProjection.mockClear();
 
-    // 1. Select the attacker: the store's click gate, then the render.
-    const storeTargetIds = storeTokenClick(
-      session,
-      interactiveSession,
-      unitWeapons,
-    );
-    view.rerender(
-      <H.GameplayLayout
-        session={session}
-        selectedUnitId="unit-player-1"
-        onUnitSelect={jest.fn()}
-        onAction={jest.fn()}
-        isPlayerTurn={true}
-        unitWeapons={unitWeapons}
-        maxArmor={H.createDemoMaxArmor()}
-        maxStructure={H.createDemoMaxStructure()}
-        pilotNames={H.createDemoPilotNames()}
-        heatSinks={H.createDemoHeatSinks()}
-        unitSpas={H.createDemoUnitSpas()}
-        interactiveSession={interactiveSession}
-        playerSide={H.GameSide.Player}
-      />,
-    );
-    const selection = callCounts(mapHexes);
+      // 1. Select the attacker: the store's click gate, then the render.
+      const storeTargetIds = storeTokenClick(
+        session,
+        interactiveSession,
+        unitWeapons,
+      );
+      view.rerender(
+        <H.GameplayLayout
+          session={session}
+          selectedUnitId="unit-player-1"
+          onUnitSelect={jest.fn()}
+          onAction={jest.fn()}
+          isPlayerTurn={true}
+          unitWeapons={unitWeapons}
+          maxArmor={H.createDemoMaxArmor()}
+          maxStructure={H.createDemoMaxStructure()}
+          pilotNames={H.createDemoPilotNames()}
+          heatSinks={H.createDemoHeatSinks()}
+          unitSpas={H.createDemoUnitSpas()}
+          interactiveSession={interactiveSession}
+          playerSide={H.GameSide.Player}
+        />,
+      );
+      const selection = callCounts(mapHexes);
 
-    // 2. Choose the target.
-    coreProjection.mockClear();
-    H.act(() => {
-      useGameplayStore.setState((state) => ({
-        attackPlan: { ...state.attackPlan, targetUnitId: 'unit-opponent-1' },
-      }));
-    });
-    const target = callCounts(mapHexes);
+      // 2. Choose the target.
+      coreProjection.mockClear();
+      H.act(() => {
+        useGameplayStore.setState((state) => ({
+          attackPlan: { ...state.attackPlan, targetUnitId: 'unit-opponent-1' },
+        }));
+      });
+      const target = callCounts(mapHexes);
 
-    expect(storeTargetIds).toEqual(['unit-opponent-1']);
-    expect(selection).toEqual({ wholeMap: 1, partial: 0 });
-    expect(target.wholeMap).toBe(0);
-  });
+      expect(storeTargetIds).toEqual(['unit-opponent-1']);
+      // Each enemy in view shows its odds: one hex, not the map.
+      expect(selection).toEqual({
+        wholeMap: 1,
+        partial: storeTargetIds.length,
+      });
+      expect(target.wholeMap).toBe(0);
+    },
+  );
 });

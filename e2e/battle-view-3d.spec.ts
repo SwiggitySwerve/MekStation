@@ -566,7 +566,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await page.getByTestId(`unit-token-${unitId}`).click();
     const record = battlePanel(page).getByTestId('record-sheet');
     await expect(record).toHaveAccessibleName(/Atlas.*record sheet/i);
-    const svgName = await record
+    const svgName = await battlePanel(page)
       .getByTestId('record-sheet-unit-name')
       .innerText();
     expect(await selectedUnitId(page)).toBe(openingSelection);
@@ -672,9 +672,9 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     if (!near) return;
     await page.mouse.click(near.x, near.y);
     await expect(record).toHaveAccessibleName(/Atlas.*record sheet/i);
-    await expect(record.getByTestId('record-sheet-unit-name')).toHaveText(
-      svgName,
-    );
+    await expect(
+      battlePanel(page).getByTestId('record-sheet-unit-name'),
+    ).toHaveText(svgName);
     expect(await selectedUnitId(page)).toBe(openingSelection);
     await closeBattlePanel(page);
 
@@ -691,7 +691,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await waitForNextFrame(page, beforeActivation);
     await declineActivation(page).click();
     await completePhase(page, 'Lock Movement');
-    await expect(page.getByTestId('weapon-wheel-grip')).toBeVisible();
+    await expect(page.getByTestId('attack-intent-composer')).toBeVisible();
     await expect.poll(() => selectedUnitId(page)).toBe(unitId);
     await settle(page);
 
@@ -738,7 +738,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         .screenshot({ path: path.join(SHOT_DIR, 'battle-3d-target.png') });
     }
     // Unassign: the lock marker goes again.
-    await page.getByRole('button', { name: 'Undo last shot' }).click();
+    await page.getByRole('button', { name: 'Undo last order' }).click();
     await expect(aimed.fire).toBeDisabled();
     await expect
       .poll(async () => (await rings(page, enemyId))?.target)
@@ -944,7 +944,10 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     // Close the flyout so the canvas, not the panel, takes the hex click.
     await closeBattlePanel(page);
-    await expect(page.getByTestId('compact-orders')).toBeEnabled();
+    await expect(page.getByTestId('movement-step')).toHaveAttribute(
+      'data-move-step',
+      'plot-or-stay',
+    );
 
     // One click on the clearest reachable hex the scene's pick resolves to
     // itself: that exact hex must become the composed waypoint.
@@ -970,14 +973,12 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     });
     expect(pickerOnTop, 'facing picker above the 3D canvas').toBe(true);
 
-    // Pick the gait through Orders, then commit from the edge of the board.
-    await page.getByTestId('compact-orders').click();
+    // Pick the gait in the panel, then commit from the edge of the board.
     const walkOption = page.getByTestId('budget-option-walk');
     const budgetOption = (await walkOption.count())
       ? walkOption
       : page.locator('[data-testid^="budget-option-"]').first();
     await budgetOption.click();
-    await closeBattlePanel(page);
     const lockIn = page.getByTestId('movement-lock-in-btn');
     await expect(lockIn).toBeEnabled();
     await checkOrbitRoute(page, unitId);
@@ -1165,7 +1166,10 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     }, unitId);
     if (!destination) throw new Error('No unoccupied reachable hex');
     expect(await selectedUnitId(page)).toBe(unitId);
-    await expect(page.getByTestId('compact-orders')).toBeEnabled();
+    await expect(page.getByTestId('movement-step')).toHaveAttribute(
+      'data-move-step',
+      'plot-or-stay',
+    );
     await page
       .getByTestId(`hex-${destination.q}-${destination.r}`)
       .dispatchEvent('click');

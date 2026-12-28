@@ -70,9 +70,9 @@ export function ResultBanner({
   const reasonLabel = formatResultReason({ outcome, reason, turnLimit });
 
   return (
-    <div className={`bg-gradient-to-r ${color} rounded-xl p-8 text-center`}>
+    <div className={`bg-gradient-to-r ${color} rounded-box p-8 text-center`}>
       <div className={`${textColor} mb-4 flex justify-center`}>{icon}</div>
-      <h2 className={`text-3xl font-bold ${textColor} mb-2`}>{title}</h2>
+      <h2 className={`text-page ${textColor} mb-2`}>{title}</h2>
       {reasonLabel && (
         <p className={`${textColor} opacity-80`}>{reasonLabel}</p>
       )}
@@ -140,8 +140,8 @@ export function BattleSummary({
       <ResultExplanationCard explanation={resultExplanation} />
 
       <Card>
-        <div className="border-border-theme border-b p-4">
-          <h3 className="text-text-theme-primary font-medium">
+        <div className="border-edge-box border-b p-4">
+          <h3 className="text-text-theme-primary font-semibold">
             Battle Statistics
           </h3>
         </div>
@@ -304,11 +304,11 @@ export function UnitStatusRow({
   const conditionUnknown = intact && !condition.damage;
 
   return (
-    <div className="border-border-theme/50 hover:bg-surface-base/30 border-b px-4 py-3 transition-colors last:border-b-0">
+    <div className="border-edge-box hover:bg-surface-base/30 border-b px-4 py-3 transition-colors last:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         {/* A name too long for the row gets a line of its own. */}
         <div className="max-w-full">
-          <p className="text-text-theme-primary font-medium break-words">
+          <p className="text-text-theme-primary font-normal break-words">
             {unit.name}
           </p>
           <div className="text-text-theme-muted flex items-center gap-2 text-xs">

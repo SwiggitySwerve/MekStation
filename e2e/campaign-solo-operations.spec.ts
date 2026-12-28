@@ -196,7 +196,7 @@ async function journey(page: Page, desk: IDesk) {
         animations: 'disabled',
       });
     }
-    await page.getByTestId('compact-map').click();
+    await mapTools(page, 'View');
     await page.getByTestId('projection-tabletop').click();
     await closeBattlePanel(page);
     await page.setViewportSize(originalSize);

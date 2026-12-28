@@ -53,7 +53,7 @@ export function AwardBadge({
     >
       {/* Icon Circle */}
       <div
-        className={`flex h-14 w-14 items-center justify-center rounded-full border-2 text-base font-bold tracking-wide uppercase transition-all duration-300 ${rarityBg} ${rarityBorder} ${earned ? rarityColor : 'text-text-theme-muted opacity-40'} ${earned && rarityGlow ? `shadow-lg ${rarityGlow}` : ''} ${isClickable ? 'group-hover:scale-110' : ''} ${isLegendary && earned ? 'ring-offset-surface-base ring-1 ring-amber-400/30 ring-offset-1' : ''} `}
+        className={`text-card flex h-14 w-14 items-center justify-center rounded-full border-2 tracking-wide uppercase transition-all duration-300 ${rarityBg} ${rarityBorder} ${earned ? rarityColor : 'text-text-theme-muted opacity-40'} ${earned && rarityGlow ? `shadow-lg ${rarityGlow}` : ''} ${isClickable ? 'group-hover:scale-110' : ''} ${isLegendary && earned ? 'ring-offset-surface-base ring-1 ring-amber-400/30 ring-offset-1' : ''} `}
       >
         {earned ? (
           <IconComponent size={28} strokeWidth={strokeWidth} />
@@ -64,7 +64,7 @@ export function AwardBadge({
 
       {/* Award Name */}
       <span
-        className={`text-center text-sm leading-tight font-medium ${earned ? 'text-text-theme-secondary' : 'text-text-theme-muted opacity-60'} ${isClickable ? 'group-hover:text-text-theme-primary transition-colors' : ''} `}
+        className={`text-center text-sm leading-tight font-normal ${earned ? 'text-text-theme-secondary' : 'text-text-theme-muted opacity-60'} ${isClickable ? 'group-hover:text-text-theme-primary transition-colors' : ''} `}
       >
         {earned ? award.name : '???'}
       </span>

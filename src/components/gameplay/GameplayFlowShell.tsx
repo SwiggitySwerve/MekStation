@@ -24,7 +24,7 @@ const flowColumns: DataColumn<(typeof GAMEPLAY_UI_FLOWS)[number]>[] = [
     cell: (flow) => (
       <div className="space-y-2">
         <div>
-          <div className="text-text-theme-primary font-medium">
+          <div className="text-text-theme-primary font-normal">
             {flow.displayName}
           </div>
           <div className="text-text-theme-muted font-mono text-xs">
@@ -46,7 +46,7 @@ const flowColumns: DataColumn<(typeof GAMEPLAY_UI_FLOWS)[number]>[] = [
           ))}
         </div>
         <Link
-          className="inline-flex items-center text-sm font-medium !text-cyan-300 hover:!text-cyan-200 hover:underline pointer-coarse:min-h-11"
+          className="inline-flex items-center text-sm font-normal !text-cyan-300 hover:!text-cyan-200 hover:underline pointer-coarse:min-h-11"
           href={flow.primaryAction.href}
           data-testid={`gameplay-flow-action-${flow.journeyId}`}
         >
@@ -67,16 +67,16 @@ const flowColumns: DataColumn<(typeof GAMEPLAY_UI_FLOWS)[number]>[] = [
         {flow.checkpoints.map((checkpoint, index) => (
           <li
             key={checkpoint.id}
-            className={`rounded border px-2 py-1 ${visibilityClass[checkpoint.visibility]}`}
+            className={`rounded-tag border px-2 py-1 ${visibilityClass[checkpoint.visibility]}`}
             data-testid={`gameplay-flow-checkpoint-${flow.journeyId}-${checkpoint.id}`}
           >
-            <span className="font-medium">
+            <span className="font-normal">
               {index + 1}. {checkpoint.label}
             </span>
             <span className="ml-2 text-xs opacity-80">
               {visibilityLabel[checkpoint.visibility]}
             </span>
-            <div className="font-mono text-[11px] opacity-75">
+            <div className="font-mono text-xs opacity-75">
               {checkpoint.href}
             </div>
           </li>
@@ -102,14 +102,14 @@ export function GameplayFlowShell(): React.ReactElement {
   return (
     <section
       aria-labelledby="gameplay-flow-shell-heading"
-      className="border-border-theme-subtle mb-8 border-y py-5"
+      className="border-edge-box mb-8 border-y py-4"
       data-testid="gameplay-flow-shell"
     >
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h2
             id="gameplay-flow-shell-heading"
-            className="text-text-theme-primary text-xl font-semibold"
+            className="text-text-theme-primary text-section"
           >
             Validated Gameplay Flows
           </h2>
@@ -123,7 +123,7 @@ export function GameplayFlowShell(): React.ReactElement {
         </Badge>
       </div>
 
-      <div className="border-border-theme-subtle border">
+      <div className="border-edge-box border">
         <DataTable
           label="Validated Gameplay Flows"
           columns={flowColumns}

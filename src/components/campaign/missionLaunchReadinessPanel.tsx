@@ -184,7 +184,7 @@ export function MissionReadinessPanel({
           return (
             <div
               key={unit.unitId}
-              className="border-border-theme-subtle bg-surface-deep rounded-lg border p-3"
+              className="border-edge-box bg-surface-deep rounded-control border p-3"
               data-testid={`mission-readiness-unit-${unit.unitId}`}
             >
               <Checkbox
@@ -266,7 +266,7 @@ export function MissionReadinessPanel({
 
       {projection.unresolvedBlockers.length > 0 ? (
         <div
-          className="mt-3 rounded border border-rose-700/60 bg-rose-950/30 p-3"
+          className="rounded-control mt-3 border border-rose-700/60 bg-rose-950/30 p-3"
           data-testid="mission-readiness-blockers"
         >
           <p className="text-sm font-semibold text-rose-200">

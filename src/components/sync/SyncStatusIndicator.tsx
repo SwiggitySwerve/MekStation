@@ -90,7 +90,7 @@ export function SyncStatusIndicator({
       </span>
 
       {/* Status label */}
-      <span className="text-text-theme-secondary text-sm font-medium">
+      <span className="text-text-theme-secondary text-sm font-normal">
         {config.label}
       </span>
 

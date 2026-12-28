@@ -30,7 +30,7 @@ export function OverviewIssueSummary({
   if (failing.length === 0) return null;
   return (
     <div
-      className={`${BUILD_STATE_TINT_CLASS[readiness.status.state]} min-w-0 rounded-lg border p-3 sm:hidden`}
+      className={`${BUILD_STATE_TINT_CLASS[readiness.status.state]} rounded-control min-w-0 border p-3 sm:hidden`}
       data-testid="overview-issue-summary"
     >
       <BuildReadinessList

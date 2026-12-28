@@ -28,7 +28,7 @@ export function PictureCode({
       aria-label={label}
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
-      className="h-28 w-28 shrink-0 rounded"
+      className="rounded-tag h-28 w-28 shrink-0"
     >
       <rect width={size} height={size} fill="#fff" />
       <path d={path} fill="#000" />

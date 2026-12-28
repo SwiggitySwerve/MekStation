@@ -145,7 +145,7 @@ export function ActionMenu({
           tabIndex={-1}
           aria-label={label}
           onKeyDown={onMenuKeyDown}
-          className={`border-border-theme bg-surface-base absolute z-30 min-w-48 overflow-hidden rounded-md border shadow-xl ${PLACES[place]}`}
+          className={`border-edge-box bg-surface-base rounded-control absolute z-30 min-w-48 overflow-hidden border shadow-xl ${PLACES[place]}`}
         >
           {items.map((item) => (
             <button

@@ -45,9 +45,7 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
   return (
     <div className="space-y-4">
       <section className="space-y-3">
-        <h3 className="text-text-theme-primary text-lg font-semibold">
-          Export
-        </h3>
+        <h3 className="text-text-theme-primary text-card">Export</h3>
         <p className="text-text-theme-secondary text-sm">
           Save your campaigns, matches, replays, custom units and settings to
           one zip file that you can keep somewhere safe, or bring to another
@@ -87,7 +85,7 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
               Your data was saved to {outcome.filePath}
             </Notice>
             <Disclosure title="Not in the File">
-              <ul className="text-text-theme-secondary list-disc pl-5 text-sm">
+              <ul className="text-text-theme-secondary list-disc pl-4 text-sm">
                 {outcome.leftOut.map((item) => (
                   <li key={item}>{item}</li>
                 ))}

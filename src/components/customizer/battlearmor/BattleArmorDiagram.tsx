@@ -11,7 +11,7 @@ export function BattleArmorDiagram(): React.ReactElement {
 
   return (
     <div
-      className="bg-surface-base border-border-theme-subtle flex flex-col gap-2 rounded-lg border p-4 text-xs"
+      className="bg-surface-base border-edge-box rounded-box flex flex-col gap-2 border p-4 text-xs"
       data-testid="battlearmor-armor"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">

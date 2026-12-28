@@ -1,0 +1,127 @@
+/*
+ * The one see-through button of the battle screen, and what goes with it: the
+ * glass itself, its pressed, disabled and focus looks, the text that is only
+ * read aloud, and the solid look for a player who asks for less transparency.
+ *
+ * No other battle sheet paints glass or hides text. A control with a class of
+ * its own takes the look with `composes`:
+ *
+ *   .undo { composes: button from './BattleButton.module.css'; }
+ *
+ * Buttons that another component draws get it from the part that holds them:
+ * `buttons`, `commands`, `menuButtons` and the others below.
+ */
+
+/* The battle itself. Every glass reads these variables, so one rule makes all
+   of them solid. */
+.frame {
+  --tool-glass: color-mix(in srgb, var(--tactical-surface) 58%, transparent);
+  --button-rim:
+    inset 0 0 0 1px color-mix(in srgb, var(--tactical-text) 22%, transparent),
+    0 1px 4px #10202944;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .frame {
+    --tool-glass: var(--tactical-surface);
+  }
+}
+
+/* The glass has no border: it fills the whole touch target, and the rim is
+   drawn inside it. */
+.glass,
+.button,
+.buttons button,
+.commands :is([data-command-id], summary),
+.menuButtons > button,
+.menuButtons > [role='group'] > :is(button, a),
+.dangerButtons
+  button:is(
+    [data-command-id],
+    [data-testid='withdraw-disclosure-toggle'],
+    [data-testid='concede-button']
+  ),
+.moveOrders [data-posture-action],
+.turns [data-testid='isometric-rotation-controls'],
+.frame [data-testid='battle-view-3d-heading-controls'] button {
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--tool-glass);
+  box-shadow: var(--button-rim);
+  backdrop-filter: blur(5px);
+}
+
+/* The corner is round to the eye only. The browser takes no tap in a rounded
+   corner of an element, and there it would reach the map, so each button carries
+   its whole square, never smaller than a thumb. `taps` gives that to every
+   button of the part that holds it. A speed button draws its own face. */
+.button,
+.buttons button,
+.commands :is([data-command-id], summary),
+.menuButtons > button,
+.menuButtons > [role='group'] > :is(button, a),
+.dangerButtons button,
+:where(.taps) button {
+  position: relative;
+  isolation: isolate;
+}
+.button::before,
+.buttons button::before,
+.commands :is([data-command-id], summary)::before,
+.menuButtons > button::before,
+.menuButtons > [role='group'] > :is(button, a)::before,
+.dangerButtons button::before,
+.taps button:not([data-budget-mode])::before {
+  content: '';
+  position: absolute;
+  /* Behind the words and the icon. */
+  z-index: -1;
+  inset: min(0px, 50% - 22px);
+}
+
+.button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.frame
+  .button:is(
+    [aria-expanded='true'],
+    [aria-pressed='true'],
+    [data-camera-focused='true']
+  ) {
+  color: var(--tactical-primary);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+/* The picture on it has colours of its own: only the line shows it is open. */
+.marksOpen button[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--tactical-primary);
+}
+.button:disabled,
+.dims button:disabled {
+  opacity: 0.55;
+}
+.focus button:focus-visible {
+  outline: 2px solid var(--tactical-primary);
+  outline-offset: -2px;
+}
+
+/* For assistive technology only. */
+.spoken,
+.frame [data-commit-name],
+.frame [data-testid='phase-change-announcer-region'],
+.frame [data-testid='rail-token-strip'] section > div:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@container battle (orientation: portrait) {
+  .frame [data-folded] [data-words] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

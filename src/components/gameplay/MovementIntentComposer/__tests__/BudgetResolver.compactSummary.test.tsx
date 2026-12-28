@@ -91,11 +91,15 @@ describe('Wide battle movement controls', () => {
     );
     expect(screen.getByTestId('budget-option-walk')).toHaveAttribute(
       'title',
-      'Heat +1 · Def +1 · Fire +1',
+      expect.stringMatching(
+        /^Walk · Up to \d+ MP · Heat \+1 · Def \+1 · Fire \+1$/,
+      ),
     );
     expect(screen.getByTestId('budget-option-run')).toHaveAttribute(
       'title',
-      'Heat +2 · Def +0 · Fire +3',
+      expect.stringMatching(
+        /^Run · Up to 5 MP · Heat \+2 · Def \+0 · Fire \+3$/,
+      ),
     );
     expect(screen.getByTestId('budget-check-run-0')).toBeVisible();
     fireEvent.click(lock);
@@ -123,7 +127,7 @@ describe('Wide battle movement controls', () => {
     expect(strip).toHaveTextContent('Walk 2 of 3 MP · Heat +0');
     expect(screen.getByTestId('budget-option-walk')).toHaveAttribute(
       'title',
-      'Heat +0 · Fire -1',
+      'Walk · Up to 3 MP · Heat +0 · Fire -1',
     );
     expect(strip).not.toHaveTextContent(/Def|roll/);
   });
@@ -162,7 +166,7 @@ describe('BudgetResolver compact Lock In summary', () => {
     ).toHaveAccessibleDescription('Pick a mode');
   });
 
-  it('adds no summary outside the compact surface, where the mode rows sit beside Lock In', () => {
+  it('adds no summary until the board has its commit slot', () => {
     render(
       <BudgetResolver
         affordableBudgets={[walk, run]}
@@ -175,9 +179,9 @@ describe('BudgetResolver compact Lock In summary', () => {
     expect(
       screen.queryByTestId('movement-lock-in-summary'),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByTestId('movement-lock-in-btn'),
-    ).not.toHaveAccessibleDescription();
+    expect(screen.getByTestId('movement-lock-in-btn')).not.toHaveAttribute(
+      'aria-describedby',
+    );
   });
 });
 

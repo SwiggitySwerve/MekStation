@@ -24,11 +24,14 @@ import { useIdentitySelector } from '@/stores/useIdentityStore';
 export function MatchPageHeader({
   title,
   menu,
+  recovery,
   children,
 }: {
   readonly title: string;
   /** Rare actions on the whole page, in the top right corner. */
   readonly menu?: React.ReactNode;
+  /** Put the next step before the general preview warning. */
+  readonly recovery?: React.ReactNode;
   /** At the right edge, below the title on a narrow screen. */
   readonly children?: React.ReactNode;
 }): React.ReactElement {
@@ -45,11 +48,12 @@ export function MatchPageHeader({
         {menu}
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div>
-          <h1 className="text-text-theme-primary text-3xl font-bold">
+        <div className={recovery ? 'text-balance' : undefined}>
+          <h1 className="text-text-theme-primary text-page text-balance">
             {title}
           </h1>
-          <ModeAvailabilityNotice mode="hosted" />
+          {recovery}
+          <ModeAvailabilityNotice mode="hosted" sentenceOnly={!!recovery} />
         </div>
         {children}
       </div>
@@ -93,7 +97,7 @@ export function MatchSignIn({
   const describedBy =
     showPassword || (retryIdentity && issue) ? reasonId : undefined;
   return (
-    <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
+    <div className="text-text-theme-primary page-edges py-6 *:max-w-md">
       <MatchPageHeader title={title}>{children}</MatchPageHeader>
       <form
         onSubmit={(event) => {
@@ -199,7 +203,7 @@ export function LobbyMatchHeader({
       {!finishedGuest && (
         <Link
           href="/multiplayer"
-          className="text-text-theme-primary hover:text-accent inline-flex min-h-11 items-center gap-1 font-medium"
+          className="text-text-theme-primary hover:text-accent inline-flex min-h-11 items-center gap-1 font-normal"
         >
           <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
           Back to Multiplayer
@@ -224,7 +228,7 @@ export function LobbyMatchHeader({
           </summary>
           <p
             id={warningId}
-            className="border-border-theme bg-surface-deep text-text-theme-secondary absolute top-full left-0 z-20 w-full max-w-sm rounded border p-2 shadow-lg"
+            className="border-edge-box bg-surface-deep text-text-theme-secondary rounded-control absolute top-full left-0 z-20 w-full max-w-sm border p-2 shadow-lg"
           >
             {notice.sentence}
           </p>

@@ -104,7 +104,6 @@ describe('buildPosturePaletteEntries', () => {
     // 0-cost Evade is affordable even at 0 remaining MP.
     expect(evade?.disabled).toBe(false);
     // E rotates the focused tabletop/isometric map, so Evade uses V.
-    expect(evade?.hotkey).toBe('V');
   });
 
   it('labels every offered posture with its single-owner shortcut key', () => {
@@ -123,7 +122,6 @@ describe('buildPosturePaletteEntries', () => {
     expect(entries.length).toBeGreaterThan(2);
     for (const entry of entries) {
       const shortcut = postureShortcutFor(entry.action);
-      expect(entry.hotkey).toBe(shortcut.key);
       expect(entry.label).toBe(shortcut.label);
     }
   });

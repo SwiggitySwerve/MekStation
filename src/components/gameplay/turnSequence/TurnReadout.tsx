@@ -103,8 +103,7 @@ export function InitiativeDecision({
             Let the enemy go first
           </Button>
           <p className="basis-full text-xs">
-            This order applies to movement and attack declarations. Alternate
-            one unit at a time.
+            Alternate moves and attack declarations by unit.
           </p>
         </>
       )}

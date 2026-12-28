@@ -112,7 +112,7 @@ function VersionList({
   }
 
   return (
-    <div className="divide-border-theme-subtle divide-y">
+    <div className="divide-edge-box divide-y">
       {versions.map((version) => (
         <VersionListItem
           currentLabel={currentLabel}
@@ -223,7 +223,7 @@ function PreviewDetails({ previewData }: { previewData: IVersionWithData }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-text-theme-primary font-medium">
+        <h4 className="text-text-theme-primary font-semibold">
           Version {previewData.version} Details
         </h4>
         <span className="text-text-theme-secondary text-sm">
@@ -300,7 +300,7 @@ export function VersionHistoryDialog({
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden sm:flex-row">
-        <div className="border-border-theme-subtle max-h-48 overflow-auto border-b sm:max-h-none sm:w-1/3 sm:border-r sm:border-b-0">
+        <div className="border-edge-box max-h-48 overflow-auto border-b sm:max-h-none sm:w-1/3 sm:border-r sm:border-b-0">
           <VersionList
             currentLabel="Last Saved"
             currentVersion={currentVersion}

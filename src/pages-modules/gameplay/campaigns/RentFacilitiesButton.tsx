@@ -89,7 +89,7 @@ export function RentFacilitiesButton({
           contract ends. You cannot cancel it, and a bill you cannot pay ends
           the rental.
         </p>
-        <ul className="divide-border-theme-subtle mt-3 divide-y">
+        <ul className="divide-edge-box mt-3 divide-y">
           {offered.map((rental) => {
             const { kind, label, adds, unit } = rental;
             return (
@@ -98,7 +98,7 @@ export function RentFacilitiesButton({
                 className="flex items-center justify-between gap-3 py-3"
               >
                 <div className="min-w-0">
-                  <p className="text-text-theme-primary font-medium">{label}</p>
+                  <p className="text-text-theme-primary font-normal">{label}</p>
                   <p className="text-text-theme-secondary text-xs">
                     {adds} {unit}, {formatCBills(rentalPrice(options, rental))}{' '}
                     a month

@@ -26,7 +26,7 @@ export function UnitChoice({
   return (
     <li>
       <Checkbox
-        className="border-border-theme-subtle hover:border-border-theme flex min-h-[44px] flex-col justify-center rounded-lg border px-3 py-1"
+        className="border-edge-press hover:border-border-theme-strong rounded-control flex min-h-[44px] flex-col justify-center border px-3 py-1"
         checked={checked}
         disabled={unit.status === 'blocked'}
         onChange={onToggle}
@@ -34,7 +34,7 @@ export function UnitChoice({
         data-testid={`solo-deploy-unit-${unitId}`}
         label={
           <span className="flex flex-wrap gap-x-3">
-            <span className="font-medium">
+            <span className="font-normal">
               {variant ? `${unitName} ${variant}` : unitName}
             </span>
             <span className="sr-only">, </span>

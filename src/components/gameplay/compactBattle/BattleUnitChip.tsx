@@ -13,13 +13,14 @@ import { deriveLabelNames } from '../tabletop/labelNames';
 import { labelledTokens } from '../tabletop/TabletopLabels';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { pilotInName } from '../unitDesignNames';
+import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
-import styles from './CompactBattle.module.css';
+import { BesideUnit } from './BesideUnit';
+import { RecordButton } from './RecordButton';
 import { battlePanelTrigger } from './useBattlePanels';
 import { useUnitCycle } from './useUnitCycle';
 
-/** The name pill opens the team roster on every width. Its arrows move the
- * camera between allies; a wide screen spends its extra room on the full name. */
+/** Tap to open the roster. Phone users can swipe the name to cycle allies. */
 export function BattleUnitChip({
   view,
   panel,
@@ -53,7 +54,7 @@ export function BattleUnitChip({
   const sides = useBattleSides();
   // The map numbers duplicate designs per side, among visible tokens only.
   const visible =
-    viewing && view.phoneLayout
+    viewing && surface?.phone
       ? labelledTokens(
           withholdUnmarkedFogTokens(
             view.tokens,
@@ -102,28 +103,21 @@ export function BattleUnitChip({
             </div>
           </div>
         )}
-        <div
-          ref={surface?.setMarks}
-          className={styles.marks}
-          data-map-label-inset={ownSide ? 'group' : undefined}
-        />
+        <BesideUnit>
+          <div
+            ref={surface?.setMarks}
+            className={styles.marks}
+            data-map-label-inset={ownSide ? 'group' : undefined}
+          />
+        </BesideUnit>
       </div>
       <div
         data-map-fit-inset="group"
         data-unit-chip={wide ? 'wide' : 'compact'}
         className={styles.unit}
       >
-        {known && !view.phoneLayout && (
-          <button
-            type="button"
-            data-testid="compact-unit"
-            title={`Inspect ${name ?? visibleName}`}
-            className={styles.unitSheet}
-            {...trigger('unit')}
-            aria-label={`Inspect ${name ?? visibleName}`}
-          >
-            <AppIcon name="mech" className="size-5 shrink-0" />
-          </button>
+        {known && !surface?.phone && (
+          <RecordButton unitName={name ?? visibleName} open={trigger('unit')} />
         )}
         <button
           type="button"
@@ -148,6 +142,7 @@ export function BattleUnitChip({
           </span>
         </button>
         {cycle &&
+          !surface?.phone &&
           (
             [
               ['previous', 'Previous', 'chevron-left'],
@@ -157,6 +152,7 @@ export function BattleUnitChip({
             <button
               key={side}
               type="button"
+              className={styles.cycle}
               data-ally-cycle={side}
               aria-label={`${word} ${neighbour}`}
               title={`${word} ${neighbour}`}

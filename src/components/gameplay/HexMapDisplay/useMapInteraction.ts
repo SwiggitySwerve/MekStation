@@ -161,6 +161,9 @@ const NO_FIT_HEXES: readonly IHexCoordinate[] = [];
 
 interface IMapInteractionOptions extends IControlInsetOptions {
   readonly framing?: BoardFraming;
+  readonly phone?: boolean;
+  /** Frame the board round each control instead of beside all of them. */
+  readonly around?: boolean;
   readonly focusId?: string | null;
   readonly defaultFrameKey?: string | null;
   readonly initialFiringArcs?: boolean;
@@ -180,6 +183,8 @@ export function useMapInteraction(
   onInteractionReady?: (controls: MapInteractionState) => void,
   {
     framing = 'standard',
+    phone = false,
+    around = false,
     focusId = null,
     defaultFrameKey = null,
     initialFiringArcs,
@@ -284,6 +289,8 @@ export function useMapInteraction(
           },
           viewBox: viewBoxRef.current,
           viewport: rect,
+          phone,
+          around,
           insets: insetsForFit(rect),
           aiming: !!insetOptions.fitActivation && framing !== 'focus',
         },
@@ -295,6 +302,8 @@ export function useMapInteraction(
       viewBoxRef,
       viewportRect,
       framing,
+      phone,
+      around,
       insetsForFit,
       insetOptions.fitActivation,
       manualHeading,

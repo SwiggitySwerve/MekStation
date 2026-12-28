@@ -364,7 +364,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   const authority = props.offline ? undefined : resultAuthority(match, isHost);
   const setup = (
     <section key="setup" className="flex flex-col gap-2 md:gap-3">
-      <h2 className="text-base font-semibold">
+      <h2 className="text-card">
         {match?.roles ? 'Battle Setup and Roles' : 'Battle Setup'}
       </h2>
       <MatchSummary {...lobbyState} authority={authority} />
@@ -440,10 +440,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
         ))}
       </div>
       {match && (match.terrain ?? match.mission) && (
-        <Disclosure
-          title="Map"
-          className="border-border-theme-subtle max-w-xl rounded border"
-        >
+        <Disclosure title="Map" frame="box" className="max-w-xl">
           <DeploymentZonePreview
             radius={match.mapRadius}
             preset={match.terrain ?? TerrainPreset.Clear}

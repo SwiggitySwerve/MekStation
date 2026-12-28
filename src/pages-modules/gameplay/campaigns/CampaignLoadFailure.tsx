@@ -140,11 +140,7 @@ export function CampaignLoadFailurePage({
 
   if (leadsTo) {
     return (
-      <PageLayout
-        title="Campaign"
-        subtitle="Loading campaign..."
-        maxWidth="wide"
-      >
+      <PageLayout title="Campaign" subtitle="Loading campaign...">
         <LoadingCards />
       </PageLayout>
     );

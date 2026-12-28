@@ -18,7 +18,7 @@ const STEP_ICONS: Record<
   [MovementType.Run]: ['chevrons-right', 'text-tactical-allied'],
   [MovementType.Jump]: ['jump', 'text-tactical-allied'],
   [DemoStepKind.Lock]: ['lock', 'text-tactical-text-secondary'],
-  [DemoStepKind.Declare]: ['encounter', 'text-tactical-warning'],
+  [DemoStepKind.Declare]: ['aim', 'text-tactical-warning'],
   [DemoStepKind.Hit]: ['impact', 'text-tactical-warning'],
   [DemoStepKind.Miss]: ['close', 'text-tactical-text-muted'],
   [DemoStepKind.Internal]: ['breach', 'text-tactical-danger'],

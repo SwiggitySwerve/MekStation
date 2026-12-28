@@ -38,6 +38,7 @@ import {
   battlePanel,
   showEventLogToggle,
 } from './helpers/sharedBattle';
+import { expectReadableWeapons } from './helpers/weaponLayout';
 import { GameSessionPage } from './pages/game.page';
 
 // =============================================================================
@@ -64,7 +65,11 @@ async function openDemo(page: Page): Promise<GameSessionPage> {
  * button opens the sheet. The Hunchback is an enemy: picking it in the turn
  * order inspects it directly.
  */
-async function inspectUnit(page: Page, unitId: string): Promise<Locator> {
+async function inspectUnit(
+  page: Page,
+  unitId: string,
+  tab?: 'Weapons' | 'Details',
+): Promise<Locator> {
   const { rail } = await openBattleRoster(page);
   await rail.getByTestId(`rail-unit-${unitId}`).click();
   if (unitId === DEMO_UNITS.PLAYER.id) {
@@ -81,6 +86,7 @@ async function inspectUnit(page: Page, unitId: string): Promise<Locator> {
   await expect(battlePanel(page)).toHaveAttribute('data-battle-panel', 'unit');
   const sheet = battlePanel(page).getByTestId('record-sheet-panel');
   await expect(sheet).toBeVisible();
+  if (tab) await battlePanel(page).getByRole('tab', { name: tab }).click();
   return sheet;
 }
 
@@ -93,7 +99,7 @@ async function walkAtlas(
 ): Promise<{ movementThisTurn: string; hexesMovedThisTurn: number }> {
   await beginPlayerMovement(page);
   await plotGroundRoute(page, 'mouse');
-  await page.getByTestId('compact-orders').click();
+  // A wide board shows the speeds in the panel for the whole move.
   await expect(battlePanel(page)).toHaveAttribute(
     'data-battle-panel',
     'orders',
@@ -101,8 +107,6 @@ async function walkAtlas(
   const walk = page.getByTestId('budget-option-walk');
   await walk.click();
   await expect(walk).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Escape');
-  await expect(battlePanel(page)).toBeHidden();
   await page.getByTestId('movement-lock-in-btn').click();
   await expect
     .poll(async () =>
@@ -163,18 +167,20 @@ test.describe('Record Sheet Display @smoke @combat', () => {
   });
 
   test('displays correct unit name and designation', async ({ page }) => {
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    await inspectUnit(page, DEMO_UNITS.PLAYER.id);
 
     // A stock unit's heading already includes its designation. The header
     // suppresses the duplicate when the unit reference matches the name.
-    const name = sheet.getByTestId('record-sheet-unit-name');
+    const name = battlePanel(page).getByTestId('record-sheet-unit-name');
     await expect(name).toHaveText(DEMO_UNITS.PLAYER.name);
     await expect(name).toContainText(DEMO_UNITS.PLAYER.designation);
-    await expect(sheet.getByTestId('record-sheet-designation')).toHaveCount(0);
+    await expect(
+      battlePanel(page).getByTestId('record-sheet-designation'),
+    ).toHaveCount(0);
   });
 
   test('displays pilot status section', async ({ page }) => {
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id, 'Details');
 
     await expect(sheet.getByTestId('pilot-status')).toBeVisible();
 
@@ -185,7 +191,7 @@ test.describe('Record Sheet Display @smoke @combat', () => {
   });
 
   test('displays gunnery and piloting skills', async ({ page }) => {
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id, 'Details');
 
     await expect(sheet.getByTestId('pilot-gunnery')).toContainText(
       String(DEMO_UNITS.PLAYER.gunnery),
@@ -199,7 +205,7 @@ test.describe('Record Sheet Display @smoke @combat', () => {
   test('displays pilot wounds correctly for player unit (0 wounds)', async ({
     page,
   }) => {
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id, 'Details');
 
     await expect(sheet.getByTestId('pilot-wounds')).toBeVisible();
 
@@ -249,6 +255,53 @@ test.describe('Armor/Structure Display @combat', () => {
     const section = sheet.getByTestId('armor-structure-section');
     await section.scrollIntoViewIfNeeded();
     await expect(section).toBeVisible();
+  });
+
+  test('keeps armor headings, pilot and heat markers readable as the rail narrows', async ({
+    page,
+  }) => {
+    const record = sheet.getByTestId('record-sheet');
+    for (const width of [320, 280, 248]) {
+      await record.evaluate((el, w) => {
+        el.style.width = w + 'px';
+      }, width);
+      await battlePanel(page).getByRole('tab', { name: 'Armor' }).click();
+      const headings = record
+        .getByTestId('armor-structure-section')
+        .getByRole('columnheader');
+      await expect(headings).toHaveCount(4);
+      expect
+        .soft(
+          await headings.evaluateAll((nodes) =>
+            nodes
+              .filter((node) => node.scrollWidth > node.clientWidth + 1)
+              .map((node) => node.textContent),
+          ),
+          'Armor headings at ' + width,
+        )
+        .toEqual([]);
+      await battlePanel(page).getByRole('tab', { name: 'Details' }).click();
+      const markers = record.getByTestId(/^heat-tick-label-/);
+      await expect(markers).toHaveCount(4);
+      const gaps = await markers.evaluateAll((nodes) => {
+        const boxes = nodes.map((node) => node.getBoundingClientRect());
+        return boxes.slice(1).map((box, i) => box.left - boxes[i].right);
+      });
+      expect
+        .soft(Math.min(...gaps), 'Heat markers at ' + width)
+        .toBeGreaterThanOrEqual(4);
+      const pilot = record.getByTestId('pilot-name');
+      expect
+        .soft(
+          await pilot.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getClientRects().length;
+          }),
+          'Pilot name at ' + width,
+        )
+        .toBeLessThanOrEqual(2);
+    }
   });
 
   test('displays all 8 standard locations', async () => {
@@ -311,7 +364,7 @@ test.describe('Heat Display @combat', () => {
   });
 
   test('displays current heat value for player unit', async ({ page }) => {
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id, 'Details');
 
     // The fresh Atlas starts cool: heat 0.
     await expect(sheet.getByTestId('heat-value')).toHaveText(
@@ -336,7 +389,7 @@ test.describe('Heat Display @combat', () => {
   });
 
   test('displays heat bar', async ({ page }) => {
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id, 'Details');
 
     const meter = sheet.getByRole('meter', { name: 'Heat' });
     await expect(meter).toBeVisible();
@@ -348,7 +401,7 @@ test.describe('Heat Display @combat', () => {
   });
 
   test('displays heat dissipation info', async ({ page }) => {
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id, 'Details');
 
     // 20 single heat sinks dissipate 20 heat a turn.
     await expect(sheet.getByTestId('heat-dissipation')).toContainText(
@@ -374,13 +427,63 @@ test.describe('Weapons Display @combat', () => {
 
   test.beforeEach(async ({ page }) => {
     await openDemo(page);
-    sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id, 'Weapons');
   });
 
   test('displays weapons section', async () => {
     const section = sheet.getByTestId('weapons-section');
     await section.scrollIntoViewIfNeeded();
     await expect(section).toBeVisible();
+  });
+
+  test('keeps weapon names clear of locations and stats in a narrow drawer', async ({
+    page,
+  }) => {
+    const section = sheet.getByTestId('weapons-section');
+    await section.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    const header = battlePanel(page).locator('header').first();
+    await expect(
+      header.getByRole('button', { name: 'Close panel' }),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(header).toContainText(DEMO_UNITS.PLAYER.name);
+    await expectReadableWeapons(sheet);
+    const full = header.getByRole('button', { name: /^full names$/i });
+    const laser = sheet
+      .getByTestId(/^weapon-name-/)
+      .filter({ hasText: /^M Laser$/ })
+      .first();
+    await expect(laser).toBeVisible();
+    await full.click();
+    await expect(full).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      sheet
+        .getByTestId(/^weapon-name-/)
+        .filter({ hasText: /^Medium Laser$/ })
+        .first(),
+    ).toBeVisible();
+    await expectReadableWeapons(sheet);
+    await full.click();
+    await expect(laser).toBeVisible();
+    // Exercise the same sheet in a narrower rail on a wide screen. Only
+    // change rendered labels, never the game state or the saved fixture.
+    await section.evaluate((el) => {
+      const rows = el.querySelectorAll('[data-testid^="weapon-row-"]');
+      for (const name of rows[0].querySelectorAll(
+        '[data-testid^="weapon-name-"]',
+      ))
+        name.textContent = 'Machine Gun';
+      for (const name of rows[1].querySelectorAll(
+        '[data-testid^="weapon-name-"]',
+      ))
+        name.textContent = 'SubmachinegunWithAnExtendedBarrel';
+      for (const ammo of el.querySelectorAll('[data-testid^="weapon-ammo-"]'))
+        ammo.textContent = 'Ammo 1200/1200';
+    });
+    await expectReadableWeapons(sheet);
+    await section.evaluate((el) => {
+      el.style.width = '17rem';
+    });
+    await expectReadableWeapons(sheet);
   });
 
   test('displays correct number of weapons for player unit', async () => {
@@ -512,7 +615,7 @@ test.describe('Movement Info Display @combat', () => {
   });
 
   test('displays movement info section', async ({ page }) => {
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id, 'Details');
     const info = sheet.getByTestId('movement-info');
     await info.scrollIntoViewIfNeeded();
     await expect(info).toBeVisible();
@@ -524,7 +627,7 @@ test.describe('Movement Info Display @combat', () => {
     test.setTimeout(120_000);
     // Walk the Atlas through the live controls, then read its sheet.
     const moved = await walkAtlas(page);
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id, 'Details');
     const movementType = sheet.getByTestId('movement-type');
     await movementType.scrollIntoViewIfNeeded();
     // The engine recorded a walk (checked in walkAtlas); the sheet says so.
@@ -534,7 +637,7 @@ test.describe('Movement Info Display @combat', () => {
   test('displays hexes moved', async ({ page }) => {
     test.setTimeout(120_000);
     const moved = await walkAtlas(page);
-    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
+    const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id, 'Details');
     // The sheet lists the distance the engine recorded for the walk.
     const hexesMoved = sheet.getByTestId('hexes-moved');
     await hexesMoved.scrollIntoViewIfNeeded();

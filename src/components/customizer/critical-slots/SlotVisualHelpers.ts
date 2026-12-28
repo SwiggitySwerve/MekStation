@@ -99,7 +99,7 @@ export function getSlotContentClasses(slot: SlotContent): string {
   if (slot.type === 'equipment' && slot.name) {
     return getEquipmentSlotClasses(slot.category, slot.name);
   }
-  return 'bg-transparent border-border-theme-strong/60 border-dashed text-text-theme-muted';
+  return 'bg-transparent border-edge-press border-dashed text-text-theme-muted';
 }
 
 export function getSlotStateClasses(
@@ -122,8 +122,8 @@ export function getOccupiedSpanClasses(slot: SlotContent): string {
   if (!isMultiSlotEquipment(slot)) return '';
   return [
     'absolute right-0 w-1.5 border-r-2 border-current opacity-70',
-    slot.isFirstSlot ? 'top-0 rounded-tr-sm border-t-2' : '-top-2',
-    slot.isLastSlot ? 'bottom-0 rounded-br-sm border-b-2' : '-bottom-2',
+    slot.isFirstSlot ? 'top-0 rounded-tr-tag border-t-2' : '-top-2',
+    slot.isLastSlot ? 'bottom-0 rounded-br-tag border-b-2' : '-bottom-2',
   ].join(' ');
 }
 

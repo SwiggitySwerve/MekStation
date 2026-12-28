@@ -53,12 +53,12 @@ function SideHeader({
   note: string | null;
 }) {
   return (
-    <div className="min-w-0 px-2 py-1.5 sm:px-3">
+    <div className="min-w-0 px-2 py-1 sm:px-3">
       <div className="text-text-theme-secondary text-xs">{label}</div>
       <Link
         prefetch={false}
         href={design.href}
-        className="text-text-theme-primary flex min-h-11 items-center text-sm leading-tight font-semibold hover:underline sm:text-base"
+        className="text-text-theme-primary sm:text-card flex min-h-11 items-center text-sm leading-tight font-semibold hover:underline"
       >
         {design.label}
       </Link>
@@ -143,7 +143,7 @@ function StatsTable({ rows }: { rows: readonly IStatDiffRow[] }) {
   return (
     <table className={table} aria-label="Design statistics">
       <Columns />
-      <tbody className="divide-border-theme/50 divide-y">
+      <tbody className="divide-edge-box divide-y">
         {rows.map((row) => (
           <ChangeRow key={row.label} label={row.label} changed={row.changed}>
             <td className={cell}>
@@ -181,7 +181,7 @@ function ArmorTable({ rows }: { rows: readonly IArmorDiffRow[] }) {
   return (
     <table className={table} aria-label="Armor by location">
       <Columns armor />
-      <tbody className="divide-border-theme/50 divide-y">
+      <tbody className="divide-edge-box divide-y">
         {rows.map((row) => (
           <ChangeRow
             key={row.location}
@@ -245,7 +245,7 @@ function EquipmentSection({ result }: { result: Ready }) {
   return (
     <section
       aria-label="Equipment"
-      className="space-y-1.5 px-2 py-2 text-sm sm:px-3"
+      className="space-y-2 px-2 py-2 text-sm sm:px-3"
     >
       {recorded ? (
         <>
@@ -282,10 +282,10 @@ export function DesignDiffView({
   return (
     <Card
       variant="dark"
-      className="divide-border-theme/60 text-text-theme-primary @container min-w-0 divide-y p-0! [overflow-wrap:anywhere]"
+      className="divide-edge-box text-text-theme-primary @container min-w-0 divide-y p-0! [overflow-wrap:anywhere]"
       data-testid="design-comparison"
     >
-      <div className="divide-border-theme/60 grid grid-cols-1 divide-y @min-[18rem]:grid-cols-2 @min-[18rem]:divide-x @min-[18rem]:divide-y-0">
+      <div className="divide-edge-box grid grid-cols-1 divide-y @min-[18rem]:grid-cols-2 @min-[18rem]:divide-x @min-[18rem]:divide-y-0">
         <SideHeader label="Design" design={design} note={versionLine(design)} />
         <SideHeader
           label={
@@ -334,7 +334,7 @@ export function DesignDiffView({
         </p>
       )}
       {noChanges && diff.equipment.recorded && (
-        <p className="px-2 py-2 text-sm font-medium sm:px-3">No changes</p>
+        <p className="px-2 py-2 text-sm font-normal sm:px-3">No changes</p>
       )}
       <EquipmentSection result={result} />
     </Card>

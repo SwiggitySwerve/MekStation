@@ -43,11 +43,11 @@ export interface VariantStyleConfig {
  */
 const CLEAN_TECH_STYLE: VariantStyleConfig = {
   containerBg: 'bg-surface-base',
-  containerBorder: 'border-border-theme-subtle',
+  containerBorder: 'border-edge-box',
 
-  headerTextClass: 'text-lg font-semibold text-white',
+  headerTextClass: 'text-card text-white',
 
-  legendDotClass: 'w-3 h-3 rounded',
+  legendDotClass: 'w-3 h-3 rounded-tag',
   legendTextClass: 'text-text-theme-secondary',
   unallocatedTextClass: () => 'text-text-theme-secondary',
 
@@ -64,7 +64,7 @@ const NEON_OPERATOR_STYLE: VariantStyleConfig = {
   containerBg: 'bg-surface-deep',
   containerBorder: 'border-cyan-900/50',
 
-  headerTextClass: 'text-lg font-semibold text-cyan-400',
+  headerTextClass: 'text-card text-cyan-400',
   headerTextStyle: { textShadow: '0 0 10px rgba(34, 211, 238, 0.5)' },
 
   legendDotClass: 'w-2.5 h-2.5 rounded-full',
@@ -87,7 +87,7 @@ const TACTICAL_HUD_STYLE: VariantStyleConfig = {
   containerBg: 'bg-slate-950',
   containerBorder: 'border-cyan-900/30',
 
-  headerTextClass: 'text-lg font-bold text-cyan-400 tracking-wider',
+  headerTextClass: 'text-card text-cyan-400 tracking-wider',
   headerTextStyle: {
     fontFamily: "'Courier New', monospace",
     textShadow: '0 0 8px rgba(34, 211, 238, 0.5)',
@@ -98,7 +98,7 @@ const TACTICAL_HUD_STYLE: VariantStyleConfig = {
     backgroundColor: color,
     boxShadow: `0 0 4px ${color}`,
   }),
-  legendTextClass: 'text-cyan-600/70 font-mono text-[10px]',
+  legendTextClass: 'text-cyan-600/70 font-mono text-xs',
   unallocatedTextClass: (isOver: boolean) =>
     isOver ? 'text-red-400 font-mono' : 'text-cyan-400 font-mono',
 
@@ -116,7 +116,7 @@ const PREMIUM_MATERIAL_STYLE: VariantStyleConfig = {
   containerBg: 'bg-gradient-to-b from-slate-800 to-slate-900',
   containerBorder: 'border-slate-600/50',
 
-  headerTextClass: 'text-lg font-semibold text-slate-100',
+  headerTextClass: 'text-card text-slate-100',
   headerTextStyle: { textShadow: '0 1px 2px rgba(0,0,0,0.3)' },
 
   legendDotClass: 'w-3 h-3 rounded-full shadow-sm',
@@ -180,7 +180,7 @@ export function ArmorLegendSwatches({
   return (
     <>
       {LEGEND_SWATCHES.map(({ color, min, before, after }) => (
-        <div key={color} className="flex items-center gap-1.5">
+        <div key={color} className="flex items-center gap-2">
           <div
             className={dotClass}
             style={{ backgroundColor: color, ...dotStyle?.(color) }}

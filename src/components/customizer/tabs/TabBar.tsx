@@ -97,7 +97,7 @@ export function TabBar({
         <button
           type="button"
           onClick={onLoadUnit}
-          className="group text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary relative flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded !p-0 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 sm:ml-1 xl:!pr-[11px] xl:!pl-[9px]"
+          className="group text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary rounded-control relative flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 !p-0 text-sm font-normal whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 sm:ml-1 xl:!pr-[12px] xl:!pl-[8px]"
           aria-label="Add Unit (Ctrl+O)"
         >
           <AppIcon name="add" size="toolbar" />

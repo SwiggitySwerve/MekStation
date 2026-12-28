@@ -49,7 +49,7 @@
  * THREE NON-CLAIMS. `reconnecting`: shown from a lost connection until the
  * next socket opens, then `behind` until `ReplayEnd`. That wait is under a
  * second here, too short to hold for `capturePosture`; client.test.ts and
- * NetworkedBattleHud.status.test.tsx cover it.
+ * NetworkedGameSurface.status.test.tsx cover it.
  * `rewound`:
  * PROJECTION_REWOUND is in no server vocabulary (Protocol.ts:741-787).
  * `rebuilding`: a pure function of a correction lease no in-paths lever

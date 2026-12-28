@@ -27,7 +27,15 @@ import { JoinMatchForm } from '@/components/multiplayer/JoinMatchForm';
 import { MatchBrowser } from '@/components/multiplayer/MatchBrowser';
 import { MatchHistory } from '@/components/multiplayer/MatchHistory';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { AppIcon, Button, Card, Input, Notice } from '@/components/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  Input,
+  Notice,
+  PageFrame,
+  pageTitleClasses,
+} from '@/components/ui';
 import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { DeviceName } from '@/components/vault/DeviceName';
 import {
@@ -58,8 +66,7 @@ const shortcuts = [
   { id: 'join-at-home', label: 'Invitation Code' },
   { id: 'create-match', label: 'Create Match' },
 ];
-const sectionHeading =
-  'text-text-theme-primary mb-3 scroll-mt-6 text-lg font-semibold';
+const sectionHeading = 'text-text-theme-primary mb-3 scroll-mt-6 text-card';
 
 // =============================================================================
 // Page
@@ -340,8 +347,8 @@ export default function MultiplayerHubPage(): React.ReactElement {
   );
 
   return (
-    <div ref={hub} className="mx-auto max-w-4xl px-4 pt-4 pb-8 md:pt-8">
-      <header className="mb-4">
+    <PageFrame ref={hub} width="narrow">
+      <header className="mb-6">
         <Link
           href="/"
           onNavigate={() => followLink('/')}
@@ -350,13 +357,11 @@ export default function MultiplayerHubPage(): React.ReactElement {
           <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
           Back to Dashboard
         </Link>
-        <h1 className="text-text-theme-primary text-3xl font-bold">
-          Multiplayer
-        </h1>
+        <h1 className={pageTitleClasses}>Multiplayer</h1>
         <ModeAvailabilityNotice mode="hosted" />
       </header>
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 md:mb-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 md:mb-4">
         {asksPassword === false && (
           <DeviceName
             localProfile={hasReturn || joiningFriend}
@@ -376,7 +381,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
             <a
               key={id}
               href={`#${id}`}
-              className={`${CONTROL_HEIGHT} text-text-theme-primary decoration-border-theme-strong hover:text-accent inline-flex items-center text-sm font-medium underline underline-offset-4`}
+              className={`${CONTROL_HEIGHT} text-text-theme-primary decoration-border-theme-strong hover:text-accent inline-flex items-center text-sm font-normal underline underline-offset-4`}
             >
               {createdRoom && id === 'create-match' ? 'Your Lobby' : label}
             </a>
@@ -406,9 +411,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       )}
       {showSignIn && (
         <Card as="section" className="mb-6">
-          <h2 className="text-text-theme-primary mb-3 text-lg font-semibold">
-            Sign In
-          </h2>
+          <h2 className="text-text-theme-primary text-card mb-3">Sign In</h2>
           <p
             id="password-reason"
             className="text-text-theme-secondary mb-3 text-sm"
@@ -448,7 +451,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
               type="submit"
               aria-describedby="password-reason"
               variant="primary"
-              className="shrink-0 md:mt-6 md:self-start md:pointer-fine:min-h-9"
+              className="shrink-0 md:mt-6 md:self-start"
               disabled={busy.auth || !password}
             >
               {busy.auth ? 'Signing In…' : 'Sign In'}
@@ -457,9 +460,9 @@ export default function MultiplayerHubPage(): React.ReactElement {
         </Card>
       )}
 
-      <div className="grid items-start gap-6 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         {hasResume && browser}
-        <Card className="divide-border-theme-subtle divide-y [&>section:first-child]:pb-5 [&>section:last-child]:pt-5">
+        <Card className="divide-edge-box divide-y [&>section:first-child]:pb-4 [&>section:last-child]:pt-4">
           {hasReturn || waitingForHost
             ? [friendJoin, localJoin]
             : [localJoin, friendJoin]}
@@ -523,6 +526,6 @@ export default function MultiplayerHubPage(): React.ReactElement {
           </Card>
         )}
       </div>
-    </div>
+    </PageFrame>
   );
 }

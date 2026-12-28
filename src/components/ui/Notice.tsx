@@ -60,7 +60,7 @@ export function Notice({
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       data-testid={testId}
-      className={`text-text-theme-primary flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm ${box} ${className}`}
+      className={`text-text-theme-primary rounded-control flex flex-wrap items-center gap-x-3 gap-y-2 border px-3 py-2 text-sm ${box} ${className}`}
     >
       <AppIcon name={icon} size="inline" className={mark} />
       <div className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">

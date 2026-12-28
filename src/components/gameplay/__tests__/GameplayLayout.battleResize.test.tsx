@@ -1,10 +1,10 @@
 /**
  * Resizing across the wide/small battle breakpoints keeps the board, the
- * player's pending movement choice and a single commit control. Both sizes
- * use the same compact-* edge controls; only the root name changes.
+ * player's pending movement choice and a single commit control. Map tools
+ * move into the menu when space is short.
  */
 import '@testing-library/jest-dom';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
@@ -20,8 +20,8 @@ import {
   createDemoSession,
   createInteractiveSessionStub,
   GameplayLayout,
+  resizeBattle,
 } from './addInteractiveCombatCoreUI.smoke.test-helpers';
-import { resizeTo } from './viewport.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -107,23 +107,34 @@ function shell(): 'desktop' | 'compact' {
 const panel = () => screen.getByTestId('compact-panel');
 const openPanel = () => panel().getAttribute('data-battle-panel');
 
-/** The same edge controls at every size, each rendered once. */
-function expectSharedControls(): void {
+/** Phone and short-window layouts place camera and layers in the menu. */
+function expectSharedControls(phone = false): void {
   for (const id of [
     'compact-controls',
     'compact-status',
     'compact-menu',
-    'compact-map',
-    'compact-terrain',
-    'compact-targeting',
     'compact-focus',
-    'compact-orders',
-    'compact-lens',
   ]) {
     const all = screen.getAllByTestId(id);
     expect([id, all.length]).toEqual([id, 1]);
     expect(all[0]).toBeVisible();
   }
+  // A wide board shows the speeds for the whole move; a small one opens them.
+  const wide = shell() === 'desktop';
+  expect(screen.queryAllByTestId('compact-orders')).toHaveLength(wide ? 0 : 1);
+  expect(screen.queryAllByTestId('movement-step')).toHaveLength(wide ? 1 : 0);
+  for (const id of ['compact-map', 'compact-terrain', 'compact-targeting']) {
+    const trigger = screen.getByTestId(id);
+    if (phone) {
+      // They wait in the tool panel, also while the corner shows the speeds.
+      expect(trigger.closest('section')).toHaveClass('panel');
+      expect(trigger).not.toBeVisible();
+    } else expect(trigger).toBeVisible();
+  }
+  if (phone) {
+    expect(screen.queryByRole('group', { name: 'Camera' })).toBeNull();
+    expect(screen.getByTestId('compact-round-bar')).toBeVisible();
+  } else expect(screen.getByTestId('compact-lens')).toBeVisible();
 }
 
 /** Exactly one visible commit control, carrying the pending Run choice. */
@@ -137,8 +148,8 @@ function expectSingleRunCommit(): HTMLElement {
 }
 
 describe('Battle layout across resize breakpoints', () => {
-  afterEach(async () => {
-    await resizeTo(original.width, original.height);
+  afterEach(() => {
+    resizeBattle(original.width, original.height);
     act(() => {
       useGameplayStore.getState().resetComposition();
       useGameplayStore.setState({ session: null });
@@ -146,7 +157,7 @@ describe('Battle layout across resize breakpoints', () => {
   });
 
   it('keeps the same board, chosen layers and stowed controls across a rotation', async () => {
-    await resizeTo(1280, 720);
+    resizeBattle(1280, 720);
     play();
     expect(shell()).toBe('desktop');
     expectSharedControls();
@@ -154,7 +165,7 @@ describe('Battle layout across resize breakpoints', () => {
     const layer = (name: string) =>
       within(panel()).getByRole('button', { name });
     // Layers start stowed in their groups on the wide board, too.
-    expect(panel()).not.toBeVisible();
+    expect(openPanel()).toBe('orders');
     expect(screen.queryByRole('button', { name: 'Cover' })).toBeNull();
     await userEvent.click(screen.getByTestId('compact-terrain'));
     expect(openPanel()).toBe('map');
@@ -165,16 +176,20 @@ describe('Battle layout across resize breakpoints', () => {
     // Both orientations share the active group, its buttons and its focus.
     const cover = layer('Cover');
     expect(cover).toHaveFocus();
-    await resizeTo(390, 844);
+    resizeBattle(390, 844);
     expect(shell()).toBe('compact');
-    expectSharedControls();
+    expectSharedControls(true);
     expect(board.isConnected).toBe(true);
     expect(screen.getByTestId('hex-map-container')).toBe(board);
     expect(openPanel()).toBe('map');
     expect(layer('Cover')).toBe(cover);
     expect(cover).toHaveFocus();
     expect(layer('Cover')).toHaveAttribute('aria-pressed', String(covered));
-    await userEvent.click(screen.getByTestId('compact-targeting'));
+    const menu = screen.getByTestId('compact-menu');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(menu).toHaveFocus());
+    await userEvent.click(menu);
+    await userEvent.click(layer('Targeting'));
     expect(screen.getByTestId('compact-targeting')).toHaveAttribute(
       'aria-expanded',
       'true',
@@ -187,7 +202,7 @@ describe('Battle layout across resize breakpoints', () => {
       String(sighted),
     );
 
-    await resizeTo(1280, 720);
+    resizeBattle(1280, 720);
     expect(shell()).toBe('desktop');
     expectSharedControls();
     expect(screen.getByTestId('hex-map-container')).toBe(board);
@@ -205,24 +220,22 @@ describe('Battle layout across resize breakpoints', () => {
   });
 
   it('keeps the pending mode and one commit through repeated width and height swaps, and commits once on Enter', async () => {
-    await resizeTo(1024, 800);
+    resizeBattle(1024, 800);
     const { onAction, lockIn, commit } = play();
     expect(shell()).toBe('desktop');
     expectSharedControls();
 
-    // Orders holds the modes at every size; the chosen one puts Lock In on
-    // the board.
-    const orders = () => screen.getByTestId('compact-orders');
+    // The chosen mode puts Lock In on the board at every size.
+    const step = () =>
+      screen.getByTestId(
+        shell() === 'desktop' ? 'movement-step' : 'compact-orders',
+      );
     const run = () => screen.getByTestId(`budget-option-${MovementType.Run}`);
-    expect(orders()).toHaveAttribute('data-move-step', 'choose-mode');
-    await userEvent.click(orders());
+    expect(step()).toHaveAttribute('data-move-step', 'choose-mode');
     expect(openPanel()).toBe('orders');
     expect(run()).toBeVisible();
     await userEvent.click(run());
     expect(run()).toHaveAttribute('aria-pressed', 'true');
-    expectSingleRunCommit();
-    await userEvent.click(orders());
-    expect(openPanel()).toBeNull();
     const first = expectSingleRunCommit();
     expect(panel()).not.toContainElement(first);
     expect(screen.getByTestId('map-panel')).toContainElement(first);
@@ -239,17 +252,24 @@ describe('Battle layout across resize breakpoints', () => {
       [1280, 599, 'compact'],
       [1024, 800, 'desktop'],
     ];
+    let opened = false;
     for (const [width, height, expected] of steps) {
-      const previous = openPanel();
-      await resizeTo(width, height);
+      resizeBattle(width, height);
       expect([width, height, shell()]).toEqual([width, height, expected]);
-      expectSharedControls();
-      expect([width, height, openPanel()]).toEqual([width, height, previous]);
+      expectSharedControls(height === 599);
+      expect([width, height, openPanel()]).toEqual([
+        width,
+        height,
+        opened || expected === 'desktop' ? 'orders' : null,
+      ]);
       expectSingleRunCommit();
-      expect(orders()).toHaveAttribute('data-move-step', 'lock-in');
-      expect(orders()).toHaveTextContent('Run');
+      expect(step()).toHaveAttribute('data-move-step', 'lock-in');
+      expect(step()).toHaveTextContent('Run');
       // The commit stays single with Orders open, and the mode stays picked.
-      if (!previous) await userEvent.click(orders());
+      if (openPanel() === null) {
+        await userEvent.click(step());
+        opened = true;
+      }
       expect(openPanel()).toBe('orders');
       expect(run()).toBeVisible();
       expect(run()).toHaveAttribute('aria-pressed', 'true');

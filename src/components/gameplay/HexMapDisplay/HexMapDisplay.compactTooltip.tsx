@@ -8,6 +8,8 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
+import type { IMovementUsed } from '../overlays/waypointBadge';
+
 import { combatReasonText } from './HexMapDisplay.combatReasonContext';
 import {
   CompactMovementRows,
@@ -26,7 +28,7 @@ import {
 } from './HexMapDisplay.tooltipFormatters';
 
 const COMPACT_TOOLTIP_CLASS =
-  'bg-surface-deep/90 text-text-theme-primary pointer-events-none absolute top-2 left-1/2 max-w-[240px] -translate-x-1/2 rounded px-2 py-1.5 text-xs leading-snug shadow';
+  'bg-surface-deep/90 text-text-theme-primary pointer-events-none absolute top-2 left-1/2 max-w-[240px] -translate-x-1/2 rounded-tag px-2 py-1 text-xs leading-snug shadow';
 
 function CompactCombatRows({
   combatInfo,
@@ -104,6 +106,8 @@ export interface ICompactTabletopTooltipProps {
   readonly hoverProjectionInfo?: ITacticalMapHexProjection;
   /** Map tokens, for the viewer-visible names of hovered targets. */
   readonly tokens?: readonly IUnitToken[];
+  /** What an earlier move of this turn used of every price shown. */
+  readonly movementUsed?: IMovementUsed;
 }
 
 /**
@@ -117,6 +121,7 @@ export function CompactTabletopHoverTooltip({
   hoverTerrainInfo,
   hoverProjectionInfo: projection,
   tokens,
+  movementUsed,
 }: ICompactTabletopTooltipProps): React.ReactElement | null {
   if (projection?.movement && projection.combat) {
     const prefix = 'hex-tactical-tooltip';
@@ -125,6 +130,7 @@ export function CompactTabletopHoverTooltip({
         <CompactMovementRows
           movementInfo={projection.movement}
           projection={projection}
+          used={movementUsed}
           testIds={compactMovementTestIds(
             `${prefix}-movement`,
             `${prefix}-movement`,
@@ -157,6 +163,7 @@ export function CompactTabletopHoverTooltip({
         <CompactMovementRows
           movementInfo={hoverMovementInfo}
           projection={projection}
+          used={movementUsed}
           testIds={compactMovementTestIds(
             prefix,
             `${prefix}-status`,

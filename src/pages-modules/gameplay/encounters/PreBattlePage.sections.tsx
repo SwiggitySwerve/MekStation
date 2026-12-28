@@ -155,10 +155,10 @@ export function ForceCard({
       className={`border-${accentColor}-500/30`}
       data-testid={`${side}-force-card`}
     >
-      <div className="border-border-theme border-b p-4">
+      <div className="border-edge-box border-b p-4">
         <div className="flex items-center justify-between">
           <h3
-            className={`font-medium ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
+            className={`font-semibold ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
           >
             {title}
           </h3>
@@ -171,7 +171,7 @@ export function ForceCard({
       <div className="p-4">
         <div className="mb-4">
           <p
-            className="text-text-theme-primary font-medium"
+            className="text-text-theme-primary font-normal"
             data-testid={`${side}-force-name`}
           >
             {name}
@@ -185,11 +185,11 @@ export function ForceCard({
         </div>
 
         {force && force.assignments.length > 0 ? (
-          <div className="space-y-2" data-testid={`${side}-unit-list`}>
+          <div className="divided" data-testid={`${side}-unit-list`}>
             {assigned.map((assignment) => (
               <div
                 key={assignment.id}
-                className="bg-surface-raised border-border-theme-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2"
+                className="flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
                   {assignment.name}
@@ -234,7 +234,7 @@ export function ForceCard({
               <div
                 key={`${name}-${index}`}
                 data-testid="ally-row"
-                className="border-border-theme flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-2"
+                className="flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="text-text-theme-primary min-w-0 flex-1 text-sm">
                   {name}
@@ -274,7 +274,7 @@ export function BVComparison({
   return (
     <Card className="bg-surface-raised/50" data-testid="bv-comparison">
       <div className="p-4">
-        <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
+        <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
           Force Balance
         </h3>
         <div className="bg-surface-raised relative h-4 overflow-hidden rounded-full">
@@ -313,7 +313,7 @@ export function BattlefieldCard({
   return (
     <Card className="mb-6" data-testid="map-info-card">
       <div className="p-4">
-        <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
+        <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
           Battlefield
         </h3>
         <div className="grid grid-cols-3 gap-4 text-sm">
@@ -379,7 +379,7 @@ export function MapConfigEditor({
   return (
     <Card className="mb-6" data-testid="map-config-editor">
       <div className="p-4">
-        <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
+        <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
           Battlefield Configuration
         </h3>
         {/* A loaded board decides the size and the terrain. */}
@@ -414,7 +414,7 @@ export function MapConfigEditor({
           </div>
         )}
         <div className="mt-4">
-          <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
+          <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
             Map Board
           </h4>
           <MapBoardControl
@@ -426,10 +426,7 @@ export function MapConfigEditor({
             }
           />
           {showMap && (
-            <Disclosure
-              title="Map"
-              className="border-border-theme-subtle mt-3 max-w-xl rounded border"
-            >
+            <Disclosure title="Map" frame="line" className="mt-3">
               <DeploymentZonePreview
                 radius={mapConfig.radius}
                 preset={mapConfig.terrain}

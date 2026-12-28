@@ -194,7 +194,7 @@ export function MobileLoadoutList({
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         {/* Header */}
-        <div className="bg-surface-base border-border-theme flex flex-shrink-0 items-center justify-between border-b px-3 py-2">
+        <div className="bg-surface-base border-edge-box flex flex-shrink-0 items-center justify-between border-b px-3 py-2">
           <div className="flex items-center gap-2">
             <button
               ref={closeRef}
@@ -204,10 +204,7 @@ export function MobileLoadoutList({
             >
               <AppIcon name="close" size="control" aria-hidden="true" />
             </button>
-            <h2
-              id={headingId}
-              className="text-text-theme-primary text-base font-bold"
-            >
+            <h2 id={headingId} className="text-text-theme-primary text-card">
               Equipment Loadout
             </h2>
             <span className="bg-accent text-on-accent rounded-full px-2 py-0.5 text-xs">
@@ -218,7 +215,7 @@ export function MobileLoadoutList({
           {removableCount > 0 && (
             <button
               onClick={handleRemoveAll}
-              className="min-h-11 rounded bg-red-900/40 px-3 py-1.5 text-sm text-red-300 transition-all hover:bg-red-900/60 active:scale-95"
+              className="rounded-control min-h-11 bg-red-900/40 px-3 py-1 text-sm text-red-300 transition-all hover:bg-red-900/60 active:scale-95"
             >
               Clear All
             </button>
@@ -380,10 +377,10 @@ export function MobileLoadoutList({
         </div>
 
         {/* Footer with close button */}
-        <div className="bg-surface-base border-border-theme flex-shrink-0 border-t px-3 py-3">
+        <div className="bg-surface-base border-edge-box flex-shrink-0 border-t px-3 py-3">
           <button
             onClick={onClose}
-            className="bg-surface-raised hover:bg-surface-raised/80 text-text-theme-primary min-h-11 w-full rounded-lg py-3 font-medium transition-all active:scale-[0.98]"
+            className="bg-surface-raised hover:bg-surface-raised/80 text-text-theme-primary rounded-control min-h-11 w-full py-3 font-normal transition-all active:scale-[0.98]"
           >
             Close
           </button>

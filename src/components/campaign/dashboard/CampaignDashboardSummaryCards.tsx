@@ -62,14 +62,14 @@ export function ForceCounts({
     },
   ];
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-1">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1">
       {counts.map(({ id, page, icon, word, count }) => (
         <li key={id}>
           <Link
             prefetch={false}
             data-testid={`force-snapshot-${id}`}
             href={`/gameplay/campaigns/${campaignId}/${page}`}
-            className="inline-flex items-center gap-1.5 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
+            className="inline-flex items-center gap-2 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
           >
             <AppIcon name={icon} size="inline" />
             <span>
@@ -127,10 +127,8 @@ export function ActiveContractCard({
         </Link>
       }
     >
-      <p className="text-text-theme-primary text-base font-semibold">
-        {contract.name}
-      </p>
-      <p className="text-text-theme-secondary flex flex-wrap gap-x-4 text-[13px]">
+      <p className="text-text-theme-primary text-card">{contract.name}</p>
+      <p className="text-text-theme-secondary flex flex-wrap gap-x-4 text-xs">
         <CampaignFact icon="players" word="Employer">
           {contract.employer}
         </CampaignFact>
@@ -151,9 +149,9 @@ export function ActiveContractCard({
             : 'No battles yet'}
         </span>
         {contract.battlesTotal > 0 && (
-          <div className="bg-surface-base mt-1 h-1.5 w-full rounded">
+          <div className="bg-surface-base rounded-tag mt-1 h-1.5 w-full">
             <div
-              className="h-1.5 rounded bg-sky-500"
+              className="rounded-tag h-1.5 bg-sky-500"
               style={{ width: `${completionPct}%` }}
             />
           </div>
@@ -194,7 +192,7 @@ export function FinancesCard({
     >
       <p
         data-testid="finances-balance"
-        className="text-text-theme-primary text-base font-semibold"
+        className="text-text-theme-primary text-card"
       >
         {summary.balanceFormatted}
       </p>

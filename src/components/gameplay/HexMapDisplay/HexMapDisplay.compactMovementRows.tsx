@@ -8,6 +8,10 @@ import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProj
 
 import { movementOptionBlockedDetail } from '@/utils/gameplay/tacticalMapProjection.movementFormatting';
 
+import {
+  movementUsedSentence,
+  type IMovementUsed,
+} from '../overlays/waypointBadge';
 import { movementOptionsForBadge } from './HexCell.movementOptionSummaries';
 import { movementReasonText } from './HexMapDisplay.movementReasonContext';
 import { MovementStandUpContextRows } from './HexMapDisplay.movementStandUpContext';
@@ -105,8 +109,10 @@ export function CompactMovementRows({
   movementInfo,
   projection,
   testIds,
+  used,
 }: {
   readonly movementInfo: IMovementRangeHex;
+  readonly used?: IMovementUsed;
   readonly projection?: ITacticalMapHexProjection;
   readonly testIds: ICompactMovementTestIds;
 }): React.ReactElement {
@@ -141,6 +147,9 @@ export function CompactMovementRows({
           `${movementTitle(movementInfo)} blocked`
         )}
       </div>
+      {used && movementInfo.reachable && (
+        <div className={COMPACT_ROW_CLASS}>{movementUsedSentence(used)}</div>
+      )}
       {costParts.length > 0 && (
         <div className={COMPACT_ROW_CLASS} data-testid={testIds.costBreakdown}>
           {costParts.join(' · ')}

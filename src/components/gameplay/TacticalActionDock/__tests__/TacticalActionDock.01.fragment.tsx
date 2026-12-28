@@ -301,23 +301,7 @@ describe('TacticalActionDock', () => {
     expect(onAction).toHaveBeenCalledWith('begin-round', {});
   });
 
-  it('renders trailingActions slot', () => {
-    const onAction = jest.fn();
-    render(
-      <TacticalActionDock
-        ctx={makeCtx()}
-        shellMode="combat"
-        onAction={onAction}
-        trailingActions={<button data-testid="trailing-test-btn">Trail</button>}
-      />,
-    );
-    expect(
-      screen.getByTestId('tactical-action-dock-trailing'),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('trailing-test-btn')).toBeInTheDocument();
-  });
-
-  it('can hide a registry command when a trailing action owns it', () => {
+  it('can hide a registry command when its host offers the order itself', () => {
     const onAction = jest.fn();
     render(
       <TacticalActionDock
@@ -325,13 +309,11 @@ describe('TacticalActionDock', () => {
         shellMode="combat"
         onAction={onAction}
         suppressCommandIds={['utility.concede']}
-        trailingActions={<button data-testid="concede-button">Concede</button>}
       />,
     );
 
     expect(screen.queryByTestId('command-btn-utility.concede')).toBeNull();
     expect(screen.getByTestId('command-btn-utility.eject')).toBeInTheDocument();
-    expect(screen.getByTestId('concede-button')).toBeInTheDocument();
   });
 
   it('renders a weapon command preview from shared combat projection inputs', () => {

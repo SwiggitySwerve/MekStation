@@ -104,13 +104,13 @@ export function BattleRulesEditor({
           ref={headingRef}
           id={`${id}-heading`}
           tabIndex={-1}
-          className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+          className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded-tag text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
         >
           Battle Rules
         </h3>
         <p id={`${id}-count`} className="text-text-theme-muted text-xs">
           {baseName} ·{' '}
-          <span className="text-text-theme-secondary font-medium">
+          <span className="text-text-theme-secondary font-normal">
             {review.ok
               ? formatChangeCount(review.review.changes.length)
               : 'Needs correction'}
@@ -124,10 +124,10 @@ export function BattleRulesEditor({
 
       {errors.length > 0 && (
         <Notice className="mt-3">
-          <p className="font-medium">
+          <p className="font-normal">
             These battle rules need correction before saving.
           </p>
-          <ul className="mt-1 list-disc pl-5">
+          <ul className="mt-1 list-disc pl-4">
             {errors.map((issue) => {
               const key = issueRuleKey(issue);
               return (

@@ -110,7 +110,7 @@ function MovementCard({
         )}
       </StatList>
       {unit.movement?.enhancements && unit.movement.enhancements.length > 0 && (
-        <div className="border-border-theme mt-3 border-t pt-3">
+        <div className="border-edge-box mt-3 border-t pt-3">
           <span className="text-text-theme-secondary text-sm">
             Enhancements:
           </span>

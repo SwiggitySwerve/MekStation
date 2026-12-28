@@ -1,6 +1,6 @@
 /**
  * The map's view controls. Every PlayableBattle (a BattleSurface host) uses
- * the round battle controls at any width: fullscreen and zoom at the left,
+ * shared battle controls. Phones keep fullscreen and zoom in View,
  * camera turns at the bottom centre, and the View, Terrain and Targeting
  * groups in the shared Map flyout. Boards without a surface keep the floating
  * toolbar (a phone row, a column from lg); full-window hosted matches and
@@ -14,12 +14,12 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import type { MapControlsProps } from './HexMapDisplay.types';
 
 import { BattleFullscreenButton } from '../compactBattle/BattleMenu';
+import { battleStyles as styles } from '../compactBattle/battleStyles';
 import {
   BattleOutlet,
   useBattleSurface,
   type MapSection,
 } from '../compactBattle/BattleSurface';
-import styles from '../compactBattle/CompactBattle.module.css';
 import mapStyles from '../compactBattle/MapTools.module.css';
 import {
   controlButtonClass,
@@ -112,8 +112,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
   );
   const section = surface?.mapSection;
   if (!surface) {
-    const edge = props.edgeControls === 'wide' ? fits : props.edgeControls;
-    return edge ? (
+    return props.edgeControls ? (
       <EdgeMapControls
         {...props}
         showLayers={showLayers}
@@ -124,8 +123,31 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
       <MapToolbar {...props} rememberFocus={rememberFocus} />
     );
   }
+  const camera = (
+    <div
+      className={
+        surface.phone ? undefined : `${mapStyles.lens} ${styles.roundTools}`
+      }
+      role="group"
+      data-testid="compact-lens"
+      aria-label="Camera"
+      data-map-fit-inset
+      data-minimap-avoid
+      data-map-toolbar
+      onFocusCapture={rememberFocus}
+    >
+      {surface.fullscreen && (
+        <BattleFullscreenButton fullscreen={surface.fullscreen} />
+      )}
+      {!boardOverridden && <ZoomButtons interaction={interaction} />}
+    </div>
+  );
   const tools =
-    fits && !boardOverridden && !surface.panel && showLayers ? (
+    !surface.phone &&
+    fits &&
+    !boardOverridden &&
+    !surface.panel &&
+    showLayers ? (
       <MapLayerButtons
         id={railId}
         placement="rail"
@@ -136,12 +158,13 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
       />
     ) : (
       <BattleOutlet into="map">
+        {surface.phone && section === 'View' && camera}
         <MapToolbar
           {...props}
           rememberFocus={rememberFocus}
           section={section}
         />
-        {!boardOverridden && fits && (
+        {!surface.phone && !boardOverridden && fits && (
           <button
             hidden={!!section && section !== 'Terrain'}
             title={
@@ -164,21 +187,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
     );
   return (
     <>
-      <div
-        className={`${mapStyles.lens} ${styles.roundTools}`}
-        role="group"
-        data-testid="compact-lens"
-        aria-label="Camera"
-        data-map-fit-inset
-        data-minimap-avoid
-        data-map-toolbar
-        onFocusCapture={rememberFocus}
-      >
-        {surface.fullscreen && (
-          <BattleFullscreenButton fullscreen={surface.fullscreen} />
-        )}
-        {!boardOverridden && <ZoomButtons interaction={interaction} />}
-      </div>
+      {!surface.phone && camera}
       {!boardOverridden && canTurnCamera(interaction.projectionMode) && (
         <div
           className={`${mapStyles.spin} ${styles.roundTools}`}
@@ -186,13 +195,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
           data-map-toolbar
           onFocusCapture={rememberFocus}
         >
-          {surface.spectating && (
-            <span className={mapStyles.spinLabel}>Rotate Map</span>
-          )}
-          <CameraRotationControls
-            interaction={interaction}
-            named={!surface.spectating}
-          />
+          <CameraRotationControls interaction={interaction} />
         </div>
       )}
 

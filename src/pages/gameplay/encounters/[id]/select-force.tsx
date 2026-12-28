@@ -172,7 +172,7 @@ export default function EncounterForceSelectionPage(): React.ReactElement {
             <Card key={force.id} data-testid={`force-option-${force.id}`}>
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div className="min-w-0">
-                  <h2 className="text-text-theme-primary truncate text-lg font-semibold">
+                  <h2 className="text-text-theme-primary text-card truncate">
                     {force.name}
                   </h2>
                   <p className="text-text-theme-secondary mt-1 text-sm">

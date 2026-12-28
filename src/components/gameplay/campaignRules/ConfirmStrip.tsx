@@ -47,7 +47,7 @@ export function ConfirmStrip({
         event.stopPropagation();
         onCancel();
       }}
-      className="border-warning/60 bg-surface-raised mt-3 rounded-lg border p-3"
+      className="border-warning/60 bg-surface-raised rounded-control mt-3 border p-3"
     >
       <p
         id={`${id}-title`}

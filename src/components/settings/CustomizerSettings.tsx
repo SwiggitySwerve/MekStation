@@ -29,7 +29,7 @@ export function CustomizerSettings(): React.ReactElement {
   return (
     <>
       <div>
-        <div className="text-text-theme-primary mb-2 text-sm font-medium">
+        <div className="text-text-theme-primary mb-2 text-sm font-normal">
           Armor Diagram
         </div>
         <div className="flex flex-wrap gap-2">
@@ -46,7 +46,7 @@ export function CustomizerSettings(): React.ReactElement {
 
       {armorDiagramMode === 'silhouette' ? (
         <div className="max-w-2xl">
-          <div className="text-text-theme-primary mb-2 text-sm font-medium">
+          <div className="text-text-theme-primary mb-2 text-sm font-normal">
             Silhouette Style
           </div>
           <ArmorDiagramSettings />

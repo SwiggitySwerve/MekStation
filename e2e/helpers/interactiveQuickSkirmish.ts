@@ -134,7 +134,14 @@ export async function beginPlayerMovement(page: Page) {
   await expect(choose.or(moving)).toBeVisible();
   if (await choose.isVisible()) await choose.click();
   await expect(moving).toBeVisible();
-  if (shared) await expect(page.getByTestId('compact-orders')).toBeEnabled();
+  // A wide board shows the speeds without a button that opens them.
+  if (shared)
+    await expect(
+      page
+        .getByTestId('compact-orders')
+        .or(page.getByTestId('facing-picker-trigger'))
+        .first(),
+    ).toBeEnabled();
   else
     await expect(
       page.getByRole('button', { name: 'Pass Activation', exact: true }),

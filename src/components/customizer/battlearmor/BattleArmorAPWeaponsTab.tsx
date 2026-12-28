@@ -27,7 +27,7 @@ export function BattleArmorAPWeaponsTab({
         <BattleArmorMountChoice kind="ap" readOnly={readOnly} />
         <h3 className={`${cs.text.sectionTitle} mt-4`}>Assignments</h3>
         {rows.length ? (
-          <ul className="divide-border-theme-subtle divide-y">
+          <ul className="divide-edge-box divide-y">
             {rows.map((row) => {
               const name = smallUnitEquipmentName(row.name, row.equipmentId);
               const twin =

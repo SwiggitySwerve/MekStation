@@ -85,12 +85,12 @@ export function GameplayLobbyPanel({
 
   return (
     <div className="text-text-theme-primary mx-auto max-w-6xl px-4 py-8">
-      <header className="border-border-theme-subtle mb-6 flex flex-col gap-4 border-b pb-5 md:flex-row md:items-end md:justify-between">
+      <header className="border-edge-box mb-6 flex flex-col gap-4 border-b pb-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-sm font-medium text-cyan-300">
+          <p className="text-sm font-normal text-cyan-300">
             Networked 1v1 Lobby <ModeAvailabilityNotice mode="p2p" compact />
           </p>
-          <h1 className="mt-1 text-3xl font-semibold">Room {roomCode}</h1>
+          <h1 className="text-page mt-1">Room {roomCode}</h1>
           <p className="text-text-theme-secondary mt-2 text-sm">
             {lobbyState.guestPeerId
               ? 'Opponent connected'
@@ -102,7 +102,7 @@ export function GameplayLobbyPanel({
           onClick={() => {
             void copyRoomCode();
           }}
-          className="w-fit rounded-md border border-cyan-700 bg-cyan-950 px-4 py-2 font-mono text-sm text-cyan-100 hover:bg-cyan-900"
+          className="rounded-control w-fit border border-cyan-700 bg-cyan-950 px-4 py-2 font-mono text-sm text-cyan-100 hover:bg-cyan-900"
         >
           {copied ? 'Copied' : `Copy ${roomCode}`}
         </button>
@@ -127,8 +127,8 @@ export function GameplayLobbyPanel({
           onChange={onLoadoutChange}
         />
 
-        <section className="border-border-theme-subtle bg-surface-deep rounded-lg border p-4">
-          <h2 className="text-text-theme-primary text-lg font-semibold">Map</h2>
+        <section className="border-edge-box bg-surface-deep rounded-box border p-4">
+          <h2 className="text-text-theme-primary text-card">Map</h2>
           <div className="mt-4 space-y-3">
             <Input
               variant="compact"
@@ -205,7 +205,7 @@ export function GameplayLobbyPanel({
             </div>
           </div>
 
-          <div className="border-border-theme-subtle bg-surface-deep mt-5 rounded-md border p-3">
+          <div className="border-edge-box mt-4 border-t pt-3">
             <div className="flex items-center justify-between text-sm">
               <span>Host</span>
               <ReadyBadge ready={lobbyState.hostReady} />

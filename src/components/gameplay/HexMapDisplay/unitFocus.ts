@@ -15,27 +15,29 @@ import {
   type ICameraFitHex,
 } from './useMapInteraction.focusPlacement';
 
-export function hostedMoverId(surface: IBattleSurface | null): string | null {
-  return surface?.serverMode === 'hosted' && !surface.finished
+/** The camera and labels protect the same movement choices on small and shared boards. */
+export function overviewMoverId(surface: IBattleSurface | null): string | null {
+  return (surface?.phone || surface?.serverMode === 'hosted') &&
+    !surface.finished
     ? surface.movementActor
     : null;
 }
 
 /** Only the viewer's contacts and reachable choices may affect framing.
- * The standalone rail frames destinations along with units. On a shared
+ * The standalone rail frames destinations along with units. On a phone or shared
  * board they extend the initial view only where needed. */
 export function overviewHexes(
   tokens: readonly IUnitToken[],
   range: readonly IMovementRangeHex[],
   edgeControls: boolean,
-  hostedMover: string | null,
+  overviewMover: string | null,
 ): readonly ICameraFitHex[] {
   const positions = viewerKnownTokenHexes(tokens);
-  if ((!edgeControls && !hostedMover) || !positions.length) return positions;
+  if ((!edgeControls && !overviewMover) || !positions.length) return positions;
   const destinations = range
     .filter((cell) => cell.reachable)
     .map(({ hex }) =>
-      hostedMover ? { ...hex, fitRole: CameraFitRole.Destination } : hex,
+      overviewMover ? { ...hex, fitRole: CameraFitRole.Destination } : hex,
     );
   return positions.concat(destinations);
 }

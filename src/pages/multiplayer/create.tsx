@@ -208,7 +208,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
   };
 
   return (
-    <div className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8">
+    <div className="text-text-theme-primary page-edges flex min-h-full flex-col pt-4 *:max-w-4xl md:min-h-0 md:py-6">
       <MatchPageHeader title="Choose Units" />
       <div className="flex flex-1 flex-col gap-4">
         <MatchFacts

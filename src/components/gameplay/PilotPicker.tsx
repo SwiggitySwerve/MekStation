@@ -65,16 +65,16 @@ export function PilotPicker({
       className={`mb-6 border ${accentClass}`}
       data-testid={`${side}-pilot-picker`}
     >
-      <div className="border-border-theme-subtle border-b p-4">
+      <div className="border-edge-box border-b p-4">
         <div className="flex items-center justify-between">
-          <h3 className={`font-medium ${accentClass}`}>{title}</h3>
+          <h3 className={`font-semibold ${accentClass}`}>{title}</h3>
           <Badge variant={isOpponent ? 'red' : 'cyan'}>
             {units.filter((u) => u.pilot).length} / {units.length} assigned
           </Badge>
         </div>
       </div>
 
-      <div className="space-y-3 p-4">
+      <div className="divided p-4">
         {units.length === 0 ? (
           <p
             className="text-text-theme-muted text-sm italic"
@@ -88,11 +88,10 @@ export function PilotPicker({
             return (
               <div
                 key={unit.unitId}
-                className="bg-surface-raised border-border-theme-subtle rounded-lg border p-3"
                 data-testid={`${side}-pilot-slot-${unit.unitId}`}
               >
                 <div className="mb-2 flex items-center justify-between">
-                  <p className="text-text-theme-primary text-sm font-medium">
+                  <p className="text-text-theme-primary text-sm font-normal">
                     {unit.designation}
                   </p>
                   {unit.pilot ? (

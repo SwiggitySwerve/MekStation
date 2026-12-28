@@ -101,7 +101,7 @@ function DeviceRequest({
           </div>
           <strong
             data-testid="home-door-check-word"
-            className={`text-accent font-mono text-2xl ${inBattle ? '' : '@lg:ml-auto'}`}
+            className={`text-accent text-section font-mono ${inBattle ? '' : '@lg:ml-auto'}`}
           >
             {word}
           </strong>
@@ -211,7 +211,7 @@ export function HomeDoorDevices({
       className={`${inBattle ? 'mb-1' : 'my-2 last:mb-0'} min-w-0 space-y-2`}
     >
       {requests.length > 0 && (
-        <div className="border-border-theme divide-border-theme @container divide-y border-b">
+        <div className="border-edge-box divide-edge-box @container divide-y border-b">
           {requests.map((request) => (
             <DeviceRequest
               key={request.requestId}
@@ -227,7 +227,8 @@ export function HomeDoorDevices({
       {devices.length > 0 && (
         <Disclosure
           title="Remembered Devices"
-          className="border-border-theme-subtle rounded border max-md:[&>summary]:min-h-11"
+          frame="line"
+          className="max-md:[&>summary]:min-h-11"
         >
           <p>
             {/* A friend's own MekStation that joined with a code cannot be tied

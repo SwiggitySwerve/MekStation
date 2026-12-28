@@ -78,7 +78,7 @@ const status: Record<AwayGameState, React.ReactElement> = {
     <Notice
       tone="warning"
       title="Invitation Needed"
-      className="[&_p]:text-text-theme-primary [&_p]:text-base"
+      className="[&_p]:text-text-theme-primary [&_p]:text-sm"
     >
       <span className="text-balance">{invitation}</span>
     </Notice>
@@ -593,14 +593,12 @@ export function AwayGames({
                 </strong>
               )
             ) : (
-              <h3 className="text-text-theme-primary text-base font-semibold">
-                {heading}
-              </h3>
+              <h3 className="text-text-theme-primary text-card">{heading}</h3>
             )}
             {distinction?.order && <span>{distinction.order}</span>}
           </div>
           <div
-            className={`flex flex-wrap gap-x-2 ${savedFirst && !multiple ? 'text-base' : ''}`}
+            className={`flex flex-wrap gap-x-2 ${savedFirst && !multiple ? 'text-sm' : ''}`}
           >
             <p>
               <KindSign kind={game.kind} word="" title={kind} /> Host at{' '}
@@ -651,12 +649,12 @@ export function AwayGames({
   const saved = others.length > 0 && (
     <>
       {!savedFirst && hasReturn && (
-        <h3 className="border-border-theme-subtle text-text-theme-primary mt-2 border-t pt-2 text-base font-semibold">
+        <h3 className="border-edge-box text-text-theme-primary text-card mt-2 border-t pt-2">
           Saved Games
         </h3>
       )}
       <ul
-        className="divide-border-theme-subtle mt-2 mb-3 divide-y"
+        className="divide-edge-box mt-2 mb-3 divide-y"
         aria-label="Games You Joined"
       >
         {others.map(savedGame)}
@@ -730,13 +728,11 @@ export function AwayGames({
   // The game's tab covers this page while the host decides, so it says it too.
   const waitingText = waiting && (
     <div role="status" className="text-text-theme-primary space-y-2">
-      <h3 className="text-base font-semibold">
-        Waiting for the Host · {form.name.trim()}
-      </h3>
+      <h3 className="text-card">Waiting for the Host · {form.name.trim()}</h3>
       <div>
         <span className="text-text-theme-secondary">Check Word</span>
         <strong
-          className="text-accent block text-3xl"
+          className="text-accent text-page block"
           data-testid="away-check-word"
         >
           {waiting.word}
@@ -758,7 +754,7 @@ export function AwayGames({
         createPortal(
           <main className="text-text-theme-secondary mx-auto max-w-lg space-y-3 p-4">
             {waitingText ?? (
-              <h3 className="text-text-theme-primary text-base font-semibold">
+              <h3 className="text-text-theme-primary text-card">
                 Opening the Game…
               </h3>
             )}
@@ -773,9 +769,7 @@ export function AwayGames({
         className="scroll-mt-16 space-y-2 md:scroll-mt-24"
       >
         {!waiting && formTitle && (
-          <h3 className="text-text-theme-primary text-base font-semibold">
-            {formTitle}
-          </h3>
+          <h3 className="text-text-theme-primary text-card">{formTitle}</h3>
         )}
         {!waiting && editing && savedGame(editing)}
         {formError && (

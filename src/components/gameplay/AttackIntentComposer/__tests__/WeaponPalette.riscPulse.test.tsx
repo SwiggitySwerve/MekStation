@@ -11,7 +11,7 @@ import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.reco
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
 
 import { buildWeaponPaletteRows } from '../AttackIntentComposer.model';
-import { WeaponPalette } from '../WeaponPalette';
+import { ShotDetails } from '../ShotDetails';
 
 const battle = catalogBattle(
   'battlemechs/6-dark-age/standard/Templar TLR1-ORISC',
@@ -44,20 +44,27 @@ function rowFor(mode?: WeaponFireMode) {
 
 describe('the palette row of a laser with a pulse module', () => {
   it('starts in the standard mode and offers Pulse', () => {
-    const onSetMode = jest.fn();
+    const onMode = jest.fn();
+    const row = rowFor();
     render(
-      <WeaponPalette
-        rows={[rowFor()]}
-        onToggleWeapon={jest.fn()}
-        onSetMode={onSetMode}
+      <ShotDetails
+        rows={[row]}
+        selected={row}
+        target="target"
+        aim={null}
+        quad={false}
+        onSelect={jest.fn()}
+        onMode={onMode}
       />,
     );
-    const select = screen.getByTestId(`weapon-mode-${laser.id}`);
+    const mode = screen.getByTestId(`weapon-mode-${laser.id}`);
 
-    expect((select as HTMLSelectElement).value).toBe('Direct');
-    expect(select.textContent).toBe('DirectPulse');
-    fireEvent.change(select, { target: { value: 'Pulse' } });
-    expect(onSetMode).toHaveBeenCalledWith(laser.id, 'Pulse');
+    expect(mode.getAttribute('aria-label')).toBe(
+      'Large Laser fire mode · Direct',
+    );
+    expect(row.fireModes).toEqual(['Direct', 'Pulse']);
+    fireEvent.click(mode);
+    expect(onMode).toHaveBeenCalledWith(laser.id, 'Pulse');
   });
 
   it('shows the heat and the odds of a Pulse shot', () => {

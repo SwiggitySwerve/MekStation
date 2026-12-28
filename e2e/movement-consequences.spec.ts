@@ -7,7 +7,23 @@ import {
   readBattleDraft,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
-import { expectBattleRoot } from './helpers/sharedBattle';
+import { expectNoOverlap } from './helpers/layout';
+import {
+  confirmFacing,
+  expectClearBoard,
+  showPad,
+  showUnitActions,
+} from './helpers/mobileBattle';
+import {
+  closeBattlePanel,
+  expectBattleRoot,
+  expectMovePrice,
+  expectPanelClosed,
+  leaveOrders,
+  moveStep,
+  openMovementKey,
+  openOrders,
+} from './helpers/sharedBattle';
 import { expectWideLayerRail } from './helpers/wideLayerRail';
 
 /** Neither the first framing nor a new order should conceal the starting forces. */
@@ -120,7 +136,7 @@ async function expectTurnOrder(page: Page) {
   await status.click();
   await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
   await expect(status).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('region', { name: 'Turn order' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Turn Order' })).toBeVisible();
   const rail = panel.getByTestId('tactical-turn-rail');
   await expect(rail).toBeVisible();
   for (const force of ['allied', 'opposing']) {
@@ -136,7 +152,7 @@ async function expectTurnOrder(page: Page) {
   });
   expect(await map.boundingBox()).toEqual(field);
   await status.click();
-  await expect(panel).toBeHidden();
+  await expectPanelClosed(page);
   await expect(status).toBeFocused();
 }
 
@@ -161,12 +177,11 @@ async function expectIconOnly(button: Locator) {
   ).toBe(true);
 }
 
-/** With Orders closed, the drafted run keeps one forecast, its heading
- * and a single commit on the bottom edge. Each takes the pointer, none covers
- * another and the commit sits in the corner as it does on a phone. */
+/** The drafted run keeps one forecast, its heading, both speeds, Undo and a
+ * single commit on the board. Each takes the pointer, none covers another and
+ * the commit sits in the corner as it does on a phone. */
 async function checkEdgeOrder(page: Page) {
   const { width } = page.viewportSize()!;
-  await expect(page.getByTestId('compact-panel')).toBeHidden();
   const summary = page.getByTestId('movement-lock-in-summary');
   await expect(summary).toHaveCount(1);
   await expect(summary).toHaveAttribute('data-summary-mode', 'run');
@@ -177,14 +192,15 @@ async function checkEdgeOrder(page: Page) {
   await expect(effects.locator('[data-effect]')).toHaveCount(4);
   await expect(effects).toBeInViewport({ ratio: 1 });
   const lock = page.getByTestId('movement-lock-in-btn');
-  const orders = page.getByTestId('compact-orders');
   await expect(lock).toHaveCount(1);
   await expect(lock).toBeEnabled();
-  await expect(orders).toHaveAccessibleName(/Edit route and facing/i);
+  await expect(moveStep(page)).toContainText(/Edit route and facing/i);
   const boxes: IBox[] = [];
   for (const control of [
     lock,
-    orders,
+    page.getByTestId('undo-step'),
+    page.getByTestId('budget-option-run'),
+    page.getByTestId('budget-option-walk'),
     page.getByTestId('facing-picker-trigger'),
   ]) {
     await expect(control).toBeInViewport({ ratio: 1 });
@@ -192,14 +208,15 @@ async function checkEdgeOrder(page: Page) {
     boxes.push((await control.boundingBox())!);
   }
   // A fine pointer may use the 40px target. Touch screens keep 44px.
-  for (const box of boxes.slice(0, 3))
+  for (const box of boxes)
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
   for (const [i, own] of boxes.entries())
     for (const other of boxes.slice(i + 1))
       expect(overlaps(own, other), JSON.stringify({ own, other })).toBe(false);
-  const [commit, edit] = boxes;
+  const [commit, ...edits] = boxes;
   expect(Math.abs(commit.x + commit.width - width)).toBeLessThanOrEqual(12);
-  expect(edit.x + edit.width).toBeLessThanOrEqual(commit.x);
+  for (const edit of edits.slice(0, 3))
+    expect(edit.x + edit.width).toBeLessThanOrEqual(commit.x);
   const total = page.getByTestId('waypoint-route-total');
   await expect(total).toHaveAttribute('data-route-total-mode', 'run');
   await expect(total.locator('rect, text')).toHaveCount(0);
@@ -218,10 +235,16 @@ test('the active mover sees its range, pending gait and locked route without res
   await beginPlayerMovement(page);
   await expect(page.getByTestId('compact-unit')).toBeVisible();
   const composer = page.getByTestId('movement-intent-composer');
-  const orders = page.getByTestId('compact-orders');
+  const step = moveStep(page);
   const panel = page.getByTestId('compact-panel');
   await expect(composer).toBeAttached();
-  await expect(orders).toContainText(/plot or stay/i);
+  await expect(step).toContainText(/plot or stay/i);
+  // The postures stand on the board at once. There is no route to price yet.
+  await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
+  await expect(page.getByTestId('posture-action-EVADE')).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByTestId('budget-option-walk')).toBeHidden();
   await expect(page.getByTestId('mp-legend')).toBeHidden();
   await expect(page.getByTestId('movement-bands')).toBeVisible();
   await page.mouse.move(5, 5);
@@ -234,32 +257,35 @@ test('the active mover sees its range, pending gait and locked route without res
   await expect(arrow).toHaveCount(1);
   await expect(arrow).toHaveAttribute('data-mode', 'undecided');
   await expect(arrow).toHaveAttribute('data-motion', 'flow');
-  await expect(orders).toContainText(/choose mode/i);
-  await orders.click();
+  await expect(step).toContainText(/choose mode/i);
   await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
-  for (const gait of ['walk', 'run']) {
+  // Atlas AS7-D: walk 3, run 5.
+  for (const [gait, name, capacity] of [
+    ['walk', 'Walk', 3],
+    ['run', 'Run', 5],
+  ] as const) {
     const option = page.getByTestId('budget-option-' + gait);
     await expect(option).toHaveAttribute('data-budget-evasion', /^\d+$/);
     await option.click();
     await expect(arrow).toHaveAttribute('data-mode', gait);
-    await expect(page.getByTestId('waypoint-route-total')).toHaveAttribute(
-      'data-route-total-mode',
-      gait,
-    );
+    const total = page.getByTestId('waypoint-route-total');
+    await expect(total).toHaveAttribute('data-route-total-mode', gait);
+    const spent = Number(await total.getAttribute('data-route-total-mp'));
+    expect(spent).toBeGreaterThan(0);
+    await expectMovePrice(page, name, spent, capacity);
   }
-  // The cost ledger and the map key sit behind the same Orders button.
-  await panel.getByRole('button', { name: 'More movement options' }).click();
-  await panel
-    .getByRole('button', { name: 'Movement Cost', exact: true })
-    .click();
-  await expect(page.getByTestId('ledger-row-0')).toBeVisible();
-  await panel
-    .getByRole('button', { name: 'Movement Key', exact: true })
-    .click();
-  await expect(page.getByTestId('mp-legend')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
-  await expect(orders).toBeFocused();
+  // Escape cannot take the speeds off a wide board.
+  await leaveOrders(page);
+  // The key to the bands is a map tool. It takes the place of the speeds
+  // until it closes, and focus goes back to the map button.
+  const run = page.getByTestId('budget-option-run');
+  await openMovementKey(page);
+  await expect(run).toBeHidden();
+  await closeBattlePanel(page);
+  await expect(page.getByTestId('compact-map')).toBeFocused();
+  await expect(page.getByTestId('mp-legend')).toBeHidden();
+  await expect(run).toBeVisible();
+  await expect(run).toHaveAttribute('aria-pressed', 'true');
   await expect(arrow).toHaveAttribute('data-mode', 'run');
   await page.screenshot({ path: info.outputPath('pending-run.png') });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -272,10 +298,10 @@ test('the active mover sees its range, pending gait and locked route without res
   ).toHaveCount(1);
   await expect(arrow).toHaveCount(0);
   await expect(composer).toBeAttached();
-  await expect(orders).toContainText(/plot or stay/i);
+  await expect(step).toContainText(/plot or stay/i);
   await expect(page.getByTestId('movement-bands')).toBeVisible();
   await page.screenshot({ path: info.outputPath('locked-run.png') });
-  // A wide screen keeps Hold on the board next to Orders.
+  // A wide screen keeps Hold on the board, where Lock In stands later.
   await holdButton(page).click();
   await expect(page.getByTestId('sp-advance-phase-button')).toBeEnabled();
   await expect(page.getByTestId('movement-bands')).toHaveCount(0);
@@ -287,14 +313,12 @@ test('the active mover sees its range, pending gait and locked route without res
 /** The battle's edge tools. Each test looks them up on its own page. */
 function edgeTools(page: Page) {
   const panel = page.getByTestId('compact-panel');
-  const orders = page.getByTestId('compact-orders');
   const menu = page.getByTestId('compact-menu');
   const terrainTool = page.getByTestId('compact-terrain');
   const run = page.getByTestId('budget-option-run');
   const walk = page.getByTestId('budget-option-walk');
   return {
     panel,
-    orders,
     menu,
     terrainTool,
     run,
@@ -302,18 +326,15 @@ function edgeTools(page: Page) {
   };
 }
 
-/** A wide skirmish with the player's Run drafted and Orders closed. */
+/** A wide skirmish with the player's Run drafted. */
 async function draftWideRun(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await startWideSkirmish(page);
   await beginPlayerMovement(page);
-  const { panel, orders, run } = edgeTools(page);
+  const { run } = edgeTools(page);
   await plotGroundRoute(page, 'mouse');
-  await orders.click();
   await run.click();
   await expect(run).toHaveAttribute('aria-pressed', 'true');
-  await orders.click();
-  await expect(panel).toBeHidden();
 }
 
 /** Draft the Run and record what the interface must leave alone: the draft,
@@ -378,8 +399,7 @@ function layerTools(page: Page) {
     ).toBeVisible();
     await expect(pin).toHaveAttribute('aria-pressed', 'false');
     await pin.click();
-    await page.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
+    await closeBattlePanel(page);
     await expectWideLayerRail(page, 'compact-lens');
   };
   const pressed = () =>
@@ -409,11 +429,9 @@ test('compares both ground budgets in Orders and keeps one committable run on th
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await startWideSkirmish(page);
   await beginPlayerMovement(page);
-  const { panel, orders, run, walk } = edgeTools(page);
-  await plotGroundRoute(page, 'mouse');
-  await expect(page.getByTestId('ledger-row-0')).toBeHidden();
+  const { panel, run, walk } = edgeTools(page);
   await expect(run).toBeHidden();
-  await orders.click();
+  await plotGroundRoute(page, 'mouse');
   await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
   for (const [option, cost, forecast] of [
     [walk, '1', /Heat \+1/],
@@ -434,8 +452,92 @@ test('compares both ground budgets in Orders and keeps one committable run on th
   await expect(walk).toBeFocused();
   await expect(walk).toHaveAccessibleName(/Walk budget .*heat \+1.*fire \+1/i);
   await expect(run).toHaveAttribute('aria-pressed', 'true');
-  await orders.click();
   await checkEdgeOrder(page);
+});
+
+test('keeps Undo outside the pad under its left arrow and a wide Lock In under the pad @game', async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startWideSkirmish(page);
+  await beginPlayerMovement(page);
+  await showPad(page);
+  const pad = page.getByTestId('facing-picker-overlay');
+  const arrow = (name: string) =>
+    pad.getByRole('button', { name, exact: true });
+  const undo = page.getByTestId('undo-step');
+  const lock = page.getByTestId('movement-lock-in-btn');
+  const run = page.getByTestId('budget-option-run');
+  const box = async (control: Locator) => (await control.boundingBox())!;
+  const middle = ({ x, width }: IBox) => x + width / 2;
+  // Nothing is drafted: there is nothing to take back, and Hold has the place
+  // and the size of Lock In.
+  await expect(undo).toHaveCount(0);
+  await expect(holdButton(page)).toBeEnabled();
+  const held = await box(lock);
+  await arrow('Step forward').click();
+  await run.click();
+  await expect(lock).toHaveAccessibleName('Lock in movement at Run');
+  expect(await box(lock)).toEqual(held);
+  for (const [width, height] of [
+    [1024, 700],
+    [1280, 720],
+    [1440, 900],
+  ] as const) {
+    const at = `at ${width}x${height}`;
+    await page.setViewportSize({ width, height });
+    await expectWideBattle(page);
+    await expect(undo).toHaveAccessibleName('Undo last step');
+    await expect(pad.getByTestId('undo-step')).toHaveCount(0);
+    const [padBox, undoBox, lockBox, left, center, right] = [
+      await box(pad),
+      await box(undo),
+      await box(lock),
+      await box(arrow('Turn left')),
+      await box(page.getByTestId('facing-picker-trigger')),
+      await box(arrow('Turn right')),
+    ];
+    expect(undoBox.y, at).toBeGreaterThanOrEqual(padBox.y + padBox.height);
+    expect(Math.abs(middle(undoBox) - middle(left)), at).toBeLessThanOrEqual(4);
+    expect(lockBox.y, at).toBeGreaterThanOrEqual(padBox.y + padBox.height);
+    expect(lockBox.width, at).toBeGreaterThanOrEqual(80);
+    // Lock In runs from the middle column to the right one, beside Undo.
+    expect(Math.abs(lockBox.x - center.x), at).toBeLessThanOrEqual(4);
+    expect(
+      Math.abs(lockBox.x + lockBox.width - right.x - right.width),
+      at,
+    ).toBeLessThanOrEqual(4);
+    expect(Math.abs(undoBox.y - lockBox.y), at).toBeLessThanOrEqual(4);
+    const parts = [
+      { label: 'Directional pad', locator: pad },
+      { label: 'Undo', locator: undo },
+      { label: 'Lock In', locator: lock },
+    ];
+    const orders = page
+      .getByTestId('compact-panel')
+      .locator('[data-budget-mode], [data-posture-action]');
+    await expect(orders).not.toHaveCount(0);
+    for (const order of await orders.all())
+      parts.push({
+        label: (await order.getAttribute('data-testid'))!,
+        locator: order,
+      });
+    for (const { locator } of parts.slice(1)) {
+      await expect(locator).toBeInViewport({ ratio: 1 });
+      if (await locator.isEnabled())
+        await locator.click({ trial: true, timeout: 2500 });
+    }
+    await expectNoOverlap(parts, 'The orders of a move ' + at);
+    await page.screenshot({ path: info.outputPath(`orders-${width}.png`) });
+  }
+  // Undo takes back the turn first and then the step, and then it is gone.
+  const items = async () => (await readBattleDraft(page)).items;
+  const walked = await items();
+  await undo.click();
+  expect(await items()).not.toEqual(walked);
+  await expect.poll(async () => (await items()).length).toBe(0);
+  await expect(undo).toHaveCount(0);
+  await expect(holdButton(page)).toBeEnabled();
 });
 
 test('keeps every phone edge control and its camera and record panels over a full desktop battlefield @game', async ({
@@ -457,7 +559,10 @@ test('keeps every phone edge control and its camera and record panels over a ful
       'compact-targeting',
       'compact-unit',
       'compact-focus',
-      'compact-orders',
+      'undo-step',
+      'budget-option-walk',
+      'budget-option-run',
+      'posture-action-EVADE',
       'facing-picker-trigger',
       'zoom-in-btn',
       'zoom-out-btn',
@@ -520,6 +625,32 @@ test('pins the desktop layer rail clear of the battlefield and turn order at thr
     });
   }
   await expectOrderUntouched(page, opening);
+  // The rail and the orders of the move share the narrowest wide board.
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await expectWideLayerRail(page, 'compact-lens');
+  const orders = page
+    .getByTestId('compact-panel')
+    .locator('[data-budget-mode], [data-posture-action]');
+  await expect(orders).not.toHaveCount(0);
+  const parts = [{ label: 'Layer rail', locator: rail }];
+  for (const id of [
+    'facing-picker-overlay',
+    'undo-step',
+    'movement-lock-in-btn',
+  ])
+    parts.push({ label: id, locator: page.getByTestId(id) });
+  for (const order of await orders.all()) {
+    await expect(order).toBeInViewport({ ratio: 1 });
+    parts.push({
+      label: (await order.getAttribute('data-testid'))!,
+      locator: order,
+    });
+  }
+  await expectNoOverlap(parts, 'The pinned rail and the orders of a move');
+  await page.screenshot({
+    path: info.outputPath('rail-and-orders-1024.png'),
+    animations: 'disabled',
+  });
 });
 
 test('keeps wide desktop terrain layers readable across widths and shares their state with Terrain @game', async ({
@@ -527,7 +658,7 @@ test('keeps wide desktop terrain layers readable across widths and shares their 
 }, info) => {
   const opening = await openWideOrder(page);
   const { map, normal } = opening;
-  const { panel, terrainTool } = edgeTools(page);
+  const { terrainTool } = edgeTools(page);
   const { movement, cover, elevation, rail, pin, pinLayers, pressed, sizes } =
     layerTools(page);
   await pinLayers();
@@ -669,8 +800,7 @@ test('keeps wide desktop terrain layers readable across widths and shares their 
   if (coverWasOn) await cover.click();
   if (elevationWasOn) await elevation.click();
   await pin.click();
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
+  await closeBattlePanel(page);
   await expectWideLayerRail(page, 'compact-lens');
   expect(await pressed()).toEqual(original);
   await expectOrderUntouched(page, opening);
@@ -681,7 +811,7 @@ test('keeps history, order tools and site navigation in the edge menus of a desk
 }, info) => {
   const opening = await openWideOrder(page);
   const { map, normal, mapNode, commitNode } = opening;
-  const { panel, orders, menu, run } = edgeTools(page);
+  const { panel, menu, run } = edgeTools(page);
   await layerTools(page).pinLayers();
   // History sits in the battle menu on every width.
   const log = page.getByTestId('event-log-toggle');
@@ -698,7 +828,7 @@ test('keeps history, order tools and site navigation in the edge menus of a desk
   await page.screenshot({ path: info.outputPath('desktop-menu.png') });
   // Switching tools closes the old panel, including its keyboard targets.
   await log.click();
-  await expect(panel).toBeHidden();
+  await expectPanelClosed(page);
   await expect(log).toHaveAttribute('aria-expanded', 'true');
   const search = page.getByTestId('event-log-search');
   await expect(search).toBeFocused();
@@ -726,30 +856,28 @@ test('keeps history, order tools and site navigation in the edge menus of a desk
   await expect(menu).toBeFocused();
   await menu.click();
   await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
+  await closeBattlePanel(page);
   await expect(menu).toBeFocused();
-  // Orders keeps posture, the cost ledger and the map key behind More.
-  await orders.click();
+  // The speeds, their price and the postures are back with nothing to open.
   await expect(run).toHaveAttribute('aria-pressed', 'true');
-  await panel.getByRole('button', { name: 'More movement options' }).click();
-  for (const [name, id] of [
-    ['Movement Cost', 'movement-cost-ledger'],
-    ['Posture', 'movement-posture-palette'],
-    ['Movement Key', 'mp-legend'],
-  ]) {
-    const tool = panel.getByRole('button', { name, exact: true });
-    await tool.click();
-    await expect(tool).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByTestId(id)).toBeVisible();
-    if (name === 'Movement Cost')
-      await expect(page.getByTestId('ledger-row-0')).toBeVisible();
-  }
+  const spent = Number(
+    await page
+      .getByTestId('waypoint-route-total')
+      .getAttribute('data-route-total-mp'),
+  );
+  await expectMovePrice(page, 'Run', spent, 5);
+  const postures = panel
+    .getByTestId('movement-posture-palette')
+    .getByRole('button');
+  await expect(postures).not.toHaveCount(0);
+  for (const posture of await postures.all())
+    await expect(posture).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('compact-orders')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('desktop-orders.png') });
-  await panel.getByRole('button', { name: 'Back to movement' }).click();
-  await expect(run).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(orders).toBeFocused();
+  // The key to the map is with the other map tools.
+  await openMovementKey(page);
+  await closeBattlePanel(page);
+  await expect(page.getByTestId('compact-map')).toBeFocused();
   await expectOrderUntouched(page, opening);
   await page.screenshot({ path: info.outputPath('desktop.png') });
   // Only a wide screen offers site navigation, from the same battle menu.
@@ -831,7 +959,15 @@ test('carries the camera, layers, focused ally and drafted order across the tabl
   );
   await expandedCover.focus();
   await page.setViewportSize({ width: 760, height: 720 });
-  await expect(page.getByTestId('compact-map')).toBeFocused();
+  // The phone folds all three map groups into a single visible menu.
+  const menu = page.getByTestId('compact-menu');
+  await expect(page.locator('[data-phone-battle]')).toBeVisible();
+  await expect(page.getByTestId('compact-map')).toBeHidden();
+  await expect(menu).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('compact-map')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
   await page.setViewportSize({ width: 900, height: 720 });
   await expectWideLayerRail(page, 'compact-lens');
   await expect(expandedCover).toHaveAttribute(
@@ -889,7 +1025,7 @@ test('carries the camera, layers, focused ally and drafted order across the tabl
   await team
     .getByRole('button', { name: /Show battlefield from Marauder/ })
     .click();
-  await expect(panel).toBeHidden();
+  await expectPanelClosed(page);
   await expect(focus).toHaveAttribute('data-camera-focused', 'false');
   await expect(focus).toContainText('Atlas');
   await expect(page.getByTestId('record-sheet-panel')).toBeHidden();
@@ -922,7 +1058,6 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   await startWideSkirmish(page, WIDE, FIRING_LANCE);
   await beginPlayerMovement(page);
   const panel = page.getByTestId('compact-panel');
-  const orders = page.getByTestId('compact-orders');
   const lock = page.getByTestId('movement-lock-in-btn');
   const camera = page.getByTestId('map-viewport-sizer');
   const {
@@ -947,9 +1082,7 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   await expect(rotation).toHaveAttribute('data-isometric-rotation-step', step!);
   expect(await readBattleDraft(page)).toEqual(start);
   await plotGroundRoute(page, 'mouse', `hex-${q}-${r - 1}`);
-  await expect(panel).toBeHidden();
-  await expect(orders).toContainText(/choose mode/i);
-  await orders.click();
+  await expect(moveStep(page)).toContainText(/choose mode/i);
   const walk = page.getByTestId('budget-option-walk');
   await walk.click();
   await expect(walk).toHaveAttribute('aria-pressed', 'true');
@@ -961,9 +1094,9 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   const facing = (await marker.getAttribute('data-route-facing'))!;
   const headingName = (await trigger.getAttribute('aria-label'))!;
   expect(headingName).toMatch(/^Final facing \w+$/);
-  await trigger.click();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  await expect(walk).toBeHidden();
+  // A wide screen has room for the pad beside the speeds.
+  await showPad(page);
+  await expect(walk).toBeVisible();
   await page.getByRole('button', { name: 'Turn right', exact: true }).click();
   await expect(marker).not.toHaveAttribute('data-route-facing', facing);
   await expect(trigger).not.toHaveAccessibleName(headingName);
@@ -971,8 +1104,7 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   await page.getByRole('button', { name: 'Turn left', exact: true }).click();
   await expect(marker).toHaveAttribute('data-route-facing', facing);
   await expect(trigger).toHaveAccessibleName(headingName);
-  await trigger.click();
-  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await showPad(page, false);
   await expect(walk).toBeVisible();
   await expect(walk).toHaveAttribute('aria-pressed', 'true');
   const drafted = await readBattleDraft(page);
@@ -996,7 +1128,7 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
     .toEqual([
       expect.objectContaining({ movementType: 'walk', facing: Number(facing) }),
     ]);
-  await expect(panel).toBeHidden();
+  await expectPanelClosed(page);
   expect(
     await page.evaluate(
       (id) =>
@@ -1017,21 +1149,15 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   await completePhase(page, 'Lock Movement');
   await expect(page.getByTestId('attack-intent-composer')).toBeVisible();
   await expectWideBattle(page);
-  await expect(orders).toBeHidden();
+  await expect(page.getByTestId('compact-orders')).toBeHidden();
+  await expect(moveStep(page)).toHaveCount(0);
   await expect(panel).toBeHidden();
   await expect
     .poll(async () => (await readBattleDraft(page)).actor)
     .toBeTruthy();
   const shooter = await readBattleDraft(page);
   const palette = page.getByTestId('attack-weapon-palette');
-  const grip = page.getByTestId('weapon-wheel-grip');
-  const current = palette.locator('button[data-current]');
   const fire = page.getByTestId('volley-fire-button');
-  await expect(palette).toHaveAttribute('data-desktop', 'true');
-  await expect(fire).toBeDisabled();
-  const ranked = page.getByTestId('compact-targets').getByRole('button');
-  await expect(ranked.first()).toHaveAccessibleName(/\d+\+.*\d+%/);
-  const target = (await ranked.first().getAttribute('data-target-unit'))!;
   // Torso twist is a draft: left and back to straight leaves no trace.
   const twist = page.getByTestId('attack-twist-control');
   const left = page.getByTestId('twist-option-left');
@@ -1041,11 +1167,6 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   await expect(hold).toHaveCount(0);
   await expect(page.getByTestId('compact-pass')).toHaveCount(0);
   const holdFire = page.getByRole('button', { name: 'Hold Fire' });
-  const skip = await holdFire.boundingBox();
-  const commit = await fire.boundingBox();
-  expect(skip).not.toBeNull();
-  expect(commit).not.toBeNull();
-  expect(overlaps(skip!, commit!)).toBe(false);
   await holdFire.click({ trial: true });
   await left.click();
   await expect(left).toHaveAttribute('aria-checked', 'true');
@@ -1057,48 +1178,48 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   await straight.click();
   await expect(straight).toHaveAttribute('aria-checked', 'true');
   expect(await readBattleDraft(page)).toEqual(shooter);
-  // One mouse notch turns the wheel one mount. The same scroll must not
-  // reach the map underneath or stage a shot.
-  const firstMount = (await current.getAttribute('data-testid'))!;
+  await confirmFacing(page);
+  await expect(twist).toHaveCount(0);
+  await expect(palette).toHaveAttribute('data-wheel-side', 'enemies');
+  await expect(fire).toBeDisabled();
+  const ranked = page.getByTestId('compact-targets').getByRole('button');
+  await expect(ranked.first()).toHaveAccessibleName(/\d+ weapons? can reach$/);
+  const target = (await ranked.first().getAttribute('data-target-unit'))!;
+  const skip = await holdFire.boundingBox();
+  const commit = await fire.boundingBox();
+  expect(skip).not.toBeNull();
+  expect(commit).not.toBeNull();
+  expect(overlaps(skip!, commit!)).toBe(false);
+  await holdFire.click({ trial: true });
+  // A mouse wheel over the menu never reaches the map underneath.
   const framing = await camera.getAttribute('viewBox');
-  await grip.hover();
+  await ranked.first().hover();
   await page.mouse.wheel(0, 100);
-  await expect(palette).toHaveAttribute('data-expanded', 'true');
-  await expect(current).not.toHaveAttribute('data-testid', firstMount);
-  await page.screenshot({ path: info.outputPath('wide-wheel.png') });
   await page.mouse.wheel(0, -100);
-  await expect(current).toHaveAttribute('data-testid', firstMount);
   expect(await camera.getAttribute('viewBox')).toBe(framing);
   expect(await readBattleDraft(page)).toEqual(shooter);
-  // A click on the open wheel stages that mount without a target.
-  const weapon = firstMount.slice('weapon-toggle-'.length);
-  await page.getByTestId(firstMount).click();
-  await expect(palette).toHaveAttribute('data-expanded', 'true');
-  await expect(current).toHaveAttribute('data-testid', firstMount);
-  await expect(current).toHaveAttribute('data-staged', 'true');
-  expect((await readBattleDraft(page)).attack.assignments).toEqual([]);
-  await expect(fire).toBeDisabled();
-  // Clicking the enemy miniature aims the staged mount at it.
+  await page.screenshot({ path: info.outputPath('wide-wheel.png') });
+  // Clicking the enemy miniature orders every weapon that reaches it.
+  const reach = Number(await ranked.first().getAttribute('data-reach'));
   await page
     .getByTestId('unit-token-' + target)
     .getByTestId('tabletop-mech-model')
     .click();
   await expect
-    .poll(async () => (await readBattleDraft(page)).attack.assignments)
-    .toEqual([{ weaponId: weapon, targetId: target }]);
+    .poll(async () =>
+      (await readBattleDraft(page)).attack.assignments.map((a) => a.targetId),
+    )
+    .toEqual(Array.from({ length: reach }, () => target));
   await expect(page.getByTestId('attack-focused-target')).toHaveAttribute(
     'data-target-id',
     target,
   );
-  await expect(page.getByTestId('weapon-assignment-' + weapon)).toHaveText(
-    /^#\d+$/,
-  );
-  await expect(fire).toHaveText('Fire 1');
+  await expect(fire).toHaveText(String(reach));
   await expect(hold).toHaveCount(0);
   await expect(holdFire).toHaveCount(0);
   await expect(page.getByTestId('compact-pass')).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Undo last shot' }),
+    page.getByRole('button', { name: 'Undo last order' }),
   ).toBeEnabled();
   await expect(fire).toBeEnabled();
   await expect(fire).toBeInViewport({ ratio: 1 });
@@ -1142,11 +1263,9 @@ test.describe('touchscreen desktop', () => {
         .position;
     });
     await plotGroundRoute(page, 'touch', `hex-${q}-${r - 1}`);
-    const orders = page.getByTestId('compact-orders');
-    await orders.tap();
+    await openOrders(page);
     await page.getByTestId('budget-option-run').tap();
-    await orders.tap();
-    await expect(page.getByTestId('compact-panel')).toBeHidden();
+    await leaveOrders(page);
     // Every width uses the phone's heading bubble next to Lock In.
     const bubble = page.getByTestId('facing-picker-overlay');
     await expect(bubble).toHaveAttribute('data-layout', 'compact-bubble');
@@ -1171,19 +1290,22 @@ test.describe('touchscreen desktop', () => {
     const before = await read();
     expect(before.route.length).toBeGreaterThan(0);
     const origin = Number(await marker.getAttribute('data-route-facing'));
-    await trigger.tap();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await showPad(page);
     const left = page.getByRole('button', { name: 'Turn left', exact: true });
     const right = page.getByRole('button', { name: 'Turn right', exact: true });
-    const commit = (await lock.boundingBox())!;
     for (const control of [trigger, left, right, lock]) {
       const target = (await control.boundingBox())!;
       expect(Math.min(target.height, target.width)).toBeGreaterThanOrEqual(44);
       await expect(control).toBeInViewport({ ratio: 1 });
       await control.tap({ trial: true });
-      if (control !== lock)
-        expect(target.x + target.width).toBeLessThanOrEqual(commit.x);
     }
+    await expectNoOverlap(
+      [
+        { label: 'Directional pad', locator: bubble },
+        { label: 'Lock In', locator: lock },
+      ],
+      'The pad stays clear of the commit',
+    );
     await page.screenshot({ path: info.outputPath('desktop-touch.png') });
     /** One full turn in the given direction, one hexside per tap. */
     const turnAround = async (turn: Locator, direction: 1 | -1) => {
@@ -1321,7 +1443,8 @@ for (const phone of [false, true]) {
         phone ? 'touch' : 'mouse',
         `hex-${q + 1}-${r - 2}`,
       );
-      await press(page.getByTestId('compact-orders'));
+      if (phone) await press(page.getByTestId('compact-orders'));
+      await openOrders(page);
       const run = page.getByTestId('budget-option-run');
       const warning = page.getByTestId('budget-check-run-0');
       await expect(run).toBeVisible();
@@ -1333,7 +1456,8 @@ for (const phone of [false, true]) {
         const heading = page.getByTestId('facing-picker-trigger');
         const arrival = (await heading.getAttribute('aria-label')) ?? '';
         await heading.focus();
-        await page.keyboard.press('Enter');
+        if ((await heading.getAttribute('aria-expanded')) !== 'true')
+          await page.keyboard.press('Enter');
         await expect(heading).toHaveAttribute('aria-expanded', 'true');
         await page
           .getByRole('button', { name: 'Turn right', exact: true })
@@ -1393,8 +1517,7 @@ for (const phone of [false, true]) {
       ).toHaveCount(1);
       // Neither the marker nor its hex can be hidden behind the editor.
       const menu = (await page.getByTestId('compact-panel').boundingBox())!;
-      if (phone) expect(rollIcon.x + rollIcon.width).toBeLessThan(menu.x);
-      else expect(overlaps(rollIcon, menu)).toBe(false);
+      expect(overlaps(rollIcon, menu)).toBe(false);
       await expect(marker).toBeInViewport({ ratio: 1 });
       const lock = page.getByTestId('movement-lock-in-btn');
       await expect(lock).toBeEnabled();
@@ -1465,6 +1588,7 @@ for (const phone of [false, true]) {
       }
       // The roll stays one press away from the board until it is reviewed.
       const risk = page.getByTestId('movement-risk');
+      await expect(risk).toBeInViewport({ ratio: 1, timeout: 1800 });
       await expect(risk).toHaveAttribute('aria-expanded', 'false');
       await expect(risk).toHaveAccessibleName('Review 1 piloting roll');
       if (phone) {
@@ -1476,6 +1600,8 @@ for (const phone of [false, true]) {
         expect
           .soft(await risk.evaluate((el) => getComputedStyle(el).color))
           .toBe(tint);
+        await expectClearBoard(page, 'Piloting roll required');
+        await showUnitActions(page);
         const forecast = page
           .getByTestId('focused-movement-effects')
           .locator('[data-effect]:not([data-effect="route"]) svg');
@@ -1485,6 +1611,8 @@ for (const phone of [false, true]) {
         expect(sizes).toHaveLength(3);
         expect.soft(new Set(sizes).size).toBe(1);
         expect.soft(Math.max(...sizes)).toBeLessThanOrEqual(16);
+        expect(Math.min(...sizes)).toBeGreaterThan(0);
+        await closeBattlePanel(page);
       }
       await expect(warning).toBeHidden();
       await press(risk);
@@ -1497,6 +1625,7 @@ for (const phone of [false, true]) {
           phone ? 'paved-warning.png' : 'paved-desktop-warning.png',
         ),
       });
+      if (phone) await expectClearBoard(page, 'Piloting roll open');
       await expect(warning).toBeInViewport({ ratio: 1, timeout: 3000 });
       await expect(lock).toBeInViewport({ ratio: 1 });
       const text = await warning.innerText();

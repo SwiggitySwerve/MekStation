@@ -138,7 +138,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     );
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
     fireEvent.click(
-      within(restricted).getByRole('button', { name: /Check Save/ }),
+      within(restricted).getByRole('link', { name: 'restricted' }),
     );
     await waitFor(() =>
       expect(mockRouterPush).toHaveBeenCalledWith(

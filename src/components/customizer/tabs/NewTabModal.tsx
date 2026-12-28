@@ -28,11 +28,8 @@ export function NewTabModal({
       fullScreenOnMobile
       className="flex max-w-xl flex-col"
     >
-      <div className="border-border-theme-subtle flex shrink-0 items-center justify-between border-b px-4 py-2 sm:px-6">
-        <h2
-          id={title}
-          className="text-text-theme-primary text-lg font-semibold"
-        >
+      <div className="border-edge-box flex shrink-0 items-center justify-between border-b px-4 py-2 sm:px-6">
+        <h2 id={title} className="text-text-theme-primary text-card">
           Create New Unit
         </h2>
         <IconButton icon="close" label="Close unit setup" onClick={onClose} />

@@ -26,7 +26,7 @@ describe('SlotRow', () => {
     expect(screen.getByText('Available')).toBeInTheDocument();
     expect(screen.getByText('+')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByRole('gridcell', { name: 'Empty slot 1' })).toHaveClass(
-      'border-border-theme-strong/60',
+      'border-edge-press',
       'border-dashed',
     );
   });

@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 
-import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
   GameSide,
   IGameEvent,
@@ -29,6 +28,10 @@ import {
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import {
+  cutShortMoveLabel,
+  mpSpentBeforeFall,
+} from '@/utils/gameplay/movement/movingOnAfterFall';
 
 import type { IBattleMapEquipment } from './battleMiniatures/mapEquipment';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
@@ -52,7 +55,7 @@ import {
   withholdUnmarkedFogTokens,
 } from './fogVisibility';
 import { FoundNotice } from './FoundNotice';
-import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
+import { MapOverlayChildren } from './GameplayLayout.sections';
 import { ArrivalHexLayer } from './HexMapDisplay/ArrivalHexLayer';
 import { HexMapDisplay } from './HexMapDisplay/HexMapDisplay';
 import { useSelectedToken } from './HexMapDisplay/HexMapDisplay.derivedStateHooks';
@@ -85,9 +88,6 @@ export function composerMapLegendState(
 }
 
 export function GameplayMapPanel({
-  isNarrow,
-  mapPanelWidth,
-  mapTools,
   session,
   tokens,
   visibleEvents,
@@ -113,12 +113,7 @@ export function GameplayMapPanel({
   onInteractionReady,
   controls,
   physicalAttackIntent,
-  interactivePhase,
-  hitChance,
 }: IBattleMapEquipment & {
-  readonly isNarrow: boolean;
-  readonly mapPanelWidth: number;
-  readonly mapTools?: React.ReactNode;
   readonly session: IGameSession;
   readonly tokens: readonly IUnitToken[];
   readonly visibleEvents: readonly IGameEvent[];
@@ -144,8 +139,6 @@ export function GameplayMapPanel({
   readonly onInteractionReady: (interaction: MapInteractionState) => void;
   readonly controls: GameplayLayoutControls;
   readonly physicalAttackIntent: PhysicalAttackIntent | null | undefined;
-  readonly interactivePhase: InteractivePhase | undefined;
-  readonly hitChance: number | null | undefined;
 }): React.ReactElement {
   const reader = JSON.stringify([session.id, playerSide, viewerId]);
   const stayingProne = useGameplaySelector((state) =>
@@ -176,7 +169,8 @@ export function GameplayMapPanel({
             target.side !== playerSide &&
             surface.activeId
           ) {
-            controls.handleTokenClick(id);
+            if (surface.shooting) surface.shooting.selectTarget(id);
+            else controls.handleTokenClick(id);
           } else surface.inspect(id);
         }
       : controls.handleTokenClick;
@@ -193,6 +187,7 @@ export function GameplayMapPanel({
     const token = mapTokens.find((each) => each.unitId === id);
     // Who stands there now may be gone when the reinforcement comes.
     if (token && picksArrival) controls.handleHexClick(token.position);
+    else if (controls.picksActor(id)) controls.handleTokenClick(id);
     else if (
       token &&
       token.unitId !== selectedUnit?.id &&
@@ -247,6 +242,11 @@ export function GameplayMapPanel({
     [intentComposer?.budgetOptions, intentComposer?.previewMode],
   );
   const shown = surface?.visibleMoveBudget;
+  // The prices include it, so the board says how much of them it is.
+  const usedBy = selectedUnit && cutShortMoveLabel(selectedUnit);
+  const movementUsed = usedBy
+    ? { mp: mpSpentBeforeFall(selectedUnit), by: usedBy }
+    : undefined;
   const waypoints =
     composerActive && composedLegs?.length
       ? {
@@ -262,6 +262,8 @@ export function GameplayMapPanel({
                 mp: budget.ledgerMp,
                 facing: intentComposer?.finalFacing ?? undefined,
                 backward: composedLegs.every((leg) => leg.backward),
+                landingMp: budget.jumpLandingMp,
+                used: movementUsed,
               }
             : undefined,
           onPopLastWaypoint: intentComposer?.onPopLastWaypoint,
@@ -371,16 +373,13 @@ export function GameplayMapPanel({
     [hexTerrain, tacticalProjectionFrame],
   );
   const board = (
-    <div
-      className="relative min-w-0 flex-1"
-      data-testid="map-panel"
-      data-map-panel-width={mapPanelWidth}
-    >
+    <div className="relative min-w-0 flex-1" data-testid="map-panel">
       <HexMapDisplay
         projectionMode="tabletop"
         radius={session.config.mapRadius}
         tokens={shownTokens}
         mapId={session.id}
+        movementUsed={movementUsed}
         events={visibleEvents}
         selectedHex={selectedHex}
         draftFacing={
@@ -476,17 +475,12 @@ export function GameplayMapPanel({
         overlayChildren={
           <>
             <MapOverlayChildren
-              showTray={!isNarrow}
-              mapTools={mapTools}
               mapRadius={session.config.mapRadius}
               tokens={mapTokens}
               onCenterAt={controls.handleMinimapCenterAt}
               onDragPan={controls.handleMinimapDragPan}
               // The minimap drives the hidden SVG camera, so it hides in 3D.
               minimapVisible={controls.minimapVisible && !view3d.active}
-              hideHint={!!surface || !!controls.battleLayout}
-              helpOpen={!surface && controls.helpOpen}
-              onCloseHelp={controls.handleCloseHelp}
             />
             {intentComposer?.composerActive &&
               facingAnchor &&
@@ -508,8 +502,9 @@ export function GameplayMapPanel({
                           }
                         : undefined
                     }
-                    selected={intentComposer.finalFacing}
+                    selected={intentComposer.finalFacing ?? null}
                     onSelect={intentComposer.onFacingSelect}
+                    steps={intentComposer.steps}
                   />
                 </BattleOutlet>
               )}
@@ -552,7 +547,6 @@ export function GameplayMapPanel({
         events={visibleEvents}
         tokens={mapTokens}
       />
-      {!surface && interactivePhase && <HitChancePanel hitChance={hitChance} />}
     </div>
   );
   // Keep the map mounted when the end of battle lifts fog. Remounting

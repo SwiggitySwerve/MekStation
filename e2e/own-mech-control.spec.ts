@@ -181,7 +181,16 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(pass(dana)).toBeEnabled({ timeout: 20_000 });
     await expect(battleAdvance(bea)).toHaveAccessibleName('Waiting for Dana');
     await expect(pass(bea)).toHaveCount(0);
+    // Only Dana is given the move: a wide board stands its speeds in the
+    // panel, with no button to open them.
+    await expect(dana.getByTestId('movement-step')).toHaveCount(1);
+    await expect(bea.getByTestId('movement-step')).toHaveCount(0);
     await expect(bea.getByTestId('compact-orders')).toHaveCount(0);
+    await expect(
+      bea.locator(
+        '[data-testid^="budget-option-"], [data-testid^="posture-action-"]',
+      ),
+    ).toHaveCount(0);
     await expect(bea.locator('#networked-action-refusal')).toContainText(
       'Dana commands the active unit.',
     );

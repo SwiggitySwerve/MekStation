@@ -34,7 +34,7 @@ interface UnitCardProps {
 function UnitCard({ unit, isPlayer }: UnitCardProps): React.ReactElement {
   return (
     <div
-      className={`rounded-lg border p-3 ${
+      className={`rounded-control border p-3 ${
         unit.isDestroyed
           ? 'border-red-700/50 bg-red-900/30 opacity-60'
           : unit.isWithdrawn
@@ -47,7 +47,7 @@ function UnitCard({ unit, isPlayer }: UnitCardProps): React.ReactElement {
       <div className="flex items-start justify-between">
         <div>
           <p
-            className={`text-sm font-medium ${unit.isDestroyed ? 'line-through' : ''}`}
+            className={`text-sm font-normal ${unit.isDestroyed ? 'line-through' : ''}`}
           >
             {unit.name}
           </p>
@@ -250,9 +250,7 @@ export function QuickGamePlay(): React.ReactElement {
               size="hero"
               className="mx-auto mb-4 text-red-400"
             />
-            <h3 className="mb-2 text-lg font-medium text-red-300">
-              Battle Error
-            </h3>
+            <h3 className="text-card mb-2 text-red-300">Battle Error</h3>
             <p className="text-text-theme-muted mb-6 text-sm">{error}</p>
             <div className="flex flex-col justify-center gap-3 sm:flex-row">
               <Button variant="primary" onClick={() => void startBattle()}>
@@ -307,7 +305,7 @@ export function QuickGamePlay(): React.ReactElement {
     return (
       <div className="bg-surface-deep flex min-h-screen items-center justify-center">
         <Card className="mx-4 max-w-lg border-amber-600/50 p-8 text-center">
-          <h2 className="text-text-theme-primary mb-2 text-xl font-bold">
+          <h2 className="text-text-theme-primary text-section mb-2">
             Battle Session Unavailable
           </h2>
           <p className="text-text-theme-muted text-sm">
@@ -347,7 +345,7 @@ export function QuickGamePlay(): React.ReactElement {
             </div>
           </div>
 
-          <h2 className="text-text-theme-primary mb-2 text-xl font-bold">
+          <h2 className="text-text-theme-primary text-section mb-2">
             Resolving Battle...
           </h2>
           <p className="text-text-theme-muted mb-8 text-sm">
@@ -358,7 +356,7 @@ export function QuickGamePlay(): React.ReactElement {
             <div className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-text-theme-primary font-medium">
+                  <h3 className="text-text-theme-primary font-semibold">
                     {game.scenario?.template.name}
                   </h3>
                   <p className="text-text-theme-muted mt-1 text-xs">
@@ -398,8 +396,8 @@ export function QuickGamePlay(): React.ReactElement {
               },
             ].map(({ title, color, units, isPlayer }) => (
               <Card key={title}>
-                <div className="border-border-theme border-b p-3">
-                  <h3 className={`text-sm font-medium ${color}`}>{title}</h3>
+                <div className="border-edge-box border-b p-3">
+                  <h3 className={`text-sm font-semibold ${color}`}>{title}</h3>
                 </div>
                 <div className="space-y-2 p-3">
                   {units?.map((unit) => (

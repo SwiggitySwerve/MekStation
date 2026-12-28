@@ -3,7 +3,6 @@
  * hex is free by the rules, so no board may still draw it there. A unit whose
  * pilot ejected is out of the battle too, but stays as a wreck.
  */
-import { buildSoloTokens } from '@/components/gameplay/soloBattle/soloBattleBoard.model';
 import {
   buildSpectatorTokens,
   buildUnitInfoLookup,
@@ -71,14 +70,6 @@ const BOARDS: Record<string, (session: IGameSession) => readonly IUnitToken[]> =
         playerSide: GameSide.Player,
         localFogPlayerId: 'player',
         visibilityState: { ...session.currentState, sideOwners: null },
-      }),
-    solo: (session) =>
-      buildSoloTokens(session, {
-        playerIds: new Set(['leaves', 'stays']),
-        activeUnitId: null,
-        inspectedUnitId: null,
-        targetUnitId: null,
-        validTargetIds: new Set(),
       }),
     spectator: (session) =>
       buildSpectatorTokens(session, buildUnitInfoLookup(session)),

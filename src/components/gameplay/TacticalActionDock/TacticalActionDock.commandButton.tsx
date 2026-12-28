@@ -16,7 +16,11 @@ import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
-import { SWITCH_EQUIPMENT_COMMAND } from './commands/facingCommands';
+import {
+  isAmmoDumpCommand,
+  SWITCH_EQUIPMENT_COMMAND,
+  UNIT_ORDER_COMMAND,
+} from './commands/facingCommands';
 import { CommandTooltip } from './CommandTooltip';
 import {
   ADVANCE_BUTTON,
@@ -50,6 +54,8 @@ interface CommandButtonProps {
 
 /** Commands the local movement and battle menu can expose in an icon row. */
 const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
+  [`${UNIT_ORDER_COMMAND}.shut-down`]: 'power',
+  [`${UNIT_ORDER_COMMAND}.start-up`]: 'power',
   'utility.eject': 'upload',
   'utility.withdraw': 'undo',
   'utility.concede': 'stop',
@@ -64,19 +70,63 @@ const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
   'movement.convert.vehicle': 'chevrons-right',
 };
 
+/** The hexsides a mount turns to, clockwise from the unit's front. */
+const MOUNT_FACINGS = [
+  'Front',
+  'Front Right',
+  'Rear Right',
+  'Rear',
+  'Rear Left',
+  'Front Left',
+];
+
+interface IOrderPicture {
+  readonly icon: AppIconName;
+  /** Degrees clockwise: the drawing points the way the order turns. */
+  readonly turn?: number;
+  /** Which mount, where one picture serves several. */
+  readonly reading?: string;
+}
+
 /**
- * An order whose icon stands before its words. On a small screen two or more of
- * them share one row as icons (`data-icon-order` in CompactBattle.module.css);
- * an order without an icon takes a row of its own there.
+ * The orders that are a picture in the battle, their name in the tooltip. On a
+ * small screen two or more of them share one row (`data-icon-order` in
+ * BattleSystems.module.css); any other order takes a row of its own there.
  */
-const leadingIcon = (id: string): AppIconName | undefined => {
-  if (id === 'utility.request-spot') return 'spotter';
-  if (id === `${SWITCH_EQUIPMENT_COMMAND}.${ARM_FLIP_ORDER_ID}`)
-    return 'firing-arc';
-  return isMountOrder(id.slice(SWITCH_EQUIPMENT_COMMAND.length + 1))
-    ? 'rotate-right'
-    : undefined;
-};
+const SPOT = 'utility.request-spot';
+function orderPicture({
+  id,
+  label,
+}: ITacticalCommand): IOrderPicture | undefined {
+  if (id === SPOT) return { icon: 'spotter' };
+  const order = id.slice(SWITCH_EQUIPMENT_COMMAND.length + 1);
+  if (order === ARM_FLIP_ORDER_ID)
+    return { icon: label === 'Arms Forward' ? 'arm-forward' : 'arm-flip' };
+  if (!isMountOrder(order)) return undefined;
+  const [, facing = '', location = ''] =
+    /^Turn Mount (.+) \((.+)\)$/.exec(label) ?? [];
+  return {
+    icon: 'firing-arc',
+    turn: MOUNT_FACINGS.indexOf(facing) * 60,
+    reading: location
+      .split(' ')
+      .map((word) => word[0])
+      .join(''),
+  };
+}
+
+/**
+ * A row of the dump list says only which bin; the list's button says the rest.
+ * "Dump Ammunition (LRM 20, Left Torso, 6 rounds)" is
+ * "LRM 20 · Left Torso · 6 rounds".
+ */
+function dumpRow(command: ITacticalCommand) {
+  const [, order, bin] =
+    (isAmmoDumpCommand(command) &&
+      /^(Dump|Keep) Ammunition \((.+)\)$/.exec(command.label)) ||
+    [];
+  return bin && { bin: bin.split(', ').join(' · '), keep: order === 'Keep' };
+}
 
 export function CommandButton({
   command,
@@ -90,7 +140,10 @@ export function CommandButton({
   const danger = isDangerCommand(command);
   const surface = useBattleSurface();
   const icon = surface !== null ? COMPACT_ICONS[command.id] : undefined;
-  const leading = leadingIcon(command.id);
+  const picture = orderPicture(command);
+  // Off the battle surface the words stay beside the picture.
+  const words = picture !== undefined && surface === null;
+  const dump = dumpRow(command);
   const tone = danger ? 'risky' : variant;
   const className = disabled
     ? GATED_BUTTON
@@ -103,7 +156,7 @@ export function CommandButton({
   return (
     <div
       className="relative"
-      data-icon-order={(leading && !showReason) || undefined}
+      data-icon-order={(picture && !showReason) || undefined}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)}
@@ -130,11 +183,27 @@ export function CommandButton({
         }
         title={command.label}
       >
-        {leading && <AppIcon name={leading} size="inline" />}
+        {picture && (
+          <AppIcon
+            name={picture.icon}
+            size={words ? 'inline' : 'control'}
+            style={
+              picture.turn
+                ? { transform: `rotate(${picture.turn}deg)` }
+                : undefined
+            }
+          />
+        )}
+        {!words && picture?.reading}
         {icon ? (
           <AppIcon name={icon} className="size-5" />
-        ) : leading ? (
-          <span data-order-words>{command.label}</span>
+        ) : picture ? (
+          words && <span data-order-words>{command.label}</span>
+        ) : dump ? (
+          <>
+            {dump.keep && <AppIcon name="undo" size="inline" />}
+            <span className="min-w-0 truncate">{dump.bin}</span>
+          </>
         ) : command.category === 'gm' ? (
           <span>
             {command.label.replace(GM_SUFFIX, '')}

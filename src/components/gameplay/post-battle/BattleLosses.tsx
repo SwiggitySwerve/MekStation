@@ -141,7 +141,7 @@ export function BattleLosses({
   return (
     <section
       aria-labelledby={headingId}
-      className={`border-border-theme-subtle bg-surface-base rounded-lg border p-4 ${className}`}
+      className={`border-edge-box bg-surface-base rounded-box border p-4 ${className}`}
       data-testid="battle-losses"
     >
       <Heading id={headingId} className="text-text-theme-primary font-semibold">
@@ -158,7 +158,7 @@ export function BattleLosses({
           totals are unchanged and can differ from the figures here.
         </p>
       )}
-      <ul className="divide-border-theme-subtle mt-2 divide-y">
+      <ul className="divide-edge-box mt-2 divide-y">
         {units.map(({ unitId }) => {
           const designation = names.get(unitId);
           const kill = view.kills.get(unitId);
@@ -184,7 +184,7 @@ export function BattleLosses({
           ];
           return (
             <li key={unitId} aria-label={designation} className="py-3">
-              <p className="text-text-theme-primary text-sm font-medium">
+              <p className="text-text-theme-primary text-sm font-normal">
                 {designation}
               </p>
               {kill && (
@@ -202,7 +202,7 @@ export function BattleLosses({
                       className={
                         value === undefined
                           ? 'text-text-theme-muted text-sm'
-                          : `${tone} font-mono text-lg font-semibold`
+                          : `${tone} text-card font-mono`
                       }
                     >
                       {value ?? 'Not Recorded'}

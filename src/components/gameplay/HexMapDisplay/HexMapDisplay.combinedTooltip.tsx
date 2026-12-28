@@ -43,7 +43,7 @@ export function CombinedTacticalHoverTooltip({
 
   return (
     <div
-      className="bg-surface-deep/90 text-text-theme-primary pointer-events-none absolute top-2 left-1/2 max-w-[340px] -translate-x-1/2 rounded px-3 py-2 text-xs shadow"
+      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[340px] -translate-x-1/2 px-3 py-2 text-xs shadow"
       data-testid="hex-tactical-tooltip"
       {...tacticalTooltipAttributes(projection)}
       role="tooltip"
@@ -68,7 +68,7 @@ export function CombinedTacticalHoverTooltip({
         testIdPrefix="hex-tactical-tooltip"
       />
       <div
-        className="border-border-theme/70 mt-1 border-t pt-1"
+        className="border-edge-box mt-1 border-t pt-1"
         data-testid="hex-tactical-tooltip-movement"
       >
         Movement: {movementInfo.reachable ? 'reachable' : 'blocked'} -{' '}
@@ -96,7 +96,7 @@ export function CombinedTacticalHoverTooltip({
         testId="hex-tactical-tooltip-movement-reason"
       />
       <div
-        className="border-border-theme/70 mt-1 border-t pt-1"
+        className="border-edge-box mt-1 border-t pt-1"
         data-testid="hex-tactical-tooltip-combat"
       >
         Combat: {formatCombatHoverStatusLabel(combatInfo)}
@@ -116,7 +116,7 @@ export function CombinedTacticalHoverTooltip({
       />
       {projection.blockedReasons.length > 0 && (
         <div
-          className="border-border-theme/70 text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
+          className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
           data-testid="hex-tactical-tooltip-projection-reasons"
         >
           Projection: {projection.blockedReasons.join('; ')}
@@ -124,7 +124,7 @@ export function CombinedTacticalHoverTooltip({
       )}
       {projection.explanation && (
         <div
-          className="border-border-theme/70 text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
+          className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
           data-testid="hex-tactical-tooltip-projection-explanation"
         >
           Projection detail: {projection.explanation}
@@ -132,7 +132,7 @@ export function CombinedTacticalHoverTooltip({
       )}
       {projection.sourceReferences.length > 0 && (
         <div
-          className="border-border-theme/70 text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
+          className="border-edge-box text-text-theme-primary mt-1 border-t pt-1 text-[11px]"
           data-testid="hex-tactical-tooltip-projection-sources"
         >
           Sources:{' '}

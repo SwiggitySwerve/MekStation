@@ -58,7 +58,7 @@ function pickFacing(facing: Facing): void {
   const picker = screen.getByRole('group', { name: 'Final facing' });
   const trigger = within(picker).getByTestId('facing-picker-trigger');
   const selection = within(picker).getByTestId('facing-picker-selection');
-  fireEvent.click(trigger);
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
   const right = within(picker).getByRole('button', { name: 'Turn right' });
   for (
     let i = 0;
@@ -68,7 +68,6 @@ function pickFacing(facing: Facing): void {
     fireEvent.click(right);
   }
   expect(trigger).toHaveAccessibleName(`Final facing ${FACING_LABELS[facing]}`);
-  fireEvent.click(trigger);
 }
 
 const session = () => hostedMovementSession(true, 'preview-facing-fixture');

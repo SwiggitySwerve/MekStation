@@ -145,7 +145,7 @@ function EmptySPAList(): React.ReactElement {
   return (
     <div
       role="status"
-      className="border-border-theme-subtle text-text-theme-secondary rounded border border-dashed p-6 text-center text-sm"
+      className="text-text-theme-secondary p-6 text-center text-sm"
     >
       No abilities match these filters.
     </div>

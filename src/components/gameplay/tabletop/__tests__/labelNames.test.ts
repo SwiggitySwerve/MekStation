@@ -41,6 +41,19 @@ describe('deriveLabelNames', () => {
     });
   });
 
+  it('marks a clipped name while keeping the duplicate number and computer mark readable', () => {
+    const one = { ...wasp('a'), name: 'Thunderbolt TDR-5S' };
+    const names = deriveLabelNames([
+      one,
+      { ...one, unitId: 'b', playedBy: 'computer' },
+    ]);
+    expect(names.get('b')).toMatchObject({
+      short: 'Thun… 2 (AI)',
+      full: 'Thunderbolt 2 (AI)',
+      accessible: 'Thunderbolt TDR-5S',
+    });
+  });
+
   it('numbers same-design units per side by unit id, not array order', () => {
     const forward = deriveLabelNames([wasp('b'), wasp('a')]);
     const reversed = deriveLabelNames([wasp('a'), wasp('b')]);
@@ -65,7 +78,7 @@ describe('deriveLabelNames', () => {
     expect(names.get('z')?.full).toBe('Wasp');
     expect(names.get('w')).toMatchObject({
       full: 'Wolverine',
-      short: 'Wolv',
+      short: 'Wolv…',
       accessible: 'Wolverine WVR-6R',
       ordinal: null,
     });

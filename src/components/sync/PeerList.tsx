@@ -22,12 +22,12 @@ function PeerItem({ peer, isLocal }: PeerItemProps): React.ReactElement {
   const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
-    <li className="bg-surface-base/30 border-border-theme-subtle/50 flex items-center gap-3 rounded-lg border px-3 py-2">
+    <li className="flex items-center gap-3">
       <div
-        className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${
+        className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${
           isLocal
             ? 'border border-cyan-500/40 bg-cyan-600/30 text-cyan-400'
-            : 'bg-surface-raised text-text-theme-secondary border-border-theme-subtle border'
+            : 'bg-surface-raised text-text-theme-secondary border-edge-box border'
         } `}
       >
         {initials}
@@ -37,14 +37,14 @@ function PeerItem({ peer, isLocal }: PeerItemProps): React.ReactElement {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span
-            className={`truncate text-sm font-medium ${
+            className={`truncate text-sm font-normal ${
               isLocal ? 'text-cyan-400' : 'text-text-theme-primary'
             }`}
           >
             {displayName}
           </span>
           {isLocal && (
-            <span className="text-xs font-medium text-cyan-500/80">(you)</span>
+            <span className="text-xs font-normal text-cyan-500/80">(you)</span>
           )}
         </div>
       </div>
@@ -107,7 +107,7 @@ export function PeerList({
           </p>
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divided">
           {allPeers.map(({ peer, isLocal }) => (
             <PeerItem key={peer.id} peer={peer} isLocal={isLocal} />
           ))}

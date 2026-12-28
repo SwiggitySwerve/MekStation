@@ -175,7 +175,7 @@ export function ValidationPanelHeader({
   onClose: () => void;
 }): React.ReactElement {
   return (
-    <div className="border-border-theme flex min-h-[44px] shrink-0 items-center justify-between gap-[6px] border-b pl-[16px]">
+    <div className="border-edge-box flex min-h-[44px] shrink-0 items-center justify-between gap-[8px] border-b pl-[16px]">
       <h3 id={titleId} className="sr-only">
         {unitName} Build Status
       </h3>
@@ -217,22 +217,22 @@ export function ValidationSummaryLine({
   return (
     <p
       id={id}
-      className="flex min-w-0 flex-wrap items-center gap-x-[6px] gap-y-0.5 py-[6px] tabular-nums"
+      className="flex min-w-0 flex-wrap items-center gap-x-[8px] gap-y-0.5 py-[4px] tabular-nums"
     >
-      <span className="flex items-center gap-[6px] text-base leading-tight font-semibold">
+      <span className="text-card flex items-center gap-[8px] leading-tight">
         <BuildStateIcon
           state={summary.verdict === 'Legal' ? 'ready' : 'error'}
         />
         {summary.verdict}
       </span>
       {summaryChips(summary).map((chip) => (
-        <span key={chip.kind} className="inline-flex items-center gap-[6px]">
+        <span key={chip.kind} className="inline-flex items-center gap-[8px]">
           <span className="text-text-theme-secondary">
             {BUILD_STATUS_SEPARATOR}
           </span>
           <span
             data-build-status-part={chip.kind}
-            className={`text-sm leading-tight font-medium whitespace-nowrap ${
+            className={`text-sm leading-tight font-normal whitespace-nowrap ${
               chip.kind === 'ready'
                 ? 'text-green-400'
                 : BUILD_STATUS_KIND_TEXT_CLASS[chip.kind]
@@ -288,7 +288,7 @@ function FixButton({
       data-validation-fix={destination.tabId}
       aria-describedby={describedBy}
       onClick={destination.onSelect}
-      className="text-text-theme-secondary focus-visible:outline-text-theme-primary ml-auto inline-flex min-h-[44px] max-w-full min-w-[44px] shrink-0 items-center justify-end gap-0.5 rounded border border-transparent !p-0 text-right !text-[0.8125rem] font-medium [overflow-wrap:normal] after:absolute after:inset-0 focus-visible:outline-2"
+      className="text-text-theme-secondary focus-visible:outline-text-theme-primary rounded-control ml-auto inline-flex min-h-[44px] max-w-full min-w-[44px] shrink-0 items-center justify-end gap-0.5 border border-transparent !p-0 text-right !text-xs font-normal [overflow-wrap:normal] after:absolute after:inset-0 focus-visible:outline-2"
     >
       <span className="min-w-0">
         <span className="sr-only">Go to </span>
@@ -331,7 +331,7 @@ function BuildStatusItem({
     <li
       data-validation-issue={kind === 'issue' ? '' : undefined}
       data-validation-note={kind === 'note' ? '' : undefined}
-      className="border-border-theme-subtle has-[button]:hover:bg-surface-raised focus-within:bg-surface-raised border-b px-[16px] py-[6px] text-left [overflow-wrap:anywhere] tabular-nums last:border-b-0"
+      className="border-edge-box has-[button]:hover:bg-surface-raised focus-within:bg-surface-raised border-b px-[16px] py-[4px] text-left [overflow-wrap:anywhere] tabular-nums last:border-b-0"
     >
       <div className="relative flex min-h-[44px] flex-wrap items-center gap-x-[8px]">
         <div className="flex min-w-0 flex-1 basis-[10.5rem] items-start gap-[8px]">
@@ -345,7 +345,7 @@ function BuildStatusItem({
               {heading}
             </h5>
             {(explanation || suggestion) && (
-              <p className="text-text-theme-secondary text-[0.8125rem] leading-[1.125rem]">
+              <p className="text-text-theme-secondary text-xs leading-[1.125rem]">
                 {breakdown?.figures ??
                   [explanation, suggestion].filter(Boolean).join(' ')}
               </p>
@@ -357,8 +357,8 @@ function BuildStatusItem({
         )}
       </div>
       {breakdown && (
-        <details className="ml-[24px] text-[0.8125rem] leading-snug">
-          <summary className="text-text-theme-secondary min-h-[44px] cursor-pointer content-center font-medium">
+        <details className="ml-[24px] text-xs leading-snug">
+          <summary className="text-text-theme-secondary min-h-[44px] cursor-pointer content-center font-normal">
             {breakdown.label}
           </summary>
           <p className="pb-2">

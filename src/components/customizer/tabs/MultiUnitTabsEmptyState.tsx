@@ -30,10 +30,10 @@ export function MultiUnitTabsEmptyState({
 }: MultiUnitTabsEmptyStateProps): React.ReactElement {
   return (
     <div
-      className={`flex h-full min-h-0 scroll-pb-36 flex-col overflow-auto px-4 pt-5 sm:px-6 sm:pt-9 ${className}`}
+      className={`flex h-full min-h-0 scroll-pb-36 flex-col overflow-auto px-4 pt-4 sm:px-6 sm:pt-8 ${className}`}
     >
-      <div className="mx-auto my-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-4 pb-5 sm:gap-y-5 sm:pb-9 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-10">
-        <h1 className="text-text-theme-primary flex items-center gap-2 text-xl font-semibold max-[340px]:text-base sm:text-3xl lg:col-span-2">
+      <div className="mx-auto my-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-4 pb-4 sm:gap-y-4 sm:pb-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-8">
+        <h1 className="text-text-theme-primary text-section max-[340px]:text-card sm:text-page flex items-center gap-2 lg:col-span-2">
           <AppIcon
             name="mech"
             size="control"
@@ -51,15 +51,15 @@ export function MultiUnitTabsEmptyState({
           Load from Library
         </Button>
 
-        <section className="bg-surface-base border-border-theme col-span-2 min-w-0 rounded-xl border p-4 sm:p-6 lg:col-span-1 lg:col-start-1 lg:row-span-3 lg:row-start-2">
-          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
+        <section className="bg-surface-base border-edge-box rounded-box col-span-2 min-w-0 border p-4 sm:p-6 lg:col-span-1 lg:col-start-1 lg:row-span-3 lg:row-start-2">
+          <h2 className="text-text-theme-primary text-card mb-4">
             Start from Scratch
           </h2>
           <UnitSetupForm onCreateUnit={onCreateUnit} disabled={isLoadingUnit} />
         </section>
 
         <div className="col-span-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-2 lg:pt-6">
-          <h2 className="text-text-theme-primary text-lg font-semibold">
+          <h2 className="text-text-theme-primary text-card">
             Start from a Design
           </h2>
           <p className="text-text-theme-secondary mt-1 text-sm leading-relaxed">

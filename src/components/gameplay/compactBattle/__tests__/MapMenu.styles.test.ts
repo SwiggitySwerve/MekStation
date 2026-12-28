@@ -7,6 +7,20 @@ import postcss from 'postcss';
 const read = (file: string): string =>
   fs.readFileSync(path.join(process.cwd(), file), 'utf8');
 
+/** What the shared button sheet sets on `selector`, outside any query. */
+function sharedLook(selector: string): string {
+  const found: string[] = [];
+  postcss
+    .parse(
+      read('src/components/gameplay/compactBattle/BattleButton.module.css'),
+    )
+    .walkRules((rule) => {
+      if (rule.parent?.type === 'root' && rule.selectors.includes(selector))
+        rule.walkDecls((decl) => void found.push(`${decl};`));
+    });
+  return found.join('\n');
+}
+
 it('reads only theme properties that are defined', () => {
   const used = read(
     'src/components/gameplay/compactBattle/MapMenu.module.css',
@@ -37,19 +51,47 @@ it('paints the full map targets and allows eight pixels between them on tall pho
   const battle = read(
     'src/components/gameplay/compactBattle/CompactBattle.module.css',
   );
-  expect(tools).toMatch(
-    /\.parents button,\s*\.spin button\s*\{\s*background-clip: border-box;/,
+  const turnBar = read(
+    'src/components/gameplay/compactBattle/TurnBar.module.css',
   );
+  // No border to leave unpainted: the rim is drawn inside the button.
+  const glass = sharedLook('.buttons button');
+  expect(glass).toContain('border: 0;');
+  expect(glass).toContain('background: var(--tool-glass);');
+  expect(glass).not.toContain('background-clip');
+  expect(tools).not.toContain('background-clip');
   expect(tools).toContain('gap: var(--turn-gap, 4px)');
   expect(battle).toMatch(
     /@container battle [^{]*portrait[^{]*height >= 720px[^{]*\{[^}]*\.roundTools[^}]*--tool-step: 52px;/,
   );
-  expect(battle).toMatch(/\.controls \.status strong\s*\{\s*font-size: 14px;/);
+  // One flat line at every size, with one text size on it.
+  expect(turnBar).toMatch(/\.plate\s*\{[^}]*height: 28px;/);
+  // The result of a finished battle is a heading, not a line of the bar.
+  const lines = turnBar.replace(
+    /\.controls \.status\.pill strong\s*\{[^}]*\}/,
+    '',
+  );
+  expect(new Set(lines.match(/font-size: [^;]+;/g))).toEqual(
+    new Set(['font-size: 12px;']),
+  );
+  expect(turnBar).not.toMatch(/phoneBar|data-phone-battle/);
+});
+
+it('gives the tools in the phone menu the glass of the other map tools', () => {
+  const tools = read(
+    'src/components/gameplay/compactBattle/MapTools.module.css',
+  );
+  expect(tools).toMatch(
+    /\.phoneTools\s*\{\s*composes: buttons from '\.\/BattleButton\.module\.css';/,
+  );
+  // No corner of their own: every map tool has the corner of the one button.
+  const corners = tools.match(/border-radius: \d+px;/g) ?? [];
+  expect(corners).not.toContain('border-radius: 5px;');
 });
 
 it('hints only at content that can still scroll below an open host invitation', () => {
   const battle = read(
-    'src/components/gameplay/compactBattle/CompactBattle.module.css',
+    'src/components/gameplay/compactBattle/BattlePanels.module.css',
   );
   expect(battle).toContain("[data-testid='home-door-control'] details[open]");
   expect(battle).toContain(
@@ -67,7 +109,7 @@ describe('phone Match Details dock', () => {
   const selectors: string[] = [];
   postcss
     .parse(
-      read('src/components/gameplay/compactBattle/CompactBattle.module.css'),
+      read('src/components/gameplay/compactBattle/BattlePanels.module.css'),
     )
     .walkAtRules('container', (rule) => {
       if (
@@ -117,15 +159,21 @@ it('paints the whole phone map target and spaces its rows and rotation pair', ()
   const size = Number(css.match(/height: (\d+)px;\s+width: \1px;/)?.[1]);
   expect(size).toBeGreaterThanOrEqual(44);
   expect(step - size).toBeGreaterThanOrEqual(8);
+  // At every size, so also on touch.
   expect(css).toMatch(
-    /\.lens button,\s+\.spin button,\s+\.parents button\s*\{\s*border-width: 0;/,
+    /\.lens > button,\s+\.parents > button,\s+\.spin button\s*\{\s*border: 0;/,
   );
+  expect(css).not.toMatch(/border-width: [^0]/);
   expect(css).toMatch(
     /\.spin \[data-testid='isometric-rotation-controls'\]\s*\{\s*gap: 8px;/,
   );
   expect(css.match(/gap: calc\(var\(--map-step\) - 44px\)/g)).toHaveLength(2);
   expect(root).toContain('var(--zoom-rows) * var(--map-step)');
   expect(root).toContain('--fullscreen-space: var(--map-step)');
-  expect(root).toMatch(/\.opponentTurn\s*\{\s*white-space: nowrap;/);
-  expect(css).toMatch(/var\(--tool-rows\) \*\s+var\(--map-step\)/);
+  expect(
+    read('src/components/gameplay/compactBattle/OrderCorner.module.css'),
+  ).toMatch(/\.opponentTurn\s*\{\s*white-space: nowrap;/);
+  // The one place that counts the height of the rails.
+  expect(root).toMatch(/var\(--tool-rows\) \*\s+var\(--map-step\)/);
+  expect(css).not.toContain('--tool-rows');
 });

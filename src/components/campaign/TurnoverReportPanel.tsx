@@ -52,7 +52,7 @@ function Departure({
         reasons.map(({ modifierId, displayName, value }) => (
           <LogRow
             key={modifierId}
-            className="pl-7!"
+            className="pl-8!"
             muted
             text={<span>{displayName}</span>}
             result={

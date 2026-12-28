@@ -1,11 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';
 
@@ -46,6 +39,7 @@ import {
 import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
+import { openMatchDetails } from './matchDetails.test-support';
 import { useNativeDialogStub } from './nativeDialog.test-support';
 
 // =============================================================================
@@ -195,6 +189,12 @@ function renderSurface(opts: IRenderOptions = {}) {
   };
 }
 
+/** In a match without alternating turns this stands where Pass does. */
+const endPhase = () =>
+  within(screen.getByTestId('compact-pass')).getByRole('button', {
+    name: 'Lock Movement',
+  });
+
 function makePublicGmCommandResultEvent(sequence: number): IGameEvent {
   const result: ICommandCommitResult<
     { summary: string; changedStateRefs: readonly string[] },
@@ -252,17 +252,17 @@ describe('NetworkedGameSurface — turn-ownership gate', () => {
   it('enables intent controls on the local side movement phase', () => {
     // firstMover defaults to Player; Alpha seat → GameSide.Player.
     renderSurface({ playerId: 'pid_host' });
-    expect(screen.getByTestId('advance-phase-button')).not.toBeDisabled();
-    expect(
-      screen.queryByTestId('waiting-for-opponent'),
-    ).not.toBeInTheDocument();
+    expect(endPhase()).toBeEnabled();
   });
 
-  it('shows the waiting indicator during the opponent turn', () => {
+  it('offers no order during the opponent turn', () => {
     // pid_guest occupies Bravo → GameSide.Opponent; firstMover is
     // Player so it is NOT the guest's turn.
-    renderSurface({ playerId: 'pid_guest' });
-    expect(screen.getByTestId('waiting-for-opponent')).toBeInTheDocument();
+    const { onSendGameIntent } = renderSurface({ playerId: 'pid_guest' });
+    const waiting = screen.getByRole('button', { name: 'Waiting for Host' });
+    expect(waiting).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(waiting);
+    expect(onSendGameIntent).not.toHaveBeenCalled();
   });
 
   it('allows a seated player to advance a server-owned phase', () => {
@@ -275,12 +275,9 @@ describe('NetworkedGameSurface — turn-ownership gate', () => {
       onSendGameIntent,
     });
 
-    expect(
-      screen.queryByTestId('waiting-for-opponent'),
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId('advance-phase-button')).not.toBeDisabled();
-
-    fireEvent.click(screen.getByTestId('advance-phase-button'));
+    const roll = screen.getByRole('button', { name: 'Roll Initiative' });
+    expect(roll).toBeEnabled();
+    fireEvent.click(roll);
     expect(onSendGameIntent).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'endPhase' }),
     );
@@ -294,6 +291,7 @@ describe('NetworkedGameSurface — turn-ownership gate', () => {
 describe('NetworkedGameSurface — command authority projection', () => {
   it('shows host GM authority controls for the match host', () => {
     renderSurface({ playerId: 'pid_host', hostPlayerId: 'pid_host' });
+    openMatchDetails();
 
     expect(
       screen.getByTestId('network-command-authority-summary'),
@@ -311,6 +309,7 @@ describe('NetworkedGameSurface — command authority projection', () => {
       playerId: 'pid_guest',
       hostPlayerId: 'pid_host',
     });
+    openMatchDetails();
 
     expect(
       screen.getByTestId('network-command-authority-summary'),
@@ -337,6 +336,7 @@ describe('NetworkedGameSurface — command authority projection', () => {
       playerId: 'pid_guest',
       hostPlayerId: 'pid_host',
     });
+    openMatchDetails();
 
     expect(screen.getByTestId('network-command-result-feed')).toHaveTextContent(
       'Atlas armor corrected by the host GM.',
@@ -414,10 +414,8 @@ describe('NetworkedGameSurface — rejected intent', () => {
 // =============================================================================
 
 describe('NetworkedGameSurface — fog rendering', () => {
-  it('renders coherently when mid-stream events are omitted (fog gap)', () => {
+  it('waits for the battle when only its seed event has arrived', () => {
     const authoritative = buildAuthoritativeSession();
-    // Drop every event after the seed — simulates a heavily fog-
-    // redacted stream. The surface must still render the seed roster.
     const seedOnly = authoritative.events.slice(0, 1);
     expect(() =>
       renderSurface({
@@ -425,7 +423,7 @@ describe('NetworkedGameSurface — fog rendering', () => {
         events: seedOnly,
       }),
     ).not.toThrow();
-    expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument();
+    expect(screen.getByTestId('networked-game-loading')).toBeInTheDocument();
   });
 });
 
@@ -461,7 +459,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
       expect(
         screen.queryByTestId('match-pause-countdown'),
       ).not.toBeInTheDocument();
-      expect(screen.getByTestId('advance-phase-button')).toBeDisabled();
+      expect(endPhase()).toBeDisabled();
     },
   );
 
@@ -522,8 +520,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
         session: buildMirrorSession(events),
         events,
       });
-      fireEvent.click(screen.getByTestId('compact-menu'));
-      fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
+      openMatchDetails();
       const details = within(screen.getByTestId('networked-surface-side'));
       const authority = details.getByRole('group', {
         name: 'Command authority',
@@ -619,11 +616,10 @@ describe('NetworkedGameSurface — lifecycle', () => {
           'compact-orders',
           'compact-pass',
           'sp-advance-phase-button',
-          'weapon-wheel-grip',
+          'attack-intent-composer',
         ])
           expect(screen.queryByTestId(id)).toBeNull();
-        fireEvent.click(screen.getByTestId('compact-menu'));
-        fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
+        openMatchDetails();
         expect(screen.getByTestId('networked-surface-side')).toBeVisible();
         expect(screen.queryByTestId('concede-button')).toBeNull();
         expect(screen.queryByTestId('eject-button')).toBeNull();
@@ -702,7 +698,7 @@ describe('NetworkedGameSurface — intent emission', () => {
   it('forwards an advance-phase intent through onSendGameIntent', () => {
     const onSendGameIntent = jest.fn(() => true);
     renderSurface({ playerId: 'pid_host', onSendGameIntent });
-    fireEvent.click(screen.getByTestId('advance-phase-button'));
+    fireEvent.click(endPhase());
     expect(onSendGameIntent).toHaveBeenCalledTimes(1);
     expect(onSendGameIntent).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'endPhase' }),
@@ -712,6 +708,7 @@ describe('NetworkedGameSurface — intent emission', () => {
   it('forwards a confirmed concede intent even during the opponent turn', () => {
     const onSendGameIntent = jest.fn(() => true);
     renderSurface({ playerId: 'pid_guest', onSendGameIntent });
+    openMatchDetails();
     fireEvent.click(screen.getByTestId('concede-button'));
     expect(onSendGameIntent).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('concede-button-confirm'));
@@ -729,6 +726,7 @@ describe('hosted board availability', () => {
     (status) => {
       jest.replaceProperty(modeAvailability.hosted, 'status', status);
       renderSurface();
+      openMatchDetails();
       if (status === 'available')
         expect(
           screen.queryByText(modeAvailability.hosted.sentence),
@@ -771,7 +769,7 @@ describe('hosted alternating turns', () => {
     expect(screen.getByLabelText('Initiative order')).toHaveTextContent(
       /Allied 12.*Enemy 2/,
     );
-    expect(screen.queryByTestId('advance-phase-button')).toBeNull();
+    expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Let the enemy go first' }),
     );
@@ -797,7 +795,6 @@ describe('hosted alternating turns', () => {
   it('never offers the decision to the losing seat', () => {
     const send = display(pending(), { playerId: 'pid_guest' });
     expect(screen.queryByRole('button', { name: 'Go first' })).toBeNull();
-    expect(screen.getByTestId('waiting-for-opponent')).toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();
   });
   it('honors a pause even while choosing the order', () => {
@@ -812,7 +809,7 @@ describe('hosted alternating turns', () => {
       chooseFirstMover(pending(), GameSide.Player, GameSide.Player),
     );
     const send = display(session);
-    expect(screen.queryByTestId('advance-phase-button')).toBeNull();
+    expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
     expect(toServerIntent(send.mock.calls[0][0])).toEqual({
       kind: 'Pass',
@@ -821,8 +818,5 @@ describe('hosted alternating turns', () => {
     expect(
       toServerIntent({ ...send.mock.calls[0][0], payload: { unitId: '' } }),
     ).toBeNull();
-    expect(
-      screen.getByRole('combobox', { name: 'Movement mode' }),
-    ).toBeInTheDocument();
   });
 });

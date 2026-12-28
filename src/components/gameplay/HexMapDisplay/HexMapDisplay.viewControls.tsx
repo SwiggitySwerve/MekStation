@@ -127,11 +127,8 @@ export function LegacyProjectionToggle({
 /** Rotate buttons and heading for a view whose camera turns in 60° steps. */
 export function CameraRotationControls({
   interaction,
-  named = false,
 }: {
   readonly interaction: MapInteractionState;
-  /** Say under the arrows what they turn; alone they read as undo and redo. */
-  readonly named?: boolean;
 }): React.ReactElement {
   const mode = interaction.projectionMode;
   const tabletop = mode === 'tabletop';
@@ -172,7 +169,6 @@ export function CameraRotationControls({
         {...isometricCameraControlAttributes(step, 'left')}
       >
         <AppIcon name="rotate-left" />
-        {named && <span data-button-word>Rotate</span>}
       </button>
       <button
         type="button"
@@ -185,7 +181,6 @@ export function CameraRotationControls({
         {...isometricCameraControlAttributes(step, 'right')}
       >
         <AppIcon name="rotate-right" />
-        {named && <span data-button-word>Rotate</span>}
       </button>
     </div>
   );

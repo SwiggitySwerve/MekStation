@@ -42,6 +42,17 @@ import {
 // Shared helpers
 // ---------------------------------------------------------------------------
 
+/** Apply both dimensions in the same resize, as the browser does. */
+export function resizeBattle(width: number, height: number): void {
+  act(() => {
+    Object.defineProperties(window, {
+      innerWidth: { configurable: true, writable: true, value: width },
+      innerHeight: { configurable: true, writable: true, value: height },
+    });
+    window.dispatchEvent(new Event('resize'));
+  });
+}
+
 type LayoutOptions = {
   session?: IGameSession;
   selectedUnitId?: string | null;
@@ -121,6 +132,53 @@ function createInteractiveSessionStub(
     isGameOver: () => false,
     getSession: () => session,
   } as unknown as InteractiveSession;
+}
+
+/** The same battle in the sequenced turns that new battles use. */
+function sequenced(session: IGameSession): IGameSession {
+  return {
+    ...session,
+    currentState: { ...session.currentState, sequencedTurns: true },
+  };
+}
+
+/**
+ * Every battle opens in the one screen: new ones in sequenced turns, and saves
+ * from before them in six phases without `sequencedTurns`.
+ */
+const BATTLE_KINDS: readonly (readonly [
+  string,
+  (session: IGameSession) => IGameSession,
+])[] = [
+  ['a sequenced battle', sequenced],
+  ['an old save', (session) => session],
+];
+
+/**
+ * Open a unit's sheet as the player does: from the turn order, or without an id
+ * from the acting unit's own button. The turn order needs the session in the
+ * store, as on the game page.
+ */
+function openUnitSheet(unitId?: string): HTMLElement {
+  const panel = screen.getByTestId('compact-panel');
+  if (unitId) {
+    fireEvent.click(screen.getByTestId('compact-status'));
+    fireEvent.click(screen.getByTestId(`rail-unit-${unitId}`));
+  }
+  if (panel.dataset.battlePanel !== 'unit') {
+    // An ally in the turn order only takes the camera; its button is next.
+    if (unitId)
+      expect(panel.closest('[data-battle-root]')).toHaveAttribute(
+        'data-focus-unit',
+        unitId,
+      );
+    // A phone has the button in the team list.
+    if (!screen.queryByTestId('compact-unit'))
+      fireEvent.click(screen.getByTestId('compact-focus'));
+    fireEvent.click(screen.getByTestId('compact-unit'));
+  }
+  expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+  return panel;
 }
 
 function createSmallLaser(): IWeaponStatus {
@@ -209,6 +267,7 @@ function registerNarrowViewport(): void {
 }
 
 export {
+  BATTLE_KINDS,
   GameEventType,
   GamePhase,
   GameSide,
@@ -228,8 +287,10 @@ export {
   createWeaponPhaseSession,
   fireEvent,
   layoutElement,
+  openUnitSheet,
   renderLayout,
   screen,
+  sequenced,
   usePhysicalAttackPlanStore,
   registerNarrowViewport,
 };

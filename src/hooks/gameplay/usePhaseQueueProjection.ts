@@ -107,8 +107,11 @@ const EMPTY_PROJECTION: IPhaseQueueProjection = {
  */
 export function usePhaseQueueProjection(
   source?: IGameSession,
+  /** The player's own pick, where the turn does not name the unit. */
+  picked?: { readonly unitId: UnitId | null },
 ): IPhaseQueueProjection {
   const session = useGameplayStore((s) => source ?? s.session);
+  const pickedId = picked?.unitId;
 
   return useMemo(() => {
     if (!session) return EMPTY_PROJECTION;
@@ -204,10 +207,11 @@ export function usePhaseQueueProjection(
     }
 
     // Match the engine's actor identity, independent of roster shrinkage.
-    const activeUnitId = projectActiveUnitId(session);
+    const nextId = projectActiveUnitId(session);
+    const activeUnitId = pickedId === undefined ? nextId : pickedId;
     // A view tells whose turn it is even when it cannot name the unit.
     const activeSide =
-      (activeUnitId && resolvedSideByUnitId.get(activeUnitId)) ||
+      (nextId && resolvedSideByUnitId.get(nextId)) ||
       fogView?.activeSide ||
       firstMoverSide;
 
@@ -220,5 +224,5 @@ export function usePhaseQueueProjection(
       unresolvedUnits,
       blockers,
     };
-  }, [session]);
+  }, [session, pickedId]);
 }

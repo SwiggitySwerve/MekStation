@@ -159,7 +159,7 @@ export function SkirmishLauncher({
 
       {showBvWarning && (
         <p
-          className="mb-3 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300"
+          className="rounded-control mb-3 border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300"
           data-testid="bv-imbalance-warning"
         >
           Total BV imbalance &gt;{' '}
@@ -171,7 +171,7 @@ export function SkirmishLauncher({
 
       {validationError && (
         <p
-          className="mb-3 rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300"
+          className="rounded-control mb-3 border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300"
           data-testid="skirmish-validation-error"
         >
           {validationError}
@@ -190,7 +190,7 @@ export function SkirmishLauncher({
                 ? 'Launching…'
                 : 'Launch the skirmish'
           }
-          className="bg-accent text-on-accent hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-theme-secondary rounded-lg px-6 py-3 text-sm font-medium transition-colors disabled:cursor-not-allowed"
+          className="bg-accent text-on-accent hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-theme-secondary rounded-control px-6 py-3 text-sm font-normal transition-colors disabled:cursor-not-allowed"
           data-testid="launch-skirmish-btn"
         >
           {isLaunching ? 'Launching…' : 'Launch Skirmish'}

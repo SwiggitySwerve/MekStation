@@ -11,8 +11,7 @@ import { heatToCome } from '@/utils/gameplay/heatToCome';
 
 import { recordSheetHeatDissipation } from '../../recordSheetLiveFacts';
 import { buildLedgerModel } from '../AttackIntentComposer.model';
-import { CompactVolleyLedger } from '../CompactShotStats';
-import { HeatEffectLedger } from '../HeatEffectLedger';
+import { ShotTotal } from '../ShotTotal';
 
 /** 13 double heat sinks and one coolant pod. */
 const PENETRATOR = 'battlemechs/6-dark-age/experimental/Penetrator PTR-8D';
@@ -75,11 +74,19 @@ describe('the heat forecast of a unit with a coolant pod', () => {
 
   it('says that a pod is used', () => {
     const { forecast } = forecastAndHeat(40);
-    render(<HeatEffectLedger model={forecast} />);
-    expect(screen.getByTestId('ledger-coolant-pod')).toHaveTextContent('−13');
     render(
-      <CompactVolleyLedger ledger={forecast} names={new Map()} groups={[]} />,
+      <ShotTotal
+        ledger={forecast}
+        names={new Map()}
+        groups={[]}
+        canFire={false}
+        hint={null}
+        holdDisabled={false}
+        onFire={jest.fn()}
+        onHold={jest.fn()}
+      />,
     );
+    expect(screen.getByTestId('volley-commit-heat')).toHaveTextContent('(−13)');
     expect(screen.getByTestId('volley-commit-heat')).toHaveAccessibleName(
       'Weapon heat +0, end heat 1, a coolant pod cools 13',
     );

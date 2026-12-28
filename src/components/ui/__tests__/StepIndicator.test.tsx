@@ -29,7 +29,8 @@ describe('StepIndicator', () => {
 
     expect(stepper).toHaveClass('overflow-x-auto');
     expect(stepper.firstElementChild).toHaveClass('w-max');
-    expect(stepper.firstElementChild).toHaveClass('mx-auto');
+    // It starts at the edge of the page, under the title.
+    expect(stepper.firstElementChild).not.toHaveClass('mx-auto');
     expect(currentStep).toHaveTextContent('1');
     expect(scrollIntoView).toHaveBeenCalledWith({
       block: 'nearest',

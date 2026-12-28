@@ -180,14 +180,14 @@ export function KeyboardShortcutsHelp({
     <div className={`text-text-theme-muted text-xs ${className}`}>
       <div
         id="keyboard-shortcuts-title"
-        className="text-text-theme-secondary mb-2 font-medium"
+        className="text-text-theme-secondary mb-2 font-normal"
       >
         Keyboard Shortcuts
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1">
         {KEYBOARD_SHORTCUTS.map(({ key, description }) => (
           <div key={key} className="flex items-center gap-2">
-            <kbd className="bg-surface-raised/50 border-border-theme-subtle min-w-[24px] rounded border px-1.5 py-0.5 text-center font-mono text-[10px]">
+            <kbd className="bg-surface-raised/50 border-edge-box rounded-tag min-w-[24px] border px-2 py-0.5 text-center font-mono text-xs">
               {key}
             </kbd>
             <span>{description}</span>

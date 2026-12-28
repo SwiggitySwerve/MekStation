@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useContext } from 'react';
 
 import type {
   IGameState,
@@ -14,7 +14,6 @@ import type {
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
 
-import { IconButton } from '@/components/ui/IconButton';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
@@ -24,11 +23,9 @@ import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 import type { IFoggedContact } from './fogVisibility';
 import type { MapActions } from './GameplayLayout.controls';
 
-import { useBattleSurface } from './compactBattle/BattleSurface';
 import { ConcedeButton } from './ConcedeButton';
 import { DeclareResultControl } from './DeclareResultControl';
 import { FoggedContactPanel } from './FoggedContactPanel';
-import { HotkeyHelpOverlay, HotkeyHintBadge } from './help/HotkeyHelpOverlay';
 import { MapCameraContext } from './HexMapDisplay/TabletopContext';
 import { Minimap } from './minimap/Minimap';
 import { pilotDisplayName } from './pilotDisplayName';
@@ -49,87 +46,31 @@ export const noopInteraction: MapActions = {
   centerOn: () => {},
 };
 
-export function useResponsiveRecordSheet(): {
-  readonly isNarrow: boolean;
-  readonly drawerOpen: boolean;
-  readonly handleToggleDrawer: () => void;
-} {
-  const [isNarrow, setIsNarrow] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return window.innerWidth < 1024;
-  });
-  const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1023.98px)');
-    const update = () => setIsNarrow(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
-
-  useEffect(() => {
-    if (!isNarrow) setDrawerOpen(false);
-  }, [isNarrow]);
-
-  const handleToggleDrawer = useCallback(() => {
-    setDrawerOpen((open) => !open);
-  }, []);
-
-  return { isNarrow, drawerOpen, handleToggleDrawer };
-}
-
 interface MapOverlayChildrenProps {
-  readonly showTray: boolean;
-  readonly mapTools?: React.ReactNode;
   readonly mapRadius: number;
   readonly tokens: Parameters<typeof Minimap>[0]['tokens'];
   readonly onCenterAt: (world: { x: number; y: number }) => void;
   readonly onDragPan: (worldDelta: { x: number; y: number }) => void;
   readonly minimapVisible: boolean;
-  readonly hideHint?: boolean;
-  readonly helpOpen: boolean;
-  readonly onCloseHelp: () => void;
 }
 
 export function MapOverlayChildren({
-  showTray,
-  mapTools,
   mapRadius,
   tokens,
   onCenterAt,
   onDragPan,
   minimapVisible,
-  helpOpen,
-  hideHint,
-  onCloseHelp,
 }: MapOverlayChildrenProps): React.ReactElement {
-  const compact = useBattleSurface() !== null;
   const camera = useContext(MapCameraContext);
   return (
-    <>
-      {showTray && (
-        <>
-          <div
-            aria-hidden="true"
-            data-map-fit-inset
-            className="pointer-events-none absolute inset-y-0 right-0 w-(--tactical-tray-width)"
-          />
-          {mapTools}
-        </>
-      )}
-      <Minimap
-        compact={compact}
-        radius={mapRadius}
-        tokens={tokens}
-        camera={camera}
-        onCenterAt={onCenterAt}
-        onDragPan={onDragPan}
-        visible={minimapVisible}
-      />
-      <HotkeyHelpOverlay open={helpOpen} onClose={onCloseHelp} />
-      {!hideHint && <HotkeyHintBadge />}
-    </>
+    <Minimap
+      radius={mapRadius}
+      tokens={tokens}
+      camera={camera}
+      onCenterAt={onCenterAt}
+      onDragPan={onDragPan}
+      visible={minimapVisible}
+    />
   );
 }
 
@@ -234,73 +175,6 @@ export function RecordSheetBody({
       }
       className="h-full"
     />
-  );
-}
-
-interface RecordSheetDrawerProps {
-  readonly open: boolean;
-  readonly onToggle: () => void;
-  readonly children: React.ReactNode;
-}
-
-export function RecordSheetDrawer({
-  open,
-  onToggle,
-  children,
-}: RecordSheetDrawerProps): React.ReactElement | null {
-  if (!open) return null;
-
-  return (
-    <>
-      <div
-        className="fixed inset-0 z-30 bg-black/40"
-        onClick={onToggle}
-        data-testid="record-sheet-drawer-backdrop"
-        aria-hidden="true"
-      />
-      <aside
-        id="record-sheet-drawer"
-        className="bg-surface-base fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col shadow-xl"
-        role="dialog"
-        aria-label="Unit record sheet"
-        data-testid="record-sheet-drawer"
-      >
-        <div className="border-border-theme-subtle flex items-center justify-between border-b px-4 py-2">
-          <h2 className="text-text-theme-muted text-sm font-semibold tracking-wide uppercase">
-            Record Sheet
-          </h2>
-          <IconButton
-            icon="close"
-            label="Close record sheet"
-            onClick={onToggle}
-            data-testid="record-sheet-drawer-close"
-          />
-        </div>
-        <div className="flex-1 overflow-hidden">{children}</div>
-      </aside>
-    </>
-  );
-}
-
-interface HitChancePanelProps {
-  readonly hitChance: number | null | undefined;
-}
-
-export function HitChancePanel({
-  hitChance,
-}: HitChancePanelProps): React.ReactElement | null {
-  if (hitChance === undefined || hitChance === null) return null;
-
-  return (
-    <div
-      className="bg-surface-deep/90 absolute bottom-4 left-4 rounded-lg px-4 py-3 text-white shadow-lg"
-      data-testid="hit-chance-panel"
-    >
-      <div className="text-text-theme-secondary text-xs tracking-wider uppercase">
-        Hit Chance
-      </div>
-      <div className="text-2xl font-bold text-amber-400">{hitChance}%</div>
-    </div>
   );
 }
 

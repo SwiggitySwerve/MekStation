@@ -67,7 +67,7 @@ export function RepairFacts({
   return (
     <div className="grid gap-3">
       <section>
-        <h3 className="text-text-theme-primary mb-1 text-base font-semibold">
+        <h3 className="text-text-theme-primary text-card mb-1">
           Last Good Save · {SOURCES[source]}
         </h3>
         <CampaignFactList
@@ -112,7 +112,7 @@ export function RepairFacts({
         />
       </section>
       <section>
-        <h3 className="text-text-theme-primary mb-1 text-base font-semibold">
+        <h3 className="text-text-theme-primary text-card mb-1">
           Changes in the Copy
         </h3>
         {source === 'record' && <p>The copy starts a new shared log.</p>}

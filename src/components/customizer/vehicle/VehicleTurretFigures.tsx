@@ -100,7 +100,7 @@ export function TurretFigurePanel({
       aria-label={`${title} Figures`}
       className={`${cs.panel.summary} min-w-0`}
     >
-      <h4 className={`${cs.text.label} mb-2 font-medium`}>{title} Figures</h4>
+      <h4 className={`${cs.text.label} mb-2 font-semibold`}>{title} Figures</h4>
       <dl className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
         {figures.map(([label, value]) => (
           <div key={label} className="min-w-0">

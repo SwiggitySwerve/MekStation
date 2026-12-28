@@ -204,6 +204,30 @@ function hasReceipt(matchId: string, commandId: string): boolean {
   );
 }
 
+/**
+ * WHAT: waits until both pages hold every event of this command's receipt.
+ * WHY: the journal is ahead of the sockets. An order sent in between quotes an
+ * old head and is refused as stale, which hides the rule a row names.
+ */
+async function bothReceived(
+  match: ILaunchedMatch,
+  commandId: string,
+  watermarks: readonly [number, number],
+): Promise<void> {
+  const receipt = readStore(match.matchId).receipts.find(
+    (row) => row.command_id === commandId,
+  );
+  if (!receipt) throw new Error(`No receipt for ${commandId}`);
+  const count = receipt.last_revision - receipt.first_revision + 1;
+  for (const [index, tap] of [match.hostTap, match.guestTap].entries()) {
+    await expect
+      .poll(() => newEventDeliveries(tap, watermarks[index]).length, {
+        timeout: 20_000,
+      })
+      .toBeGreaterThanOrEqual(count);
+  }
+}
+
 /** WHAT: 1v1 with both sockets tapped. WHY: inject and observe must share the product sockets. */
 async function launchTappedMatch(
   request: APIRequestContext,
@@ -271,6 +295,10 @@ test('E2E-31 a foreign-unit command is refused typed and an owned command commit
     // The launch leaves the host's unit active. Its owned GoProne commits
     // and locks that unit, which hands the activation to the guest's unit.
     const hostOwnedId = `combat-e2e31-host-owned-${crypto.randomUUID()}`;
+    const watermarks = [
+      match.hostTap.received.length,
+      match.guestTap.received.length,
+    ] as const;
     sendOrder(player(match, 'host'), hostOwnedId, {
       kind: 'GoProne',
       unitId: hostUnitId,
@@ -278,6 +306,7 @@ test('E2E-31 a foreign-unit command is refused typed and an owned command commit
     await expect
       .poll(() => hasReceipt(match.matchId, hostOwnedId), { timeout: 20_000 })
       .toBe(true);
+    await bothReceived(match, hostOwnedId, watermarks);
     // The guest's unit is now the active unit, so the host's command on it
     // is refused for ownership alone, before any append.
     const before = readStore(match.matchId);

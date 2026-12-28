@@ -34,10 +34,20 @@ export interface IWaypointRouteTotal {
   readonly facing?: Facing;
   /** Every leg is walked backwards. */
   readonly backward?: boolean;
+  /** What the landing check after a jump may cost, on top of the route. */
+  readonly landingMp?: number;
+  /** The part of the total that an earlier move of this turn used. */
+  readonly used?: IMovementUsed;
 }
 
-/** "Run total 3 MP"; Jump matches the cost ledger's "Jump route". */
-export function waypointRouteTotalLabel(total: IWaypointRouteTotal): string {
+/** Movement an earlier move of this turn used, and which move it was. */
+export interface IMovementUsed {
+  readonly mp: number;
+  readonly by: string;
+}
+
+/** "Run total 3 MP"; Jump is priced as one "Jump route". */
+function routePrice(total: IWaypointRouteTotal): string {
   const name =
     total.mode === MovementType.Jump
       ? 'Jump route'
@@ -45,12 +55,31 @@ export function waypointRouteTotalLabel(total: IWaypointRouteTotal): string {
   return `${name} ${total.mp} MP`;
 }
 
+export function waypointRouteTotalLabel(total: IWaypointRouteTotal): string {
+  return [
+    routePrice(total),
+    total.landingMp && `Landing ${total.landingMp} MP`,
+    total.used && `${total.used.mp} Used`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export function waypointRouteDescription(total: IWaypointRouteTotal): string {
-  const label = waypointRouteTotalLabel(total);
+  const label = [
+    routePrice(total),
+    total.landingMp && `Landing costs ${total.landingMp} MP`,
+    total.used && movementUsedSentence(total.used),
+  ]
+    .filter(Boolean)
+    .join('. ');
   return total.facing === undefined
     ? label
     : `${label}, facing ${getFacingName(total.facing)}`;
 }
+
+export const movementUsedSentence = ({ mp, by }: IMovementUsed): string =>
+  `${mp} MP of it went to ${by}`;
 
 export const LAST_WAYPOINT_RADIUS = 11;
 const COST_CHIP_MIN_ZOOM = 0.75;
@@ -70,8 +99,15 @@ export function showTipBadge({
 }: IWaypointPath): boolean {
   return (
     !!legs.length &&
-    // The summary does not say that a route is walked backwards.
-    !(totalInSummary && routeTotal?.facing != null && !routeTotal.backward) &&
+    // The summary does not say that a route is walked backwards, what a landing
+    // costs or what an earlier move used.
+    !(
+      totalInSummary &&
+      routeTotal?.facing != null &&
+      !routeTotal.backward &&
+      !routeTotal.landingMp &&
+      !routeTotal.used
+    ) &&
     (!!routeTotal || (legs.length === 1 && zoom >= COST_CHIP_MIN_ZOOM))
   );
 }

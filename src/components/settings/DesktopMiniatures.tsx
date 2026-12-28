@@ -122,7 +122,7 @@ export function DesktopMiniatures({
       <Link
         prefetch={false}
         href="/settings#appearance"
-        className={`${CONTROL_HEIGHT} bg-surface-base/40 border-border-theme-subtle hover:border-accent mb-4 flex flex-col justify-center gap-1 rounded-md border px-3 py-1 text-sm leading-4`}
+        className={`${CONTROL_HEIGHT} bg-surface-base/40 border-edge-press hover:border-accent rounded-control mb-4 flex flex-col justify-center gap-1 border px-3 py-1 text-sm leading-4`}
       >
         <span className="flex flex-wrap justify-between gap-x-1 gap-y-1 tabular-nums">
           <span>
@@ -170,10 +170,10 @@ export function DesktopMiniatures({
   return (
     <section
       aria-label="3D Miniatures"
-      className="text-text-theme-secondary border-border-theme-subtle space-y-3 border-b pb-5 text-sm"
+      className="text-text-theme-secondary border-edge-box space-y-3 border-b pb-4 text-sm"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-text-theme-primary font-medium">3D Miniatures</h3>
+        <h3 className="text-text-theme-primary font-semibold">3D Miniatures</h3>
         {!removing && (
           <ActionMenu label="More Miniature Actions" items={menu} />
         )}

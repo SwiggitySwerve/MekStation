@@ -183,7 +183,7 @@ function CampaignRecovery({
           'Recovery information is unavailable. Reopen the campaign or check again.'}
       </Notice>
     ) : !info ? (
-      <div className="[&_p]:text-text-theme-primary [&_p]:text-base [&_p]:font-medium">
+      <div className="[&_p]:text-text-theme-primary [&_p]:text-sm [&_p]:font-normal">
         <LoadingState
           inline
           message={
@@ -196,14 +196,14 @@ function CampaignRecovery({
     ) : (
       <Notice
         tone={copy && !newer ? 'info' : 'warning'}
-        className={`mb-4 max-w-2xl [&>svg]:self-start ${!newer && deleteOriginal ? '[&>svg]:mt-3.5 md:pointer-fine:[&>svg]:mt-2' : '[&>svg]:mt-1'}`}
+        className={`mb-4 max-w-2xl [&>svg]:self-start ${!newer && deleteOriginal ? '[&>svg]:mt-4 md:pointer-fine:[&>svg]:mt-2' : '[&>svg]:mt-1'}`}
         data-testid="campaign-repair-notice"
       >
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           <h2
             id="campaign-repair"
             tabIndex={-1}
-            className="min-w-0 flex-1 text-base font-semibold"
+            className="text-card min-w-0 flex-1"
           >
             {newer
               ? page
@@ -223,7 +223,7 @@ function CampaignRecovery({
               icon="more"
               label="Manage Original"
               aria-expanded={managing}
-              className="aria-expanded:bg-surface-raised aria-expanded:ring-border-theme-strong aria-expanded:ring-1"
+              className="aria-expanded:bg-surface-raised aria-expanded:ring-edge-press aria-expanded:ring-1"
               onClick={() => setManaging(!managing)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') setManaging(false);
@@ -281,7 +281,7 @@ function CampaignRecovery({
         )}
         {managing && !newer && deleteOriginal && (
           <div
-            className="border-border-theme-strong mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3"
+            className="border-edge-box mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3"
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
                 setManaging(false);

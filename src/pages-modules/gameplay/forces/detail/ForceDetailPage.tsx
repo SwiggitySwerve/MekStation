@@ -277,7 +277,6 @@ export default function ForceDetailPage(): React.ReactElement {
       breadcrumbs={breadcrumbs}
       backLink="/gameplay/forces"
       backLabel="Back to Roster"
-      maxWidth="wide"
       headerContent={
         <ForceHeaderActions
           isSwapping={isSwapping}

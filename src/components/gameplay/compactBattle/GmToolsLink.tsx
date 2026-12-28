@@ -10,12 +10,13 @@ import { isP2PMatchId } from '@/hooks/useP2PReconnectSession.defaults';
 export const GAMES_ROUTE = '/gameplay/games';
 const LOCAL_BATTLE_ROUTE = '/gameplay/games/[id]';
 
-export const BATTLE_MENU_ITEM = `border-tactical-border bg-tactical-surface-raised text-tactical-text hover:bg-tactical-surface-hover min-h-11 w-full cursor-pointer rounded-md border px-3 text-left text-sm font-medium transition-colors ${FOCUS_RING}`;
+export const BATTLE_MENU_ITEM = `border-tactical-border bg-tactical-surface-raised text-tactical-text hover:bg-tactical-surface-hover min-h-11 w-full cursor-pointer rounded-control border px-3 text-left text-sm font-medium transition-colors ${FOCUS_RING}`;
 
 /**
  * Opens or closes the game master tools of a battle played on this device.
  * Only the address changes, so the battle and its board stay as they are.
- * The tools screen has no battle menu, so its order bar shows this link too.
+ * It stands in the battle menu alone: the cross of the tools closes their panel,
+ * and this leaves the mode.
  */
 export function GmToolsLink({
   iconOnly,

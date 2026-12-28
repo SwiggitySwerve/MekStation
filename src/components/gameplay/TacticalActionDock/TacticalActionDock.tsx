@@ -2,11 +2,8 @@
  * TacticalActionDock — the primary command surface at the
  * bottom of the battle screen.
  *
- * Replaces ActionBar's flat action list with a category-grouped view
- * over the unified command registry. Same `onAction(actionId, payload?)`
- * dispatch contract, same data-testid for the bar, so existing
- * GameplayLayout plumbing and the e2e gate test (`gameplay-layout-
- * slots.spec.ts`) keep working.
+ * A category-grouped view over the unified command registry, dispatching
+ * through `onAction(actionId, payload?)`.
  *
  * Per the spec's `Active unit command set follows phase` scenario,
  * the dock renders ONLY commands whose `phaseConstraints` include
@@ -43,7 +40,7 @@ import {
   AttackIntentComposer,
   type IAttackComposerContext,
 } from '../AttackIntentComposer';
-import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import {
   MovementIntentComposer,
   type IMovementComposerContext,
@@ -83,13 +80,10 @@ export interface TacticalActionDockProps {
   /** Shell mode — gates GM commands. */
   readonly shellMode: ShellMode;
   /**
-   * Dispatch callback — same action channel the legacy ActionBar uses.
-   * The dock calls this with the command's `commit(ctx)` action id and
+   * Dispatch callback. The dock calls this with the command's `commit(ctx)` action id and
    * any structured payload needed by the host.
    */
   readonly onAction: TacticalActionHandler;
-  /** Optional content rendered in the trailing region (Concede, etc). */
-  readonly trailingActions?: React.ReactNode;
   /** Optional command ids hidden because a host slot provides that action. */
   readonly suppressCommandIds?: readonly string[];
   /**
@@ -151,7 +145,6 @@ export function TacticalActionDock({
   ctx,
   shellMode,
   onAction,
-  trailingActions,
   suppressCommandIds,
   infoText,
   hidePhaseAdvance = false,
@@ -418,13 +411,11 @@ export function TacticalActionDock({
           shellMode === 'gm' ? 'max-lg:order-first max-lg:w-full' : ''
         }`}
       >
-        <BattleOutlet into="actions">
-          <CommandDeck
-            plan={plan}
-            spotTargetRefused={isSpotTargetRefused(effectiveCtx)}
-            onDispatch={dispatchCommand}
-          />
-        </BattleOutlet>
+        <CommandDeck
+          plan={plan}
+          spotTargetRefused={isSpotTargetRefused(effectiveCtx)}
+          onDispatch={dispatchCommand}
+        />
         {commandPreview && <CommandPreviewPanel preview={commandPreview} />}
         {gmPreviewState && (
           <GmInterventionConfirmationPanel
@@ -455,18 +446,6 @@ export function TacticalActionDock({
         )}
         {gmIntervention?.playerLog && (
           <GmInterventionPlayerLog records={gmIntervention.playerLog} />
-        )}
-        {trailingActions && (
-          <div
-            // Dissolved for the game master on a small screen, so that the way
-            // back can stand first in the row above.
-            className={`border-tactical-border flex items-center gap-1.5 border-l pl-3 ${
-              shellMode === 'gm' ? 'max-lg:contents' : ''
-            }`}
-            data-testid="tactical-action-dock-trailing"
-          >
-            {trailingActions}
-          </div>
         )}
       </div>
     </div>

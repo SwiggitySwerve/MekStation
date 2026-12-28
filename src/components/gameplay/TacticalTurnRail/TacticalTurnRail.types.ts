@@ -5,6 +5,7 @@
  * pulling in React, which keeps the type surface clean.
  */
 
+import type { AppIconName } from '@/components/ui/AppIcon';
 import type { IPhaseQueueProjection } from '@/hooks/gameplay';
 import type {
   GamePhase,
@@ -31,7 +32,8 @@ export type UnitRailStatus =
   | 'standby' // phase has no per-unit activations, or progress is unknown
   | 'skipped' // shutdown/ejected/unconscious — cannot act this phase
   | 'destroyed' // unit is dead
-  | 'withdrawn'; // retreated or withdrawing
+  | 'withdrawn' // retreated or withdrawing
+  | 'captured'; // carried off the field by the enemy
 
 export interface IRailUnit {
   readonly id: string;
@@ -53,6 +55,8 @@ export interface PhaseAdvanceControlProps {
   /** The other player has the turn. Keep the action unavailable and announce who acts. */
   readonly waiting?: boolean;
   readonly label: string;
+  /** The picture of the step. The label is then its name and tooltip. */
+  readonly icon?: AppIconName;
   readonly disabled: boolean;
   readonly disabledReason?: string;
   /**
@@ -64,8 +68,6 @@ export interface PhaseAdvanceControlProps {
 }
 
 export interface TacticalTurnRailProps {
-  /** The floating board already owns the phase and action controls. */
-  readonly rosterOnly?: boolean;
   /** Projection of the current phase's activation queue. */
   readonly projection: IPhaseQueueProjection;
   /** All game units (for name / unitRef lookup). */
@@ -75,24 +77,20 @@ export interface TacticalTurnRailProps {
   readonly shellMode: ShellMode;
   /** Side controlled by the current player, used for viewer-relative labels. */
   readonly playerSide: GameSide;
-  /** Current turn number (displayed in the header). */
+  /** Current turn number (read out with the panel). */
   readonly turn: number;
-  /** Current phase (displayed in the header). */
+  /** Current phase (read out with the panel). */
   readonly phase: GamePhase;
   readonly stageLabel?: string;
-  readonly phaseHelp?: string;
-  /** What decides the battle, and how a mission stands (`shownBattleGoal`). */
-  readonly goal?: {
-    readonly label: string;
-    readonly detail: string;
-    readonly standing?: string;
-  };
+  /** The pass order of the acting unit. The controls show it, not the rail. */
   readonly passControl?: {
     readonly unitName: string;
     readonly disabled: boolean;
     readonly disabledReason?: string;
     /** Whether Hold Position does the same for this unit, or something else. */
-    readonly stay: ReturnType<typeof stayOrders>;
+    readonly stay: ReturnType<typeof stayOrders> | undefined;
+    /** Set where no unit can pass: the button ends the phase for everybody. */
+    readonly endsPhase?: { readonly label: string; readonly icon: AppIconName };
     readonly onPass: () => void;
   };
   /**
@@ -111,12 +109,6 @@ export interface TacticalTurnRailProps {
   readonly onUnitSelect: (unitId: string) => void;
   /** Only finished rosters may open a known loss for read-only inspection. */
   readonly onInspectDestroyed?: (unitId: string) => void;
-  /** Optional drawer toggle for narrow viewports (mobile `record-sheet-drawer`). */
-  readonly drawer?: {
-    readonly isDrawerOpen: boolean;
-    readonly onToggleDrawer: () => void;
-  };
-  readonly phaseAdvanceControl?: PhaseAdvanceControlProps;
   /** In-battle morale per side; rendered compactly beside the force groups. */
   readonly battleMorale?: Readonly<SideRecord<MoraleLevel>>;
   readonly className?: string;

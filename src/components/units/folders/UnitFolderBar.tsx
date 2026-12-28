@@ -234,9 +234,7 @@ export function FolderBar({
         renderFolder={viewButton}
         newFolder={
           ready && (
-            <Button variant="ghost" onClick={() => openDialog('create')}>
-              New Folder
-            </Button>
+            <Button onClick={() => openDialog('create')}>New Folder</Button>
           )
         }
       />

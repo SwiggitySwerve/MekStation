@@ -58,7 +58,7 @@ export function P2PSyncSettings(): React.ReactElement {
         purpose="vault-sharing"
         sentenceId={reasonId}
       />
-      <div className="bg-surface-raised/50 border-border-theme-subtle flex items-center justify-between rounded-lg border p-4">
+      <div className="border-edge-box flex items-center justify-between border-y py-3">
         <div className="flex items-center gap-4">
           <SyncStatusIndicator
             connectionState={connectionState}
@@ -67,7 +67,7 @@ export function P2PSyncSettings(): React.ReactElement {
           {roomCode && (
             <div className="text-sm">
               <span className="text-text-theme-muted">Room: </span>
-              <code className="text-accent font-mono font-bold">
+              <code className="text-accent font-mono font-semibold">
                 {roomCode}
               </code>
             </div>
@@ -117,7 +117,7 @@ export function P2PSyncSettings(): React.ReactElement {
 
       {isConnected && (
         <div>
-          <div className="text-text-theme-primary mb-2 text-sm font-medium">
+          <div className="text-text-theme-primary mb-2 text-sm font-normal">
             Connected Peers
           </div>
           {peers.length > 0 ? (
@@ -132,11 +132,11 @@ export function P2PSyncSettings(): React.ReactElement {
         </div>
       )}
 
-      <div className="border-border-theme-subtle text-text-theme-secondary border-t pt-4 text-sm">
-        <h2 className="text-text-theme-primary mb-2 text-sm font-medium">
+      <div className="border-edge-box text-text-theme-secondary border-t pt-4 text-sm">
+        <h2 className="text-text-theme-primary mb-2 text-sm font-semibold">
           How Vault Sharing Works
         </h2>
-        <ol className="list-decimal space-y-1 pl-5">
+        <ol className="list-decimal space-y-1 pl-4">
           <li>Create a room or join with a room code</li>
           <li>Share the room code with your gaming group</li>
           <li>Enable sync on vault items you want to share</li>
@@ -150,7 +150,7 @@ export function P2PSyncSettings(): React.ReactElement {
 
       {getModeNotice('p2p') && (
         <div>
-          <h2 className="text-text-theme-primary text-sm font-medium">
+          <h2 className="text-text-theme-primary text-sm font-semibold">
             Peer-to-Peer Matches
           </h2>
           <ModeAvailabilityNotice mode="p2p" />

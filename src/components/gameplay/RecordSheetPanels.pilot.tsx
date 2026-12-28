@@ -105,7 +105,7 @@ export function PilotStatus({
       )}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span
-          className={`min-w-0 flex-1 font-medium break-words ${SHEET_TONE.textStrong}`}
+          className={`min-w-0 grow basis-24 font-medium wrap-anywhere ${SHEET_TONE.textStrong}`}
           data-testid="pilot-name"
         >
           {name}
@@ -165,7 +165,7 @@ export function PilotStatus({
         <div
           role="group"
           aria-label={`Wounds: ${wounds} of ${PILOT_WOUND_TRACK}`}
-          className={`relative -mx-1 mt-2 flex items-center gap-2 rounded px-1 py-0.5 transition-shadow duration-500 ${
+          className={`relative -mx-1 mt-2 flex flex-wrap items-center gap-2 rounded px-1 py-0.5 transition-shadow duration-500 ${
             isPulsing
               ? 'bg-[#f6bc54]/10 shadow-[0_0_0_2px_rgba(246,188,84,0.7)]'
               : ''

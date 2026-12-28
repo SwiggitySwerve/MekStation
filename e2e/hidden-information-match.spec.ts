@@ -17,6 +17,7 @@ import {
 } from '@playwright/test';
 
 import { measurePage } from '../scripts/qc/ui-score/measurePage';
+import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
 import { concede } from './helpers/coopMission';
 import { chooseUnit, createMatch } from './helpers/createMatch';
 import {
@@ -25,7 +26,11 @@ import {
   passActivations,
 } from './helpers/gmTwoPlayerTurns';
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
-import { openBattleDetails, showEventLogToggle } from './helpers/sharedBattle';
+import {
+  openBattleDetails,
+  openOrders,
+  showEventLogToggle,
+} from './helpers/sharedBattle';
 
 const PASSWORD = 'HiddenMatch123!';
 const HEADERS = {
@@ -131,9 +136,7 @@ async function walkForward(page: Page): Promise<void> {
       .at(0),
   );
   await plotGroundRoute(page, 'mouse', nearest);
-  const walk = page.getByTestId('budget-option-walk');
-  if (!(await walk.isVisible()))
-    await page.getByTestId('compact-orders').click();
+  const walk = (await openOrders(page)).getByTestId('budget-option-walk');
   await walk.click();
   await expect(walk).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('movement-lock-in-btn').click();
@@ -159,7 +162,10 @@ async function pictures(
       await expect(page.getByTestId('networked-gm-correction')).toBeInViewport({
         ratio: 1,
       });
-      await page.getByTestId('reset-view-btn').click({ trial: true });
+      // A phone keeps the camera tools inside the menu at the round bar.
+      await page
+        .getByTestId(width === 390 ? 'compact-menu' : 'reset-view-btn')
+        .click({ trial: true });
     }
     if (name === 'both-notices' || name === 'told-after-reload') {
       await info.attach(`${name}-${width}-measurements`, {
@@ -1051,13 +1057,16 @@ test('a playing host proposes a result and the other side can decline or agree',
     };
     await propose();
     await pictures(info, guest.page, 'answer-result');
-    await expect
-      .poll(() =>
-        guest.page
-          .getByTestId('battle-goal')
-          .evaluate((goal) => goal.scrollWidth <= goal.clientWidth),
-      )
-      .toBe(true);
+    // The opened turn order has the whole goal, with nothing cut off.
+    const { panel } = await openBattleRoster(guest.page);
+    const goal = panel.getByTestId('battle-goal-full');
+    await goal.scrollIntoViewIfNeeded();
+    await expect(goal).toBeInViewport({ ratio: 1 });
+    await expect(goal).toHaveText(/\S/);
+    expect(
+      await goal.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+    await closeBattleRoster(guest.page);
     await guest.page
       .getByRole('button', { name: 'Decline', exact: true })
       .click();

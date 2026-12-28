@@ -54,7 +54,7 @@ import {
 } from './HexMapDisplay.weaponStateHooks';
 import { getMapProjectionTransform, isIsometricProjection } from './projection';
 import { generateHexesInRadius } from './renderHelpers';
-import { hostedMoverId, overviewHexes, unitFocusHexes } from './unitFocus';
+import { overviewMoverId, overviewHexes, unitFocusHexes } from './unitFocus';
 import { useMapInteraction } from './useMapInteraction';
 
 export const ELEVATION_BADGE_MIN_ZOOM = 0.75;
@@ -107,12 +107,12 @@ export function useHexMapDisplayState({
   const compact = useBattleSurface();
   const movingId = compact?.movementActor ?? null;
   // The round battle controls can stay the same size across activations.
-  // Refit once when the hosted mover's choices arrive.
-  const hostedId = movementRange.length ? hostedMoverId(compact) : null;
+  // Refit once when the mover's choices arrive.
+  const overviewId = movementRange.length ? overviewMoverId(compact) : null;
   const cameraFitHexes = useMemo(
     () =>
-      overviewHexes(suppliedTokens, movementRange, !!edgeControls, hostedId),
-    [suppliedTokens, edgeControls, hostedId, movementRange],
+      overviewHexes(suppliedTokens, movementRange, !!edgeControls, overviewId),
+    [suppliedTokens, edgeControls, overviewId, movementRange],
   );
   const focusId = compact?.focusedId ?? null;
   const focusSide = spectator ? null : friendlySide;
@@ -127,13 +127,14 @@ export function useHexMapDisplayState({
       ),
     [suppliedTokens, focusId, movingId, movementRange, focusSide],
   );
-  // Match Details resizes the field. Other flyouts temporarily move its
-  // controls and must keep the camera that was underneath them.
   const holdFrame =
     compact?.panel === 'details'
       ? compact.serverMode !== 'hosted' || !!compact.finished
       : !!compact?.panel;
-  const boardFrame = holdFrame ? 'fixed' : 'adaptive';
+  // On resize the new frame must fit a phone's move even with Orders open.
+  // Holding the insets prevents menu changes alone from turning the board.
+  const boardFrame =
+    holdFrame && !(compact?.phone && overviewId) ? 'fixed' : 'adaptive';
   const interaction = useMapInteraction(
     radius,
     projectionMode,
@@ -146,11 +147,13 @@ export function useHexMapDisplayState({
         : compact || edgeControls
           ? boardFrame
           : 'standard',
+      phone: compact?.phone,
+      around: compact?.phone && compact.turning,
       focusId: focusHexes.length ? focusId : null,
-      defaultFrameKey: defaultFrameKey ?? hostedId,
+      defaultFrameKey: defaultFrameKey ?? overviewId,
       trackControls: Boolean(edgeControls || compact),
       holdFitInsets: holdFrame,
-      fitActivation: compact?.shooting?.key,
+      fitActivation: compact?.shooting?.fitKey,
       initialFiringArcs,
     },
   );

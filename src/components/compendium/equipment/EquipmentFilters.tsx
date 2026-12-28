@@ -36,7 +36,7 @@ export function EquipmentFilters({
   hasActiveFilters,
 }: EquipmentFiltersProps): React.ReactElement {
   return (
-    <div className="bg-surface-base/40 border-border-theme-subtle/50 animate-fadeIn mb-4 rounded-lg border p-3">
+    <div className="bg-surface-base/40 border-edge-box animate-fadeIn rounded-control mb-4 border p-3">
       <div className="grid grid-cols-2 items-center gap-3 lg:grid-cols-4">
         <Select
           value={filters.category}
@@ -69,7 +69,7 @@ export function EquipmentFilters({
           <Button
             variant="ghost"
             onClick={onClearFilters}
-            className="justify-self-start"
+            className="quiet-start justify-self-start"
           >
             Clear All
           </Button>

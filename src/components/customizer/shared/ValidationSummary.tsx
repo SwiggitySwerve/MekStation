@@ -62,9 +62,9 @@ interface ValidationSummaryProps {
 const NO_NOTES: readonly ValidationNote[] = [];
 
 const buttonClass =
-  'focus-visible:outline-text-theme-primary hover:bg-surface-raised flex min-h-[44px] min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-md border font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px]';
+  'focus-visible:outline-text-theme-primary hover:bg-surface-raised flex min-h-[44px] min-w-0 shrink-0 items-center justify-center gap-2 rounded-control border font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px]';
 /** 13px at the default text size; rem so a larger browser text size scales it. */
-const sizeClass = 'px-3 text-[0.8125rem]';
+const sizeClass = 'px-3 text-xs';
 /**
  * Phone: a 44px chip filling its stat-strip column, 13px text at most. The
  * column keeps its width at every font size, so larger text would only cut the
@@ -74,10 +74,8 @@ const sizeClass = 'px-3 text-[0.8125rem]';
 // Tight 2px gaps and 3px sides let "Runs Hot +11" fit beside its icon and
 // chevron at 390px.
 const compactSizeClass =
-  'h-[44px] w-full overflow-hidden !gap-0.5 !px-[3px] !py-0';
-// The narrowest phones stack the label in a smaller column.
-const stripTextClass =
-  '!text-[min(0.8125rem,13px)] max-[359px]:!text-[min(0.8125rem,12px)]';
+  'h-[44px] w-full overflow-hidden !gap-0.5 !px-[4px] !py-0';
+const stripTextClass = '!text-[min(0.75rem,12px)]';
 /**
  * Preview: the chip shares the section bar with the section switch, so at
  * large text it may shrink (label first) but never takes more than about
@@ -85,7 +83,7 @@ const stripTextClass =
  * Its text follows the reader's text size, since it has room to grow.
  */
 const previewGroupClass = 'max-w-[55%] shrink';
-const previewChipClass = '!shrink !text-[0.8125rem]';
+const previewChipClass = '!shrink !text-xs';
 
 export function ValidationSummary({
   validation,
@@ -144,7 +142,7 @@ export function ValidationSummary({
     return (
       <span
         data-build-status={ready ? 'ready' : undefined}
-        className={`${styles.buildStatusStatic} inline-flex min-h-[44px] ${sizing} items-center gap-1.5 rounded-md border px-3 text-[0.8125rem] font-semibold whitespace-nowrap ${ready ? BUILD_STATE_TINT_CLASS.ready : 'border-border-theme bg-surface-base'} ${compact ? 'justify-center !px-1 !text-[0.8125rem]' : ''} ${ready ? 'text-text-theme-primary' : 'text-text-theme-secondary'} ${className}`}
+        className={`${styles.buildStatusStatic} inline-flex min-h-[44px] ${sizing} rounded-control items-center gap-2 border px-3 text-xs font-semibold whitespace-nowrap ${ready ? BUILD_STATE_TINT_CLASS.ready : 'border-edge-box bg-surface-base'} ${compact ? 'justify-center !px-1 !text-xs' : ''} ${ready ? 'text-text-theme-primary' : 'text-text-theme-secondary'} ${className}`}
         role="status"
       >
         {busy ? (

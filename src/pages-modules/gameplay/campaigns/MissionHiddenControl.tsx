@@ -39,7 +39,8 @@ export function MissionHiddenControl({
           </span>
         </span>
       }
-      className="border-border-theme-subtle group rounded border"
+      frame="box"
+      className="group"
       data-testid="coop-mission-hidden"
     >
       <Select

@@ -53,7 +53,7 @@ export function SoloOrderResults({
   const { title, days } = orderHeading(useReadableMessage()(order.description));
   return (
     <>
-      <LogHeading className="flex justify-between gap-3 rounded">
+      <LogHeading className="rounded-tag flex justify-between gap-3">
         <span className="min-w-0 break-words">{title}</span>{' '}
         <span className="shrink-0 tabular-nums">{days}</span>
       </LogHeading>

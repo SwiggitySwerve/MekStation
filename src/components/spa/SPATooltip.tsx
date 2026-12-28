@@ -56,7 +56,7 @@ export function SPATooltip({
         <span
           role="tooltip"
           id={tooltipId}
-          className="border-border-theme-subtle bg-surface-deep text-text-theme-primary pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-64 -translate-x-1/2 rounded-lg border p-3 text-xs shadow-lg"
+          className="border-edge-box bg-surface-deep text-text-theme-primary rounded-control pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-64 -translate-x-1/2 border p-3 text-xs shadow-lg"
         >
           {content}
         </span>

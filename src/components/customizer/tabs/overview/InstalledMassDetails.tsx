@@ -33,14 +33,15 @@ export function InstalledMassDetails({
     <Disclosure
       title="Installed Mass Breakdown"
       data-testid="overview-installed-mass-details"
-      className="border-border-theme-subtle text-text-theme-primary rounded border text-sm"
+      frame="line"
+      className="text-text-theme-primary text-sm"
     >
       <div className="space-y-3">
         <p className="text-text-theme-secondary">
           The tonnage bar already includes jump jets and retained systems. The
           categories below group them with mounted equipment.
         </p>
-        <dl className="grid gap-x-6 gap-y-1.5 @lg:grid-cols-2">
+        <dl className="grid gap-x-6 gap-y-2 @lg:grid-cols-2">
           {CATEGORIES.map(([key, id, label]) => (
             <div
               key={key}
@@ -55,7 +56,7 @@ export function InstalledMassDetails({
           ))}
           <div
             data-testid="overview-installed-mass-mounted"
-            className="border-border-theme-subtle col-span-full flex justify-between gap-2 border-t pt-2 font-medium"
+            className="border-edge-box col-span-full flex justify-between gap-2 border-t pt-2 font-normal"
           >
             <dt>Mounted Total</dt>
             <dd className="whitespace-nowrap tabular-nums">
@@ -65,9 +66,9 @@ export function InstalledMassDetails({
         </dl>
         <div
           data-testid="overview-installed-mass-verifier"
-          className="bg-surface-deep/35 rounded p-2"
+          className="bg-surface-deep/35 rounded-control p-2"
         >
-          <p className="flex justify-between gap-2 font-medium">
+          <p className="flex justify-between gap-2 font-normal">
             <span>MegaMek Verifier Total</span>
             <span className="whitespace-nowrap tabular-nums">
               {displayMass(verifierRounded)}

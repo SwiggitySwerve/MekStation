@@ -68,7 +68,6 @@ export default function CampaignActivityLogPage(): React.ReactElement {
     <PageLayout
       title="Activity Log"
       subtitle={`${campaign.name} — ${plural(rows.length, 'entry', 'entries')}`}
-      maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
       hideBreadcrumbsOnPhone
     >

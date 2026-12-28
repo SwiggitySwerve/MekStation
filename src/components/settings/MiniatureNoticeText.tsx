@@ -72,7 +72,7 @@ function paragraphs(text: string) {
             </thead>
             <tbody>
               {rows.map((row, j) => (
-                <tr className="border-border-theme-subtle border-t" key={j}>
+                <tr className="border-edge-box border-t" key={j}>
                   {row.map((cell, k) => (
                     <td key={k} className="first:text-left">
                       {inline(cell)}
@@ -86,7 +86,7 @@ function paragraphs(text: string) {
       }
       if (part.startsWith('- '))
         return (
-          <ul key={i} className="list-disc pl-5">
+          <ul key={i} className="list-disc pl-4">
             {part.split('\n').map((line, j) => (
               <li key={j}>{inline(line.slice(2))}</li>
             ))}
@@ -138,7 +138,7 @@ export function MiniatureNoticeText({
             placeholder="Find a model or creator"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="border-border-theme bg-surface-deep text-text-theme-primary min-h-11 w-full rounded-md border px-3"
+            className="border-edge-press bg-surface-deep text-text-theme-primary rounded-control min-h-11 w-full border px-3"
           />
           {matches.length > 0 && (
             <p role="status">

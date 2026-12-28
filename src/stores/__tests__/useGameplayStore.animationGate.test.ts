@@ -13,7 +13,8 @@ import {
   type IGameSession,
 } from '@/types/gameplay';
 
-function buildInteractiveSession(): {
+/** `lockState`: a phase only advances once every unit has acted. */
+function buildInteractiveSession(lockState = LockState.Locked): {
   readonly calls: { advancePhase: number };
   readonly interactiveSession: InteractiveSession;
   readonly session: IGameSession;
@@ -64,7 +65,7 @@ function buildInteractiveSession(): {
           pilotWounds: 0,
           pilotConscious: true,
           destroyed: false,
-          lockState: LockState.Planning,
+          lockState,
         },
       },
       turnEvents: [],
@@ -201,7 +202,7 @@ describe('useGameplayStore animation gate', () => {
   });
 
   it('a real movement commit holds the advance and pre-empts an AI tween on its path', () => {
-    const built = buildInteractiveSession();
+    const built = buildInteractiveSession(LockState.Planning);
     let current = built.session;
     const path = [
       { q: 0, r: 0 },
@@ -214,6 +215,15 @@ describe('useGameplayStore animation gate', () => {
       applyMovement: () => {
         current = {
           ...current,
+          currentState: {
+            ...current.currentState,
+            units: {
+              'unit-a': {
+                ...current.currentState.units['unit-a'],
+                lockState: LockState.Locked,
+              },
+            },
+          },
           events: [
             ...current.events,
             {

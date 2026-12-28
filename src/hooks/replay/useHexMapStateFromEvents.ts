@@ -24,6 +24,8 @@ import type {
   ILocationDestroyedPayload,
   IMovementDeclaredPayload,
   IMovementInterruptedPayload,
+  IPhaseChangedPayload,
+  IPSRResolvedPayload,
   ITerrainChangedPayload,
   ITransferDamagePayload,
   ITrooperKilledPayload,
@@ -35,6 +37,7 @@ import type {
   IUnitRetreatedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
+  IUnitStuckPayload,
   IUnitToken,
 } from '@/types/gameplay';
 
@@ -43,7 +46,12 @@ import {
   vehicleTurretFacings,
 } from '@/lib/battle-session/unitStateToToken';
 import { readBattleOpening } from '@/lib/events/replay/RecordedBattleOpening';
-import { GameEventType, GameSide, TokenUnitType } from '@/types/gameplay';
+import {
+  GameEventType,
+  type GamePhase,
+  GameSide,
+  TokenUnitType,
+} from '@/types/gameplay';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -54,6 +62,10 @@ import {
 } from '@/utils/gameplay/gameState/movementPosture';
 import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import {
+  applyJumpUnstick,
+  applyUnstickRoll,
+} from '@/utils/gameplay/movement/stuckState';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { logger } from '@/utils/logger';
 
@@ -91,6 +103,8 @@ interface ReplayProjectionContext {
   /** Units of the opening that have not arrived yet. */
   readonly coming: Map<string, UnitAccumulator>;
   mapRadius: number;
+  /** Set by the first change of phase in the log. */
+  phase?: GamePhase;
 }
 
 type TerrainByHex = Map<string, IHexTerrain>;
@@ -120,6 +134,9 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   Partial<Record<GameEventType, ReplayEventHandler>>
 > = {
   [GameEventType.GameCreated]: applyGameCreatedEvent,
+  [GameEventType.PhaseChanged]: (event, context) => {
+    context.phase = (event.payload as IPhaseChangedPayload).toPhase;
+  },
   [GameEventType.MovementDeclared]: applyMovementDeclaredEvent,
   [GameEventType.MovementInterrupted]: (event, context) => {
     applyMovementInterruptedEvent(event, context);
@@ -127,6 +144,11 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   },
   [GameEventType.MovementLocked]: applyMoveEndEvent,
   [GameEventType.UnitStuck]: applyMoveEndEvent,
+  [GameEventType.PSRResolved]: (event, context) => {
+    const payload = event.payload as IPSRResolvedPayload;
+    const acc = context.accumulators.get(payload.unitId);
+    if (acc) Object.assign(acc, applyUnstickRoll(acc, payload));
+  },
   [GameEventType.DamageApplied]: applyDamageAppliedEvent,
   [GameEventType.LocationDestroyed]: applyLocationDestroyedEvent,
   [GameEventType.TransferDamage]: applyTransferDamageEvent,
@@ -293,8 +315,12 @@ function applyMovementDeclaredEvent(
 
   acc.position = payload.to;
   acc.facing = payload.facing;
+  Object.assign(acc, applyJumpUnstick(acc, payload.movementType));
   // The stance by the battle's own rule (`gameState/movementPosture.ts`).
   Object.assign(acc, declaredPosture(acc, payload));
+  // An old hosted match shows an enemy's move after the phase that ended it.
+  if (context.phase && context.phase !== event.phase)
+    Object.assign(acc, endOfMoveProne(acc));
 }
 
 /** What the end of a move, or its loss, does to the drop that was to end it. */
@@ -311,9 +337,11 @@ function applyMoveEndEvent(
     Object.assign(acc, postureAfterInterruption(acc, cause));
   } else if (event.type === GameEventType.UnitStuck) {
     // A move that bogs down never reaches its drop or its hull down.
-    Object.assign(acc, endOfMoveProne({ ...acc, isStuck: true }), {
-      hullDown: false,
-    });
+    acc.isStuck = true;
+    acc.canUnstickByJumping =
+      (event.payload as IUnitStuckPayload).canUnstickByJumping === true;
+    acc.hullDown = false;
+    Object.assign(acc, endOfMoveProne(acc));
   } else {
     Object.assign(acc, endOfMoveProne(acc));
   }

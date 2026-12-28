@@ -19,11 +19,11 @@ export function EmptyState({
 }: EmptyStateProps): React.ReactElement {
   return (
     <div
-      className="bg-surface-raised/30 text-text-theme-secondary border-border-theme rounded-lg border border-dashed p-6 text-center"
+      className="text-text-theme-secondary p-6 text-center"
       data-testid={testId}
     >
       {icon && <div className="mb-2 flex justify-center">{icon}</div>}
-      <p className="text-text-theme-primary font-medium">{title}</p>
+      <p className="text-text-theme-primary font-normal">{title}</p>
       {message && <p className="mt-1 text-sm">{message}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>

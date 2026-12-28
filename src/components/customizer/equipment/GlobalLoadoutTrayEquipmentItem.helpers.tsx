@@ -213,9 +213,9 @@ export function EquipmentItemSummary({
 }): React.ReactElement {
   return (
     <div className="flex min-w-0 flex-1 flex-col justify-center py-1">
-      <span className="flex w-full min-w-0 flex-wrap items-center gap-x-1.5">
+      <span className="flex w-full min-w-0 flex-wrap items-center gap-x-2">
         <span
-          className={`min-w-0 leading-tight font-medium break-words text-inherit ${trayStyles.text.primary}`}
+          className={`min-w-0 leading-tight font-normal break-words text-inherit ${trayStyles.text.primary}`}
         >
           {displayName}
         </span>
@@ -262,7 +262,7 @@ export function EquipmentRemoveControl({
   if (!isRemovable) {
     return (
       <span
-        className="text-text-theme-secondary inline-flex min-h-11 items-center gap-1.5 px-3 text-xs"
+        className="text-text-theme-secondary inline-flex min-h-11 items-center gap-1 px-3 text-xs"
         title="Managed by configuration"
       >
         <AppIcon name="lock" size="inline" aria-hidden="true" />
@@ -280,7 +280,7 @@ export function EquipmentRemoveControl({
       aria-label={
         showConfirmRemove ? confirmRemoveAccessibleName : removeAccessibleName
       }
-      className={`focus-visible:ring-text-theme-primary border-border-theme flex min-h-11 items-center justify-center gap-1.5 rounded-md border !px-3 !py-0 text-[13px] font-medium transition-all focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${
+      className={`focus-visible:ring-text-theme-primary border-edge-press rounded-control flex min-h-11 items-center justify-center gap-1 border !px-3 !py-0 text-xs font-normal transition-all focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${
         showConfirmRemove
           ? 'border-red-400/60 bg-red-950 text-white'
           : 'text-text-theme-primary hover:border-red-400/60 hover:bg-red-950 hover:text-white'

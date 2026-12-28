@@ -1,5 +1,5 @@
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { GameSide, type IHexTerrain } from '@/types/gameplay';
+import { GameSide, type IGameUnit, type IHexTerrain } from '@/types/gameplay';
 
 import locust from '../../../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
 import awesome from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Awesome AWS-8Q.json';
@@ -15,15 +15,19 @@ export function open({
   sequencedTurns = false,
   matchId = 'campaign-match-A',
   damaged = true,
+  playerDesign = awesome as { id: string },
+  /** Gear a launch reads from the design and states with the unit. */
+  playerGear = {} as Partial<IGameUnit>,
   opponentDesign = locust as { id: string },
   hexTerrain = undefined as readonly IHexTerrain[] | undefined,
   /** A unit that starts inside the opponent. */
   riderDesign = undefined as { id: string } | undefined,
   turnLimit = 24,
+  victoryConditions = ['destroy_all'],
   optionalRules = ['terrain:clear'],
 } = {}) {
   const player = {
-    ...adaptUnitFromData(JSON.parse(JSON.stringify(awesome))),
+    ...adaptUnitFromData(JSON.parse(JSON.stringify(playerDesign))),
     id: playerId,
   };
   const opponent = {
@@ -42,9 +46,14 @@ export function open({
   const gameUnits = [player, ...opponents].map((unit, index) => ({
     id: unit.id,
     side: unit.side!,
-    unitRef: (unit === rider ? riderDesign! : index ? opponentDesign : awesome)
-      .id,
+    unitRef: (unit === rider
+      ? riderDesign!
+      : index
+        ? opponentDesign
+        : playerDesign
+    ).id,
     ...(unit === rider && { startAboard: opponent.id }),
+    ...(!index && playerGear),
     name: index ? 'Defender' : 'Leader',
     pilotRef: ['vault-pilot-091', 'opfor-pilot', 'opfor-pilot-2'][index],
     gunnery: index ? 4 : 2,
@@ -69,7 +78,7 @@ export function open({
     config: {
       mapRadius,
       turnLimit,
-      victoryConditions: ['destroy_all'],
+      victoryConditions,
       optionalRules,
       seed,
       houseRules: {

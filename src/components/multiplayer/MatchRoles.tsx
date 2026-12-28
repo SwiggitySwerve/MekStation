@@ -36,7 +36,7 @@ export function MatchSummary({
           <li>Map Radius {match.mapRadius} Hexes</li>
           <li>{match.goal}</li>
           {authority && (
-            <li id="lobby-result-authority" className="font-medium">
+            <li id="lobby-result-authority" className="font-normal">
               {authority}
             </li>
           )}
@@ -153,11 +153,11 @@ export function MatchRoles({
       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm md:grid-cols-4">
         {roles.map(([icon, label, value]) => (
           <div key={label} className="min-w-0">
-            <dt className="text-text-theme-secondary flex items-center gap-1.5">
+            <dt className="text-text-theme-secondary flex items-center gap-2">
               <AppIcon name={icon} size="inline" />
               {label}
             </dt>
-            <dd className="text-text-theme-primary font-medium [overflow-wrap:anywhere]">
+            <dd className="text-text-theme-primary font-normal [overflow-wrap:anywhere]">
               {value}
             </dd>
           </div>
@@ -170,7 +170,7 @@ export function MatchRoles({
         </Notice>
       ) : (
         secrets && (
-          <p className="text-text-theme-secondary flex items-center gap-1.5 text-sm">
+          <p className="text-text-theme-secondary flex items-center gap-2 text-sm">
             <AppIcon name="lock" size="inline" />
             <span className="min-w-0 [overflow-wrap:anywhere]">
               Secrets are stored on {computer} until the end.

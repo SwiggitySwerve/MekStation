@@ -31,7 +31,7 @@ export function ReplayFooter({
   currentLine,
 }: IReplayFooterProps): React.ReactElement {
   return (
-    <div className="bg-surface-base/85 lg:bg-surface-base border-border-theme-subtle grid shrink-0 items-center gap-1 border-t py-1 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] backdrop-blur-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-3 lg:p-3">
+    <div className="bg-surface-base/85 lg:bg-surface-base border-edge-box grid shrink-0 items-center gap-1 border-t py-1 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] backdrop-blur-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-3 lg:p-3">
       {currentLine && (
         // A fixed height keeps the map's framing still from event to event.
         <p
@@ -86,7 +86,7 @@ function ReplayProgress({
       )}
       {current && (
         <span
-          className="text-text-theme-primary font-medium"
+          className="text-text-theme-primary font-normal"
           data-testid="replay-current-stage"
         >
           {formatReplayCurrentStage(current)}

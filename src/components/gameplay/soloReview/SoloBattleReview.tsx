@@ -133,23 +133,23 @@ export function SoloBattleReview({
         <h1
           ref={heading}
           tabIndex={-1}
-          className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded text-xl font-bold focus-visible:ring-2 focus-visible:outline-none"
+          className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded-tag text-section focus-visible:ring-2 focus-visible:outline-none"
         >
           {complete ? 'Battle Complete' : 'Battle Not Finished'}
         </h1>
         <h2
-          className={`mt-1 text-3xl font-black ${OUTCOME_TONE[outcome]}`}
+          className={`text-page mt-1 ${OUTCOME_TONE[outcome]}`}
           data-testid="solo-review-outcome"
           data-outcome={outcome}
         >
           {BATTLE_RESULT_LABEL[outcome]}
         </h2>
-        <p className="text-text-theme-secondary mt-2 text-base">
+        <p className="text-text-theme-secondary mt-2 text-sm">
           <KindSign
             kind={battleEndKind(endReason, report.reason, outcome)}
             word=""
           />
-          <span className="ml-1.5">{endReason}</span> &middot;{' '}
+          <span className="ml-1">{endReason}</span> &middot;{' '}
           <KindSign
             kind="turns"
             word={complete ? 'Ended on Turn' : 'Current Turn'}

@@ -198,7 +198,7 @@ export function SettlementReceiptPanel({
         {entries.map(([label, value]) => (
           <div key={label}>
             <dt className="text-text-theme-secondary text-xs">{label}</dt>
-            <dd className="text-text-theme-primary text-sm font-medium">
+            <dd className="text-text-theme-primary text-sm font-normal">
               {value}
             </dd>
           </div>

@@ -21,7 +21,7 @@ function LimitCell({
   const over = known && used > max;
   return (
     <td
-      className={`py-1.5 pl-3 text-right tabular-nums ${over ? 'text-danger font-semibold' : 'text-text-theme-primary'}`}
+      className={`py-1 pl-3 text-right tabular-nums ${over ? 'text-danger font-semibold' : 'text-text-theme-primary'}`}
     >
       {over && 'Over: '}
       {known ? used : '–'} / {max}
@@ -52,23 +52,23 @@ export function BattleArmorWeaponLimits(): React.ReactElement {
         </caption>
         <thead>
           <tr className={cs.text.secondary}>
-            <th scope="col" className="py-1 text-left font-medium">
+            <th scope="col" className="py-1 text-left font-normal">
               Location
             </th>
-            <th scope="col" className="py-1 pl-3 text-right font-medium">
+            <th scope="col" className="py-1 pl-3 text-right font-normal">
               {"Anti-'Mech"}
             </th>
-            <th scope="col" className="py-1 pl-3 text-right font-medium">
+            <th scope="col" className="py-1 pl-3 text-right font-normal">
               Anti-Personnel
             </th>
           </tr>
         </thead>
-        <tbody className="divide-border-theme-subtle divide-y">
+        <tbody className="divide-edge-box divide-y">
           {rows.limits.map((row) => (
             <tr key={row.location}>
               <th
                 scope="row"
-                className="text-text-theme-secondary py-1.5 text-left font-normal"
+                className="text-text-theme-secondary py-1 text-left font-normal"
               >
                 {row.location}
               </th>

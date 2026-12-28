@@ -110,7 +110,7 @@ export function ReplayTimeline({
       {/* Timeline Track */}
       <div className="relative">
         <div
-          className={`bg-surface-base/60 border-border-theme-subtle focus-visible:ring-accent relative h-8 cursor-pointer touch-none overflow-hidden rounded-lg border select-none focus-visible:ring-2 focus-visible:outline-none ${isDragging ? 'ring-accent/30 ring-2' : 'hover:bg-surface-base/80'}`}
+          className={`bg-surface-base/60 border-edge-press focus-visible:ring-accent rounded-control relative h-8 cursor-pointer touch-none overflow-hidden border select-none focus-visible:ring-2 focus-visible:outline-none ${isDragging ? 'ring-accent/30 ring-2' : 'hover:bg-surface-base/80'}`}
           tabIndex={0}
           onPointerDown={startScrub}
           onPointerMove={(event) => {
@@ -189,14 +189,14 @@ export function ReplayTimeline({
       {/* Marker Tooltip */}
       {hoveredMarker && (
         <div
-          className="bg-surface-raised/95 border-border-theme-subtle text-text-theme-primary pointer-events-none absolute -top-10 z-10 rounded-md border px-2 py-1 text-xs whitespace-nowrap shadow-xl backdrop-blur-sm"
+          className="bg-surface-raised/95 border-edge-box text-text-theme-primary rounded-control pointer-events-none absolute -top-10 z-10 border px-2 py-1 text-xs whitespace-nowrap shadow-xl backdrop-blur-sm"
           style={{
             left: `${hoveredMarker.position * 100}%`,
             transform: 'translateX(-50%)',
           }}
         >
-          <span className="font-medium">{hoveredMarker.type}</span>
-          <span className="text-text-theme-muted ml-1.5">
+          <span className="font-normal">{hoveredMarker.type}</span>
+          <span className="text-text-theme-muted ml-1">
             #{hoveredMarker.sequence}
           </span>
         </div>

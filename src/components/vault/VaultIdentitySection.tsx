@@ -20,8 +20,7 @@ import {
 
 import { DeviceName } from './DeviceName';
 
-const vaultGroupClasses =
-  'bg-surface-deep/50 border-border-theme-subtle rounded-lg border p-3';
+const vaultGroupClasses = 'border-edge-box border-t pt-3';
 
 /** Gives the identity a password. */
 function SetPasswordForm({
@@ -121,9 +120,7 @@ function RemovePasswordForm({
       aria-label="Remove Password"
     >
       <div>
-        <h2 className="text-text-theme-primary text-base font-semibold">
-          Remove Password?
-        </h2>
+        <h2 className="text-text-theme-primary text-card">Remove Password?</h2>
         <div
           id={warningId}
           className="text-text-theme-secondary space-y-1 text-sm"

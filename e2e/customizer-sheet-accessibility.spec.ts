@@ -120,7 +120,7 @@ for (const viewport of [
         page.getByRole('radio', { name: 'Quick Sheet' }).locator('..'),
       ]);
       await expectCommandsReachable(page);
-      await expect.poll(() => fontSize(review)).toBeGreaterThanOrEqual(24.7);
+      await expect.poll(() => fontSize(review)).toBeGreaterThanOrEqual(22.8);
       await expectQuickSheet(page);
       await expectTouchTargets(header);
       const selector = header.getByRole('button', {
@@ -229,10 +229,10 @@ for (const viewport of [
       const saveExplanation = dialog
         .getByTestId('unit-save-details')
         .getByText(/^Your changes are kept/);
-      expect(await fontSize(saveExplanation)).toBeGreaterThanOrEqual(24.7);
+      expect(await fontSize(saveExplanation)).toBeGreaterThanOrEqual(22.8);
       await expect
         .poll(() => fontSize(dialog.locator('[data-validation-fix]').first()))
-        .toBeGreaterThanOrEqual(24.7);
+        .toBeGreaterThanOrEqual(22.8);
       await expect(
         dialog.getByRole('button', { name: 'Go to Structure' }),
       ).toBeInViewport({ ratio: 1 });

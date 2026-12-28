@@ -670,7 +670,7 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
   );
   expect(acOrder.every((index) => index >= 0)).toBe(true);
   expect(acOrder).toEqual([...acOrder].sort((a, b) => a - b));
-  // Secondary metadata is plain text at 13px or larger, not a miniature pill.
+  // Secondary metadata is plain text at 12px or larger, not a miniature pill.
   // Desktop puts the count at the end of the subtitle line.
   const mounted = page
     .locator('[data-catalog-column="category"]')
@@ -681,7 +681,7 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
     Number.parseFloat(
       await mounted.evaluate((element) => getComputedStyle(element).fontSize),
     ),
-  ).toBeGreaterThanOrEqual(13);
+  ).toBeGreaterThanOrEqual(12);
   await expect(mounted).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.mouse.move(0, 0);
   const sortButtons = catalogHeader(page).getByRole('button');
@@ -769,7 +769,7 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
   });
   expect(await first.getByRole('button').count()).toBe(3);
   for (const label of await first.locator('dt').all()) {
-    await expect(label).toHaveCSS('font-size', '13px');
+    await expect(label).toHaveCSS('font-size', '12px');
   }
   for (const value of await first.locator('dd').all()) {
     await expect(value).toHaveCSS('font-size', '14px');

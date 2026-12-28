@@ -65,7 +65,7 @@ export function LifecycleRecoveryNotice({
         <p
           data-testid={`${testId}-wait`}
           data-recovery-code={recovery.code}
-          className="mt-2 font-medium"
+          className="mt-2 font-normal"
         >
           {recovery.label}
         </p>

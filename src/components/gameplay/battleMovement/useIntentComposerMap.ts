@@ -12,6 +12,7 @@
  *  - `composedLegs` + `lastWaypointHex` — Waypoint Layer inputs,
  *  - `handleFacingSelect` — final facing at the last waypoint, or a
  *    drafted same-hex turn while no waypoint is placed,
+ *  - `steps` — one hex forward or backward from where the draft ends,
  *  - `handleBackspace` — Backspace pop (bound to `window` while active).
  *
  * All routing and MP come from that derivation — no UI-local math.
@@ -24,8 +25,10 @@ import {
   REMOVE_LAST_WAYPOINT_KEY,
 } from '@/components/gameplay/help/tacticalShortcuts';
 import {
+  appendWaypointReducer,
   draftRefusal,
   selectIntentWithoutSameHexTurn,
+  setBackwardReducer,
   type IBudgetProjectionContext,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
@@ -52,11 +55,22 @@ import {
   type IMovementRangeHex,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import {
   backwardCapability,
   backwardMover,
+  canWalkBackwards,
   oppositeFacing,
 } from '@/utils/gameplay/movement/backwardMove';
+
+/** A walk one hex ahead or back, as the directional pad orders it. */
+export type StepDirection = 'forward' | 'backward';
+
+export interface IMovementSteps {
+  /** Whether the draft can go one more hex this way. */
+  readonly can: Readonly<Record<StepDirection, boolean>>;
+  readonly take: (direction: StepDirection) => void;
+}
 
 export interface IntentComposerMapParams {
   /** `true` when the composer should own the map for the selected unit. */
@@ -91,6 +105,7 @@ export interface IntentComposerMap {
    */
   readonly handleFacingSelect: (facing: Facing) => void;
   readonly handleBackspace: () => void;
+  readonly steps: IMovementSteps;
   /**
    * Returns whether the click changed the draft. An unchanged draft never
    * grants permission to submit a move through a different control.
@@ -153,6 +168,7 @@ export function useIntentComposerMap({
   const appendWaypoint = useGameplaySelector((state) => state.appendWaypoint);
   const popWaypoint = useGameplaySelector((state) => state.popWaypoint);
   const setFinalFacing = useGameplaySelector((state) => state.setFinalFacing);
+  const setBackward = useGameplaySelector((state) => state.setBackward);
 
   const envCacheKey = environmentalConditionsCacheKey(environmentalConditions);
   const optionalRulesCacheKey = optionalRules.join('\0');
@@ -239,10 +255,13 @@ export function useIntentComposerMap({
       intent: movementIntent,
     });
     // A refused draft has no route to plot; an order that forbids leaving the
-    // hex (Careful Stand, Go Prone) projects no reachable route hexes.
+    // hex (Careful Stand) projects no reachable route hexes. A posture ordered
+    // where the unit stands is priced alone, so its route is priced again.
     const routing = draftRefusal(routingIntent, unit)
       ? []
-      : routingIntent === movementIntent && options.length > 0
+      : routingIntent === movementIntent &&
+          options.length > 0 &&
+          !movementIntent.items.some((item) => item.kind === 'posture')
         ? options
         : selectIntentBudgetOptions({
             ...inputs,
@@ -421,16 +440,115 @@ export function useIntentComposerMap({
       ? (locomotion?.finalFacing ?? unit.facing)
       : null;
 
+  const finalFacing =
+    backward && plannedFacing !== null
+      ? oppositeFacing(plannedFacing)
+      : plannedFacing;
+
+  const plannedSteps = useMemo(() => {
+    const plan = (direction: StepDirection) => {
+      const back = direction === 'backward';
+      if (
+        !ready ||
+        !actualUnit ||
+        !actualCapability ||
+        !grid ||
+        !budgetContext ||
+        !unitId ||
+        finalFacing === null ||
+        (back && !canWalkBackwards(actualCapability))
+      ) {
+        return null;
+      }
+      const sameWay = back === backward;
+      const mover = sameWay
+        ? { unit, capability }
+        : plannedMover(actualUnit, actualCapability, back, optionalRules);
+      if (!mover.unit || !mover.capability) return null;
+      const intent = setBackwardReducer(movementIntent, back);
+      const travel = back ? oppositeFacing(finalFacing) : finalFacing;
+      const from = intentLastWaypointHex(intent) ?? actualUnit.position;
+      const result = resolveWaypointClick({
+        intent,
+        unit: mover.unit,
+        unitId,
+        capability: mover.capability,
+        grid,
+        budgetContext: {
+          ...budgetContext,
+          unit: mover.unit,
+          capability: mover.capability,
+        },
+        clickedHex: hexNeighbor(from, travel),
+        routeCache: sameWay ? routeCache : new Map(),
+        environmentalConditions,
+        optionalRules,
+        hasJustStood,
+        affordableBudgets: sameWay ? affordableBudgets : undefined,
+      });
+      // A way round to the next hex is not a step.
+      if (result.kind !== 'append' || result.leg.path.length !== 1) return null;
+      // A side step can keep the facing the unit had before its turn.
+      const turnMp =
+        result.finalFacing === travel
+          ? null
+          : finalFacingTurningMpCost(
+              appendWaypointReducer(intent, result.leg, result.finalFacing),
+              mover.unit,
+              mover.capability,
+              travel,
+              hasJustStood,
+            );
+      return { ...result, travel, turnMp, startFacing: mover.unit.facing };
+    };
+    return { forward: plan('forward'), backward: plan('backward') };
+  }, [
+    ready,
+    actualUnit,
+    actualCapability,
+    unit,
+    capability,
+    backward,
+    grid,
+    budgetContext,
+    unitId,
+    finalFacing,
+    movementIntent,
+    routeCache,
+    environmentalConditions,
+    optionalRules,
+    hasJustStood,
+    affordableBudgets,
+  ]);
+
+  const steps = useMemo<IMovementSteps>(
+    () => ({
+      can: {
+        forward: plannedSteps.forward !== null,
+        backward: plannedSteps.backward !== null,
+      },
+      take: (direction) => {
+        const step = plannedSteps[direction];
+        if (!step) return;
+        setBackward(direction === 'backward');
+        appendWaypoint(step.leg, step.finalFacing);
+        if (step.turnMp !== null)
+          setFinalFacing(step.travel, step.turnMp, step.startFacing);
+        // Only this hex goes backwards. A tap on the map walks ahead again.
+        setBackward(false);
+      },
+    }),
+    [plannedSteps, setBackward, appendWaypoint, setFinalFacing],
+  );
+
   return {
+    steps,
     budgetOptions,
     envelopeHexes,
     resolveHoverPreview,
     composedLegs,
     lastWaypointHex,
-    finalFacing:
-      backward && plannedFacing !== null
-        ? oppositeFacing(plannedFacing)
-        : plannedFacing,
+    finalFacing,
     handleFacingSelect,
     handleBackspace,
     handleComposerHexClick,

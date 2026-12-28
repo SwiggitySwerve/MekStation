@@ -12,6 +12,7 @@ import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilit
 import {
   PageLayout,
   Card,
+  cardLinkClasses,
   Button,
   buttonClasses,
   EmptyState,
@@ -56,15 +57,15 @@ function GameCard({
   return (
     <Card
       variant="interactive"
-      className="relative flex flex-col"
+      className="flex flex-col"
       data-testid={`game-card-${game.id}`}
     >
       <div className="mb-3 flex items-start justify-between gap-2">
-        <h2 className="text-text-theme-primary text-lg font-semibold">
+        <h2 className="text-text-theme-primary text-card">
           <Link
             prefetch={false}
             href={`/gameplay/games/${id}`}
-            className="after:absolute after:inset-0 after:rounded-xl"
+            className={cardLinkClasses}
           >
             {game.name}
           </Link>
@@ -94,11 +95,11 @@ function GameCard({
             )}
             word=""
           />
-          <span className="ml-1.5">{game.reasonLabel}</span>
+          <span className="ml-1">{game.reasonLabel}</span>
         </span>
       </p>
       <div
-        className="border-border-theme-subtle relative z-10 mt-auto flex flex-wrap gap-2 self-start border-t pt-3"
+        className="border-edge-box relative z-10 mt-auto flex flex-wrap gap-2 self-start border-t pt-3"
         data-testid={`game-actions-${game.id}`}
       >
         <Link
@@ -178,7 +179,6 @@ export default function GamesListPage(): React.ReactElement {
     <PageLayout
       title="Games"
       subtitle="Your battles and their replays"
-      maxWidth="wide"
       headerContent={
         <div className="flex flex-wrap gap-2">
           {[
@@ -233,7 +233,8 @@ export default function GamesListPage(): React.ReactElement {
 
       <Disclosure
         title="Networked 1v1"
-        className="border-border-theme-subtle bg-surface-deep mt-8 rounded-lg border"
+        frame="box"
+        className="bg-surface-deep mt-8"
       >
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
@@ -282,11 +283,11 @@ export default function GamesListPage(): React.ReactElement {
       </Disclosure>
 
       {/* Navigation links */}
-      <div className="border-border-theme-subtle mt-8 flex flex-wrap gap-2 border-t pt-6">
+      <div className="border-edge-box mt-8 flex flex-wrap gap-2 border-t pt-4">
         <Link
           prefetch={false}
           href="/gameplay/forces"
-          className={buttonClasses('ghost')}
+          className={`${buttonClasses('ghost')} quiet-start`}
         >
           <AppIcon name="force" size="inline" />
           Manage Forces

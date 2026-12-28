@@ -87,7 +87,7 @@ function Term({
       </dt>
       <dd
         className={`text-text-theme-primary [overflow-wrap:anywhere] ${
-          strong ? 'text-base font-semibold tabular-nums' : 'text-[13px]'
+          strong ? 'text-card tabular-nums' : 'text-xs'
         }`}
       >
         {children}
@@ -183,7 +183,7 @@ export function OfferCard({
     >
       {planet && (
         <p
-          className="text-text-theme-secondary mt-1 text-[13px]"
+          className="text-text-theme-secondary mt-1 text-xs"
           data-testid={`offer-planet-${offer.id}`}
         >
           On {planet.name}: {planetWords(planet.conditions)}

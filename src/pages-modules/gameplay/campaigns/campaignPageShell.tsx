@@ -362,7 +362,7 @@ export function CampaignLoadingState({
   variant = 'command',
 }: LoadingStateProps): React.ReactElement {
   return (
-    <PageLayout title={title} subtitle={subtitle} maxWidth="wide">
+    <PageLayout title={title} subtitle={subtitle}>
       <LoadingCards
         data-testid={variant === 'bay' ? 'bay-loading' : 'command-loading'}
       />
@@ -441,7 +441,6 @@ export function MissingCampaignState({
     <PageLayout
       title={title}
       subtitle="Campaign Not Found"
-      maxWidth="wide"
       breadcrumbs={breadcrumbs}
     >
       <EmptyState
@@ -466,7 +465,6 @@ export function CampaignPageFrame({
     <PageLayout
       title={title}
       subtitle={subtitle}
-      maxWidth="wide"
       breadcrumbs={breadcrumbs}
       hideBreadcrumbsOnPhone
     >

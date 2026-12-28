@@ -376,7 +376,7 @@ function BoardNotice({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="bg-tactical-surface rounded-lg text-left">
+    <div data-away-notice className="bg-tactical-surface rounded-lg text-left">
       <Notice tone="warning" className="text-balance" action={action}>
         {children}
       </Notice>

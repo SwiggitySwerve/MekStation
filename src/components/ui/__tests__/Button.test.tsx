@@ -18,7 +18,7 @@ describe('Button', () => {
       render(<Button>Secondary</Button>);
       expect(screen.getByRole('button')).toHaveClass(
         'bg-transparent',
-        'border-border-theme-strong/60',
+        'border-edge-press',
         'text-text-theme-primary',
       );
     });

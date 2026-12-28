@@ -204,8 +204,7 @@ describe('BattleView3D', () => {
       .className.split(/\s+/);
     // The map tools corner (navigation, battle log and layout) owns the
     // map's top-left corner and the
-    // camera toolbar its bottom right; the unit tray covers the right edge
-    // by --tactical-tray-width on wide layouts (0px when narrow).
+    // camera toolbar its bottom right.
     expect(classes).toEqual(
       expect.arrayContaining([
         'absolute',
@@ -214,7 +213,6 @@ describe('BattleView3D', () => {
         'right-2',
         'lg:top-4',
         'lg:right-4',
-        'lg:mr-[var(--tactical-tray-width,0px)]',
       ]),
     );
     expect(classes.filter((name) => /(^|:)(left|bottom)-/.test(name))).toEqual(

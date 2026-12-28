@@ -59,7 +59,7 @@ function WeightDot({ id }: { id: TonnageSegmentId }): React.ReactElement {
     <span
       aria-hidden="true"
       data-weight-dot={id}
-      className={`${TONNAGE_SEGMENT_COLORS[id]} h-2.5 w-2.5 shrink-0 rounded-sm`}
+      className={`${TONNAGE_SEGMENT_COLORS[id]} rounded-tag h-2.5 w-2.5 shrink-0`}
     />
   );
 }
@@ -340,7 +340,7 @@ export function StructureTab({
             ))}
           </div>
           <div
-            className={`${cs.layout.statRow} border-border-theme-subtle border-t pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4`}
+            className={`${cs.layout.statRow} border-edge-box border-t pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4`}
             data-testid="structure-subtotal"
             title="Chassis, systems and armor only. Equipment weight is counted in the header total."
           >
@@ -349,7 +349,7 @@ export function StructureTab({
             </span>
             {/* "66.0 / 100.0 t", the ratio format of the header stat strip. */}
             <span className="whitespace-nowrap tabular-nums">
-              <span className="text-text-theme-primary text-lg font-bold">
+              <span className="text-text-theme-primary text-card">
                 {formatTonnage(calculations.totalStructuralWeight, 1)}
               </span>
               <span className={`text-sm ${cs.text.label}`}>

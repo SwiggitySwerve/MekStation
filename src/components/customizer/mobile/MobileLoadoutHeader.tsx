@@ -81,13 +81,13 @@ function StatDisplay({
   status = 'normal',
 }: StatDisplayProps) {
   return (
-    <div className="flex min-w-0 flex-col items-center px-1.5">
+    <div className="flex min-w-0 flex-col items-center px-2">
       <span className="text-text-theme-secondary truncate text-xs leading-4 tracking-wide uppercase">
         {label}
       </span>
       <div className="flex items-baseline gap-0.5">
         <span
-          className={`text-sm leading-4 font-bold ${STAT_STATUS_TEXT_CLASS[status]}`}
+          className={`text-sm leading-4 font-semibold ${STAT_STATUS_TEXT_CLASS[status]}`}
         >
           {value}
         </span>
@@ -128,7 +128,7 @@ export function MobileLoadoutHeader({
 
   return (
     <div
-      className={`bg-surface-base border-border-theme flex h-[45px] w-full items-center border-t ${className} `}
+      className={`bg-surface-base border-edge-box flex h-[45px] w-full items-center border-t ${className} `}
     >
       {/* Main stats area - tappable to expand loadout */}
       <button
@@ -147,7 +147,7 @@ export function MobileLoadoutHeader({
               status={weightStatus}
             />
 
-            <div className="bg-border-theme-subtle h-5 w-px flex-shrink-0" />
+            <div className="bg-edge-box h-5 w-px flex-shrink-0" />
 
             <StatDisplay
               label="Slots"
@@ -156,7 +156,7 @@ export function MobileLoadoutHeader({
               status={slotsStatus}
             />
 
-            <div className="bg-border-theme-subtle h-5 w-px flex-shrink-0" />
+            <div className="bg-edge-box h-5 w-px flex-shrink-0" />
 
             <StatDisplay
               label="Heat"
@@ -165,7 +165,7 @@ export function MobileLoadoutHeader({
               status={heat.status}
             />
 
-            <div className="bg-border-theme-subtle h-5 w-px flex-shrink-0" />
+            <div className="bg-edge-box h-5 w-px flex-shrink-0" />
 
             <StatDisplay
               label="BV"
@@ -180,13 +180,13 @@ export function MobileLoadoutHeader({
         )}
 
         {/* Expand indicator with equipment count */}
-        <div className="ml-2 flex flex-shrink-0 items-center gap-1.5">
+        <div className="ml-2 flex flex-shrink-0 items-center gap-2">
           {/* Unplaced equipment is an error in the build status too, with
               the same icon, so the state never relies on colour alone. */}
           {stats.unassignedCount > 0 && (
             <span
               data-testid="mobile-loadout-unassigned"
-              className={`inline-flex items-center gap-1 text-xs font-medium ${BUILD_STATUS_KIND_TEXT_CLASS.error}`}
+              className={`inline-flex items-center gap-1 text-xs font-normal ${BUILD_STATUS_KIND_TEXT_CLASS.error}`}
             >
               <SeverityIcon kind="error" />
               {stats.unassignedCount} unassigned
@@ -195,11 +195,11 @@ export function MobileLoadoutHeader({
           <div className="bg-accent/20 flex items-center gap-1 rounded-full px-2 py-0.5">
             {/* "22 items", as on the wide rail, so the number names what
                 it counts. */}
-            <span className="text-accent text-xs font-bold whitespace-nowrap tabular-nums">
+            <span className="text-accent text-xs font-semibold whitespace-nowrap tabular-nums">
               {`${stats.equipmentCount} ${stats.equipmentCount === 1 ? 'item' : 'items'}`}
             </span>
             <span
-              className={`text-accent text-[10px] transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+              className={`text-accent text-xs transition-transform ${isExpanded ? 'rotate-180' : ''}`}
             >
               <AppIcon name="chevron-up" size="inline" aria-hidden="true" />
             </span>

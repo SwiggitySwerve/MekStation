@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
-import { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
+import { GamePhase, GameStatus } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
 
@@ -58,6 +58,7 @@ function Harness({ v }: { v: IGameplayLayoutViewProps }) {
         data-testid="panel"
         hidden={!p.surface.panel}
         data-battle-panel={p.surface.panel ?? undefined}
+        data-standing={String(p.surface.standing)}
       >
         <button ref={p.closeButton} onClick={p.dismiss}>
           Close
@@ -75,6 +76,9 @@ function Harness({ v }: { v: IGameplayLayoutViewProps }) {
       <div data-testid="outside" onClick={p.dismiss} />
       <span data-testid="focused">{p.surface.focusedId}</span>
       <span data-testid="active">{p.surface.activeId}</span>
+      <button onClick={p.surface.toggleTurning}>Pad</button>
+      <span data-testid="pad">{String(p.surface.turning)}</span>
+      <span data-testid="phone">{String(p.surface.phone)}</span>
     </>
   );
 }
@@ -220,5 +224,135 @@ describe('useBattlePanels team selection', () => {
     expect(screen.getByTestId('active')).toHaveTextContent('a1');
     expect(screen.getByTestId('selected')).toHaveTextContent('a1');
     expect(v.onUnitSelect).not.toHaveBeenCalled();
+  });
+});
+
+describe('useBattlePanels speeds that stand on a wide board', () => {
+  const moving = (compact: boolean, active = true) =>
+    ({
+      ...view('a1'),
+      compact,
+      composerDockContext: { active, unit: { id: 'a1' } },
+      session: {
+        ...view('a1').session,
+        currentState: {
+          ...view('a1').session.currentState,
+          phase: GamePhase.Movement,
+        },
+      },
+    }) as unknown as IGameplayLayoutViewProps;
+  const shown = () => [
+    panel().getAttribute('data-battle-panel'),
+    panel().getAttribute('data-standing'),
+  ];
+
+  it('are standing only while the player has opened nothing else', () => {
+    const { rerender } = render(<Harness v={moving(false)} />);
+    expect(shown()).toEqual([null, 'true']);
+    // Escape has nothing to close.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(shown()).toEqual([null, 'true']);
+    fireEvent.click(screen.getByText('Unit'));
+    expect(shown()).toEqual(['unit', 'false']);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(shown()).toEqual([null, 'true']);
+    // The move is over: nothing stands there.
+    rerender(<Harness v={moving(false, false)} />);
+    expect(shown()).toEqual([null, 'false']);
+  });
+
+  it('are behind their button on a compact board', () => {
+    render(<Harness v={moving(true)} />);
+    expect(shown()).toEqual([null, 'false']);
+  });
+});
+
+describe('useBattlePanels on a phone', () => {
+  const sized = (phone: boolean, over: object = {}) =>
+    ({
+      ...view('a1'),
+      phoneLayout: phone,
+      compact: phone,
+      ...over,
+    }) as unknown as IGameplayLayoutViewProps;
+  const over = view('a1').session;
+  const finished = {
+    session: {
+      ...over,
+      currentState: { ...over.currentState, status: GameStatus.Completed },
+    },
+  };
+
+  it.each([
+    ['a battle in play', {}],
+    ['a game master', { shellMode: 'gm' }],
+    ['a finished battle', finished],
+  ])('gives %s the same answer: this is a phone', (_, state) => {
+    const { unmount } = render(<Harness v={sized(true, state)} />);
+    expect(screen.getByTestId('phone')).toHaveTextContent('true');
+    unmount();
+    render(<Harness v={sized(false, state)} />);
+    expect(screen.getByTestId('phone')).toHaveTextContent('false');
+  });
+
+  it.each([
+    ['leaves the tools closed on a phone', true, null],
+    ['opens the tools at once on a wide screen', false, 'orders'],
+  ])('%s when the game master mode starts', (_, phone, open) => {
+    const { rerender } = render(<Harness v={sized(phone)} />);
+    act(() => rerender(<Harness v={sized(phone, { shellMode: 'gm' })} />));
+    expect(panel().getAttribute('data-battle-panel')).toBe(open);
+  });
+
+  it('closes what is open when the game master mode ends', () => {
+    const { rerender } = render(
+      <Harness v={sized(true, { shellMode: 'gm' })} />,
+    );
+    fireEvent.click(screen.getByText('Team'));
+    act(() => rerender(<Harness v={sized(true)} />));
+    expect(panel()).not.toHaveAttribute('data-battle-panel');
+  });
+});
+
+describe('useBattlePanels directional pad', () => {
+  const moving = (phone: boolean, answering = false) =>
+    ({
+      ...view('a1'),
+      phoneLayout: phone,
+      compact: phone,
+      composerDockContext: { active: true, unit: { id: 'a1' } },
+      serverBattle: { mode: 'hosted', answering },
+    }) as unknown as IGameplayLayoutViewProps;
+  const pad = () => screen.getByTestId('pad').textContent;
+
+  it('is open from the start and stays folded once the player folds it', () => {
+    const { rerender } = render(<Harness v={moving(false)} />);
+    expect(pad()).toBe('true');
+    fireEvent.click(screen.getByText('Pad'));
+    expect(pad()).toBe('false');
+    rerender(<Harness v={{ ...moving(false) }} />);
+    expect(pad()).toBe('false');
+    fireEvent.click(screen.getByText('Pad'));
+    expect(pad()).toBe('true');
+  });
+
+  it('is not there for a unit that takes no movement orders', () => {
+    render(<Harness v={view('a1')} />);
+    expect(pad()).toBe('false');
+  });
+
+  it.each([
+    ['makes room on a phone', true, 'false'],
+    ['stays on a wide screen', false, 'true'],
+  ])('%s for a panel and for a question', (_, phone, shown) => {
+    const { rerender } = render(<Harness v={moving(phone)} />);
+    fireEvent.click(screen.getByText('Unit'));
+    expect(pad()).toBe(shown);
+    fireEvent.click(screen.getByText('Close'));
+    expect(pad()).toBe('true');
+    rerender(<Harness v={moving(phone, true)} />);
+    expect(pad()).toBe(shown);
+    rerender(<Harness v={moving(phone)} />);
+    expect(pad()).toBe('true');
   });
 });

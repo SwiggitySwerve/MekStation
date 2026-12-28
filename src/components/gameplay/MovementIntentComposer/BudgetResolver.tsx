@@ -15,13 +15,13 @@
  * and any piloting roll its route forecasts is listed under the modes (with
  * hex and target number when known) before a mode is picked or locked.
  * Each option's description states the route cost against the mode's
- * capacity. In the compact battle layout Lock In moves into the commit slot,
- * away from the mode rows, so a short cost, heat and roll summary of the
- * picked mode travels beside it and describes it.
+ * capacity. Lock In moves into the board's commit slot, away from the modes, so
+ * a short cost, heat and roll summary of the picked mode travels beside it and
+ * describes it.
  *
- * On the shared battle surface the modes are individual round effort stops in
- * natural effort order (`effortOrder`), picked by tap, by a reversible
- * left-right drag across the stops, or by arrow keys (`useEffortStops`).
+ * The modes are individual round effort stops in natural effort order
+ * (`effortOrder`), picked by tap, by a reversible left-right drag across the
+ * stops, or by arrow keys (`useEffortStops`).
  */
 
 import React, { useId } from 'react';
@@ -54,9 +54,11 @@ export interface BudgetResolverProps {
   readonly finalFacing?: Facing | null;
   /**
    * `true` when Lock-In must be blocked despite an affordable budget existing —
-   * the world-change recompose state (ledger over every budget).
+   * the world-change recompose state (the draft costs more than every budget).
    */
   readonly lockBlocked: boolean;
+  /** Why Lock In is blocked, for its tooltip and name. */
+  readonly blockedReason?: string | null;
   /** Nothing composed: Lock-In needs no budget pick and commits Stationary. */
   readonly stationaryLockIn?: boolean;
   /** Pick (highlight) a mode — never auto-called; explicit player choice. */
@@ -102,11 +104,7 @@ function BudgetOptionRow({
   readonly onPickMode: (mode: MovementType) => void;
 }): React.ReactElement {
   const descriptionId = useId();
-  const surface = useBattleSurface();
-  const compact = surface !== null;
-  const consequences = compact
-    ? formatConsequenceLine(budget, 'Fire', 'Def')
-    : formatConsequenceLine(budget);
+  const consequences = formatConsequenceLine(budget, 'Fire', 'Def');
   return (
     <>
       <button
@@ -114,7 +112,7 @@ function BudgetOptionRow({
         onClick={() => onPickMode(budget.mode)}
         data-testid={`budget-option-${budget.mode}`}
         data-budget-mode={budget.mode}
-        title={surface ? consequences : undefined}
+        title={`${MOVEMENT_TYPE_LABEL[budget.mode]} · Up to ${budget.budgetMp} MP · ${consequences}`}
         data-budget-selected={selected ? 'true' : undefined}
         data-budget-forced={forced ? 'true' : undefined}
         data-effort-preview={preview ? 'true' : undefined}
@@ -127,70 +125,25 @@ function BudgetOptionRow({
           checksId ? `${descriptionId} ${checksId}` : descriptionId
         }
         aria-label={`${MOVEMENT_TYPE_LABEL[budget.mode]} budget ${budget.budgetMp} MP; heat +${budget.heatGenerated}; ${budget.mode === MovementType.Sprint ? 'no attacks' : `your fire ${signed(budget.attackerToHitModifier)}`}`}
-        // Two tight lines (mode + MP, then heat + to-hit): 40px for fine
-        // pointers, 44px for coarse ones.
-        // The shared battle marks the selected mode with a ring.
-        className={
-          compact
-            ? effortStyles.stop
-            : `focus-visible:ring-tactical-primary flex min-h-11 flex-col items-start justify-center rounded-md border px-2.5 py-1 text-left text-xs leading-4 transition-colors focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none pointer-fine:min-h-10 ${
-                selected
-                  ? 'border-tactical-primary bg-tactical-primary/10 text-tactical-text-strong'
-                  : 'border-tactical-border bg-tactical-surface-raised text-tactical-text hover:border-tactical-primary/60 hover:bg-tactical-surface-hover'
-              }`
-        }
+        className={effortStyles.stop}
       >
-        {compact && (
-          <>
-            <MovementSpeed budget={budget} />
-            <span data-button-word aria-hidden="true">
-              {MOVEMENT_TYPE_LABEL[budget.mode]}
-            </span>
-          </>
-        )}
-        <span
-          className={
-            compact ? 'sr-only' : 'flex items-center gap-1.5 font-semibold'
-          }
-        >
-          {selected && (
-            <AppIcon
-              name="check"
-              size="inline"
-              className="text-tactical-primary"
-            />
-          )}
+        <MovementSpeed budget={budget} />
+        <span className="sr-only">
           {MOVEMENT_TYPE_LABEL[budget.mode]}
-          <span
-            className="text-tactical-text-muted font-normal tabular-nums"
-            data-route-price
-          >
+          <span data-route-price>
             {budget.ledgerMp} of {budget.budgetMp} MP
           </span>
           {forced && (
-            <span
-              className="bg-tactical-warning/15 text-tactical-warning rounded px-1 text-[10px]"
-              data-testid={`budget-forced-badge-${budget.mode}`}
-            >
+            <span data-testid={`budget-forced-badge-${budget.mode}`}>
               Forced
             </span>
           )}
           {checksId && (
-            <span
-              className="bg-tactical-warning/15 text-tactical-warning rounded px-1 text-[10px]"
-              data-testid={`budget-roll-badge-${budget.mode}`}
-            >
-              <AppIcon name="warning" size="inline" />
-              {!compact && ' Roll'}
-            </span>
+            <span data-testid={`budget-roll-badge-${budget.mode}`}> Roll</span>
           )}
         </span>
         <span
-          className={
-            compact
-              ? 'sr-only'
-              : 'text-tactical-text-secondary text-[11px] tabular-nums'
-          }
+          className="sr-only"
           data-testid={`budget-consequences-${budget.mode}`}
         >
           {consequences}
@@ -209,7 +162,7 @@ function BudgetCheckWarnings({
   baseId,
   selected,
 }: {
-  readonly selected?: MovementType | null;
+  readonly selected: MovementType | null;
   readonly budgets: readonly IBudgetOption[];
   readonly baseId: string;
 }): React.ReactElement | null {
@@ -223,7 +176,7 @@ function BudgetCheckWarnings({
         <ul
           key={`budget-checks-${budget.mode}`}
           id={checksIdFor(baseId, budget.mode)}
-          hidden={selected != null && selected !== budget.mode}
+          hidden={selected !== null && selected !== budget.mode}
           data-testid={`budget-checks-${budget.mode}`}
           aria-label={`${MOVEMENT_TYPE_LABEL[budget.mode]} piloting rolls`}
           className="flex flex-col gap-0.5"
@@ -254,6 +207,7 @@ export function BudgetResolver({
   pendingMode,
   finalFacing,
   lockBlocked,
+  blockedReason = null,
   stationaryLockIn = false,
   onPickMode,
   onLockIn,
@@ -277,22 +231,18 @@ export function BudgetResolver({
   const visibleHint = feedback ? null : (refusal ?? hint);
   // An accepted keyboard Lock In unmounts this button; focus goes to the map.
   const lockInFocus = useLockInFocusReturn(feedback);
-  const compact = Boolean(surface?.commit);
-  const effortStops = surface !== null;
-  const shownBudgets = effortStops
-    ? sortBudgetsByEffort(affordableBudgets)
-    : affordableBudgets;
+  const shownBudgets = sortBudgetsByEffort(affordableBudgets);
   const effort = useEffortStops({
     modes: shownBudgets.map((budget) => budget.mode),
     pendingMode,
     onPickMode,
   });
   const summaryBudget =
-    compact && !lockBlocked && !stationaryLockIn && pendingMode !== null
+    surface?.commit && !lockBlocked && !stationaryLockIn && pendingMode !== null
       ? affordableBudgets.find((budget) => budget.mode === pendingMode)
       : undefined;
   const lockInLabel = lockBlocked
-    ? 'Lock in movement (blocked: no valid movement mode)'
+    ? `Lock in movement (blocked: ${blockedReason ?? 'no valid movement mode'})`
     : stationaryLockIn
       ? 'Hold Position (lock in as Stationary)'
       : pendingMode === null
@@ -318,18 +268,12 @@ export function BudgetResolver({
       <span className="text-tactical-text-muted text-[10px] font-semibold tracking-wider uppercase">
         Mode
       </span>
-      {/* Modes and Lock In share one aligned row so the next choice and the
-          commit sit together; Lock In wraps beneath only when narrow. */}
       <div
-        className={
-          effortStops
-            ? effortStyles.track
-            : 'flex flex-wrap items-stretch gap-1.5'
-        }
+        className={effortStyles.track}
         data-budget-options
-        data-effort-stops={effortStops ? '' : undefined}
+        data-effort-stops=""
         data-effort-preview={effort.preview ?? undefined}
-        {...(effortStops ? effort.trackProps : undefined)}
+        {...effort.trackProps}
       >
         {affordableBudgets.length === 0 && (
           <span
@@ -383,14 +327,12 @@ export function BudgetResolver({
             aria-disabled={lockInDisabled}
             aria-describedby={lockInDescribedBy}
             aria-label={lockInLabel}
-            // A round button shows only the first word of a long name
-            // (CompactBattle.module.css); the tooltip has all of it.
+            // The battle shows only its icon (BattleButton.module.css); the
+            // tooltip has the name.
             title={
               surface?.holdFor && stationaryLockIn
                 ? `Hold Position · ${surface.holdFor}`
-                : effortStops
-                  ? lockInLabel
-                  : undefined
+                : lockInLabel
             }
             // Override the global button fade. A newly enabled commit must
             // show its actionable state on the same frame as the chosen mode.
@@ -403,20 +345,12 @@ export function BudgetResolver({
                   : 'border-tactical-primary bg-tactical-primary text-tactical-surface hover:bg-tactical-primary-hover cursor-pointer'
             }`}
           >
-            {effortStops && (
-              <AppIcon
-                name={stationaryLockIn ? 'pause' : 'check'}
-                className="size-6"
-              />
-            )}
+            <AppIcon
+              name={stationaryLockIn ? 'pause' : 'check'}
+              className="size-6"
+            />
             <span data-commit-name>
-              {stationaryLockIn ? (
-                <>
-                  Hold<span data-long-name> Position</span>
-                </>
-              ) : (
-                'Lock In'
-              )}
+              {stationaryLockIn ? 'Hold Position' : 'Lock In'}
             </span>
           </button>
         </BattleOutlet>
@@ -425,7 +359,7 @@ export function BudgetResolver({
         <BudgetCheckWarnings
           budgets={affordableBudgets}
           baseId={checksBaseId}
-          selected={effortStops ? pendingMode : null}
+          selected={pendingMode}
         />
       </BattleOutlet>
       {/* The enablement hint sits directly under Lock In and describes it. */}

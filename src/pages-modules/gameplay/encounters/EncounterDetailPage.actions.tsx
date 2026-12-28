@@ -13,7 +13,7 @@ export function EncounterScenarioGeneratorSection({
     <Card className="mt-6" data-testid="scenario-generator-section">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-text-theme-primary text-lg font-semibold">
+          <h2 className="text-text-theme-primary text-card">
             Auto-Generate Scenario
           </h2>
           <p className="text-text-theme-muted mt-1 text-sm">
@@ -40,7 +40,7 @@ export function EncounterActionsFooter({
   onDelete,
 }: EncounterActionsFooterProps): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle mt-6 border-t pt-6">
+    <div className="border-edge-box mt-6 border-t pt-6">
       <Button
         variant="danger"
         onClick={onDelete}

@@ -51,9 +51,9 @@ function CriticalSlotEntriesNotice({
     <section
       role="note"
       aria-label="Critical-slot entries lost on save"
-      className="border-border-theme bg-surface-base text-text-theme-primary shrink-0 border-b p-3 text-sm"
+      className="border-edge-box bg-surface-base text-text-theme-primary shrink-0 border-b p-3 text-sm"
     >
-      <p className="font-medium">
+      <p className="font-normal">
         {unknown
           ? 'This draft predates critical-slot loss tracking and may be missing critical-slot entries. Saving may remove them from this design.'
           : 'These critical-slot entries could not be loaded as equipment and will not be kept if you save. Saving will remove them from this design.'}
@@ -77,12 +77,12 @@ function CriticalSlotEntriesNotice({
         >
           {groupCriticalSlotNoticeEntries(entries, source).map((group) => (
             <section key={group.title} className="mt-2">
-              <h3 className="font-medium">
+              <h3 className="font-semibold">
                 {group.title} ({group.count})
               </h3>
               {group.kinds.map((kind) => (
                 <section key={kind.kind} className="mt-2">
-                  <h4 className="font-medium">
+                  <h4 className="font-semibold">
                     {kind.title} ({kind.entries.length})
                   </h4>
                   {kind.effects.map(({ effect, entries: affected }) => (
@@ -94,7 +94,7 @@ function CriticalSlotEntriesNotice({
                       </p>
                       <ul
                         aria-label={`${effect.title} critical-slot entries`}
-                        className="list-disc pl-5"
+                        className="list-disc pl-4"
                       >
                         {affected.map(slotRow)}
                       </ul>
@@ -143,12 +143,12 @@ function KeptSlotsNotice({
     >
       <Disclosure
         title={keptSlotsLine(placements)}
-        className="border-border-theme border-b"
+        className="border-edge-box border-b"
       >
         <ul
           aria-label="Kept slots"
           tabIndex={0}
-          className="focus-visible:ring-accent text-text-theme-primary max-h-40 list-disc overflow-y-auto pl-5 text-sm break-words focus-visible:ring-2"
+          className="focus-visible:ring-accent text-text-theme-primary max-h-40 list-disc overflow-y-auto pl-4 text-sm break-words focus-visible:ring-2"
         >
           {placements.map(slotRow)}
         </ul>

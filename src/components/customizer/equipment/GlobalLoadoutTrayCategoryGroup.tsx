@@ -80,7 +80,7 @@ export function GlobalLoadoutTrayCategoryGroup({
           />
         )}
         <span
-          className={`${trayStyles.text.secondary} text-text-theme-secondary min-w-0 truncate font-medium tracking-wide uppercase`}
+          className={`${trayStyles.text.secondary} text-text-theme-secondary min-w-0 truncate font-normal tracking-wide uppercase`}
         >
           {title}
         </span>

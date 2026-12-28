@@ -5,6 +5,7 @@ import type { IGameSession } from '@/types/gameplay';
 import {
   addPostureActionReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
+  setFinalFacingReducer,
 } from '@/lib/battle-session/planning/movementIntent';
 import { campaignActionSchema } from '@/lib/campaign/battle/campaignAction';
 import {
@@ -96,6 +97,60 @@ describe('the draft store behind a server-owned activation', () => {
       toServerIntent(declareMovementIntent('peer', payload)),
     ).toMatchObject(ordered);
   });
+
+  // MoveStep.java:2437-2445: a turn does not get a hull-down unit up.
+  it.each([
+    [{ hullDown: true }, true],
+    [{}, undefined],
+  ])(
+    'sends the turn in place of a unit %j as staying down: %s',
+    (down, stays) => {
+      const turning = {
+        currentState: {
+          phase: GamePhase.Movement,
+          units: {
+            'unit-1': {
+              position: { q: 0, r: 0 },
+              facing: Facing.North,
+              ...down,
+            },
+          },
+        },
+      } as unknown as IGameSession;
+      const sent = jest.fn();
+      const { result } = renderHook(() =>
+        useServerOrders(turning, 'unit-1', 'key', sent, weaponsOf, tonnageOf),
+      );
+
+      result.current
+        .getState()
+        .commitComposedMovement(
+          setFinalFacingReducer(
+            INITIAL_MOVEMENT_INTENT_STATE,
+            Facing.Northeast,
+            1,
+            Facing.North,
+          ),
+          MovementType.Walk,
+        );
+
+      const order = sent.mock.lastCall?.[0];
+      expect(order).toMatchObject({
+        to: { q: 0, r: 0 },
+        facing: Facing.Northeast,
+      });
+      expect(order.stayProne).toBe(stays);
+      const { kind: _, ...payload } = campaignActionSchema.parse(
+        order,
+      ) as typeof order;
+      expect(
+        toServerIntent(declareMovementIntent('peer', payload)),
+      ).toMatchObject({
+        facing: Facing.Northeast,
+        ...(stays && { stayProne: true }),
+      });
+    },
+  );
 
   it('starts a new draft when the same unit is up again after a cut-short move', () => {
     const upAgain = (movingOnAfterFall?: { mpSpent: number }) =>

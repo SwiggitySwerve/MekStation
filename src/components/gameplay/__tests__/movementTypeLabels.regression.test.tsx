@@ -1,6 +1,6 @@
 /**
- * Movement mode label regression: the cost ledger, budget resolver, heat
- * preview and solo mode options all show the same full mode names, and the
+ * Movement mode label regression: the budget resolver and
+ * the heat preview show the same full mode names, and the
  * heat preview falls back to "Move" for an unknown mode. Pins the output of
  * the shared label owner through every UI caller.
  */
@@ -15,8 +15,6 @@ import { MovementType } from '@/types/gameplay';
 
 import { MovementHeatPreview } from '../MovementHeatPreview';
 import { BudgetResolver } from '../MovementIntentComposer/BudgetResolver';
-import { CostLedger } from '../MovementIntentComposer/CostLedger';
-import { movementModeOptions } from '../soloBattle/soloBattleBoard.model';
 
 const FULL_NAMES: ReadonlyArray<readonly [MovementType, string]> = [
   [MovementType.Stationary, 'Stationary'],
@@ -39,21 +37,6 @@ function budget(mode: MovementType): IBudgetOption {
 }
 
 describe('movement mode labels', () => {
-  it.each(FULL_NAMES)('CostLedger names %s as %s', (mode, name) => {
-    render(
-      <CostLedger
-        rows={[]}
-        ledgerTotalMp={2}
-        budgetOptions={[budget(mode)]}
-        overEveryBudget={false}
-        onRemoveRow={() => {}}
-      />,
-    );
-    expect(screen.getByTestId(`ledger-budget-${mode}`)).toHaveTextContent(
-      `${name} 5 (3 left)`,
-    );
-  });
-
   it.each(FULL_NAMES)('BudgetResolver names %s as %s', (mode, name) => {
     render(
       <BudgetResolver
@@ -113,17 +96,5 @@ describe('movement mode labels', () => {
     expect(screen.getByTestId('movement-heat-preview')).toHaveTextContent(
       '(Move)',
     );
-  });
-
-  it('solo mode options keep the Walk, Run, Jump names', () => {
-    expect(
-      movementModeOptions({ walkMP: 4, runMP: 6, jumpMP: 3 }).map(
-        ({ type, label, mp }) => [type, label, mp],
-      ),
-    ).toEqual([
-      [MovementType.Walk, 'Walk', 4],
-      [MovementType.Run, 'Run', 6],
-      [MovementType.Jump, 'Jump', 3],
-    ]);
   });
 });

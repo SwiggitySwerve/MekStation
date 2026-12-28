@@ -8,11 +8,16 @@ import type { IAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 
 import { InteractiveSession } from '@/engine/GameEngine';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GamePhase, GameSide } from '@/types/gameplay';
+import { GamePhase, GameSide, LockState } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+
+interface IFlightBattleOptions {
+  readonly sequencedTurns?: boolean;
+  readonly atlasMoved?: boolean;
+}
 
 /**
  * The fighter starts at the south edge heading north, standing still at
@@ -21,6 +26,8 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 export function flightBattle(
   aero: Partial<IAerospaceCombatState> = {},
   unit: Partial<IUnitGameState> = {},
+  /** The Atlas moves before an aircraft in flight. */
+  { sequencedTurns, atlasMoved = false }: IFlightBattleOptions = {},
 ): IGameSession {
   const crew = { unitRef: 'x', pilotRef: 'p', gunnery: 4, piloting: 5 };
   const session = startGame(
@@ -55,6 +62,7 @@ export function flightBattle(
           },
         },
       ],
+      { sequencedTurns },
     ),
     GameSide.Player,
   );
@@ -65,7 +73,11 @@ export function flightBattle(
     ...session.currentState,
     phase: GamePhase.Movement,
     units: {
-      atlas: { ...atlas, position: { q: 0, r: 0 } },
+      atlas: {
+        ...atlas,
+        position: { q: 0, r: 0 },
+        ...(atlasMoved ? { lockState: LockState.Locked } : {}),
+      },
       fighter: {
         ...fighter,
         position: { q: 0, r: 8 },

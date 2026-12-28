@@ -1396,16 +1396,8 @@ describe('useMultiplayerSession host change', () => {
     ['pid_third', 'Theo is now the host.', undefined],
     ['pid_host', 'You are now the host.', undefined],
     ['pid_unseated', 'Another player is now the host.', undefined],
-    [
-      'pid_third',
-      'Theo is back and is the host again.',
-      'first-host-returned' as const,
-    ],
-    [
-      'pid_host',
-      'You are back and are the host again.',
-      'first-host-returned' as const,
-    ],
+    ['pid_third', 'Theo is back as host.', 'first-host-returned' as const],
+    ['pid_host', 'You are back as host.', 'first-host-returned' as const],
   ])('follows the new host %s: %s', (hostPlayerId, notice, reason) => {
     const { result, unmount } = migrate(hostPlayerId, reason);
 

@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { Badge } from '@/components/ui';
+import { Badge, choiceClasses } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import { CreationMode, MODE_INFO } from './WizardTypes';
@@ -27,11 +27,7 @@ function ModeCard({
       type="button"
       onClick={onClick}
       aria-pressed={isSelected}
-      className={`w-full rounded-lg border-2 p-4 text-left ${
-        isSelected
-          ? 'border-accent bg-accent/10'
-          : 'border-border-theme-subtle bg-surface-raised/30 hover:border-border-theme'
-      }`}
+      className={`rounded-box flex w-full flex-col items-start p-4 text-left ${choiceClasses(isSelected)}`}
     >
       <span
         className={`mb-1 flex items-center gap-2 ${isSelected ? 'text-accent' : 'text-text-theme-primary'}`}

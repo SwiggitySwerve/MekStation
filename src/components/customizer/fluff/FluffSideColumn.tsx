@@ -24,7 +24,7 @@ export type SideColumnStickyMode = 'column' | 'sections' | 'none';
 /** Largest share of the scroll area a pinned Sections card may cover. */
 const MAX_PINNED_SHARE = 0.5;
 
-const SIDE_COLUMN_BASE = 'flex min-w-0 flex-col gap-5';
+const SIDE_COLUMN_BASE = 'flex min-w-0 flex-col gap-4';
 
 /** Whole column pinned; the grid cell hugs its content so there is room to travel. */
 const COLUMN_MODE = '@[64rem]:sticky @[64rem]:top-4';

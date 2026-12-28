@@ -1,11 +1,13 @@
 /** The shared parts of the UI. UI.RULES.md says which one does which job. */
 export { AppIcon } from './AppIcon';
 export { ActionMenu, type ActionMenuItem } from './ActionMenu';
+export { AreaTile, areaIcon, type Area } from './AreaTile';
 export { Badge, TechBaseBadge, WeightClassBadge } from './Badge';
 export { Breadcrumb } from './Breadcrumb';
 export type { BreadcrumbItem, BreadcrumbProps } from './Breadcrumb';
 export { Button, buttonClasses, PaginationButtons } from './Button';
-export { Card, CardSection } from './Card';
+export { Card, CardSection, cardLinkClasses, PressCard } from './Card';
+export { choiceClasses, pressedTint } from './choice';
 export { Checkbox } from './Checkbox';
 export { ConfirmDialog } from './ConfirmDialog';
 export { DataTable } from './DataTable';
@@ -18,7 +20,12 @@ export { Input, Select, Textarea } from './Input';
 export { LoadingCards, LoadingState } from './LoadingState';
 export { Notice } from './Notice';
 export type { NoticeTone } from './Notice';
-export { PageError, PageLayout } from './PageLayout';
+export {
+  PageError,
+  PageFrame,
+  PageLayout,
+  pageTitleClasses,
+} from './PageLayout';
 export { SearchField } from './SearchField';
 export { StatGrid, StatList, StatRow } from './StatDisplay';
 export { StepIndicator } from './StepIndicator';

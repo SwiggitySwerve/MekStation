@@ -24,6 +24,7 @@ import {
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
 import { buildActionControlContext } from '../NetworkedGameSurface.actionContext';
+import { openMatchDetails } from './matchDetails.test-support';
 
 // =============================================================================
 // Fixtures
@@ -98,18 +99,21 @@ const LIVE_CLIENT: IClientLifecycleState = {
   recoveringFromGap: false,
 };
 
-/** Every control the bar mounts in the Movement phase. */
-const CONTROL_TEST_IDS = [
-  'declare-movement-button',
-  'stand-button',
-  'advance-phase-button',
-  'eject-button',
-  'concede-button',
-] as const;
+/** Ends the phase from the board, in a match without alternating turns. */
+const endPhase = () => screen.getByRole('button', { name: 'Lock Movement' });
+
+/** A control on the board and both in Match Details. */
+const controls = () => [
+  endPhase(),
+  screen.getByTestId('eject-button'),
+  screen.getByTestId('concede-button'),
+];
 
 function renderSurface(opts: {
   readonly client?: Partial<IClientLifecycleState>;
   readonly projectionSignal?: TacticalLifecycleProjectionSignal | null;
+  /** False where no panel opens. */
+  readonly details?: boolean;
 }) {
   const authoritative = buildAuthoritativeSession();
   const onSendGameIntent = jest.fn(() => true);
@@ -130,6 +134,7 @@ function renderSurface(opts: {
       projectionSignal={opts.projectionSignal ?? null}
     />,
   );
+  if (opts.details !== false) openMatchDetails();
   return { onSendGameIntent };
 }
 
@@ -155,19 +160,17 @@ describe('networked action bar command gate', () => {
     ['syncing', { client: { recoveringFromGap: true } }],
     ['reconnecting', { client: { reconnectScheduled: true } }],
     ['behind', { client: { ready: false } }],
-    ['blocked', { client: { blockedBySequenceCollision: true } }],
   ])('disables every control in the %s posture', (_state, opts) => {
     renderSurface(opts);
-    for (const testId of CONTROL_TEST_IDS) {
-      expect(screen.getByTestId(testId)).toBeDisabled();
+    for (const control of controls()) {
+      expect(control).toBeDisabled();
     }
   });
 
   it('names the refusal on every disabled control through a resolvable description', () => {
     // A description that names no element in the document reaches nobody.
     renderSurface({ projectionSignal: 'PROJECTION_REBUILDING' });
-    for (const testId of CONTROL_TEST_IDS) {
-      const control = screen.getByTestId(testId);
+    for (const control of controls()) {
       const describedBy = control.getAttribute('aria-describedby');
       expect(describedBy).not.toBeNull();
       const description = document.getElementById(describedBy as string);
@@ -178,7 +181,7 @@ describe('networked action bar command gate', () => {
 
   it('carries the posture-specific reason, not one generic refusal', () => {
     renderSurface({ client: { ready: false } });
-    const control = screen.getByTestId('declare-movement-button');
+    const control = endPhase();
     const description = document.getElementById(
       control.getAttribute('aria-describedby') as string,
     );
@@ -192,14 +195,10 @@ describe('networked action bar command gate', () => {
   ])('keeps the bar playable in the %s posture', (_state, opts) => {
     // `pending` is the player's OWN command in flight, not a stale board. A
     // gate that collapsed to `!posture.commandsEnabled` would take the bar away.
-    // `declare-movement` is excluded deliberately: it is disabled here
-    // for want of a map selection, which is not the gate's doing.
     renderSurface(opts);
-    expect(screen.getByTestId('advance-phase-button')).not.toBeDisabled();
+    expect(endPhase()).not.toBeDisabled();
     expect(screen.getByTestId('concede-button')).not.toBeDisabled();
-    expect(screen.getByTestId('advance-phase-button')).not.toHaveAttribute(
-      'aria-describedby',
-    );
+    expect(endPhase()).not.toHaveAttribute('aria-describedby');
   });
 
   it('leaves the other board’s status alone while a background resync still gates commands', () => {
@@ -211,33 +210,41 @@ describe('networked action bar command gate', () => {
     expect(
       screen.queryByTestId('tactical-lifecycle-commands-paused'),
     ).toBeNull();
-    for (const id of CONTROL_TEST_IDS)
-      expect(screen.getByTestId(id)).toBeDisabled();
+    for (const control of controls()) expect(control).toBeDisabled();
   });
 
   it('shows the server recovery action and disables commands for a stale-branch block', () => {
     renderSurface({
+      details: false,
       projectionSignal: {
         code: 'STALE_BRANCH',
         conflictHead: { branchId: 'root', revision: 7 },
         recoveryAction: 'resync-to-active-head',
       },
     });
-
     expect(
       screen.getByTestId('tactical-branch-recovery-action'),
     ).toHaveTextContent('resync-to-active-head');
-    for (const testId of CONTROL_TEST_IDS) {
-      expect(screen.getByTestId(testId)).toBeDisabled();
-    }
+    expect(endPhase()).toBeDisabled();
+  });
+
+  it('opens no orders while the stream is blocked', () => {
+    renderSurface({
+      details: false,
+      client: { blockedBySequenceCollision: true },
+    });
+    expect(endPhase()).toBeDisabled();
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    expect(screen.queryByRole('button', { name: 'Match Details' })).toBeNull();
+    expect(screen.queryByTestId('tactical-branch-recovery-action')).toBeNull();
   });
 
   it('sends nothing while a control is gated', () => {
     const { onSendGameIntent } = renderSurface({
       projectionSignal: 'PROJECTION_REBUILDING',
     });
-    for (const testId of CONTROL_TEST_IDS) {
-      fireEvent.click(screen.getByTestId(testId));
+    for (const control of controls()) {
+      fireEvent.click(control);
     }
     expect(onSendGameIntent).not.toHaveBeenCalled();
   });
@@ -252,11 +259,8 @@ describe('networked action control context', () => {
     const context = buildActionControlContext({
       session: mirrorOrThrow(),
       enabled: false,
-      canAdvancePhase: false,
       authorPeerId: 'pid_host',
-      selectedUnitId: 'player-1',
-      selectedHex: { q: 0, r: 0 },
-      targetUnitId: null,
+      unitId: 'player-1',
       onSendIntent,
       commandGate: {
         available: false,

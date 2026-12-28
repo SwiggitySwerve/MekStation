@@ -69,7 +69,7 @@ function MatchRow({
   const name = `${players}, ${ended}`;
   return (
     <li
-      className="border-border-theme-subtle flex flex-wrap items-center gap-x-3 gap-y-2 border-b py-2"
+      className="border-edge-box flex flex-wrap items-center gap-x-3 gap-y-2 border-b py-2"
       data-testid="match-history-row"
     >
       <ResultSign result={match.result} />
@@ -174,9 +174,7 @@ export function MatchHistory({
 
   return (
     <section data-testid="match-history">
-      <h2 className="text-text-theme-primary mb-2 text-lg font-semibold">
-        Match History
-      </h2>
+      <h2 className="text-text-theme-primary text-card mb-2">Match History</h2>
 
       {error !== null && (
         <Notice

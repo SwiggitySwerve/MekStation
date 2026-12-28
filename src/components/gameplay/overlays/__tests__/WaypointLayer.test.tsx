@@ -195,6 +195,36 @@ describe('WaypointLayer (3.4)', () => {
       );
     });
 
+    it.each([
+      [
+        { mode: MovementType.Jump, mp: 5, landingMp: 2 },
+        'Jump route 5 MP · Landing 2 MP',
+        'Jump route 5 MP. Landing costs 2 MP',
+      ],
+      [
+        {
+          mode: MovementType.Run,
+          mp: 6,
+          used: { mp: 3, by: 'the move before the fall' },
+        },
+        'Run total 6 MP · 3 Used',
+        'Run total 6 MP. 3 MP of it went to the move before the fall',
+      ],
+    ])('says what else the route costs: %j', (routeTotal, shown, spoken) => {
+      const { getByTestId } = renderLayer(
+        <WaypointLayer
+          legs={legs}
+          zoom={1}
+          routeTotal={{ ...routeTotal, facing: Facing.North }}
+          // The effects beside the unit give the total, but not this.
+          totalInSummary
+        />,
+      );
+      const total = getByTestId('waypoint-route-total');
+      expect(total).toHaveTextContent(shown);
+      expect(total.getAttribute('aria-label')).toBe(`${spoken}, facing North`);
+    });
+
     it('invents no total without a selected budget', () => {
       const { queryByTestId } = renderLayer(
         <WaypointLayer legs={legs} zoom={1} />,

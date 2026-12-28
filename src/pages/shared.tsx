@@ -112,7 +112,6 @@ export default function SharedPage(): React.ReactElement {
       <PageLayout
         title="Shared Items"
         subtitle="What others shared with you, and what you shared."
-        maxWidth="wide"
         backLink={{ href: '/', label: 'Home' }}
         headerContent={
           <Button

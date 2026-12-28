@@ -55,7 +55,7 @@ function VerdictRow({
       data-reason={verdict.eligible ? undefined : verdict.reason}
       className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere]"
     >
-      <span className="text-text-theme-primary text-sm font-medium">
+      <span className="text-text-theme-primary text-sm font-normal">
         {label}
       </span>
       <Badge variant={verdict.eligible ? 'success' : 'red'} size="sm">
@@ -117,7 +117,7 @@ export function SavedDesignEligibility({
     >
       <h3
         id="saved-design-eligibility-heading"
-        className="text-text-theme-primary text-sm font-medium"
+        className="text-text-theme-primary text-sm font-semibold"
       >
         Battle Eligibility
       </h3>

@@ -90,7 +90,11 @@ describe('the fire mode button on a phone', () => {
     render(<AttackIntentComposer context={context} compact />);
     const seen = Array.from({ length: 6 }, () => {
       const button = screen.getByTestId(`weapon-mode-${rotary}`);
-      const label = button.textContent;
+      // The name has the mode; the face has the count beside its picture.
+      const label = button.getAttribute('title')?.replace('Fire mode: ', '');
+      expect(button.querySelector('svg')).not.toBeNull();
+      expect(button).toHaveTextContent(label!.split(' ')[0]);
+      expect(button.textContent).not.toMatch(/[a-z]/i);
       fireEvent.click(button);
       return label;
     });
@@ -103,8 +107,9 @@ describe('the fire mode button on a phone', () => {
       '5 Shots',
       '6 Shots',
     ]);
-    expect(screen.getByTestId(`weapon-mode-${rotary}`)).toHaveTextContent(
-      '1 Shot',
+    expect(screen.getByTestId(`weapon-mode-${rotary}`)).toHaveAttribute(
+      'title',
+      'Fire mode: 1 Shot',
     );
   });
 });

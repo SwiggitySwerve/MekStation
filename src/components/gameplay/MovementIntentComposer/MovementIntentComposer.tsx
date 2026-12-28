@@ -8,12 +8,11 @@
  *
  *  - a PosturePalette (legal posture actions with MP costs, Live-Intersection
  *    disabling with a non-color-only encoding),
- *  - a CostLedger (per-item rows + running total + per-budget affordability;
- *    world-change flags block Lock-In),
  *  - a BudgetResolver (affordable modes with heat + to-hit consequence lines,
  *    Forced Mode, explicit Lock-In that never auto-picks).
  *
- * The map supplies the checked options for this draft. Lock In commits the
+ * The price of a draft is on the map and in each speed. The map supplies the
+ * checked options for this draft. Lock In commits the
  * chosen mode, clearing the draft only when the session accepts the order.
  * This panel owns posture shortcuts. The map owns waypoints and Backspace.
  */
@@ -23,14 +22,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
 
 import {
-  draftRefusal,
   intentToMovementDeclaration,
-  isProneTurnItem,
   selectBudgetOptions,
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
-  staysDown,
   turnsWhileProne,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
@@ -39,10 +35,7 @@ import {
 } from '@/stores/useGameplayStore';
 import { MovementType } from '@/types/gameplay';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
-import {
-  backwardCapability,
-  canWalkBackwards,
-} from '@/utils/gameplay/movement/backwardMove';
+import { backwardCapability } from '@/utils/gameplay/movement/backwardMove';
 
 import type { IMovementComposerContext } from './composer.types';
 
@@ -53,11 +46,13 @@ import {
   isOneShotShortcutBlocked,
   postureActionForKey,
 } from '../help/tacticalShortcuts';
-import { WALK_BACKWARDS_LABEL } from '../movementTypeLabels';
 import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
 import { BudgetResolver } from './BudgetResolver';
-import { buildCostLedgerRows, CostLedger } from './CostLedger';
-import { movementDecision, type ComposerNextStep } from './movementDecision';
+import {
+  draftRefusalText,
+  movementDecision,
+  type ComposerNextStep,
+} from './movementDecision';
 import { posturePrice, PosturePalette } from './PosturePalette';
 import { buildPosturePaletteEntries } from './posturePaletteSource';
 import { StandAgain } from './StandAgain';
@@ -97,39 +92,6 @@ interface IDeclinedLockIn {
   readonly unitId: string | undefined;
 }
 
-const IMPLICIT_HULL_DOWN_EXIT_ROW = {
-  id: 'implicit-hull-down-exit',
-  label: 'Exit Hull Down',
-} as const;
-
-/** A unit that stays prone pays no stand: only MP it used before a fall. */
-const USED_BEFORE_FALL_ROW = {
-  id: 'used-before-fall',
-  label: 'Used Before Fall',
-} as const;
-
-/** A vehicle moving on after a sideslip: the MP its move had used. */
-const USED_BEFORE_SIDESLIP_ROW = {
-  id: 'used-before-sideslip',
-  label: 'Used Before Sideslip',
-} as const;
-
-/** A unit still up after a mine: the MP its move had used. */
-const USED_BEFORE_MINE_ROW = {
-  id: 'used-before-mine',
-  label: 'Used Over The Mine',
-} as const;
-
-const USED_BEFORE_FIND_ROW = {
-  id: 'used-before-find',
-  label: 'Used Finding Mines',
-} as const;
-
-const IMPLICIT_STAND_UP_ROW = {
-  id: 'implicit-stand-up',
-  label: 'Stand Up',
-} as const;
-
 export function MovementIntentComposer({
   context,
 }: MovementIntentComposerProps): React.ReactElement | null {
@@ -144,7 +106,6 @@ export function MovementIntentComposer({
   const removeIntentItem = useGameplaySelector(
     (state) => state.removeIntentItem,
   );
-  const setBackward = useGameplaySelector((state) => state.setBackward);
   const lockIn = useGameplaySelector((state) => state.lockIn);
   const commitComposedMovement = useGameplaySelector(
     (state) => state.commitComposedMovement,
@@ -204,31 +165,31 @@ export function MovementIntentComposer({
     stationaryLockIn,
     overEveryBudget,
     nextStep,
+    refusal,
   } = useMemo(
     () =>
-      movementDecision(movementIntent.items.length, budgetOptions, pendingMode),
-    [movementIntent.items.length, budgetOptions, pendingMode],
+      movementDecision(
+        movementIntent.items.length,
+        budgetOptions,
+        pendingMode,
+        draftRefusalText(movementIntent, unit),
+      ),
+    [movementIntent, budgetOptions, pendingMode, unit],
   );
 
-  // The ledger prices the budget being composed for: the picked mode, else a
-  // Forced Mode, else ground (Walk). Totals and rows come from the budget
-  // owner (`ledgerMp`, `selectLedgerTotalMpForMode`), never local pricing.
-  const ledgerMode = preview?.mode ?? MovementType.Walk;
-  const ledgerBudget =
-    budgetOptions.find((budget) => budget.mode === ledgerMode) ??
+  // What the draft costs at the speed being composed for: the picked mode, else
+  // a Forced Mode, else Walk. `ledgerMp` also has the standing MP paid earlier
+  // in this phase.
+  const pricedMode = preview?.mode ?? MovementType.Walk;
+  const pricedBudget =
+    budgetOptions.find((budget) => budget.mode === pricedMode) ??
     budgetOptions.find((budget) => budget.mode === MovementType.Walk);
-  const ledgerModeTotal = ledgerBudget
-    ? selectLedgerTotalMpForMode(movementIntent, ledgerBudget.mode)
+  const draftMp = pricedBudget
+    ? Math.max(
+        selectLedgerTotalMpForMode(movementIntent, pricedBudget.mode),
+        pricedBudget.ledgerMp,
+      )
     : selectLedgerTotalMp(movementIntent);
-
-  // Retained standing MP paid earlier in this Movement phase: the part of
-  // the budget's total not composed here, so total, rows, and chips never
-  // drift or double-charge.
-  const retainedStandingCost = ledgerBudget
-    ? Math.max(0, ledgerBudget.ledgerMp - ledgerModeTotal)
-    : 0;
-  const ledgerTotalMp = ledgerModeTotal + retainedStandingCost;
-  const jumpLedger = ledgerBudget?.mode === MovementType.Jump;
 
   // Live Intersection: the highest remaining MP across still-affordable budgets
   // gates the posture palette (an action costing more than this fits nowhere).
@@ -254,29 +215,6 @@ export function MovementIntentComposer({
     [affordableBudgets, draftedNonEvadeMp],
   );
 
-  const draftedPostures = useMemo(
-    () =>
-      new Set(
-        movementIntent.items
-          .filter(
-            (item): item is Extract<typeof item, { kind: 'posture' }> =>
-              item.kind === 'posture',
-          )
-          .map((item) => item.action),
-      ),
-    [movementIntent.items],
-  );
-
-  const handleDropPosture = useCallback(
-    (action: PostureActionType) => {
-      const idx = movementIntent.items.findIndex(
-        (item) => item.kind === 'posture' && item.action === action,
-      );
-      if (idx >= 0) removeIntentItem(idx);
-    },
-    [movementIntent.items, removeIntentItem],
-  );
-
   const postureEntries = useMemo(
     () =>
       buildPosturePaletteEntries({
@@ -300,41 +238,7 @@ export function MovementIntentComposer({
       unit,
     )?.destination;
 
-  // Say which order stands in the way of the draft.
-  const postureRefusal = draftRefusal(movementIntent, unit ?? undefined);
-  // Every refusal is of an order together with a route.
-  const blockedOrderHint = postureRefusal
-    ? `${postureRefusal}. Remove the route or the order.`
-    : null;
-
   const stayingProne = turnsWhileProne(movementIntent);
-  const implicitStandingRow = staysDown(movementIntent, unit ?? undefined)
-    ? USED_BEFORE_FALL_ROW
-    : unit?.hullDown && !unit.prone
-      ? IMPLICIT_HULL_DOWN_EXIT_ROW
-      : unit?.prone
-        ? IMPLICIT_STAND_UP_ROW
-        : !unit?.movingOnAfterFall
-          ? undefined
-          : unit.movingOnAfterFall.mine
-            ? USED_BEFORE_MINE_ROW
-            : unit.movingOnAfterFall.probe
-              ? USED_BEFORE_FIND_ROW
-              : unit.combatState?.kind === 'vehicle'
-                ? USED_BEFORE_SIDESLIP_ROW
-                : USED_BEFORE_FALL_ROW;
-
-  const ledgerRows = useMemo(
-    () =>
-      buildCostLedgerRows(
-        movementIntent,
-        retainedStandingCost,
-        implicitStandingRow,
-        ledgerMode,
-      ),
-    [movementIntent, retainedStandingCost, implicitStandingRow, ledgerMode],
-  );
-
   const handleAddPosture = useCallback(
     (action: PostureActionType, mpCost: number) => {
       addPostureAction(action, mpCost);
@@ -346,15 +250,12 @@ export function MovementIntentComposer({
     [addPostureAction, surface],
   );
 
-  // The picked mode may be one a backward walk does not have.
-  const handleBackward = useCallback(
-    (backward: boolean) => {
-      setDeclinedLockIn(null);
-      setPendingMode(null);
-      setBackward(backward);
-    },
-    [setBackward, setPendingMode],
-  );
+  const dropOf = (action: PostureActionType) => {
+    const at = movementIntent.items.findIndex(
+      (item) => item.kind === 'posture' && item.action === action,
+    );
+    return at < 0 ? undefined : () => removeIntentItem(at);
+  };
 
   const handleLockIn = useCallback(
     (mode: MovementType) => {
@@ -438,14 +339,12 @@ export function MovementIntentComposer({
 
   if (!active) return null;
 
-  const onBackward =
-    capability && canWalkBackwards(capability) ? handleBackward : undefined;
   const cargoOrders = session && unit && (
     <CargoOrders
       session={session}
       unitId={unit.id}
       to={cargoEnd ?? unit.position}
-      driveMp={ledgerTotalMp}
+      driveMp={draftMp}
       capabilityOf={(id) => context.capabilityOf?.(id) ?? null}
       commandedBy={context.commandedBy}
       disabled={blocked || overEveryBudget}
@@ -456,33 +355,15 @@ export function MovementIntentComposer({
   );
 
   return (
-    // Compact dock row: posture | cost | mode + Lock In. The dock is
-    // PRIMARY-ACTION chrome, not FOCUS, so the row targets ~120-155px at
-    // 1280-1920 wide; the posture list and ledger rows are bounded scroll
-    // regions so they can never push the resolver or the board offscreen.
-    // Below `lg` the sections stack (posture and cost side by side from `sm`,
-    // the resolver spanning full width) in the same DOM / tab order.
     <div
-      className="text-tactical-text lg:divide-tactical-border grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1.35fr)] lg:gap-0 lg:divide-x"
+      className="text-tactical-text w-full min-w-0"
       data-testid="movement-intent-composer"
-      data-composer-layout="compact-row"
       data-composer-next-step={nextStep}
       role="group"
       aria-label="Movement intent composer"
     >
       <MapMenuOrders
         items={[
-          ...(onBackward
-            ? [
-                {
-                  id: 'walk-backwards',
-                  label: movementIntent.backward
-                    ? 'Walk Forwards'
-                    : WALK_BACKWARDS_LABEL,
-                  run: () => onBackward(!movementIntent.backward),
-                },
-              ]
-            : []),
           ...postureEntries
             .filter((entry) => !entry.disabled)
             .map((entry) => ({
@@ -494,31 +375,17 @@ export function MovementIntentComposer({
         ]}
       />
       {movementIntent.items.length === 0 && (
-        <StandAgain
-          context={context}
-          entries={postureEntries}
-          onAddPosture={handleAddPosture}
-        />
+        <StandAgain context={context} entries={postureEntries} />
       )}
       {/* The board shows these with the order sheet closed too. */}
-      {surface && cargoOrders}
+      {cargoOrders}
       <BattleOutlet into="posture">
-        <div className="min-w-0 lg:pr-4">
+        <div className="min-w-0">
           <PosturePalette
             entries={postureEntries}
-            draftedActions={draftedPostures}
+            refusal={refusal}
             onAddPosture={handleAddPosture}
-            onDropPosture={handleDropPosture}
-            onDropProneTurn={
-              stayingProne
-                ? () =>
-                    removeIntentItem(
-                      movementIntent.items.findIndex(isProneTurnItem),
-                    )
-                : undefined
-            }
-            backward={movementIntent.backward === true}
-            onBackward={onBackward}
+            dropOf={dropOf}
           />
           <ShakeOffSwarmOrder
             offer={
@@ -533,33 +400,20 @@ export function MovementIntentComposer({
               })
             }
           />
-          {!surface && cargoOrders}
         </div>
       </BattleOutlet>
-      <BattleOutlet into="ledger">
-        <div className="min-w-0 lg:px-4">
-          <CostLedger
-            rows={ledgerRows}
-            ledgerTotalMp={ledgerTotalMp}
-            totalLabel={jumpLedger ? 'Jump total' : undefined}
-            jumpLandingMp={ledgerBudget?.jumpLandingMp}
-            budgetOptions={budgetOptions}
-            overEveryBudget={overEveryBudget}
-            onRemoveRow={removeIntentItem}
-          />
-        </div>
-      </BattleOutlet>
-      <div className="min-w-0 sm:col-span-2 lg:col-span-1 lg:pl-4">
+      <div className="min-w-0">
         <BudgetResolver
           affordableBudgets={affordableBudgets}
           pendingMode={effectivePendingMode}
           finalFacing={context.finalFacing}
           lockBlocked={overEveryBudget}
+          blockedReason={refusal}
           stationaryLockIn={stationaryLockIn}
           hint={
             stayingProne && !selectSameHexTurn(movementIntent)
               ? 'Pick a new facing to turn while prone.'
-              : ((overEveryBudget ? blockedOrderHint : null) ??
+              : (refusal ??
                 lockInHint(
                   nextStep,
                   Boolean(selectSameHexTurn(movementIntent)),

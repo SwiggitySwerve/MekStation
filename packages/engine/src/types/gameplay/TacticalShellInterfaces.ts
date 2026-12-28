@@ -1,5 +1,5 @@
-/** What the battle screen is showing: a battle, a replay, a watched battle or the GM view. */
-export type ShellMode = 'combat' | 'replay' | 'spectator' | 'gm';
+/** What the battle screen is showing: a battle, a watched battle or the GM view. */
+export type ShellMode = 'combat' | 'spectator' | 'gm';
 
 /**
  * Per-opponent visibility tier — drives intel projection in target

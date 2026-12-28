@@ -15,7 +15,7 @@ export function ChargeList({
 }): React.ReactElement {
   if (children.length <= MOST_WITHOUT_SCROLLING) return <>{children}</>;
   return (
-    // Its height is counted in CompactBattle.module.css (`--list-space`). The
+    // `useOrderClearance` measures its height for the controls below it. The
     // online bar opens its question inside, which needs more.
     <div
       data-charge-list

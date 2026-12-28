@@ -22,7 +22,7 @@ export function SlotContextMenuShell({
   return (
     <div
       ref={menuRef}
-      className="bg-surface-base border-border-theme fixed z-50 min-w-[140px] rounded-lg border py-1 shadow-xl"
+      className="bg-surface-base border-edge-box rounded-control fixed z-50 min-w-[140px] border py-1 shadow-xl"
       style={{
         left: Math.min(x, window.innerWidth - 180),
         top: Math.min(y, window.innerHeight - menuHeight),

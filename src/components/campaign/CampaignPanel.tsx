@@ -1,4 +1,7 @@
-import React, { useId } from 'react';
+import React, { createContext, useContext, useId } from 'react';
+
+/** A panel in a panel is a part of it: a line above it, not a second box. */
+const InPanel = createContext(false);
 
 interface CampaignPanelProps {
   readonly title: string;
@@ -30,19 +33,20 @@ export function CampaignPanel({
   'data-testid': testId,
 }: CampaignPanelProps): React.ReactElement {
   const ownId = useId();
+  const inner = useContext(InPanel);
   const headingId = jumpId ?? ownId;
   const Heading = `h${level}` as 'h2' | 'h3';
   return (
     <section
       aria-labelledby={headingId}
       data-testid={testId}
-      className={`bg-surface-base/50 border-border-theme-subtle flex min-w-0 flex-col rounded-xl border p-4 ${className}`}
+      className={`border-edge-box flex min-w-0 flex-col ${inner ? 'border-t pt-3' : 'bg-surface-base/50 rounded-box border p-4'} ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Heading
           id={headingId}
           tabIndex={jumpId ? -1 : undefined}
-          className="text-text-theme-primary text-base font-semibold"
+          className="text-text-theme-primary text-card"
         >
           {title}
         </Heading>
@@ -51,9 +55,13 @@ export function CampaignPanel({
       {note && (
         <div className="text-text-theme-secondary mt-1 text-sm">{note}</div>
       )}
-      {children && <div className="mt-3 min-w-0 flex-1">{children}</div>}
+      {children && (
+        <InPanel.Provider value>
+          <div className="mt-3 min-w-0 flex-1">{children}</div>
+        </InPanel.Provider>
+      )}
       {footer && (
-        <div className="border-border-theme-subtle mt-3 border-t pt-3 text-sm">
+        <div className="border-edge-box mt-3 border-t pt-3 text-sm">
           {footer}
         </div>
       )}

@@ -247,7 +247,6 @@ export default function EquipmentListPage(): React.ReactElement {
       subtitle={plural(filteredEquipment.length, 'item')}
       breadcrumbs={[{ label: 'Equipment' }]}
       headerActions={headerActions}
-      maxWidth="wide"
     >
       {/* Collapsible Filter Panel */}
       {showFilters && (

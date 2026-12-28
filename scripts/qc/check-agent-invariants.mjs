@@ -29,6 +29,8 @@ import {
   resolveImportToSrcRelative,
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
+import { openBattleControlOwner } from './battle-control-owner.mjs';
+import { openDesignSystem } from './design-system.mjs';
 import { openSignalStore } from './signal-store.mjs';
 import { stripComments } from './source-scanner.ts';
 import { TEST_RESET_HOOKS } from './test-reset-hooks.mjs';
@@ -236,7 +238,7 @@ function checkEngineAndResetImports(relFile, imp, add) {
   }
 }
 
-function checkSrcFile(root, relFile, signalStore, add) {
+function checkSrcFile(root, relFile, signalStore, lookChecks, add) {
   if (isTestFile(relFile)) return;
   const content = fs.readFileSync(path.join(root, relFile), 'utf8');
 
@@ -260,6 +262,8 @@ function checkSrcFile(root, relFile, signalStore, add) {
       `Own icon ${what}; use <AppIcon name="…"> (names in src/components/ui/AppIcon.RULES.md) or add the missing glyph to iconGlyphs.tsx.`,
     );
   }
+
+  for (const check of lookChecks) check.visit(relFile, code);
 
   const signals = signalStore.of(relFile, content);
   const surfaces = surfacesOf(relFile);
@@ -405,7 +409,13 @@ export function auditAgentInvariants({
   const scriptFiles = walkCodeFiles(path.join(root, 'scripts'), root);
 
   const signalStore = openSignalStore();
-  for (const relFile of srcFiles) checkSrcFile(root, relFile, signalStore, add);
+  const lookChecks = [
+    openBattleControlOwner(root, add),
+    openDesignSystem(root, add),
+  ];
+  for (const relFile of srcFiles)
+    checkSrcFile(root, relFile, signalStore, lookChecks, add);
+  for (const check of lookChecks) check.finish();
   checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, signalStore, add);
   signalStore.save();
   // Same roots as the Jest `unit` project.

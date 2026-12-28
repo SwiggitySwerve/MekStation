@@ -70,6 +70,10 @@ import {
 import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { closedToGmCorrections } from '@/utils/gameplay/gmCorrectionRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import {
+  buildViewerVisibility,
+  isUnitHiddenFromViewer,
+} from '@/utils/gameplay/viewerVisibility';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { MatchViewerHead } from './matchViewerHead';
@@ -863,9 +867,29 @@ async function refuseForeignUnitCommand(
     intent.kind === 'Move' && intent.cargo?.kind === 'load'
       ? intent.cargo.unitIds
       : [];
-  return [actorUnitId, ...boarding].every(mayOrder)
-    ? null
-    : refuse('unit-not-owned');
+  if (![actorUnitId, ...boarding].every(mayOrder))
+    return refuse('unit-not-owned');
+  // The engine refuses a hidden target by the battle's own settings. A match
+  // from before v2.2 says only in its metadata that it hides information.
+  if (
+    intent.kind === 'Attack' &&
+    meta.config.fogOfWar &&
+    !session.config.fogOfWar &&
+    unitSide
+  ) {
+    const sight = buildViewerVisibility(
+      { ...session, config: { ...session.config, fogOfWar: true } },
+      ctx.session.getGrid(),
+      unitSide,
+    );
+    if (
+      [intent, ...(intent.secondaryTargets ?? [])].some(({ targetId }) =>
+        isUnitHiddenFromViewer(sight, targetId),
+      )
+    )
+      return refuse('target-hidden');
+  }
+  return null;
 }
 
 /**

@@ -2,6 +2,7 @@
 
 import React from 'react';
 
+import { choiceClasses } from '@/components/ui';
 import { ACCENT_COLOR_CSS } from '@/constants/appearance';
 import { AccentColor, UITheme } from '@/stores/useAppearanceStore';
 
@@ -25,14 +26,10 @@ export function ChoiceTile({
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`focus:ring-accent focus:ring-offset-surface-base flex min-h-11 items-center gap-2 rounded-md border-2 p-2 text-left transition-all focus:ring-2 focus:ring-offset-2 focus:outline-none ${
-        selected
-          ? 'border-accent bg-accent-muted'
-          : 'border-border-theme hover:border-border-theme-strong bg-surface-raised/30'
-      }`}
+      className={`focus:ring-accent focus:ring-offset-surface-base rounded-control flex min-h-11 items-center gap-2 p-2 text-left transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none ${choiceClasses(selected)}`}
     >
       {children}
-      <span className="text-text-theme-primary text-sm font-medium">
+      <span className="text-text-theme-primary text-sm font-normal">
         {label}
       </span>
     </button>
@@ -60,7 +57,7 @@ export function AccentColorPicker({
 
   return (
     <div>
-      <div className="text-text-theme-primary mb-2 text-sm font-medium">
+      <div className="text-text-theme-primary mb-2 text-sm font-normal">
         Accent Color
       </div>
       <div className="text-text-theme-secondary mb-3 text-xs">
@@ -71,10 +68,10 @@ export function AccentColorPicker({
           <button
             key={color.value}
             onClick={() => onChange(color.value)}
-            className={`focus:ring-accent focus:ring-offset-surface-base h-11 w-11 rounded-lg transition-all duration-150 focus:ring-2 focus:ring-offset-2 focus:outline-none ${
+            className={`focus:ring-accent focus:ring-offset-surface-base rounded-control h-11 w-11 transition-all duration-150 focus:ring-2 focus:ring-offset-2 focus:outline-none ${
               value === color.value
                 ? 'scale-125 border-2 border-white shadow-xl ring-4 ring-white/50'
-                : 'border-border-theme hover:border-border-theme-strong border-2 hover:scale-110'
+                : 'border-edge-press hover:border-border-theme-strong border-2 hover:scale-110'
             }`}
             style={{ backgroundColor: ACCENT_COLOR_CSS[color.value].primary }}
             aria-label={color.label}
@@ -98,7 +95,7 @@ export function UIThemePicker({
 
   return (
     <div>
-      <div className="text-text-theme-primary mb-2 text-sm font-medium">
+      <div className="text-text-theme-primary mb-2 text-sm font-normal">
         UI Theme
       </div>
       <div className="text-text-theme-secondary mb-3 text-xs">
@@ -115,22 +112,22 @@ export function UIThemePicker({
           >
             <span
               aria-hidden="true"
-              className={`flex h-6 w-10 shrink-0 gap-0.5 rounded border p-0.5 theme-${theme}`}
+              className={`rounded-tag flex h-6 w-10 shrink-0 gap-0.5 border p-0.5 theme-${theme}`}
               style={{
                 backgroundColor: 'var(--surface-deep)',
                 borderColor: 'var(--border-default)',
               }}
             >
               <span
-                className="w-1/4 rounded-sm"
+                className="rounded-tag w-1/4"
                 style={{ backgroundColor: 'var(--surface-base)' }}
               />
               <span
-                className="flex-1 rounded-sm"
+                className="rounded-tag flex-1"
                 style={{ backgroundColor: 'var(--surface-raised)' }}
               />
               <span
-                className="w-1 rounded-sm"
+                className="rounded-tag w-1"
                 style={{ backgroundColor: 'var(--border-strong)' }}
               />
             </span>

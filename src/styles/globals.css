@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './fonts.css';
 
 /* Print styles for unit cards */
 @import '../components/unit-card/UnitCard.print.css';
@@ -37,6 +38,30 @@
   --color-border-theme-subtle: var(--border-subtle);
   --color-border-theme: var(--border-default);
   --color-border-theme-strong: var(--border-strong);
+
+  /* Edges by what a thing does (src/components/ui/DESIGN-SYSTEM.md):
+     border-edge-box around what you read, border-edge-press around what you
+     press or fill in (3:1 on surface-deep and surface-base). */
+  --color-edge-box: var(--edge-box);
+  --color-edge-press: var(--edge-press);
+
+  /* Corners by role: rounded-tag, rounded-control, rounded-box. */
+  --radius-tag: 0.25rem;
+  --radius-control: 0.5rem;
+  --radius-box: 0.75rem;
+
+  /* Text by role: text-xs (label), text-sm (text), and the three titles, which
+     bring their weight. Two weights: font-normal and font-semibold. */
+  --font-sans: var(--font-app);
+  --text-card: 1rem;
+  --text-card--line-height: 1.5rem;
+  --text-card--font-weight: 600;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.75rem;
+  --text-section--font-weight: 600;
+  --text-page: 1.75rem;
+  --text-page--line-height: 2.25rem;
+  --text-page--font-weight: 600;
 
   /* Tactical HUD (battle header, intent composers): bg-tactical-surface,
      text-tactical-text-muted, border-tactical-border, bg-tactical-primary,
@@ -86,6 +111,9 @@
   /* Font Size (updated by GlobalStyleProvider): a share of the browser's own
      text size, which all rem sizes follow. */
   --font-size-base: 100%;
+
+  /* Record sheets and print keep their own font. */
+  --font-app: 'IBM Plex Sans', Arial, Helvetica, sans-serif;
 }
 
 html {
@@ -93,17 +121,23 @@ html {
 }
 
 body {
-  /* Calm field outline: 70% border-default + 30% border-strong. Measured >= 3:1
-     (WCAG 1.4.11) against surface-base in every theme; the brighter
-     border-strong is reserved for hover and the accent for focus. */
-  --field-border: color-mix(
+  /* The two edges (src/components/ui/DESIGN-SYSTEM.md). `--edge-press` is
+     measured at 3:1 or more (WCAG 1.4.11) against surface-base in every theme;
+     the brighter border-strong is for hover and the accent for focus. */
+  --edge-box: color-mix(
+    in srgb,
+    var(--border-default) 60%,
+    var(--border-subtle)
+  );
+  --edge-press: color-mix(
     in srgb,
     var(--border-strong) 30%,
     var(--border-default)
   );
+  --field-border: var(--edge-press);
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-app);
   margin: 0;
   padding: 0;
 }
@@ -169,7 +203,7 @@ body {
   select {
     background-color: var(--surface-deep);
     border: 1px solid var(--field-border);
-    border-radius: 0.375rem;
+    border-radius: 0.5rem; /* rounded-control */
     padding: 0.5rem 0.75rem;
     font-size: 0.875rem;
     line-height: 1.25rem;
@@ -258,13 +292,43 @@ body {
   }
 }
 
+/* Left and right edge of every page: 16 px on a phone, 24 px above, and the
+   content no wider than 96rem. `PageFrame` uses it. */
+@utility page-edges {
+  padding-inline: max(1rem, (100% - 96rem) / 2);
+  @media (width >= 40rem) {
+    padding-inline: max(1.5rem, (100% - 96rem) / 2);
+  }
+}
+
+/* Parts of one box: a thin line between them, never a box round each. */
+@utility divided {
+  & > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.75rem;
+    border-top: 1px solid var(--edge-box);
+    padding-top: 0.75rem;
+  }
+}
+
+/* A quiet button that starts a row under text: its words, not its unseen edge,
+   line up with that text. */
+@utility quiet-start {
+  margin-inline-start: calc(-0.75rem - 1px);
+}
+
 /* What a button looks like when its own classes say nothing. In the base layer,
    so any utility on the button wins. */
 @layer base {
+  /* Strong is the semibold of the font, not a third weight. */
+  b,
+  strong {
+    font-weight: 600;
+  }
+
   button {
     cursor: pointer;
-    font-weight: 500;
-    border-radius: 0.375rem;
+    font-weight: 400;
+    border-radius: 0.5rem; /* rounded-control */
     padding: 0.5rem 1rem;
     font-size: 0.875rem;
     line-height: 1.25rem;
@@ -323,7 +387,7 @@ body {
 }
 
 .dialog-header-title {
-  @apply text-lg font-medium text-text-theme-primary;
+  @apply text-card text-text-theme-primary;
 }
 
 .dialog-header-subtitle {
@@ -623,7 +687,7 @@ body {
   --surface-raised: #1a2332;
   --border-subtle: rgba(245, 158, 11, 0.2);
   --border-default: rgba(245, 158, 11, 0.4);
-  --border-strong: rgba(245, 158, 11, 0.6);
+  --border-strong: rgba(245, 158, 11, 0.8);
   --text-primary: #fef3c7;
   --text-secondary: #fcd34d;
   --text-muted: #e9b85f;
@@ -813,6 +877,7 @@ body {
   /* The tactical HUD prints light like the rest of the page. */
   :root,
   :root[class] {
+    --font-app: Arial, Helvetica, sans-serif;
     --tactical-surface: var(--surface-base);
     --tactical-surface-raised: var(--surface-raised);
     --tactical-text-strong: var(--text-primary);

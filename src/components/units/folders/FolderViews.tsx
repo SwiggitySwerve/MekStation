@@ -4,7 +4,7 @@
  * a trail back to each level above, then the folders in the open one.
  */
 import { Button } from '@/components/ui';
-import { pressedTint } from '@/components/units/pressedTint';
+import { pressedTint } from '@/components/ui/choice';
 
 import type { IUnitFolder } from './unitFolderApi';
 

@@ -105,7 +105,7 @@ function buildRowClassName({
   readonly className: string;
 }): string {
   return [
-    'border-border-theme-subtle/30 flex min-h-[44px] items-center border-b px-2 py-1',
+    'border-edge-box flex min-h-[44px] items-center border-b px-2 py-1',
     onSelect ? 'active:bg-surface-raised/50 cursor-pointer' : '',
     isSelected ? 'bg-accent/10 border-l-accent border-l-2' : '',
     isFixedOnOmni ? 'opacity-60' : '',
@@ -122,22 +122,22 @@ function EquipmentSummary({
 }): React.ReactElement {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
-      <span className="text-text-theme-primary text-xs font-medium break-words">
+      <span className="text-text-theme-primary text-xs font-normal break-words">
         {item.name}
       </span>
       {item.techTwin && <TechBaseBadge {...item.techTwin} />}
       {item.damage !== undefined && (
-        <span className="flex-shrink-0 text-[10px] text-cyan-400/80">
+        <span className="flex-shrink-0 text-xs text-cyan-400/80">
           {/* Some weapons say it in words, such as "2/missile". */}
           {typeof item.damage === 'number' ? `${item.damage}d` : item.damage}
         </span>
       )}
       {item.targetingComputerCompatible && (
-        <span className="flex-shrink-0 text-[10px] text-green-400/70">TC</span>
+        <span className="flex-shrink-0 text-xs text-green-400/70">TC</span>
       )}
       {isOmni && (
         <span
-          className={`flex-shrink-0 rounded px-0.5 text-[10px] ${
+          className={`rounded-tag flex-shrink-0 px-0.5 text-xs ${
             item.isOmniPodMounted
               ? 'bg-accent/20 text-accent'
               : 'bg-surface-raised text-text-theme-secondary'
@@ -155,7 +155,7 @@ function EquipmentSummary({
         </span>
       )}
       {!item.isRemovable && (
-        <span className="text-text-theme-muted flex-shrink-0 text-[8px]">
+        <span className="text-text-theme-muted flex-shrink-0 text-xs">
           <AppIcon name="lock" size="inline" aria-hidden="true" />
         </span>
       )}
@@ -171,7 +171,7 @@ function LocationCell({
   const others = item.otherLocations ?? [];
   return (
     <div
-      className={`border-border-theme-subtle/20 w-[28px] flex-shrink-0 border-l text-center font-mono text-[10px] ${item.isAllocated ? 'text-green-400' : 'text-red-400'}`}
+      className={`border-edge-box w-[28px] flex-shrink-0 border-l text-center font-mono text-xs ${item.isAllocated ? 'text-green-400' : 'text-red-400'}`}
     >
       {item.isAllocated && item.location
         ? `${getLocationShorthand(item.location)}${others.length > 0 ? `+${others.length}` : ''}`
@@ -188,7 +188,7 @@ function RangeCell({
   readonly ranges: MobileEquipmentItem['ranges'];
 }): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle/20 text-text-theme-secondary w-[44px] flex-shrink-0 border-l text-center font-mono text-[9px]">
+    <div className="border-edge-box text-text-theme-secondary w-[44px] flex-shrink-0 border-l text-center font-mono text-xs">
       {ranges
         ? (mapSheetRangeText(name, name) ??
           `${ranges.short}/${ranges.medium}/${ranges.long}`)
@@ -200,7 +200,7 @@ function RangeCell({
 function HeatCell({ heat }: { readonly heat?: number }): React.ReactElement {
   return (
     <div
-      className={`border-border-theme-subtle/20 w-[20px] flex-shrink-0 border-l text-center font-mono text-[10px] ${heat && heat > 0 ? 'text-red-400' : 'text-text-theme-muted'}`}
+      className={`border-edge-box w-[20px] flex-shrink-0 border-l text-center font-mono text-xs ${heat && heat > 0 ? 'text-red-400' : 'text-text-theme-muted'}`}
     >
       {heat ?? 0}
     </div>
@@ -216,7 +216,7 @@ function NumberCell({
 }): React.ReactElement {
   return (
     <div
-      className={`border-border-theme-subtle/20 text-text-theme-secondary ${widthClass} flex-shrink-0 border-l text-center font-mono text-[10px]`}
+      className={`border-edge-box text-text-theme-secondary ${widthClass} flex-shrink-0 border-l text-center font-mono text-xs`}
     >
       {value}
     </div>
@@ -245,11 +245,11 @@ function AssignmentAction({
   readonly onUnassignClick: (e: React.MouseEvent) => void;
 }): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle/20 relative flex h-[44px] w-[45px] flex-shrink-0 items-center justify-center border-l">
+    <div className="border-edge-box relative flex h-[44px] w-[45px] flex-shrink-0 items-center justify-center border-l">
       {canShowActions && item.isAllocated && onUnassign ? (
         <button
           onClick={onUnassignClick}
-          className={`flex h-full w-full items-center justify-center text-base transition-all active:scale-95 ${showConfirmUnassign ? 'bg-amber-900/40 text-amber-400' : 'text-text-theme-secondary hover:bg-amber-900/20 hover:text-amber-400'}`}
+          className={`flex h-full w-full items-center justify-center text-sm transition-all active:scale-95 ${showConfirmUnassign ? 'bg-amber-900/40 text-amber-400' : 'text-text-theme-secondary hover:bg-amber-900/20 hover:text-amber-400'}`}
           aria-label={`${showConfirmUnassign ? 'Confirm unassign' : 'Unassign'} ${equipmentRowName(item.name, item.techTwin)} from ${item.location}`}
           title={
             showConfirmUnassign ? 'Confirm unassign' : 'Unassign from slot'
@@ -270,7 +270,7 @@ function AssignmentAction({
             e.stopPropagation();
             onToggleLocationMenu?.();
           }}
-          className={`flex h-full w-full items-center justify-center text-base transition-all active:scale-95 ${isLocationMenuOpen ? 'bg-green-900/40 text-green-400' : 'text-text-theme-secondary hover:bg-green-900/20 hover:text-green-400'}`}
+          className={`flex h-full w-full items-center justify-center text-sm transition-all active:scale-95 ${isLocationMenuOpen ? 'bg-green-900/40 text-green-400' : 'text-text-theme-secondary hover:bg-green-900/20 hover:text-green-400'}`}
           aria-label={`Assign ${equipmentRowName(item.name, item.techTwin)} to location`}
           aria-expanded={isLocationMenuOpen}
           title="Assign to location"
@@ -303,11 +303,11 @@ function RemoveAction({
   readonly onRemoveClick: (e: React.MouseEvent) => void;
 }): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle/20 flex h-[44px] w-[45px] flex-shrink-0 items-center justify-center border-l">
+    <div className="border-edge-box flex h-[44px] w-[45px] flex-shrink-0 items-center justify-center border-l">
       {canShowActions && onRemove && (
         <button
           onClick={onRemoveClick}
-          className={`flex h-full w-full items-center justify-center text-lg font-medium transition-all active:scale-95 ${showConfirmRemove ? 'bg-red-900/40 text-red-400' : 'text-text-theme-secondary hover:bg-red-900/20 hover:text-red-400'}`}
+          className={`text-card flex h-full w-full items-center justify-center transition-all active:scale-95 ${showConfirmRemove ? 'bg-red-900/40 text-red-400' : 'text-text-theme-secondary hover:bg-red-900/20 hover:text-red-400'}`}
           aria-label={`${showConfirmRemove ? 'Confirm removal of' : 'Remove'} ${equipmentRowName(item.name, item.techTwin)}${item.location ? ` from ${item.location}` : ''}`}
           title={showConfirmRemove ? 'Confirm remove' : 'Remove from unit'}
         >
@@ -371,7 +371,7 @@ export function MobileEquipmentRow({
     >
       <div
         aria-hidden="true"
-        className={`mr-1.5 h-6 w-1 flex-shrink-0 rounded-sm ${getCategoryIndicatorClass(item.category)}`}
+        className={`rounded-tag mr-1 h-6 w-1 flex-shrink-0 ${getCategoryIndicatorClass(item.category)}`}
       />
       <button
         type="button"
@@ -387,7 +387,7 @@ export function MobileEquipmentRow({
       >
         <EquipmentSummary item={item} isOmni={isOmni} />
         {!item.isAllocated && (
-          <span className="block text-[10px]">
+          <span className="block text-xs">
             <GlobalLoadoutTrayPlacementStatus />
           </span>
         )}

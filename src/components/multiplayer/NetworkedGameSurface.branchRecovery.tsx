@@ -8,9 +8,9 @@ import React from 'react';
 export function BranchRecoveryInstruction({
   recoveryAction,
 }: {
-  readonly recoveryAction: string | null;
+  readonly recoveryAction: string | null | undefined;
 }): React.ReactElement | null {
-  if (recoveryAction === null) return null;
+  if (!recoveryAction) return null;
   return (
     <span
       data-testid="tactical-branch-recovery-action"

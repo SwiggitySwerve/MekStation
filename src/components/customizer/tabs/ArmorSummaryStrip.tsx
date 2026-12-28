@@ -30,7 +30,7 @@ export function ArmorSummaryStrip(
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
         <div className={cs.layout.statRow}>
           <span className={`text-sm ${cs.text.label}`}>Tonnage:</span>
-          <span className="text-text-theme-primary text-lg font-bold tabular-nums">
+          <span className="text-text-theme-primary text-card tabular-nums">
             {formatTons(armorTonnage)}
           </span>
         </div>
@@ -38,7 +38,7 @@ export function ArmorSummaryStrip(
           <div className={cs.layout.statRow}>
             <span className={`text-sm ${cs.text.label}`}>Allocated:</span>
             <span
-              className={`text-lg font-bold tabular-nums ${allocatedPoints > maxTotalArmor ? 'text-red-400' : 'text-text-theme-primary'}`}
+              className={`text-card tabular-nums ${allocatedPoints > maxTotalArmor ? 'text-red-400' : 'text-text-theme-primary'}`}
             >
               {allocatedPoints} / {maxTotalArmor}
             </span>

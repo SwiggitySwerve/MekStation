@@ -91,7 +91,7 @@ export function InfantryPlatoonCounter({
 
   return (
     <div
-      className={`bg-surface-base border-border-theme-subtle flex flex-col gap-4 rounded-lg border p-4 ${className}`}
+      className={`bg-surface-base border-edge-box rounded-box flex flex-col gap-4 border p-4 ${className}`}
       data-testid="infantry-platoon-counter"
       aria-label={`Infantry platoon: ${current} of ${maxTroopers} troopers`}
     >
@@ -101,7 +101,7 @@ export function InfantryPlatoonCounter({
           Platoon Strength
         </h4>
         <span
-          className={`text-xs font-medium ${styles.counter}`}
+          className={`text-xs font-normal ${styles.counter}`}
           data-testid="infantry-threshold-label"
         >
           {styles.label}
@@ -111,7 +111,7 @@ export function InfantryPlatoonCounter({
       {/* Large trooper counter */}
       <div className="flex flex-col items-center gap-1">
         <span
-          className={`font-mono text-5xl font-bold tabular-nums ${styles.counter}`}
+          className={`text-page font-mono tabular-nums ${styles.counter}`}
           data-testid="infantry-current-count"
         >
           {current}
@@ -123,7 +123,7 @@ export function InfantryPlatoonCounter({
 
       {/* Strength bar */}
       <div
-        className="bg-surface-raised h-3 w-full overflow-hidden rounded"
+        className="bg-surface-raised rounded-tag h-3 w-full overflow-hidden"
         role="progressbar"
         aria-valuenow={current}
         aria-valuemin={0}
@@ -131,7 +131,7 @@ export function InfantryPlatoonCounter({
         aria-label="Platoon strength"
       >
         <div
-          className={`h-full rounded transition-all ${styles.bar}`}
+          className={`rounded-control h-full transition-all ${styles.bar}`}
           style={{ width: `${ratio * 100}%` }}
         />
       </div>
@@ -155,7 +155,7 @@ export function InfantryPlatoonCounter({
       </div>
 
       {/* No per-location armor notice — TM §infantry damage */}
-      <div className="border-border-theme-subtle rounded border border-dashed px-3 py-2">
+      <div className="border-edge-box border-t pt-3">
         <p className="text-text-theme-secondary text-xs leading-relaxed">
           <span className="text-text-theme-primary font-semibold">
             No per-location armor.

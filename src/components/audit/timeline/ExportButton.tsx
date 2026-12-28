@@ -159,12 +159,12 @@ export function ExportButton({
       {isOpen && (
         <div
           ref={dropdownRef}
-          className="bg-surface-raised/95 border-border-theme animate-in fade-in slide-in-from-top-2 absolute top-full right-0 z-50 mt-2 min-w-[200px] rounded-lg border py-1 shadow-xl backdrop-blur-md duration-150"
+          className="bg-surface-raised/95 border-edge-box animate-in fade-in slide-in-from-top-2 rounded-control absolute top-full right-0 z-50 mt-2 min-w-[200px] border py-1 shadow-xl backdrop-blur-md duration-150"
         >
           {/* JSON Export */}
           <button
             onClick={handleExportJson}
-            className="text-text-theme-secondary hover:bg-surface-base/60 hover:text-text-theme-primary flex w-full items-center gap-3 px-4 py-2.5 text-sm transition-colors duration-100"
+            className="text-text-theme-secondary hover:bg-surface-base/60 hover:text-text-theme-primary flex w-full items-center gap-3 px-4 py-2 text-sm transition-colors duration-100"
           >
             <AppIcon name="document" size="inline" />
             <span className="flex-1 text-left">Export as JSON</span>
@@ -173,19 +173,19 @@ export function ExportButton({
           {/* CSV Export */}
           <button
             onClick={handleExportCsv}
-            className="text-text-theme-secondary hover:bg-surface-base/60 hover:text-text-theme-primary flex w-full items-center gap-3 px-4 py-2.5 text-sm transition-colors duration-100"
+            className="text-text-theme-secondary hover:bg-surface-base/60 hover:text-text-theme-primary flex w-full items-center gap-3 px-4 py-2 text-sm transition-colors duration-100"
           >
             <AppIcon name="table" size="inline" />
             <span className="flex-1 text-left">Export as CSV</span>
           </button>
 
           {/* Divider */}
-          <div className="border-border-theme-subtle my-1 border-t" />
+          <div className="border-edge-box my-1 border-t" />
 
           {/* Copy to Clipboard */}
           <button
             onClick={handleCopyToClipboard}
-            className="text-text-theme-secondary hover:bg-surface-base/60 hover:text-text-theme-primary flex w-full items-center gap-3 px-4 py-2.5 text-sm transition-colors duration-100"
+            className="text-text-theme-secondary hover:bg-surface-base/60 hover:text-text-theme-primary flex w-full items-center gap-3 px-4 py-2 text-sm transition-colors duration-100"
           >
             {copied ? (
               <>

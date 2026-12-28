@@ -240,7 +240,7 @@ describe('UnitCardListView BV and movement projection', () => {
     });
   });
 
-  it('navigates to the unit detail route when a list card is clicked', async () => {
+  it('links the whole list card to the unit detail route', async () => {
     jest.spyOn(customUnitApiService, 'getById').mockResolvedValue(null);
 
     render(
@@ -259,8 +259,10 @@ describe('UnitCardListView BV and movement projection', () => {
       expect(screen.getByText('Unavailable')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText('Hunchback HBK-4G'));
-    expect(push).toHaveBeenCalledWith('/units/custom-nav%2F1');
+    // The link covers the card, so the keyboard reaches it too.
+    const link = screen.getByRole('link', { name: 'Hunchback HBK-4G' });
+    expect(link).toHaveAttribute('href', '/units/custom-nav%2F1');
+    expect(link).toHaveClass('after:absolute', 'after:inset-0');
   });
 });
 

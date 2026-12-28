@@ -38,7 +38,7 @@ interface StepperProps {
   children?: React.ReactNode;
 }
 
-const buttonClasses = `focus-visible:ring-accent ${CONTROL_HEIGHT} min-w-11 border border-border-theme bg-surface-raised !px-2 !py-0 text-sm text-text-theme-primary hover:bg-border-theme focus-visible:ring-2 focus-visible:outline-none ${disabledButtonClasses}`;
+const buttonClasses = `focus-visible:ring-accent ${CONTROL_HEIGHT} min-w-11 border border-edge-press bg-surface-raised !px-2 !py-0 text-sm text-text-theme-primary hover:bg-border-theme focus-visible:ring-2 focus-visible:outline-none ${disabledButtonClasses}`;
 
 /** A number between a minus and a plus button; all three are equally high. */
 export function Stepper({
@@ -109,7 +109,7 @@ export function Stepper({
           step={step}
           data-testid={testIds?.input}
           {...inputProps}
-          className={`${CONTROL_HEIGHT} border-border-theme text-text-theme-primary focus-visible:ring-accent min-w-11 flex-1 [appearance:textfield] rounded-none border bg-[var(--field-surface,var(--surface-deep))] px-2 py-1 text-center text-sm focus-visible:ring-2 focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+          className={`${CONTROL_HEIGHT} border-edge-press text-text-theme-primary focus-visible:ring-accent min-w-11 flex-1 [appearance:textfield] rounded-none border bg-[var(--field-surface,var(--surface-deep))] px-2 py-1 text-center text-sm focus-visible:ring-2 focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
         />
       )}
       <button

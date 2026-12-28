@@ -112,7 +112,7 @@ describe('buildCommandRegistry', () => {
   });
 
   it('GM family is excluded when shellMode !== "gm"', () => {
-    for (const mode of ['combat', 'replay', 'spectator'] as const) {
+    for (const mode of ['combat', 'spectator'] as const) {
       const commands = buildCommandRegistry(makeCtx(), mode);
       const ids = commands.map((c) => c.id);
       expect(ids.some((id) => id.startsWith('gm.'))).toBe(false);

@@ -113,11 +113,9 @@ export function AwardGrid({
     <>
       <Card className={className}>
         {/* Header */}
-        <div className="border-border-theme-subtle mb-6 flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="border-edge-box mb-6 flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-text-theme-primary text-lg font-bold">
-              Awards
-            </h3>
+            <h3 className="text-text-theme-primary text-card">Awards</h3>
             <p className="text-text-theme-muted text-sm">
               {earnedCount} of {totalVisible} earned
             </p>

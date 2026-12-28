@@ -217,24 +217,33 @@ describe('hosted movement capabilities', () => {
     expect(derive).toHaveBeenCalledTimes(1);
   });
 
-  it('derives nothing for a spectator or a simultaneous battle', async () => {
+  it('derives nothing for a spectator', async () => {
     const derive = walkingDerive({ own: 4 });
     const units = [unit('own', GameSide.Player, 'mech:atlas')];
     expect(
       (await deriveCapabilities(session(units), null, NONE, ports(derive)))
         .size,
     ).toBe(0);
-    expect(
-      (
-        await deriveCapabilities(
-          session(units, { sequenced: false }),
-          GameSide.Player,
-          NONE,
-          ports(derive),
-        )
-      ).size,
-    ).toBe(0);
     expect(derive).not.toHaveBeenCalled();
+  });
+
+  it("derives only the player's own units in a battle from before units took turns", async () => {
+    const derive = walkingDerive({ own: 4, foe: 6 });
+    const result = await deriveCapabilities(
+      session(
+        [
+          unit('own', GameSide.Player, 'mech:atlas'),
+          unit('foe', GameSide.Opponent, 'mech:atlas'),
+        ],
+        { sequenced: false },
+      ),
+      GameSide.Player,
+      NONE,
+      ports(derive),
+    );
+    expect([...result.keys()]).toEqual(['own']);
+    // The other side is not even asked for.
+    expect(JSON.stringify(derive.mock.calls)).not.toContain('foe');
   });
 
   it('never falls back to the catalog when an assigned copy cannot be verified', async () => {

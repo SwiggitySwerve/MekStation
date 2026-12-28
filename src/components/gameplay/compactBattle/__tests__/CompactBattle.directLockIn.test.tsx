@@ -23,8 +23,8 @@ import {
   createDemoSession,
   createInteractiveSessionStub,
   GameplayLayout,
+  resizeBattle,
 } from '../../__tests__/addInteractiveCombatCoreUI.smoke.test-helpers';
-import { resizeTo } from '../../__tests__/viewport.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -146,43 +146,43 @@ async function pickRun(): Promise<void> {
 }
 
 describe('Phone movement draft: direct Lock In', () => {
-  beforeEach(async () => {
-    await resizeTo(390, 844);
+  beforeEach(() => {
+    resizeBattle(390, 844);
   });
 
-  afterEach(async () => {
-    await resizeTo(original.width, original.height);
+  afterEach(() => {
+    resizeBattle(original.width, original.height);
     act(() => {
       useGameplayStore.getState().resetComposition();
       useGameplayStore.setState({ session: null });
     });
   });
 
-  it('switches right-edge groups and keeps independent layer choices when their parent closes', async () => {
+  it('keeps map and layer groups in the menu and remembers each layer when it closes', async () => {
     const user = userEvent.setup();
     const { commit } = play(true);
     const tools = within(screen.getByRole('group', { name: 'Battle tools' }));
-    const targeting = tools.getByRole('button', { name: 'Targeting' });
-    const terrain = tools.getByRole('button', { name: 'Terrain' });
-    expect(
-      tools
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Battle menu', 'Map', 'Terrain', 'Targeting']);
-    for (const id of [
-      'zoom-in-btn',
-      'zoom-out-btn',
-      'reset-view-btn',
-      'projection-rotate-left',
-      'projection-rotate-right',
-    ]) {
+    const menu = tools.getByRole('button', { name: 'Battle menu' });
+    expect(tools.getAllByRole('button')).toEqual([menu]);
+    const actions = within(panel());
+    const camera = ['zoom-in-btn', 'zoom-out-btn', 'reset-view-btn'];
+    for (const id of camera) expect(screen.getByTestId(id)).not.toBeVisible();
+    for (const id of ['projection-rotate-left', 'projection-rotate-right']) {
       const control = screen.getByTestId(id);
       expect(control).toBeVisible();
       expect(panel()).not.toContainElement(control);
     }
+    await user.click(menu);
+    const targeting = actions.getByRole('button', { name: 'Targeting' });
+    const terrain = actions.getByRole('button', { name: 'Terrain' });
+    await user.click(actions.getByRole('button', { name: 'Map' }));
+    for (const id of camera) expect(actions.getByTestId(id)).toBeVisible();
+    await user.click(menu);
+    expect(panel()).not.toBeVisible();
+    await user.click(menu);
     await user.click(targeting);
     expect(targeting).toHaveAttribute('aria-expanded', 'true');
-    const actions = within(panel());
+    expect(panel()).toHaveAttribute('data-map-section', 'Targeting');
     const sight = actions.getByRole('button', { name: 'Line of sight' });
     const arcs = actions.getByRole('button', { name: 'Firing arcs' });
     expect(actions.queryByRole('button', { name: 'Elevation' })).toBeNull();
@@ -191,6 +191,8 @@ describe('Phone movement draft: direct Lock In', () => {
     await user.click(arcs);
     expect(sight).toHaveAttribute('aria-pressed', 'true');
     expect(arcs).toHaveAttribute('aria-pressed', String(expectedArc));
+    await user.click(menu);
+    await user.click(menu);
     await user.click(terrain);
     expect(targeting).toHaveAttribute('aria-expanded', 'false');
     expect(terrain).toHaveAttribute('aria-expanded', 'true');
@@ -198,8 +200,9 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(actions.getByRole('button', { name: 'Movement' })).toBeVisible();
     expect(actions.getByRole('button', { name: 'Elevation' })).toBeVisible();
     expect(actions.getByRole('button', { name: 'Cover' })).toBeVisible();
-    await user.click(terrain);
+    await user.click(menu);
     expect(panel()).not.toBeVisible();
+    await user.click(menu);
     await user.click(targeting);
     expect(
       actions.getByRole('button', { name: 'Line of sight' }),
@@ -208,7 +211,7 @@ describe('Phone movement draft: direct Lock In', () => {
       actions.getByRole('button', { name: 'Firing arcs' }),
     ).toHaveAttribute('aria-pressed', String(expectedArc));
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(targeting).toHaveFocus());
+    await waitFor(() => expect(menu).toHaveFocus());
     expect(commit).not.toHaveBeenCalled();
   });
 
@@ -266,25 +269,26 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(active).toBeVisible();
     const menu = screen.getByTestId('compact-menu');
     await user.click(menu);
-    expect(within(panel()).getByRole('button', { name: 'Help' })).toHaveFocus();
+    expect(
+      within(panel()).getByRole('button', { name: 'Unit actions' }),
+    ).toHaveFocus();
+    expect(within(panel()).getByRole('button', { name: 'Help' })).toBeVisible();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(menu).toHaveFocus());
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it('opens the modes alone and keeps one forecast and commit while browsing other actions', async () => {
+  it('opens the modes with the postures and keeps one forecast and commit through both', async () => {
     const { commit } = play(true);
     await openOrders();
-    const more = within(panel()).getByRole('button', {
-      name: 'More movement options',
-    });
-    const ledger = screen.getByTestId('movement-cost-ledger');
     const posture = screen.getByTestId('movement-posture-palette');
     const run = screen.getByTestId('budget-option-run');
     expect(within(panel()).queryByRole('heading')).not.toBeInTheDocument();
-    expect(more).toHaveAttribute('aria-expanded', 'false');
-    expect(ledger).not.toBeVisible();
-    expect(posture).not.toBeVisible();
+    // Nothing is a second tap away, and no list of prices lies over the map.
+    expect(screen.queryByRole('button', { name: /^More/ })).toBeNull();
+    expect(screen.queryByTestId('movement-cost-ledger')).toBeNull();
+    expect(panel()).toContainElement(posture);
+    expect(posture).toBeVisible();
     expect(run).toBeVisible();
     expect(screen.getByTestId('budget-check-run-0')).not.toBeVisible();
     expect(screen.getByTestId('movement-risk')).toBeVisible();
@@ -296,33 +300,15 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(lock).toHaveAccessibleDescription(
       /Run 1 of 5 MP.*Heat \+2.*Fire \+2.*1 roll/,
     );
-    await userEvent.click(more);
-    expect(more).toHaveAttribute('aria-expanded', 'true');
-    expect(ledger).not.toBeVisible();
-    expect(posture).not.toBeVisible();
-    const cost = within(panel()).getByRole('button', { name: 'Movement Cost' });
-    const stances = within(panel()).getByRole('button', { name: 'Posture' });
-    await userEvent.click(cost);
-    expect(cost).toHaveAttribute('aria-expanded', 'true');
-    expect(ledger).toBeVisible();
-    expect(posture).not.toBeVisible();
-    await userEvent.click(stances);
-    expect(ledger).not.toBeVisible();
-    expect(posture).toBeVisible();
-    await userEvent.click(stances);
+    await closeOrders();
     expect(posture).not.toBeVisible();
     expect(run).not.toBeVisible();
     expect(onlyLockIn()).toBe(lock);
     expect(summary).toBeVisible();
-    await userEvent.click(more);
-    expect(ledger).not.toBeVisible();
+    await openOrders();
+    expect(posture).toBeVisible();
     expect(run).toBeVisible();
     expect(run).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(more);
-    await closeOrders();
-    await openOrders();
-    expect(ledger).not.toBeVisible();
-    expect(run).toBeVisible();
     expect(onlyLockIn()).toBe(lock);
     expect(commit).not.toHaveBeenCalled();
   });
@@ -355,7 +341,7 @@ describe('Phone movement draft: direct Lock In', () => {
       [900, 1180],
       [1440, 900],
     ]) {
-      await resizeTo(width, height);
+      resizeBattle(width, height);
       expect(
         screen.getByTestId('focused-movement-effects'),
       ).toHaveAccessibleName(/Run 1 of 5 MP/);
@@ -374,13 +360,24 @@ describe('Phone movement draft: direct Lock In', () => {
     const edit = screen.getByTestId('compact-orders');
     const summary = screen.getByTestId('movement-lock-in-summary');
     expect(edit).toContainElement(summary);
-    expect(edit.querySelector('[data-route-icon]')).toBeInTheDocument();
+    // Its face is the chosen speed: two chevrons and the MP of the run.
+    expect(edit.querySelectorAll('[data-speed-mark]')).toHaveLength(2);
+    expect(edit.querySelector('[data-speed]')).toHaveTextContent('5');
+    expect(edit.querySelector('[data-icon-name="chevrons-right"]')).toBeNull();
     const effects = screen.getByTestId('focused-movement-effects');
+    expect(effects).not.toBeVisible();
+    const menu = screen.getByTestId('compact-menu');
+    await userEvent.click(menu);
+    await userEvent.click(
+      within(panel()).getByRole('button', { name: 'Unit actions' }),
+    );
     expect(effects).toBeVisible();
     expect(effects).toHaveAccessibleName(
       /Run 1 of 5 MP.*Heat \+2.*Your fire \+2/,
     );
     expect(edit).not.toContainElement(effects);
+    await userEvent.click(menu);
+    expect(effects).not.toBeVisible();
     expect(screen.getByTestId('facing-picker-trigger')).toBeVisible();
     expect(summary).toHaveTextContent(/Heat \+2.*Fire \+2/);
     expect(edit).toHaveAccessibleName(/Edit route and facing/);
@@ -462,6 +459,9 @@ describe('Phone movement draft: direct Lock In', () => {
     expect(screen.getByTestId('budget-option-run')).not.toBeVisible();
     expect(onlyLockIn()).toBeVisible();
     await userEvent.keyboard('{Escape}');
+    expect(facing).toHaveAttribute('aria-expanded', 'false');
+    // The pad and the speeds take turns in this corner.
+    await openOrders();
     expect(facing).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByTestId('budget-option-run')).toBeVisible();
     // The warning remains a distinct control beside the commit.

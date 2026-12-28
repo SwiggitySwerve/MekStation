@@ -223,7 +223,7 @@ export function UnitInfoBanner({
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <h2
               title={stats.name}
-              className="text-text-theme-primary min-w-0 truncate text-lg font-semibold tracking-tight"
+              className="text-text-theme-primary text-card min-w-0 truncate tracking-tight"
             >
               {stats.name}
             </h2>
@@ -274,7 +274,7 @@ export function UnitInfoBanner({
               chevron on the status chip at the right edge. */}
           <button
             type="button"
-            className={`text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded !p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] md:hidden ${workbenchStyles.compactToggle}`}
+            className={`text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary rounded-control flex h-11 w-11 flex-col items-center justify-center gap-0.5 !p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] md:hidden ${workbenchStyles.compactToggle}`}
             aria-expanded={showReadouts}
             aria-controls={readoutsId}
             aria-label={toggleLabel}
@@ -283,7 +283,7 @@ export function UnitInfoBanner({
           >
             <span
               aria-hidden="true"
-              className="text-xs leading-[14px] font-medium tracking-wide uppercase"
+              className="text-xs leading-[14px] font-normal tracking-wide uppercase"
             >
               {showReadouts ? 'Less' : 'More'}
             </span>

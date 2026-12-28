@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { IHexCoordinate } from '@/types/gameplay';
 import type {
+  ITacticalMapHexProjection,
   ITacticalMapProjectionSourceReference,
   TacticalMapCombatProjectionStatus,
   TacticalMapHexProjectionIntent,
@@ -12,6 +13,8 @@ import type {
 } from '@/utils/gameplay/tacticalMapProjection';
 
 import { formatTacticalProjectionSourceLabels } from '@/utils/gameplay/tacticalMapProjection';
+
+import type { ILabelRect } from '../tabletop/labelTypes';
 
 import { hasLegacyAttackRangeSource } from './HexCell.overlayModel';
 import {
@@ -106,6 +109,49 @@ function formatProjectionStatusTitle({
   return parts.join('; ');
 }
 
+export type ProjectionBadgeFacts = Partial<
+  Pick<
+    ITacticalMapHexProjection,
+    | 'status'
+    | 'combatStatus'
+    | 'movementCostStatus'
+    | 'movementHazardStatus'
+    | 'sourceReferences'
+  >
+>;
+
+/** Upright world units, shared by the painted badge and tabletop label layout. */
+export function projectionBadgeLayout(
+  {
+    status,
+    combatStatus,
+    movementCostStatus,
+    movementHazardStatus,
+    sourceReferences,
+  }: ProjectionBadgeFacts,
+  x: number,
+  y: number,
+  compact: boolean,
+): { readonly label: string; readonly rect: ILabelRect } | null {
+  const label = formatProjectionStatusLabel(
+    status,
+    combatStatus,
+    movementCostStatus,
+    movementHazardStatus,
+    sourceReferences,
+  );
+  if (!label || (compact && (label === 'CST' || label === 'RNG'))) return null;
+  return {
+    label,
+    rect: {
+      x: x - 40,
+      y: y - 21,
+      width: Math.max(28, label.length * 6 + 10),
+      height: 12,
+    },
+  };
+}
+
 export function ProjectionStatusBadge(
   props: {
     readonly compact?: boolean;
@@ -131,18 +177,11 @@ export function ProjectionStatusBadge(
     sourceReferences,
     explanation,
   } = props;
-  const label = formatProjectionStatusLabel(
-    status,
-    combatStatus,
-    movementCostStatus,
-    movementHazardStatus,
-    sourceReferences,
-  );
-  if (!label || !status || (compact && (label === 'CST' || label === 'RNG')))
-    return null;
+  const badge = projectionBadgeLayout(props, x, y, compact);
+  if (!status || !badge) return null;
+  const { label, rect } = badge;
 
   const title = formatProjectionStatusTitle({ ...props, status });
-  const width = Math.max(28, label.length * 6 + 10);
   const fill =
     status === 'mixed'
       ? '#92400e'
@@ -182,10 +221,7 @@ export function ProjectionStatusBadge(
     >
       <title>{title}</title>
       <rect
-        x={x - 40}
-        y={y - 21}
-        width={width}
-        height={12}
+        {...rect}
         rx={3}
         fill={fill}
         opacity={0.94}
@@ -194,8 +230,8 @@ export function ProjectionStatusBadge(
         strokeWidth={0.75}
       />
       <text
-        x={x - 40 + width / 2}
-        y={y - 12}
+        x={rect.x + rect.width / 2}
+        y={rect.y + 9}
         textAnchor="middle"
         fontSize={8}
         fontWeight="bold"

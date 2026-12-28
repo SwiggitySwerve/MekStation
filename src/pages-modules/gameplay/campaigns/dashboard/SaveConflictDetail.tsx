@@ -60,9 +60,9 @@ export function PendingWriteConflictDetail({
     return (
       <div
         data-testid="campaign-pending-write-conflict"
-        className="border-border-theme-subtle max-w-md border-y py-3"
+        className="border-edge-box max-w-md border-y py-3"
       >
-        <StatList className="text-base tabular-nums">
+        <StatList className="text-sm tabular-nums">
           <div data-testid="campaign-pending-write-local">
             <StatRow
               label="This Browser"

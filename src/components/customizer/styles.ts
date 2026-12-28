@@ -2,23 +2,23 @@
 
 const panel = {
   /** Main content panel - bg-surface-base with border */
-  main: 'bg-surface-base rounded-lg border border-border-theme p-4',
+  main: 'bg-surface-base rounded-box border border-edge-box p-4',
 
   /** Compact summary bar at top of tabs */
   summary:
-    'bg-surface-base/50 rounded-lg border border-border-theme-subtle px-4 py-2',
+    'bg-surface-base/50 rounded-control border border-edge-box px-4 py-2',
 } as const;
 
 const text = {
   /** Card title - one size for every card/section heading across tabs */
-  cardTitle: 'text-lg font-semibold text-text-theme-primary',
+  cardTitle: 'text-card text-text-theme-primary',
 
   /** Sub-section label inside a card (CHASSIS, DRIVE SYSTEM, SYSTEM MANUFACTURERS) */
   subsection:
     'text-xs font-semibold tracking-wider uppercase text-text-theme-secondary',
 
   /** The same card title with its gap to the fields below */
-  sectionTitle: 'text-lg font-semibold text-text-theme-primary mb-4',
+  sectionTitle: 'text-card text-text-theme-primary mb-4',
 
   /** Form field label */
   label: 'text-sm text-text-theme-secondary',
@@ -27,13 +27,13 @@ const text = {
   secondary: 'text-xs text-text-theme-secondary',
 
   /** Stat value */
-  value: 'font-medium text-text-theme-primary',
+  value: 'font-normal text-text-theme-primary',
 
   /** Negative/error value - red */
-  valueNegative: 'font-medium text-red-400',
+  valueNegative: 'font-normal text-red-400',
 
   /** Warning value - amber (kept for semantic warning indication) */
-  valueWarning: 'font-medium text-amber-400',
+  valueWarning: 'font-normal text-amber-400',
 } as const;
 
 const input = {

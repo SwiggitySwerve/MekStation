@@ -186,7 +186,7 @@ export function BlueprintArmorDiagram({
 
   return (
     <div
-      className={`bg-surface-base border-border-theme @container flex flex-col rounded-lg border p-3 sm:p-4 ${className}`}
+      className={`bg-surface-base border-edge-box rounded-box @container flex flex-col border p-3 sm:p-4 ${className}`}
       data-armor-variant="clean-tech"
       data-armor-design="blueprint"
     >

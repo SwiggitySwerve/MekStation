@@ -36,11 +36,11 @@ const sizeConfig = {
   sm: {
     badge: 'w-6 h-6 text-xs',
     gap: 'gap-1',
-    overflow: 'text-xs px-1.5',
+    overflow: 'text-xs px-2',
   },
   md: {
     badge: 'w-8 h-8 text-xs',
-    gap: 'gap-1.5',
+    gap: 'gap-2',
     overflow: 'text-xs px-2',
   },
 };
@@ -66,7 +66,7 @@ function MiniBadge({
   const iconLetter = award.name.charAt(0).toUpperCase();
 
   const isLegendary = award.rarity === AwardRarity.Legendary;
-  const className = ` ${config.badge} flex items-center justify-center rounded-full border font-bold uppercase transition-all duration-200 ${rarityBg} ${rarityColor} ${isLegendary ? 'border-amber-500/60' : 'border-transparent'}`;
+  const className = ` ${config.badge} flex items-center justify-center rounded-full border font-semibold uppercase transition-all duration-200 ${rarityBg} ${rarityColor} ${isLegendary ? 'border-amber-500/60' : 'border-transparent'}`;
 
   // Without a handler the badge is not a control: inside a link (the pilot
   // card) a button would nest one interactive element in another.
@@ -153,7 +153,7 @@ export function AwardRibbon({
       {/* Overflow indicator */}
       {overflowCount > 0 && (
         <span
-          className={` ${config.overflow} bg-surface-raised/80 border-border-theme-subtle text-text-theme-muted h-full rounded-full border py-0.5`}
+          className={` ${config.overflow} bg-surface-raised/80 border-edge-box text-text-theme-muted h-full rounded-full border py-0.5`}
         >
           +{overflowCount}
         </span>

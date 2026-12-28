@@ -33,6 +33,7 @@ import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpe
 import type { IMovementComposerContext } from '../composer.types';
 
 import { MovementIntentComposer } from '../MovementIntentComposer';
+import { routePrices } from './routePrices.test-helpers';
 
 const wolverine: IMovementCapability = {
   walkMP: 5,
@@ -163,14 +164,6 @@ describe('MovementIntentComposer route-checked budgets', () => {
     expect(screen.queryByTestId('budget-option-walk')).not.toBeInTheDocument();
     expect(screen.queryByTestId('budget-option-run')).not.toBeInTheDocument();
     expect(screen.getByTestId('budget-forced-badge-jump')).toBeInTheDocument();
-    for (const mode of ['walk', 'run']) {
-      const chip = screen.getByTestId('ledger-budget-' + mode);
-      expect(chip).toHaveAttribute('data-budget-affordability', 'blocked');
-      expect(chip).toHaveTextContent('route blocked');
-      expect(chip).not.toHaveTextContent('left');
-    }
-    expect(screen.getByTestId('ledger-budget-jump')).toHaveTextContent(
-      '0 left',
-    );
+    expect(routePrices()).toEqual({ jump: '5 of 5 MP' });
   });
 });

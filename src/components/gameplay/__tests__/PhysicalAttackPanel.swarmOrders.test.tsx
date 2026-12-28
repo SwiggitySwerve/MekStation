@@ -13,7 +13,6 @@ import type {
 
 import { PhysicalAttackPreview } from '../PhysicalAttackPanel.preview';
 import { PhysicalAttackPlanView } from '../PhysicalAttackPlanView';
-import { PhysicalControls } from '../soloBattle/SoloBattleControls';
 import { CommandPreviewPanel } from '../TacticalActionDock/TacticalActionDock.preview';
 
 const option = (attackType: 'swarm' | 'stop-swarm', finalToHit: number) =>
@@ -92,34 +91,20 @@ it('forecasts no roll and no damage for letting go', () => {
   expect(screen.queryByTestId('physical-forecast-damage-section')).toBeNull();
 });
 
-it('lists the orders the same way in a hosted turn and in the dock', () => {
+it('forecasts no roll and no damage for letting go in the dock', () => {
   render(
-    <>
-      <PhysicalControls
-        unitId="squad"
-        targets={[{ unitId: 'mech', name: 'Awesome AWS-8Q', distance: 0 }]}
-        targetId="mech"
-        options={[option('swarm', 7), option('stop-swarm', 0)]}
-        optionKey={null}
-        busy={false}
-        onTarget={jest.fn()}
-        onOption={jest.fn()}
-        onAction={jest.fn()}
-      />
-      <CommandPreviewPanel
-        preview={{
-          kind: 'physical-attack',
-          targetUnitId: 'mech',
-          attackType: 'stop-swarm',
-          attackable: true,
-          toHit: 0,
-          damage: 0,
-          selfDamage: 0,
-          requiresPSR: false,
-        }}
-      />
-    </>,
+    <CommandPreviewPanel
+      preview={{
+        kind: 'physical-attack',
+        targetUnitId: 'mech',
+        attackType: 'stop-swarm',
+        attackable: true,
+        toHit: 0,
+        damage: 0,
+        selfDamage: 0,
+        requiresPSR: false,
+      }}
+    />,
   );
   expect(document.body).not.toHaveTextContent(/dmg|Damage|TN ?0/);
-  expect(document.body).toHaveTextContent(/TN ?7/);
 });

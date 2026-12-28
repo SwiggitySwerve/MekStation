@@ -56,7 +56,6 @@ export default function AuditTimelinePage(): React.ReactElement {
     <PageLayout
       title="Event Timeline"
       subtitle="What happened in your campaign, newest first"
-      maxWidth="wide"
       headerContent={
         <div className="flex items-center gap-2">
           <ExportButton

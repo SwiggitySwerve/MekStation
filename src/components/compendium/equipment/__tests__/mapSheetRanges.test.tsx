@@ -5,10 +5,16 @@
 import { render, renderHook, screen } from '@testing-library/react';
 import React from 'react';
 
+import type { ICompactShooting } from '@/components/gameplay/compactBattle/useBattleShots';
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type { IWeaponStatus } from '@/types/gameplay';
 
+import { createDemoSession } from '@/__fixtures__/gameplay';
+import { buildWeaponPaletteRows } from '@/components/gameplay/AttackIntentComposer/AttackIntentComposer.model';
+import { ShotDetails } from '@/components/gameplay/AttackIntentComposer/ShotDetails';
 import { useSelectedWeaponMaxRange } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.weaponStateHooks';
 import { WeaponRow } from '@/components/gameplay/WeaponRow';
+import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/battle-session/planning/attackIntent';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 
 import { weaponRanges, weaponRangeText } from '../weaponFacts';
@@ -69,9 +75,43 @@ describe.each(ARTILLERY)('%s', (id, mapSheets) => {
 
   it('shows map sheets on the weapon row of a battle', () => {
     render(<WeaponRow weapon={status(id)} />);
-    expect(screen.getByText(`${mapSheets} map sheets`)).toBeInTheDocument();
-    expect(
-      screen.getByText(`Range: ${mapSheets} map sheets`),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId(`weapon-range-${id}-0`)).toHaveTextContent(
+      new RegExp(`^${mapSheets} map sheets$`),
+    );
+  });
+
+  it('shows map sheets in the shot details instead of brackets', () => {
+    const session = createDemoSession();
+    const rows = buildWeaponPaletteRows(INITIAL_ATTACK_INTENT_STATE, {
+      weapons: [status(id)],
+      session,
+      unit: session.currentState.units['unit-player-1'],
+    } as unknown as IAttackComposerContext);
+    render(
+      <ShotDetails
+        target="a"
+        choices={
+          new Map([
+            [
+              'a',
+              {
+                combat: { distance: 9 },
+                option: { toHitNumber: 7, toHitModifiers: [] },
+              },
+            ],
+          ]) as unknown as ICompactShooting['choices']
+        }
+        rows={rows}
+        selected={rows[0]}
+        aim={null}
+        quad={false}
+        onSelect={jest.fn()}
+        onMode={jest.fn()}
+      />,
+    );
+    expect(screen.getByTitle('Longest range')).toHaveTextContent(
+      `Range ${mapSheets} map sheets`,
+    );
+    expect(screen.queryByText(/S\/M\/L/)).toBeNull();
   });
 });

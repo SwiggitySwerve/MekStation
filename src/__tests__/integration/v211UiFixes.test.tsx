@@ -154,7 +154,13 @@ describe('L0-10 Games list labels', () => {
       card.querySelectorAll('[data-icon-name]'),
       (icon) => icon.getAttribute('data-icon-name'),
     );
-    expect(signs).toEqual(['check-circle', 'clock', 'defeat', 'destroyed']);
+    expect(signs).toEqual([
+      'check-circle',
+      'clock',
+      'defeat',
+      'destroyed',
+      'chevron-right',
+    ]);
   });
 });
 

@@ -85,7 +85,7 @@ export function SelectableCard({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="flex min-w-0 items-start gap-1">
+    <div className="flex h-full min-w-0 gap-1">
       <Checkbox
         label={<span className="sr-only">Select {name}</span>}
         checked={selected}

@@ -2,12 +2,11 @@
  * Tactical action menu — Wave 7.2 PR-D end-to-end spec.
  *
  * Verifies the action dock mounts at the bottom of the battle screen,
- * surfaces phase-appropriate commands grouped by category, and continues
- * to coexist with the legacy ActionBar hidden compat-mount.
+ * and surfaces phase-appropriate commands grouped by category.
  *
  * The demo is a live version 4 battle on the shared edge controls. The
- * dock lives in the Orders panel, which the player opens once a unit owes
- * an order; irreversible orders move to the battle menu. Each test reaches
+ * dock lives in the Orders panel, which a wide board shows for as long as a
+ * unit moves; irreversible orders move to the battle menu. Each test reaches
  * them through the visible controls and reads the store only.
  *
  * Covers task 4.3's flows at the surface level:
@@ -27,19 +26,18 @@ import {
   battleMenu,
   battlePanel,
   closeBattlePanel,
+  leaveOrders,
 } from './helpers/sharedBattle';
 import { GameSessionPage } from './pages/game.page';
 
-/** Lead movement with the Atlas, then open its Orders panel. */
-async function openMovementOrders(page: Page): Promise<void> {
+/** Lead movement with the Atlas. Its orders stand on a wide board at once. */
+async function showMovementOrders(page: Page): Promise<void> {
   await beginPlayerMovement(page);
-  const orders = page.getByTestId('compact-orders');
-  await orders.click();
-  await expect(orders).toHaveAttribute('aria-expanded', 'true');
   await expect(battlePanel(page)).toHaveAttribute(
     'data-battle-panel',
     'orders',
   );
+  await expect(page.getByTestId('compact-orders')).toHaveCount(0);
 }
 
 /** Open the battle menu, which hosts the irreversible orders. */
@@ -67,7 +65,7 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
     await expect(dock).toHaveCount(1);
     await expect(dock).toBeHidden();
 
-    await openMovementOrders(page);
+    await showMovementOrders(page);
     await expect(dock).toHaveCount(1);
     const panel = battlePanel(page);
     const toolbar = panel.getByRole('toolbar', {
@@ -77,26 +75,34 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
     await expect(
       toolbar.getByRole('group', { name: 'Movement intent composer' }),
     ).toHaveCount(1);
-    const hold = panel.getByRole('button', { name: /^Hold Position/ });
+    const hold = page
+      .getByTestId('compact-hold')
+      .getByRole('button', { name: /^Hold Position/ });
     await expect(hold).toBeInViewport({ ratio: 1 });
     await expect(hold).toBeEnabled();
+    // Every posture is on the board, with nothing to open first.
     await expect(
       panel.getByRole('button', { name: 'More movement options' }),
-    ).toBeVisible();
+    ).toHaveCount(0);
+    const postures = panel
+      .getByTestId('movement-posture-palette')
+      .getByRole('button');
+    await expect(postures).not.toHaveCount(0);
+    for (const posture of await postures.all()) {
+      await expect(posture).toBeInViewport({ ratio: 1 });
+      await expect(posture).toHaveAccessibleName(/, \d+ MP/);
+      await expect(posture).toHaveAttribute('title', /^\S.* · /);
+    }
 
-    // Escape puts the Orders panel away; the same dock stays mounted.
-    await closeBattlePanel(page);
+    // Escape leaves the orders where they are, and the dock stays mounted.
+    await leaveOrders(page);
     await expect(dock).toHaveCount(1);
-    await expect(dock).toBeHidden();
-  });
-
-  test('legacy ActionBar hidden compat-mount is also present (back-compat)', async ({
-    page,
-  }) => {
-    const legacyMount = page.locator('[data-testid="legacy-action-bar-mount"]');
-    await expect(legacyMount).toHaveCount(1);
-    // hidden -> not visible
-    await expect(legacyMount).not.toBeVisible();
+    // Another panel takes their place and gives it back when it closes.
+    await openBattleMenu(page);
+    await expect(postures.first()).toBeHidden();
+    await closeBattlePanel(page);
+    await expect(battleMenu(page)).toBeFocused();
+    await expect(postures.first()).toBeVisible();
   });
 
   test('dock renders command groups by category', async ({ page }) => {
@@ -225,9 +231,7 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
       .first()
       .click({ button: 'right' });
     await expect(menu).toHaveAttribute('data-side', 'own');
-    await expect(
-      menu.getByRole('menuitem', { name: 'Walk Backwards' }),
-    ).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /^Evade/ })).toBeVisible();
     await expect(items.first()).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(items.nth(1)).toBeFocused();
@@ -241,22 +245,24 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
     await expect(items.first()).toBeFocused();
     await page.keyboard.press('Escape');
 
-    // An order from the menu is the composer's own: walking backwards shows
-    // there, and nothing is committed yet.
+    // An order from the menu is the composer's own: it is drafted there, and
+    // nothing is committed yet.
     const before = (await readDemoTurn(page)).eventCount;
     await page
       .locator(`[data-token-map-position="${hex}"]`)
       .first()
       .click({ button: 'right' });
-    await menu.getByRole('menuitem', { name: 'Walk Backwards' }).click();
+    await menu.getByRole('menuitem', { name: /^Evade/ }).click();
     await expect(menu).toHaveCount(0);
-    await page
-      .locator(`[data-token-map-position="${hex}"]`)
-      .first()
-      .click({ button: 'right' });
-    await expect(
-      menu.getByRole('menuitem', { name: 'Walk Forwards' }),
-    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          window
+            .__ZUSTAND_STORES__!.gameplay.getState()
+            .movementIntent.items.map((item) => item.kind),
+        ),
+      )
+      .toEqual(['posture']);
     expect((await readDemoTurn(page)).eventCount).toBe(before);
   });
 });

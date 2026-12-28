@@ -14,6 +14,7 @@ import type { IWeaponPaletteRow } from './composer.types';
 
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
 import { unaimedMount } from '../unaimedMount';
+import { weaponDisplayName } from '../weaponDisplayName';
 
 /** A mount the player can aim at a unit now. */
 export function readyMount(w: IWeaponStatus): boolean {
@@ -22,26 +23,6 @@ export function readyMount(w: IWeaponStatus): boolean {
     !w.firedThisTurn &&
     !unaimedMount(w.id, w.name)
   );
-}
-
-/** MegaMek 48fcb2f64 WeaponPanel.java:1281-1312 walks the list in order
- * and wraps. Here the repeat button also skips shots blocked on this target. */
-export function nextMount(
-  rows: readonly IWeaponPaletteRow[],
-  afterId?: string,
-): IWeaponPaletteRow | undefined {
-  const start = rows.findIndex((r) => r.weaponId === afterId);
-  for (let i = 1; i <= rows.length; i++) {
-    const row = rows[(start + i) % rows.length];
-    if (
-      !row.assignedTargetId &&
-      !row.toggleDisabled &&
-      row.preview &&
-      row.preview.hitProbability > 0
-    )
-      return row;
-  }
-  return undefined;
 }
 
 export interface IRankedTarget {
@@ -76,20 +57,22 @@ export function weaponStamp(
   row: IWeaponPaletteRow,
   rows: readonly IWeaponPaletteRow[],
   quad: boolean,
-): { readonly name: string; readonly part: string; readonly label: string } {
+): {
+  readonly name: string;
+  readonly part: string;
+  readonly full: string;
+  readonly label: string;
+} {
   const loc = recordSheetWeaponLocationLabels(row.location, quad);
   const matches = rows.filter(
     (w) => w.location === row.location && w.weaponName === row.weaponName,
   );
   const number = matches.length > 1 ? ' ' + (matches.indexOf(row) + 1) : '';
-  const name = row.weaponName
-    .replace(/\bMedium Laser\b/i, 'M Laser')
-    .replace(/\bSmall Laser\b/i, 'S Laser')
-    .replace(/\bLarge Laser\b/i, 'L Laser')
-    .replace(/\bPop-up Mine\b/i, 'Mine');
+  const name = weaponDisplayName(row.weaponName);
   return {
     name,
     part: loc.short + number,
+    full: loc.full + number,
     label: row.weaponName + ' · ' + loc.full + number,
   };
 }

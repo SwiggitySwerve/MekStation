@@ -3,9 +3,9 @@
  * phase 6.3).
  *
  * Proves the full weapon-attack loop on a real interactive quick skirmish
- * through the one battle surface every width shares: the weapon wheel stages
- * a mount, the ranked list and the miniatures on the map choose targets, the
- * repeat button adds a second target, and only the explicit Fire commits
+ * through the one battle surface every width shares: the menu lists the enemies
+ * in reach, choosing one there or on the map orders every weapon that reaches
+ * it, + moves a weapon to a second target, and only the explicit Fire commits
  * (attack_declared + attack_locked appended, composition reset). No dialog
  * opens at any point. Also pins Single Attack Authority in the live DOM: the
  * composer is on the board, and the legacy fire/clear dock verbs, weapon
@@ -21,6 +21,7 @@ import {
   readBattleDraft,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
+import { confirmFacing } from './helpers/mobileBattle';
 import {
   aimWheelAtFirstTarget,
   expectBattleRoot,
@@ -117,9 +118,12 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     const panel = page.getByTestId('compact-panel');
     await expect(composer).toHaveCount(1);
     await expect(composer).toBeVisible({ timeout: 10_000 });
+    // The torso comes first; an enemy waits until it is locked.
+    await expect(page.getByTestId('attack-weapon-palette')).toHaveCount(0);
+    await confirmFacing(page);
     await expect(page.getByTestId('attack-weapon-palette')).toHaveAttribute(
-      'data-desktop',
-      'true',
+      'data-wheel-side',
+      'enemies',
     );
     for (const legacy of [
       'command-btn-weapon.fire-volley',
@@ -148,7 +152,9 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     // reach the ranked list.
     const ranked = page.getByTestId('compact-targets').getByRole('button');
     for (const row of [ranked.nth(0), ranked.nth(1)])
-      await expect(row).toHaveAccessibleName(/\d+\+, \d+%$/);
+      await expect(row).toHaveAccessibleName(
+        /^Target \d+, .+, \d+ hex(es)?, \d+ weapons? can reach$/,
+      );
     const [enemyId, secondEnemyId] = await ranked.evaluateAll((rows) =>
       rows.map((row) => row.getAttribute('data-target-unit') ?? ''),
     );
@@ -160,90 +166,87 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     expect(start.attack.assignments).toEqual([]);
     expect(start.events).toBe(setup.eventCount);
 
-    // The wheel picks the mount and the ranked list its target. The shared
-    // helper proves Fire stays disabled until both exist.
+    // The enemy gets every weapon that reaches it. The shared helper proves
+    // that Fire stays disabled until then.
     const first = await aimWheelAtFirstTarget(page);
-    const weaponId = first.id;
     expect(first.targetId).toBe(enemyId);
+    expect(first.ids.length).toBeGreaterThan(1);
     await expect(reticle).toHaveCount(1);
-    await expect(page.getByTestId('weapon-toggle-' + weaponId)).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    await expect(focused).toHaveAttribute('data-volley-primary', 'true');
+    expect((await readBattleDraft(page)).attack.assignments).toMatchObject(
+      first.ids.map((weaponId) => ({ weaponId, targetId: enemyId })),
     );
-    await expect(page.getByTestId('weapon-forecast-' + weaponId)).toHaveText(
-      /TN \d+\+\s*\d+%/,
-    );
-    await expect(page.getByTestId('weapon-assignment-' + weaponId)).toHaveText(
-      /^#\d+$/,
-    );
-    // The desktop wheel has space to separate the arm, odds and target
-    // number, even on an assigned weapon. Keep them on a single line.
-    const mount = page.getByTestId('weapon-toggle-' + weaponId);
-    const parts = await mount
-      .locator(':scope > [data-testid]')
-      .evaluateAll((nodes) =>
-        nodes.map((node) => {
-          const { left, right, top, height } = node.getBoundingClientRect();
-          return { left, right, center: top + height / 2 };
-        }),
-      );
-    expect(parts).toHaveLength(3);
-    for (const [index, part] of parts.slice(1).entries()) {
-      expect(Math.abs(part.center - parts[index].center)).toBeLessThan(1);
-      expect(part.left - parts[index].right).toBeGreaterThanOrEqual(5);
+
+    // One row for each weapon type: its count and its chance on one line, and
+    // every button a full touch target.
+    const types = page.getByTestId('weapon-types').getByRole('group');
+    for (const row of await types.all()) {
+      const lines = await row
+        .locator(
+          '[data-testid^="weapon-count-"], [data-testid^="weapon-chance-"]',
+        )
+        .evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const { left, right, top, height } = node.getBoundingClientRect();
+            return { left, right, center: top + height / 2 };
+          }),
+        );
+      expect(lines).toHaveLength(2);
+      expect(Math.abs(lines[0].center - lines[1].center)).toBeLessThan(2);
+      expect(lines[1].left - lines[0].right).toBeGreaterThanOrEqual(5);
+      for (const button of await row.getByRole('button').all()) {
+        const box = (await button.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
     }
-    await expect(page.getByTestId('volley-group-' + enemyId)).toHaveAttribute(
-      'data-volley-primary',
-      'true',
-    );
 
     // A click on another enemy miniature moves the working target without
     // clearing the first group or committing anything (D6).
     await miniature(secondEnemyId).click();
     await expect(focused).toHaveAttribute('data-target-id', secondEnemyId);
+    await expect(focused).not.toHaveAttribute('data-volley-primary');
     await expect(reticle).toHaveCount(1);
-    await expect(page.getByTestId('weapon-toggle-' + weaponId)).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect((await readBattleDraft(page)).attack.assignments).toMatchObject(
+      first.ids.map((weaponId) => ({ weaponId, targetId: enemyId })),
     );
-    expect((await readBattleDraft(page)).attack.assignments).toMatchObject([
-      { weaponId, targetId: enemyId },
-    ]);
 
-    // The repeat button offers the next mount that can hit this target with
-    // its real odds. Assigning it keeps the same reading on the mount.
-    const add = page.getByTestId('compact-add-shot');
-    await expect(add).toBeVisible();
-    const secondaryId = (await add.getAttribute('data-weapon-id'))!;
-    expect(secondaryId).not.toBe(weaponId);
-    const chance = (await add.locator('strong').innerText()).trim();
-    expect(chance).toMatch(/^\d+%$/);
-    await add.click();
-    await expect(page.getByTestId('weapon-forecast-' + secondaryId)).toHaveText(
-      new RegExp('TN \\d+\\+\\s*' + chance + '$'),
-    );
-    await expect(page.getByTestId('weapon-preview-' + secondaryId)).toHaveCount(
-      0,
-    );
+    // + moves a weapon here from the first enemy, with the penalty of a
+    // second target in its chance.
+    const more = page.locator('[data-wheel-part="more"]:not([aria-disabled])');
+    const row = types.filter({ has: more }).first();
+    const chance = await row
+      .locator('[data-testid^="weapon-chance-"]')
+      .innerText();
+    expect(chance).toMatch(/^\d+(–\d+)?%$/);
+    await expect(row.locator('[data-elsewhere]')).toHaveCount(1);
+    await more.first().click();
+    const secondaryId = (await row.getAttribute('data-aimed-weapons'))!;
+    expect(first.ids).toContain(secondaryId);
     await expect(
-      page.getByTestId('weapon-assignment-' + secondaryId),
-    ).toHaveText(/^#\d+$/);
-    await expect(fire).toHaveText('Fire 2');
+      focused.locator('[data-shot-symbol="secondary_target"]'),
+    ).toHaveText(/^\+[12]$/);
+    const total = String(first.ids.length);
+    await expect(fire).toHaveText(total);
 
-    // Back to the first enemy on the map: it stays the primary group.
-    await miniature(enemyId).click();
+    // Back to the first enemy through the list: it stays the primary group.
+    await focused.click();
+    for (const [id, aimed] of [
+      [enemyId, first.ids.length - 1],
+      [secondEnemyId, 1],
+    ] as const)
+      await expect(page.locator(`[data-target-unit="${id}"]`)).toHaveAttribute(
+        'data-aimed',
+        String(aimed),
+      );
+    await page.locator(`[data-target-unit="${enemyId}"]`).click();
     await expect(focused).toHaveAttribute('data-target-id', enemyId);
-    await expect(page.getByTestId('volley-group-' + enemyId)).toHaveAttribute(
-      'data-volley-primary',
-      'true',
-    );
-    const secondGroup = page.getByTestId('volley-group-' + secondEnemyId);
-    await expect(secondGroup).toBeVisible();
-    await expect(secondGroup).not.toHaveAttribute('data-volley-primary');
+    await expect(focused).toHaveAttribute('data-volley-primary', 'true');
     const draft = await readBattleDraft(page);
     expect(draft.events).toBe(setup.eventCount);
     expect(draft.attack.assignments).toMatchObject([
-      { weaponId, targetId: enemyId },
+      ...first.ids
+        .filter((id) => id !== secondaryId)
+        .map((weaponId) => ({ weaponId, targetId: enemyId })),
       { weaponId: secondaryId, targetId: secondEnemyId },
     ]);
     await expect(fire).toBeEnabled();
@@ -263,7 +266,7 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     await expect(inspect).toBeFocused();
     await expect(page.getByTestId('record-sheet-panel')).toHaveCount(0);
     await expect(composer).toBeVisible();
-    await expect(fire).toHaveText('Fire 2');
+    await expect(fire).toHaveText(total);
     await expect(fire).toBeEnabled();
     expect(await readBattleDraft(page)).toEqual(draft);
 
@@ -344,7 +347,10 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     // open from the previous activation and no dialog raised along the way.
     await expect(panel).toBeHidden();
     await expect(page.getByTestId('record-sheet-panel')).toHaveCount(0);
+    await expect(page.getByTestId('lock-facing')).toBeVisible();
+    await confirmFacing(page);
     await expect(fire).toBeDisabled();
+    await expect(fire).toHaveText('');
     await expectBattleRoot(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(nativeDialogs).toEqual([]);

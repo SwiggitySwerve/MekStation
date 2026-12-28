@@ -68,7 +68,7 @@ describe('ArmorLocationTable', () => {
     expect(screen.getAllByRole('row')).toHaveLength(5);
     const note = screen.getByTestId('armor-location-table-note');
     expect(note.closest('thead')).not.toBeNull();
-    expect(note).toHaveClass('text-[13px]');
+    expect(note).toHaveClass('text-xs');
     expect(note).toHaveClass('whitespace-nowrap');
     expect(note).toHaveTextContent('Front + rear share the location max.');
     const torso = screen.getByRole('row', { name: /Center Torso/ });

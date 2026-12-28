@@ -166,7 +166,7 @@ export function UnitDesignDownloads({
                   : `Downloaded ${state.result.file.filename} with differences.`}
             </p>
             {state.result.caveats.length > 0 && (
-              <ul className="list-disc space-y-1 pl-5">
+              <ul className="list-disc space-y-1 pl-4">
                 {state.result.caveats.map((caveat) => (
                   <li key={caveat}>{caveat}</li>
                 ))}
@@ -191,7 +191,7 @@ export function UnitDesignDownloads({
             title="Read-Back Checks"
             className="text-text-theme-secondary w-full"
           >
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-1 pl-4">
               {state.result.checked.map((check) => (
                 <li key={check}>{check}</li>
               ))}
@@ -205,7 +205,7 @@ export function UnitDesignDownloads({
         <Notice className="w-full [overflow-wrap:anywhere]">
           <p>{state.message}</p>
           {state.details.length > 0 && (
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-1 pl-4">
               {state.details.map((detail) => (
                 <li key={detail}>{detail}</li>
               ))}

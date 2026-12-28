@@ -328,6 +328,267 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     ]);
   });
 
+  describe('design-system', () => {
+    const found = (files) =>
+      auditAgentInvariants({ root: createTempRepo(files) })
+        .violations.filter((v) => v.rule === 'design-system')
+        .map((v) => `${path.posix.basename(v.file)}:${v.line} ${v.message}`)
+        .map((text) => text.split('. ')[0].replace(' outside the system', ''))
+        .sort();
+
+    it('rejects a corner, a step and an edge of its own', () => {
+      assert.deepEqual(
+        found({
+          'src/components/x/Corner.tsx':
+            "export const a = 'flex rounded-lg p-4';\nexport const b = 'flex-1 rounded p-4';\nexport const c = 'sm:rounded-t-[9px]';\n",
+          'src/components/x/Space.tsx':
+            "export const a = 'flex gap-5';\nexport const b = 'sm:-mt-1.5';\nexport const c = 'p-[10px]!';\n",
+          'src/pages/Edge.tsx':
+            "export const a = 'border border-border-theme-subtle';\nexport const b = 'divide-y divide-gray-700';\n",
+          'src/components/x/Sheet.module.css':
+            '.a {\n  border-radius: 9px;\n  padding: 8px 10px;\n  border: 1px solid var(--border-default);\n}\n',
+        }),
+        [
+          'Corner.tsx:1 Corner: rounded-lg',
+          'Corner.tsx:2 Corner: rounded',
+          'Corner.tsx:3 Corner: rounded-t-[9px]',
+          'Edge.tsx:1 Edge: border-border-theme-subtle',
+          'Edge.tsx:2 Edge: divide-gray-700',
+          'Sheet.module.css:2 Corner: 9px',
+          'Sheet.module.css:3 Space: 10px',
+          'Sheet.module.css:4 Edge: var(--border-default)',
+          'Space.tsx:1 Space: gap-5',
+          'Space.tsx:2 Space: -mt-1.5',
+          'Space.tsx:3 Space: p-[10px]',
+        ],
+      );
+    });
+
+    it('rejects a text size and a weight of its own', () => {
+      assert.deepEqual(
+        found({
+          'src/components/x/Text.tsx':
+            "export const a = 'text-lg sm:text-[13px]';\nexport const b = 'text-base/5 font-medium';\nexport const c = '[&_p]:text-2xl hover:font-bold font-[650]';\nexport const d = 'text-[min(0.8rem,13px)]';\nexport const e = '@[32rem]:text-[11px] data-[on=true]:font-medium';\n",
+          'src/components/x/Text.module.css':
+            '.a {\n  font-size: 13px;\n  font-weight: 700;\n}\n',
+        }),
+        [
+          'Text.module.css:2 Text size: 13px',
+          'Text.module.css:3 Text weight: 700',
+          'Text.tsx:1 Text size: text-[13px]',
+          'Text.tsx:1 Text size: text-lg',
+          'Text.tsx:2 Text size: text-base/5',
+          'Text.tsx:2 Text weight: font-medium',
+          'Text.tsx:3 Text size: text-2xl',
+          'Text.tsx:3 Text weight: font-[650]',
+          'Text.tsx:3 Text weight: font-bold',
+          'Text.tsx:4 Text size: text-[min(0.8rem,13px)]',
+          'Text.tsx:5 Text size: text-[11px]',
+          'Text.tsx:5 Text weight: font-medium',
+        ],
+      );
+    });
+
+    it('accepts the five text sizes, two weights and text colours', () => {
+      assert.deepEqual(
+        found({
+          'src/components/x/Text.tsx':
+            "// text-lg font-bold\nexport const a = 'text-xs text-sm text-card text-section sm:text-page font-normal font-semibold font-mono';\nexport const b = 'text-accent text-[#fff] text-[var(--ink)] text-center';\n",
+          'src/components/x/Text.module.css':
+            '.a {\n  font-size: 0.875rem;\n  font-weight: 600;\n}\n.b {\n  font-size: inherit;\n  font-weight: normal;\n}\n',
+        }),
+        [],
+      );
+    });
+
+    it('accepts the system, coloured edges, sentences and the battle', () => {
+      assert.deepEqual(
+        found({
+          'src/components/x/Good.tsx':
+            "// rounded-lg\nexport const a = 'rounded-box p-4 -mb-px gap-0.5 border-edge-press border-red-500 hover:border-border-theme-strong pb-[calc(1rem+3px)]';\nexport const b = 'Half a ton is rounded up.';\n",
+          'src/components/x/Good.module.css':
+            '/* padding: 5px; */\n.a { padding: 8px; }\n.b {\n  border-radius: 50%;\n  padding: 0 1rem;\n  border-color: var(--edge-box);\n}\n',
+          'src/components/gameplay/compactBattle/Bar.tsx':
+            "export const a = 'rounded-lg p-5';\n",
+        }),
+        [],
+      );
+    });
+
+    it('rejects a listed exception that is gone', () => {
+      assert.deepEqual(
+        found({
+          'src/components/ui/Input.tsx': "export const a = 'pr-3';\n",
+        }),
+        [
+          'Input.tsx:1 Listed for "pr-9" in scripts/qc/design-system.mjs, but no longer has it',
+        ],
+      );
+    });
+  });
+
+  describe('battle-control-owner', () => {
+    const BATTLE = 'src/components/gameplay/compactBattle';
+    const SHOOTING = 'src/components/gameplay/AttackIntentComposer';
+    const sheet = `${BATTLE}/BattleButton.module.css`;
+    const found = (files) =>
+      auditAgentInvariants({ root: createTempRepo(files) }).violations.filter(
+        (v) => v.rule === 'battle-control-owner',
+      );
+    /** What it says of the planted files alone. */
+    const foundIn = (planted) =>
+      found({
+        [sheet]: '.glass { --tool-glass: #fff8; clip-path: inset(50%); }\n',
+        ...planted,
+      })
+        .filter((v) => Object.hasOwn(planted, v.file) && v.file !== sheet)
+        .map((v) => `${path.posix.basename(v.file)}:${v.line} ${v.message}`)
+        .sort();
+
+    it('rejects a second button style', () => {
+      const messages = foundIn({
+        [`${BATTLE}/Glass.module.css`]:
+          '/* --tool-glass */\n.own {\n  background: var(--tool-glass);\n}\n',
+        [`${BATTLE}/Shot.module.css`]: '.own { --shot-glass: #fff8; }\n',
+        [`${BATTLE}/Hidden.module.css`]:
+          '.own {\n  clip-path: inset( 50% );\n}\n',
+        [`${BATTLE}/Inline.tsx`]:
+          "export const a = <b style={{ background: 'var(--tool-glass)' }} />;\n",
+        // Allowed: taken from the shared sheet, only named, and another screen.
+        [`${BATTLE}/Shared.module.css`]:
+          "/* clip-path: inset(50%) */\n.own { composes: button from './BattleButton.module.css'; }\n",
+        'src/components/customizer/Bench.module.css':
+          '.own { clip-path: inset(50%); }\n',
+      });
+      assert.deepEqual(
+        messages.map((text) => text.split('. ')[0]),
+        [
+          'Glass.module.css:3 A second button style',
+          'Hidden.module.css:2 A second button style',
+          'Inline.tsx:1 A second button style',
+          'Shot.module.css:1 A second button style',
+        ],
+      );
+    });
+
+    it('rejects a second build of each listed control', () => {
+      const marks = [
+        'Close Game Master Tools',
+        'Dump Ammunition',
+        'Pass Activation',
+        'Torso twist',
+        'attack-focused-target',
+        'battle-goal-full',
+        'compact-hold',
+        'compact-menu',
+        'compact-orders',
+        'compact-panel-close',
+        'compact-pass',
+        'compact-pending',
+        'compact-status',
+        'compact-system-orders',
+        'compact-unit',
+        'focused-movement-effects',
+        'movement-lock-in-btn',
+        'movement-risk',
+        'movement-step',
+        'sp-advance-phase-button',
+        'undo-step',
+        'volley-fire-button',
+        'volley-hold-fire-button',
+      ];
+      const copies = Object.fromEntries(
+        marks.map((mark, index) => [
+          `${BATTLE}/Copy${index}.tsx`,
+          `// one\nexport const a = <button data-testid="${mark}" />;\n`,
+        ]),
+      );
+      const messages = foundIn({
+        ...copies,
+        [`${BATTLE}/Chosen.tsx`]:
+          "export const a = (b) => <i data-testid={b ? undefined : 'undo-step'} />;\n",
+        // Allowed: the owner, a selector that looks for the control, a longer
+        // name, a comment, a test, and a copy with its step on the list.
+        [`${BATTLE}/RecordButton.tsx`]:
+          'export const a = <button data-testid="compact-unit" />;\n',
+        [`${BATTLE}/Finder.tsx`]:
+          "// 'compact-menu'\nexport const a = '[data-testid=\"compact-menu\"]';\nexport const b = 'compact-menu-open';\n",
+        [`${BATTLE}/__tests__/Copy.test.tsx`]:
+          'export const a = <button data-testid="compact-unit" />;\n',
+        // A second hosted board with buttons of its own.
+        'src/components/multiplayer/OlderBoard.tsx':
+          'export const a = <button aria-label="Pass Activation" />;\nexport const b = <button data-testid="eject-button" />;\n',
+      });
+      assert.deepEqual(
+        messages.map((text) =>
+          text.replace(/ A second build of .*\("| *"\).*/g, ' '),
+        ),
+        [
+          'Chosen.tsx:1 undo-step ',
+          ...marks.map((mark, index) => `Copy${index}.tsx:2 ${mark} `),
+          'OlderBoard.tsx:1 Pass Activation ',
+          'OlderBoard.tsx:2 eject-button ',
+        ].sort(),
+      );
+    });
+
+    it('rejects a new size switch', () => {
+      const messages = foundIn({
+        [`${BATTLE}/A.tsx`]: '\nexport const a = surface?.phone && b;\n',
+        [`${BATTLE}/B.ts`]: 'export const a = compact?.desktop;\n',
+        [`${BATTLE}/C.ts`]: 'export const a = view.phoneLayout;\n',
+        [`${BATTLE}/D.tsx`]: 'const phone = useBattleSurface()?.phone;\n',
+        [`${BATTLE}/E.tsx`]: 'const { turning, phone } = useBattleSurface();\n',
+        [`${BATTLE}/F.module.css`]: '.a {\n}\n[data-phone-battle] .b {\n}\n',
+        'src/components/shared/G.tsx':
+          "export const a = '[data-battle-root]';\n",
+        // Allowed: another question to the surface, the size of the battle
+        // itself, and a file with its reason on the list.
+        [`${BATTLE}/H.tsx`]: 'export const a = surface?.turning;\n',
+        [`${BATTLE}/I.module.css`]:
+          '/* data-phone-battle */\n@container battle (width < 480px) {\n}\n',
+        'src/components/shared/Toast.tsx':
+          "export const a = '[data-battle-root]';\n",
+      });
+      assert.deepEqual(
+        messages.map((text) => text.split('. ')[0]),
+        [
+          'A.tsx:2 A new size switch',
+          'B.ts:1 A new size switch',
+          'C.ts:1 A new size switch',
+          'D.tsx:1 A new size switch',
+          'E.tsx:1 A new size switch',
+          'F.module.css:3 A new size switch',
+          'G.tsx:1 A new size switch',
+        ],
+      );
+    });
+
+    it('rejects an exception that is no longer needed', () => {
+      const kept = {
+        [sheet]: '.glass { --tool-glass: #fff8; }\n',
+        [`${SHOOTING}/ShotTotal.tsx`]:
+          'export const a = <button data-testid="volley-fire-button" />;\n',
+        'src/components/shared/Toast.tsx':
+          "export const a = '[data-battle-root]';\n",
+      };
+      const stale = (files) =>
+        found(files)
+          .filter((v) => Object.hasOwn(kept, v.file))
+          .map(
+            (v) => `${path.posix.basename(v.file)} ${v.message.split('"')[1]}`,
+          )
+          .sort();
+      // It fires but no longer holds fire.
+      assert.deepEqual(stale(kept), ['ShotTotal.tsx volley-hold-fire-button']);
+      assert.deepEqual(stale({ [sheet]: kept[sheet] }), [
+        'ShotTotal.tsx volley-fire-button',
+        'ShotTotal.tsx volley-hold-fire-button',
+        'Toast.tsx size',
+      ]);
+    });
+  });
+
   it('rejects wall-clock budgets that PR unit shards can run, and allows gated or perf-lane ones', () => {
     const timed = (bound) =>
       `const start = Date.now();\nwork();\nconst elapsed = Date.now() - start;\nconst avg = elapsed / 10;\n${bound}\n`;

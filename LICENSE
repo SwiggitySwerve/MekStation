@@ -8,6 +8,7 @@ derived from MegaMek.
 
 1. **GNU General Public License v3.0 or later (GPL-3.0-or-later)** for all original source code
 2. **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)** for game data and assets derived from MegaMek
+3. **SIL Open Font License 1.1** for the IBM Plex Sans font files in `public/fonts/` (text: `public/fonts/IBMPlexSans-LICENSE.txt`)
 
 ## Code License Details
 

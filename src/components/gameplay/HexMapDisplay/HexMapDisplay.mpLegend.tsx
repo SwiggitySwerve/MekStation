@@ -129,8 +129,8 @@ function MovementLegendButton({
   return (
     <button
       type="button"
-      className={`pointer-events-auto flex items-center gap-2 rounded px-1 py-0.5 ${
-        isActive ? 'ring-border-theme font-semibold ring-1' : 'opacity-70'
+      className={`rounded-tag pointer-events-auto flex items-center gap-2 px-1 py-0.5 ${
+        isActive ? 'ring-edge-box font-semibold ring-1' : 'opacity-70'
       } ${disabledReason ? 'opacity-40' : ''}`}
       data-testid={`mp-legend-${kind}`}
       data-active={isActive ? 'true' : undefined}
@@ -184,7 +184,7 @@ function MapMovementKey({
       className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 ${
         inMapKey
           ? ''
-          : 'bg-surface-base/80 text-text-theme-secondary pointer-events-none absolute bottom-20 left-2 max-w-[calc(100%-12rem)] rounded px-1.5 py-1 text-[11px] leading-tight shadow lg:bottom-2 lg:max-w-none'
+          : 'bg-surface-base/80 text-text-theme-secondary rounded-tag pointer-events-none absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 text-[11px] leading-tight shadow lg:bottom-2 lg:max-w-none'
       }`}
       data-testid="mp-legend"
       data-legend-presentation="key"
@@ -280,7 +280,7 @@ export function MapMovementPointLegend({
 
   return (
     <div
-      className="bg-surface-base/90 pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1 rounded p-2 text-xs shadow"
+      className="bg-surface-base/90 rounded-tag pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1 p-2 text-xs shadow"
       data-testid="mp-legend"
       data-non-color-encodings={NON_COLOR_ENCODINGS}
       data-movement-mode={movementMode}
@@ -290,7 +290,7 @@ export function MapMovementPointLegend({
     >
       {movementModeLabel && (
         <div
-          className="bg-surface-base text-text-theme-primary pointer-events-auto rounded px-1 py-0.5 font-semibold"
+          className="bg-surface-base text-text-theme-primary rounded-tag pointer-events-auto px-1 py-0.5 font-semibold"
           data-testid="mp-legend-motive"
           data-movement-mode={movementMode}
           aria-label={`Movement motive ${movementModeLabel}`}
@@ -311,7 +311,7 @@ export function MapMovementPointLegend({
         />
       ))}
       <div
-        className="text-text-theme-primary pointer-events-auto flex items-center gap-2 rounded px-1 py-0.5"
+        className="text-text-theme-primary rounded-tag pointer-events-auto flex items-center gap-2 px-1 py-0.5"
         data-testid="mp-legend-blocked"
         data-non-color-encoding="cross-hatch"
         aria-label={BLOCKED_LABEL}

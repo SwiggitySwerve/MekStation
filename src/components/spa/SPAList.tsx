@@ -98,10 +98,10 @@ export function SPAList({
           key={category}
           aria-label={`${SPA_CATEGORY_LABELS[category] ?? category} abilities`}
         >
-          <h4 className="text-text-theme-secondary mb-1.5 text-xs font-semibold">
+          <h4 className="text-text-theme-secondary mb-1 text-xs font-semibold">
             {SPA_CATEGORY_LABELS[category] ?? category}
           </h4>
-          <ul className="flex flex-wrap items-center gap-1.5">
+          <ul className="flex flex-wrap items-center gap-2">
             {entries.map(({ entry }) => (
               <li key={entry.abilityId}>
                 <SPABadge

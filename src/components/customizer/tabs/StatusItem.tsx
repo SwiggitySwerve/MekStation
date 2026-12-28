@@ -61,7 +61,7 @@ export function UnitStatusBar({
       role="group"
       aria-label="Unit statistics"
       data-testid={testId}
-      className={`bg-surface-base border-border-theme border-b [overflow-wrap:anywhere] ${styles.unitStats} ${columns} ${className}`}
+      className={`bg-surface-base border-edge-box border-b [overflow-wrap:anywhere] ${styles.unitStats} ${columns} ${className}`}
     >
       {children}
     </div>
@@ -80,16 +80,16 @@ export function StatusItem({
 }: StatusItemProps): React.ReactElement {
   return (
     <div className={`${styles.unitStat} ${className}`} title={title}>
-      <span className="text-text-theme-secondary text-xs leading-[14px] font-medium tracking-wide uppercase">
+      <span className="text-text-theme-secondary text-xs leading-[14px] font-normal tracking-wide uppercase">
         {label}
       </span>
       <span
-        className={`text-[15px] leading-6 font-bold tabular-nums md:text-lg ${STATUS_COLORS[status]}`}
+        className={`md:text-card text-sm leading-6 font-semibold tabular-nums ${STATUS_COLORS[status]}`}
       >
         {value}
       </span>
       {subValue && (
-        <span className="text-text-theme-secondary text-[13px] leading-[14px] tabular-nums">
+        <span className="text-text-theme-secondary text-xs leading-[14px] tabular-nums">
           {subValue}
         </span>
       )}

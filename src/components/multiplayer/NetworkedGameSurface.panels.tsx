@@ -10,7 +10,6 @@ import type {
 import { LogRow } from '@/components/ui/Log';
 import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
-import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 
 import styles from './NetworkedGameSurface.module.css';
 
@@ -73,50 +72,6 @@ export function NetworkedCommandResultFeed({
         >
           {hiddenCount} earlier {hiddenCount === 1 ? 'result' : 'results'} not
           shown
-        </p>
-      )}
-    </div>
-  );
-}
-
-// =============================================================================
-// Selection summary
-// =============================================================================
-
-interface ISelectionSummaryProps {
-  readonly selectedUnitId: string | null;
-  readonly targetUnitId: string | null;
-  readonly phase: GamePhase;
-}
-
-/**
- * Small read-out of the current map selection so the player can see
- * what their next intent will act on. Purely informational.
- */
-export function SelectionSummary({
-  selectedUnitId,
-  targetUnitId,
-  phase,
-}: ISelectionSummaryProps): React.ReactElement {
-  const isAttackPhase =
-    phase === GamePhase.WeaponAttack || phase === GamePhase.PhysicalAttack;
-  return (
-    <div
-      data-testid="selection-summary"
-      className="text-text-theme-secondary shrink-0 text-right text-xs"
-    >
-      <p>
-        Unit:{' '}
-        <span className="text-text-theme-primary font-mono">
-          {selectedUnitId ?? '—'}
-        </span>
-      </p>
-      {isAttackPhase && (
-        <p>
-          Target:{' '}
-          <span className="text-text-theme-primary font-mono">
-            {targetUnitId ?? '—'}
-          </span>
         </p>
       )}
     </div>

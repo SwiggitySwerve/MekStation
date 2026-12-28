@@ -58,7 +58,7 @@ export function ScenarioTemplateCard({
       data-testid="scenario-template-card"
     >
       <div className="p-4">
-        <h3 className="text-accent text-sm font-medium">
+        <h3 className="text-accent text-sm font-semibold">
           Scenario: {template.name}
         </h3>
         <p className="text-text-theme-muted mt-1 text-sm">

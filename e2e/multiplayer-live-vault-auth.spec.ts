@@ -44,6 +44,7 @@ import {
   plotHostedWalk,
   removeHostedLeg,
 } from './helpers/hostedMovementBudget';
+import { expectClearBoard, showPad } from './helpers/mobileBattle';
 import {
   aimWheelAtFirstTarget,
   battleAdvance,
@@ -52,7 +53,9 @@ import {
   battlePhase,
   closeBattlePanel,
   mapTools,
+  moveStep,
   openBattleDetails,
+  openOrders,
   reviewShots,
 } from './helpers/sharedBattle';
 
@@ -79,6 +82,19 @@ interface ICreateMatchResponse {
   };
 }
 
+/** Measure the rendered size directly. Subtracting the corners of a
+ * transformed quad can turn a 44px side into 43.999985px in Chromium. */
+async function expectBoardControl(control: Locator) {
+  await expect(control).toBeInViewport({ ratio: 1 });
+  const side = await control.evaluate((el) => {
+    const { width, height } = el.getBoundingClientRect();
+    return Math.min(width, height);
+  });
+  expect(Number(side.toFixed(3)), control.toString()).toBeGreaterThanOrEqual(
+    44,
+  );
+}
+
 /** Players and watchers share the skirmish controls. */
 async function checkPlayerBoard(page: Page) {
   const { width, height } = page.viewportSize()!;
@@ -93,20 +109,31 @@ async function checkPlayerBoard(page: Page) {
   await expect(battlePhase(page)).toBeInViewport({ ratio: 1 });
   await expect(page.getByTestId('networked-surface-side')).toBeHidden();
   await expect(page.getByTestId('concede-button')).toBeHidden();
-  for (const control of [
-    'compact-map',
-    'compact-terrain',
-    'compact-targeting',
-    'reset-view-btn',
-    'zoom-in-btn',
-    'zoom-out-btn',
-  ]) {
+  const phone = await page.locator('[data-phone-battle]').isVisible();
+  const reviewing = page.getByRole('region', {
+    name: 'Shooting Results',
+    exact: true,
+  });
+  const checkControl = async (control: string) => {
     const button = page.getByTestId(control);
-    await expect(button).toBeInViewport({ ratio: 1 });
-    const box = (await button.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await expectBoardControl(button);
     await button.click({ trial: true, timeout: 2500 });
+  };
+  if (phone) {
+    await expectClearBoard(page, 'Hosted board');
+    await expect(page.getByTestId('compact-map')).toBeHidden();
+    await expect(page.getByTestId('reset-view-btn')).toBeHidden();
+    // Checking the open result must leave the selected shot unchanged.
+    if (await reviewing.isVisible()) return;
+    await battleMenu(page).click();
+    await expectClearBoard(page, 'Hosted tools');
   }
+  for (const id of ['compact-map', 'compact-terrain', 'compact-targeting'])
+    await checkControl(id);
+  if (phone) await mapTools(page, 'View');
+  for (const id of ['reset-view-btn', 'zoom-in-btn', 'zoom-out-btn'])
+    await checkControl(id);
+  if (phone) await closeBattlePanel(page);
 }
 
 async function checkHostedTarget(
@@ -116,8 +143,9 @@ async function checkHostedTarget(
   prefix: string,
 ) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const grip = page.getByTestId('weapon-wheel-grip');
-  await expect(grip).toBeVisible();
+  const wheel = page.getByTestId('attack-weapon-palette');
+  await expect(page.getByTestId('lock-facing')).toBeVisible();
+  await expect(wheel).toHaveCount(0);
   await expect(pass(page)).toHaveAccessibleName('Hold Fire');
   await expect(pass(page)).toBeEnabled();
   await expect(
@@ -129,37 +157,42 @@ async function checkHostedTarget(
     'true',
   );
   await page.getByTestId('twist-option-none').click();
-  const { fire, targetId, id } = await aimWheelAtFirstTarget(page);
+  const { fire, targetId, ids } = await aimWheelAtFirstTarget(page);
   expect(targetId).toBe(enemyId);
-  const add = page.getByTestId('compact-add-shot');
-  await expect(add).toBeEnabled();
-  const secondId = await add.getAttribute('data-weapon-id');
-  expect(secondId).toBeTruthy();
-  expect(secondId).not.toBe(id);
-  await add.click();
-  await expect(fire).toHaveText('Fire 2');
+  expect(ids.length).toBeGreaterThan(1);
   for (const width of [1440, 320, 375]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 568 });
     await checkPlayerBoard(page);
-    await expect(grip).toBeInViewport({ ratio: 1 });
+    await expect(wheel).toBeInViewport({ ratio: 1 });
     const focus = page.getByTestId('attack-focused-target');
     await expect(focus).toHaveAttribute('data-target-id', enemyId);
     await expect(focus).toBeInViewport({ ratio: 1 });
+    await focus.click({ trial: true });
     await expect(fire).toBeInViewport({ ratio: 1 });
     await expect(fire).toBeEnabled();
     await fire.click({ trial: true, timeout: 3000 });
     await expect(pass(page)).toHaveCount(0);
-    const undo = page.getByRole('button', { name: 'Undo last shot' });
+    const undo = page.getByRole('button', { name: 'Undo last order' });
     await expect(undo).toBeInViewport({ ratio: 1 });
     await undo.click({ trial: true, timeout: 3000 });
     const turn = page.getByTestId('attack-twist-control');
-    const undoBox = (await undo.boundingBox())!;
-    const turnBox = (await turn.boundingBox())!;
-    expect(
-      turnBox.x + turnBox.width <= undoBox.x ||
-        turnBox.y + turnBox.height <= undoBox.y,
-    ).toBe(true);
-    await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
+    const modifiers = page.getByTestId('compact-shot-modifiers');
+    // The torso is locked: one press on Edit facing brings its control back.
+    await expect(turn).toBeHidden();
+    if (width === 1440) {
+      const edit = page.getByRole('button', { name: 'Edit facing' });
+      await edit.click({ trial: true, timeout: 3000 });
+      const undoBox = (await undo.boundingBox())!;
+      const editBox = (await edit.boundingBox())!;
+      expect(editBox.x + editBox.width).toBeLessThanOrEqual(undoBox.x);
+      await expect(modifiers).toBeVisible();
+    } else {
+      await expect(modifiers).toBeHidden();
+      await page.getByTestId('shot-details').click();
+      await expect(modifiers).toBeVisible();
+      await closeBattlePanel(page);
+      await expect(fire).toHaveText(String(ids.length));
+    }
     await expect(page.getByTestId('cover-shot-preview-need')).toBeVisible();
     await expect(
       page.getByTestId(/^hex-combat-(badge|impact-badge)-/),
@@ -172,7 +205,7 @@ async function checkHostedTarget(
       path: info.outputPath(prefix + '-' + width + '.png'),
     });
   }
-  return { fire, weaponIds: [id, secondId!] };
+  return { fire, weaponIds: ids };
 }
 
 async function proveHostedFacingDraft(
@@ -180,21 +213,18 @@ async function proveHostedFacingDraft(
   info: TestInfo,
   prefix: string,
 ) {
-  const trigger = page.getByTestId('facing-picker-trigger');
   const facing = page.getByTestId('facing-picker-selection');
   const heading = page.locator(
     '[data-waypoint-last="true"] [data-route-facing]',
   );
   const before = (await facing.textContent())!;
   const initial = (await heading.getAttribute('data-route-facing'))!;
-  await trigger.tap();
+  await showPad(page);
   const turn = (name: string) =>
     page.getByRole('button', { name, exact: true });
   for (const label of ['Turn left', 'Turn right']) {
     const control = turn(label);
-    await expect(control).toBeInViewport({ ratio: 1 });
-    const box = (await control.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await expectBoardControl(control);
   }
   await turn('Turn right').tap();
   await expect(facing).not.toHaveText(before);
@@ -203,7 +233,9 @@ async function proveHostedFacingDraft(
   await turn('Turn left').tap();
   await expect(facing).toHaveText(before);
   await expect(heading).toHaveAttribute('data-route-facing', initial);
-  await trigger.tap();
+  await expect(
+    (await openOrders(page)).getByTestId('budget-option-run'),
+  ).toBeVisible();
   await expect(page.getByTestId('movement-lock-in-btn')).toBeEnabled();
 }
 
@@ -216,6 +248,7 @@ async function expectWatcherBoard(page: Page) {
   await expect(pass(page)).toHaveCount(0);
   await expect(battleAdvance(page)).toHaveCount(0);
   await expect(page.getByTestId('compact-orders')).toHaveCount(0);
+  await expect(moveStep(page)).toHaveCount(0);
   // Check actual hit testing, including covered or clipped primary actions.
   await expect
     .configure({ soft: true })
@@ -469,15 +502,60 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   await expect(list.locator('mark')).toHaveCount(0);
-  // Two shots, a move and the initiative fit one phone screen without
-  // scrolling. The desktop history journey covers Jump to latest.
-  expect(
-    await list.evaluate((el) => el.scrollHeight - el.clientHeight),
-  ).toBeLessThanOrEqual(0);
+  // Two shots, both holds, initiative, deployment and one check fit at
+  // 320 × 568. A fall or injury can add more entries to this live match.
+  const history = list.getByTestId('event-log-list');
+  const entries = history.getByRole('listitem');
+  const total = Number(await entries.first().getAttribute('aria-setsize'));
+  expect(total).toBeGreaterThanOrEqual(6);
+  await history.press('Home');
+  await expect(history.locator('[aria-posinset="1"]')).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(
+    history.locator(`[aria-posinset="${Math.min(total, 7)}"]`),
+  ).toBeInViewport({ ratio: 1 });
+  if (total <= 7) {
+    expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(
+      0,
+    );
+  }
   await page.screenshot({
     animations: 'disabled',
     path: info.outputPath('hosted-history-320.png'),
   });
+  // Even the shortest outcome must exercise paging. Check the oldest
+  // entry itself, then return to the newest without losing the search.
+  await page.setViewportSize({ width: 320, height: 360 });
+  await expect
+    .poll(() => list.evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(0);
+  await history.press('End');
+  const oldest = history.locator(`[aria-posinset="${total}"]`);
+  // The browser rounds scrollHeight to whole pixels. Check both lines
+  // and the exact scroll limit, independent of fractional row padding.
+  await expect(
+    oldest.getByRole('heading', { name: 'Deployment' }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    oldest.getByText('Forces deployed', { exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() =>
+      list.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+    )
+    .toBe(0);
+  await page.screenshot({
+    animations: 'disabled',
+    path: info.outputPath('hosted-history-end.png'),
+  });
+  await expect(search).toBeInViewport({ ratio: 1 });
+  await drawer.getByTestId('event-log-jump-latest').tap();
+  await expect(history).toBeFocused();
+  await expect(history.locator('[aria-posinset="1"]')).toBeInViewport({
+    ratio: 1,
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
   await expect(battleMenu(page)).toBeFocused();
@@ -815,13 +893,12 @@ test.describe('multiplayer live vault-auth flow', () => {
           });
           await first.keyboard.press('Escape');
           await expect(menu).toBeFocused();
-          const targeting = first.getByTestId('compact-targeting');
-          await targeting.tap();
+          await mapTools(first, 'Targeting');
           const sight = first.getByTestId('overlay-toggle-los');
           const area = first.getByTestId('los-area');
           if ((await sight.getAttribute('aria-pressed')) === 'false')
             await sight.tap();
-          await targeting.tap();
+          await closeBattlePanel(first);
           await expect(area).toBeVisible();
           const origin = await area.getAttribute('data-origin');
           const destination = await plotHostedWalk(first, 'touch');
@@ -835,9 +912,9 @@ test.describe('multiplayer live vault-auth flow', () => {
             animations: 'disabled',
             path: info.outputPath('hosted-sight-375.png'),
           });
-          await targeting.tap();
+          await mapTools(first, 'Targeting');
           await sight.tap();
-          await targeting.tap();
+          await closeBattlePanel(first);
           await expect(area).toHaveCount(0);
           await expect(first.getByTestId('movement-lock-in-btn')).toBeEnabled();
           await orders.tap();
@@ -852,7 +929,9 @@ test.describe('multiplayer live vault-auth flow', () => {
         expect(sentIntents.get(first) ?? 0).toBe(sentBeforeDraft);
       }
       await first.getByTestId('projection-rotate-right').tap();
+      await mapTools(first, 'View');
       await first.getByTestId('reset-view-btn').tap();
+      await closeBattlePanel(first);
       await first.setViewportSize({ width: 1440, height: 900 });
       // A browser scroll-to-control must leave the map and controls in view.
       const stationary = await holdPosition(first);
@@ -1017,12 +1096,10 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(
         spectatorPage.getByTestId('tabletop-label-target-marker'),
       ).toHaveCount(0);
-      await expect(
-        spectatorPage.getByTestId('declare-attack-button'),
-      ).toHaveCount(0);
-      await expect(
-        spectatorPage.getByTestId('networked-action-bar'),
-      ).toHaveCount(0);
+      await expect(spectatorPage.getByTestId('compact-targets')).toHaveCount(0);
+      await expect(spectatorPage.getByTestId('volley-fire-button')).toHaveCount(
+        0,
+      );
       // The tap reads the unit, as it does for a player who may not shoot.
       await expect(
         spectatorPage.getByTestId('tactical-unit-inspector'),
@@ -1061,10 +1138,8 @@ test.describe('multiplayer live vault-auth flow', () => {
       );
       await winner.setViewportSize({ width: 1440, height: 900 });
       await expect(secondFire).toBeEnabled();
-      const undo = winner.getByRole('button', { name: 'Undo last shot' });
-      await undo.click();
-      await expect(secondFire).toHaveText('Fire 1');
-      await expect(pass(winner)).toHaveCount(0);
+      // The enemy and all its weapons were one order.
+      const undo = winner.getByRole('button', { name: 'Undo last order' });
       await undo.click();
       await expect(secondFire).toBeDisabled();
       await expect(pass(winner)).toHaveAccessibleName('Hold Fire');
@@ -1216,13 +1291,16 @@ test.describe('multiplayer live vault-auth flow', () => {
         await expect(battleAdvance(page)).toHaveCount(0);
         await expect(pass(page)).toHaveCount(0);
         await expect(page.getByTestId('compact-orders')).toHaveCount(0);
+        await expect(moveStep(page)).toHaveCount(0);
         await openBattleDetails(page, 'Match Details');
         await expect(page.getByTestId('networked-surface-side')).toBeVisible();
         await expect(page.getByTestId('concede-button')).toHaveCount(0);
         await expect(page.getByTestId('eject-button')).toHaveCount(0);
         await closeBattlePanel(page);
         await checkPlayerBoard(page);
-        await expect(await reviewShots(page)).toContainText('1 of 2');
+        await expect(await reviewShots(page)).toContainText(
+          `1 of ${weaponIds.length}`,
+        );
       }
       await first.screenshot({
         path: info.outputPath('hosted-final-volley.png'),

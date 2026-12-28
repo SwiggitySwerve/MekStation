@@ -25,9 +25,9 @@ export function ReviewStep({
         Review &amp; Confirm
       </h3>
 
-      <Card variant="accent-left" className="p-5">
+      <Card variant="accent-left" className="p-4">
         <div className="flex items-start gap-4">
-          <div className="bg-surface-raised flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-lg">
+          <div className="bg-surface-raised rounded-control flex h-16 w-16 flex-shrink-0 items-center justify-center">
             <AppIcon
               name="pilot"
               size="feature"
@@ -36,11 +36,11 @@ export function ReviewStep({
           </div>
 
           <div className="min-w-0 flex-1">
-            <h4 className="text-text-theme-primary truncate text-lg font-bold">
+            <h4 className="text-text-theme-primary text-card truncate">
               {identity.name}
             </h4>
             {identity.callsign && (
-              <p className="text-accent font-medium">
+              <p className="text-accent font-normal">
                 &quot;{identity.callsign}&quot;
               </p>
             )}

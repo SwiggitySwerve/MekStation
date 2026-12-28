@@ -50,13 +50,15 @@ it('lists one row with the roll and damage of each arm', () => {
       previewId="preview"
     />,
   );
+  const labels = screen.getAllByText(/^(L|R)$/);
+  expect(labels.map((el) => el.textContent)).toEqual(['L', 'R']);
   const [left, right] = rows.map(
     ({ damage, toHit }) =>
       `TN ${toHit.finalToHit}+, ${damage.targetDamage} damage`,
   );
   expect(
     screen.getByRole('group', {
-      name: `Punch (Both Arms) — ${left} and ${right}`,
+      name: `Punch (Both Arms) — Left ${left} and Right ${right}`,
     }),
   ).toBeInTheDocument();
 });

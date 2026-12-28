@@ -115,7 +115,7 @@ function LedgerLine({
       </p>
       {single ? null : (
         <details className="text-xs">
-          <summary className="text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-accent flex min-h-8 cursor-pointer items-center rounded underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11">
+          <summary className="text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-accent rounded-control flex min-h-8 cursor-pointer items-center underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11">
             Show Each Entry
           </summary>
           <ul className="text-text-theme-secondary space-y-1 text-xs">
@@ -156,7 +156,7 @@ function Ledger({ transactions }: LedgerProps): React.ReactElement {
     <div className="space-y-2" data-testid="finances-ledger">
       {groupLedger(transactions).map(([month, groups], index) => (
         <MonthFold key={month} month={month} newest={index === 0}>
-          <ul className="divide-border-theme-subtle divide-y">
+          <ul className="divide-edge-box divide-y">
             {groups.map((group) => (
               <LedgerLine key={group[0].id} group={group} />
             ))}

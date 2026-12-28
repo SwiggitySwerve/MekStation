@@ -37,7 +37,7 @@ export function RecordSheetActionError({
   return (
     <div
       role="alert"
-      className="text-text-theme-primary border-border-theme-subtle flex min-w-0 basis-full flex-wrap items-center gap-2 border-t pt-1 text-left text-[0.8125rem] [overflow-wrap:anywhere]"
+      className="text-text-theme-primary border-edge-box flex min-w-0 basis-full flex-wrap items-center gap-2 border-t pt-1 text-left text-xs [overflow-wrap:anywhere]"
     >
       <AppIcon
         name="warning"

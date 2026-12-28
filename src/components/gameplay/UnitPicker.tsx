@@ -77,9 +77,9 @@ export function UnitPicker({
       className={`mb-6 border ${accentClass}`}
       data-testid={`${side}-unit-picker`}
     >
-      <div className="border-border-theme-subtle border-b p-4">
+      <div className="border-edge-box border-b p-4">
         <div className="flex items-center justify-between">
-          <h3 className={`font-medium ${accentClass}`}>{title}</h3>
+          <h3 className={`font-semibold ${accentClass}`}>{title}</h3>
           <Badge variant={isOpponent ? 'red' : 'cyan'}>
             {selectedUnits.length} / {maxUnits}
           </Badge>

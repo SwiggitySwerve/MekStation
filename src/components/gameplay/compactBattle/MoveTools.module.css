@@ -1,28 +1,24 @@
-/* Keep the real resolver mounted. Only its allowed stops, More, and
-   (before plotting) Hold and Pass take space in the quick drawer. */
-section.strip[data-battle-panel='orders'] {
+/* The postures and speeds of a move, in the order corner's grid. Each is a
+   square of glass; no panel stands behind them. */
+.strip {
+  composes: moveOrders from './BattleButton.module.css';
+  --strip-gap: calc(var(--tool-step) - 44px);
   display: flex;
-  flex-direction: row-reverse;
-  align-items: center;
-  gap: calc(var(--tool-step) - 44px);
-  right: var(--panel-right);
-  bottom: calc(var(--panel-bottom) - 6px);
-  width: max-content;
-  height: 44px;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: none;
-  backdrop-filter: none;
-  overflow: visible;
+  flex-direction: column;
+  align-items: flex-end;
   pointer-events: none;
 }
-.strip[data-battle-panel] > header,
-.strip[data-battle-panel] > div,
+/* The scrolling body of the other panels: here its parts are placed singly. */
+.strip[data-battle-panel] > div:first-child {
+  display: contents;
+}
+.strip[data-battle-panel] > div:first-child > div,
 .strip[data-battle-panel] [data-testid='tactical-action-dock'],
+.strip[data-battle-panel] > div:first-child > .postures > div,
 .strip [data-testid='movement-intent-composer'],
 .strip [data-testid='movement-intent-composer'] > div,
-.strip [data-testid='movement-budget-resolver'] {
+.strip [data-testid='movement-budget-resolver'],
+.strip [data-testid='movement-posture-palette'] {
   position: static;
   overflow: visible;
   min-height: 0;
@@ -32,97 +28,48 @@ section.strip[data-battle-panel='orders'] {
   padding: 0;
   box-shadow: none;
 }
-.strip[data-battle-panel] > div,
-.strip[data-battle-panel] > div > div:has(> [aria-label='Pass Activation']) {
-  display: flex;
-  align-items: center;
-  flex: none;
-  padding: 0;
-  margin: 0;
-  border: 0;
+/* The postures stand over the speeds, and left of them on an upright board. */
+.strip[data-battle-panel] > div:first-child > div.postures {
+  order: -1;
 }
-/* Hold and Pass stand together only where they do different things. Keep a
-   thumb from taking one for the other. */
-.strip[data-battle-panel] > div > div:has(> [aria-label='Pass Activation']) {
-  margin-inline-start: 8px;
-}
-/* What staying means stands at its button: beside it in the column of a
-   phone, above it in the row. */
-.stayNote {
-  position: absolute;
-  z-index: 1;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  width: max-content;
-  padding: 1px 7px;
-  border-radius: 6px;
-  background: var(--hud-surface);
-  color: var(--tactical-text-strong);
-  font-size: 12px;
-  line-height: 18px;
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-.strip[data-battle-panel] > div:has(> .stayNote),
-.strip[data-battle-panel] > div > div:has(> .stayNote) {
-  position: relative;
-}
-.details .stayNote {
-  display: none;
-}
-section.strip[data-battle-panel='orders']
-  :is(
-    button:not([data-budget-mode]) > [data-button-word],
-    [data-commit-name]:has([data-long-name])
-  ) {
-  font-size: 12px;
+.strip[data-battle-panel] [data-testid='tactical-action-dock'] {
+  gap: 0;
 }
 .strip [data-testid='movement-budget-resolver'] > span:first-child,
+.strip [data-testid='movement-posture-palette'] > span:first-child,
+.strip [data-testid='movement-posture-palette-empty'],
 .strip [data-testid='movement-lock-in-hint'],
 .strip
   [data-composer-next-step='plot-or-stay']
   [data-testid='movement-budget-resolver'] {
   display: none;
 }
-/* Posture and the ledger have their own outlets. Reserve space for the
-   visible budget only, even at the standalone composer's grid breakpoint. */
+/* The postures have their own outlet. Reserve space for the visible budget
+   only, even at the standalone composer's grid breakpoint. */
 .strip [data-testid='movement-intent-composer'] {
   display: block;
   width: max-content;
 }
+.postures [data-testid='movement-posture-palette-list'] {
+  flex-wrap: nowrap;
+  max-height: none;
+  gap: var(--strip-gap);
+}
+.postures :is(button, a) {
+  pointer-events: auto;
+}
 .strip [data-effort-stops] {
   flex-wrap: nowrap;
   gap: calc(var(--tool-step) - 44px);
+  margin-top: var(--strip-gap);
   pointer-events: auto;
-}
-.strip[data-battle-panel] > header button,
-.strip [aria-label='Pass Activation'],
-.strip [data-testid='movement-lock-in-btn'] {
-  pointer-events: auto;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0;
-  margin: 0;
-  border-radius: 50%;
-}
-.strip[data-battle-panel] > header button,
-.strip [aria-label='Pass Activation'] {
-  border: 0;
-  background: var(--tool-glass);
-  color: var(--tactical-text-strong);
-  box-shadow: var(--button-rim);
-  backdrop-filter: blur(5px);
 }
 .strip [role='status']:not(:empty),
 .strip [data-testid='movement-budget-resolver-none'] {
   max-width: min(205px, 100cqw - 84px);
   background: var(--hud-surface);
-  border-radius: 12px;
-  padding: 5px 8px;
+  border-radius: var(--control-radius);
+  padding: 4px 8px;
   color: var(--tactical-warning);
   white-space: normal;
 }
@@ -132,275 +79,79 @@ section.strip[data-battle-panel='orders']
   right: 0;
   width: max-content;
 }
-@container battle (width >= 820px) {
-  section.strip[data-battle-panel='orders']:not(
-      :has(button[data-budget-mode]:nth-of-type(5))
-    ) {
-    right: calc(
-      var(--panel-right) + var(--order-rows) * var(--tool-step) +
-        var(--pass-space, 0px) + var(--word-space, 0px)
-    );
-    bottom: max(var(--edge), env(safe-area-inset-bottom));
+/* Beside the row there is a thumb's space between the speeds and the orders
+   that end the move. */
+.strip,
+.checksPanel {
+  grid-area: moves;
+}
+@container battle (orientation: landscape) {
+  .strip {
+    margin-inline-end: 8px;
   }
 }
-/* Above Facing and Move, a thumb's space from them. */
-@container battle (width < 820px) and (orientation: landscape) {
-  section.strip[data-battle-panel='orders'] {
-    bottom: calc(var(--panel-bottom) + 4px);
+/* Without the width for one row they stand over it: left of the open pad, or
+   in the corner while the pad is folded. */
+@container battle (orientation: landscape) and (width < 820px) {
+  .strip {
+    grid-row: 1;
+    margin-bottom: 12px;
+  }
+  :not([data-pad]) > .strip {
+    grid-column: 1 / -1;
+    margin-inline-end: 0;
   }
 }
-@container battle (width >= 820px) and (orientation: landscape) {
-  /* Beside Facing and Move, away from the camera turns. */
-  section.strip[data-battle-panel='orders']:has(
-      [data-composer-next-step='plot-or-stay']
-    ) {
-    --order-rows: 1;
-    --word-space: 86px;
-  }
-}
-section[data-battle-panel='checks']:has(.checks) {
-  left: auto;
-  right: calc(var(--panel-right) + 48px);
+section.checksPanel[data-battle-panel='checks'] {
+  /* A panel in the grid of the corner, not in that of the battle. */
+  position: static;
+  grid-area: 1 / auto;
+  place-self: end;
   width: min(15rem, 100cqw - 72px);
-  max-height: min(9rem, var(--panel-room));
+  max-height: 9rem;
+  margin: 0 8px 8px 0;
+  pointer-events: auto;
 }
 .checks {
-  padding: 5px;
+  padding: 4px;
 }
 .checks [data-check-reason-code] {
   font-size: 12px;
 }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+@container battle (orientation: landscape) {
+  :not([data-pad]) > section.checksPanel[data-battle-panel='checks'] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* An upright board opens them upward from the right thumb. */
+@container battle (orientation: portrait) {
   .strip {
-    --tool-glass: var(--tactical-surface);
+    flex-direction: row;
   }
-}
-
-/* More replaces the speeds in place. Only the chosen reference or action
-   group can open, leaving the order, actor and the middle of the map free. */
-section.details[data-battle-panel='orders'] {
-  right: var(--panel-right);
-  bottom: var(--panel-bottom);
-  width: 224px;
-  max-width: calc(100cqw - var(--panel-left) - var(--panel-right) - 48px);
-  max-height: min(170px, var(--panel-room));
-  flex-direction: column-reverse;
-  gap: 3px;
-  pointer-events: none;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-/* A tall screen shows the named posture orders without scrolling. */
-@container battle (height >= 620px) {
-  section.details[data-battle-panel='orders'] {
-    max-height: min(230px, var(--panel-room));
-  }
-}
-/* The swarmed driver's order comes with a sentence and needs more room, and
-   so do the orders of a prone unit. */
-section.details[data-battle-panel='orders']:has(
-    [data-testid='shake-off-swarm-button'],
-    [data-posture-action='TURN_PRONE']
-  ) {
-  max-height: min(320px, var(--panel-room));
-}
-.details[data-battle-panel] > header {
-  justify-content: space-between;
-  gap: calc(var(--tool-step) - 45px);
-  border: 0;
-  padding: 0;
-  background: none;
-}
-.details[data-battle-panel] > header button {
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: var(--tool-glass);
-  color: var(--tactical-text-strong);
-  border-radius: 50%;
-  pointer-events: auto;
-}
-.details[data-battle-panel] > header [aria-expanded='true']:not(:last-child) {
-  color: var(--tactical-primary);
-  box-shadow: inset 0 0 0 1.5px currentColor;
-}
-.details[data-battle-panel] > div {
-  pointer-events: auto;
-  border-radius: 12px;
-}
-.legend [data-testid='mp-legend'] {
-  max-width: 100%;
-  position: static;
-  padding: 0;
-  font-size: 12px;
-  border: none;
-  box-shadow: none;
-  color: var(--tactical-text);
-  background: transparent;
-}
-.orderTools > .ledger:not(:empty) {
-  padding-block: 9px;
-  border-block: 1px solid var(--hud-edge);
-  margin-block: 9px;
-}
-.ledger [data-testid='movement-cost-ledger-rows'] {
-  max-height: none;
-}
-
-.orderTools {
-  padding: 10px;
-}
-.orderTools > div > div {
-  padding: 0;
-}
-.actions:not(:empty) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 10px;
-  margin-top: 8px;
-  align-items: center;
-  border-top: 1px solid var(--hud-edge);
-}
-.actions [role='dialog'] {
-  position: static;
-  max-width: 100%;
-}
-
-.secondary > div:not([hidden]):not(:empty) {
-  background: var(--hud-surface);
-  padding: 7px;
-  margin: 0;
-  border: 0;
-  border-radius: 12px;
-}
-.secondary
-  [data-testid='movement-cost-ledger']
-  > div:first-child:not(
-    :has([data-testid='movement-cost-ledger-recompute-flag'])
-  ),
-.secondary [data-testid='movement-posture-palette'] > span:first-child {
-  display: none;
-}
-.secondary [data-testid='movement-posture-palette-list'],
-.secondary [data-testid='tactical-action-dock-orders'] {
-  justify-content: flex-end;
-  max-height: none;
-}
-.secondary [data-command-id] {
-  padding: 0;
-  justify-content: center;
-  white-space: normal;
-}
-.details [aria-label='Pass Activation'] {
-  background: var(--hud-surface);
-  border-radius: 22px;
-  display: grid;
-  place-items: center;
-}
-
-/* A phone on its side is too short to stack the commit on the open group.
-   It stands beside the tools, and the group has the height to itself. */
-@container battle (orientation: landscape) and (height < 620px) {
-  section.details[data-battle-panel='orders'] {
-    overflow: visible;
-  }
-  .details[data-battle-panel] > .commit:not(:empty) {
-    position: absolute;
-    right: calc(100% + 6px);
-    bottom: 0;
-    width: max-content;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-}
-
-/* Portrait opens upward from the right thumb, in the same column as Facing. */
-@container battle (orientation:portrait) {
-  section.strip[data-battle-panel='orders'],
-  section.details[data-battle-panel='orders'] {
-    right: var(--panel-right);
-    bottom: calc(
-      max(var(--edge), env(safe-area-inset-bottom)) + var(--order-rows) *
-        var(--tool-step) + var(--pass-space, 0px)
-    );
-    width: 44px;
-    height: max-content;
-    max-height: none;
+  .strip [data-effort-stops],
+  .postures [data-testid='movement-posture-palette-list'] {
+    flex-direction: column-reverse;
     align-items: center;
-    flex-direction: column;
-    overflow: visible;
-    gap: calc(var(--tool-step) - 44px);
+    gap: var(--strip-gap);
   }
-  .strip[data-battle-panel] > div,
   .strip [data-effort-stops] {
-    flex-direction: column-reverse;
-    align-items: center;
     width: 44px;
-    gap: calc(var(--tool-step) - 44px);
+    margin: 0 0 0 var(--strip-gap);
     cursor: ns-resize;
-  }
-  .strip[data-battle-panel] > div > div:has(> [aria-label='Pass Activation']) {
-    margin-inline-start: 0;
-    margin-block-end: calc(52px - var(--tool-step));
-  }
-  /* Hold over More: the map's key ends beside the lowest of them. */
-  section.strip[data-battle-panel='orders']:has(
-      [data-composer-next-step='plot-or-stay']
-    ) {
-    flex-direction: column-reverse;
-  }
-  .stayNote {
-    bottom: auto;
-    top: 50%;
-    right: calc(100% + 6px);
-    left: auto;
-    transform: translateY(-50%);
-  }
-  .strip[data-battle-panel] > div:empty {
-    display: none;
   }
   .strip [data-testid='movement-budget-resolver-none'] {
     position: absolute;
-    bottom: 0;
     right: 48px;
     width: max-content;
   }
-  .details[data-battle-panel] > header {
-    width: 44px;
-    flex-direction: column;
-    gap: calc(var(--tool-step) - 44px);
-    flex: none;
-  }
-  .details[data-battle-panel] > div {
-    position: absolute;
-    right: calc(100% + 4px);
-    bottom: 0;
-    width: min(205px, 100cqw - 114px);
-    max-height: min(32cqh, 190px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  /* The commit button lies over the foot of the open group. */
-  .details[data-battle-panel]
-    > div:not([hidden]):has(+ div:not([hidden], :empty)) {
-    padding-bottom: 57px;
-  }
-  .details[data-battle-panel]
-    > div:has(
-      [data-testid='shake-off-swarm-button'],
-      [data-posture-action='TURN_PRONE']
-    ) {
-    max-height: min(50cqh, 300px);
-  }
-  section[data-battle-panel='checks']:has(.checks) {
-    left: calc(var(--panel-left) + 46px);
-    right: auto;
-    bottom: calc(var(--panel-bottom) + 114px);
+  section.checksPanel[data-battle-panel='checks'] {
     width: min(15rem, 100cqw - 110px);
+    margin-inline-end: 0;
+  }
+}
+@container battle (width < 448px) and (height < 448px) {
+  .strip {
+    grid-area: 1 / 1 / 2 / -1;
   }
 }

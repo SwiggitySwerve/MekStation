@@ -11,8 +11,9 @@ import {
   PhysicalAttackTargetList,
 } from './PhysicalAttackPanel.renderers';
 
-type PhysicalAttackPlanViewProps = React.ComponentProps<
-  typeof PhysicalAttackTargetList
+type PhysicalAttackPlanViewProps = Omit<
+  React.ComponentProps<typeof PhysicalAttackTargetList>,
+  'eligibleCount'
 > &
   React.ComponentProps<typeof PhysicalAttackOptionList> & {
     readonly notices?: React.ReactNode;
@@ -35,10 +36,11 @@ export function PhysicalAttackPlanView({
   children,
   ...rows
 }: PhysicalAttackPlanViewProps): React.ReactElement {
+  const eligibleCount = eligiblePhysicalAttackOptionCount(rows.options);
   const announcement = physicalAttackAnnouncement(
     meleeTargets.length,
     rows.hasTarget,
-    eligiblePhysicalAttackOptionCount(rows.options),
+    eligibleCount,
   );
   const sharesHex = meleeTargets.some(
     ({ position }) =>
@@ -50,7 +52,9 @@ export function PhysicalAttackPlanView({
       aria-label="Physical attack planning"
       data-testid="physical-attack-panel"
     >
-      <header>
+      <header
+        data-attack-chosen={(!isSquad && !!selectedTargetId) || undefined}
+      >
         <h3 className="text-text-theme-primary text-sm font-semibold">
           Physical Attacks
         </h3>
@@ -77,6 +81,7 @@ export function PhysicalAttackPlanView({
         meleeTargets={meleeTargets}
         selectedTargetId={selectedTargetId}
         onSelectTarget={onSelectTarget}
+        eligibleCount={rows.hasTarget ? eligibleCount : 0}
       />
       {targetOptions}
       <PhysicalAttackOptionList {...rows} />

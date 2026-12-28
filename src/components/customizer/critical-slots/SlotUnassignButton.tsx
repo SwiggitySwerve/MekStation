@@ -29,7 +29,7 @@ export function SlotUnassignButton({
       // The slot answers Enter, Space and a double-click itself.
       onKeyDown={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
-      className="focus-visible:ring-accent relative z-10 -my-1.5 ml-auto hidden size-11 shrink-0 items-center justify-center text-inherit focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset pointer-coarse:inline-flex"
+      className="focus-visible:ring-accent relative z-10 -my-1 ml-auto hidden size-11 shrink-0 items-center justify-center text-inherit focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset pointer-coarse:inline-flex"
     >
       <AppIcon name="unlink" size="control" />
     </button>

@@ -63,7 +63,7 @@ export function DamagedMatch({
   };
 
   return (
-    <div className="mx-auto max-w-2xl min-w-0 space-y-4 px-4 py-8">
+    <div className="page-edges min-w-0 space-y-4 py-6 *:max-w-2xl">
       <Notice title="This Battle Cannot Go On" asPageHeading>
         <p>
           Its record on the host&apos;s computer is damaged.

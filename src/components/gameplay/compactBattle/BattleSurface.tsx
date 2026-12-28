@@ -9,12 +9,14 @@ import type { IBattleShots } from './useBattleShots';
 
 export const PANEL_TITLES = {
   team: 'Team units',
-  roster: 'Turn order',
+  roster: 'Turn Order',
   unit: 'Unit Details',
   orders: 'Orders',
   checks: 'Piloting rolls',
   map: 'Map',
   menu: 'Battle menu',
+  equipment: 'Unit actions',
+  volley: 'Shot details',
   details: 'Battle details',
   log: 'Shooting Results',
 } as const;
@@ -24,6 +26,13 @@ export type MapSection = (typeof COMPACT_MAP_GROUPS)[number];
 
 export interface IBattleSurface extends IBattleShots {
   readonly desktop?: boolean;
+  /** A live phone or short landscape board keeps secondary actions off the map. */
+  readonly phone?: boolean;
+  readonly tools?: HTMLElement | null;
+  readonly equipment?: HTMLElement | null;
+  readonly shotDetails?: HTMLElement | null;
+  readonly dismissPanel?: () => void;
+  readonly showPanel?: (panel: BattlePanel, opener: HTMLButtonElement) => void;
   readonly historyOpen?: boolean;
   /** The game master corrects units here instead of playing them. */
   readonly gmTools?: boolean;
@@ -34,6 +43,7 @@ export interface IBattleSurface extends IBattleShots {
   };
   readonly commandGate?: CommandAvailability;
   readonly fullscreen?: IBattleFullscreen;
+  /** The directional pad is open. */
   readonly turning?: boolean;
   readonly toggleTurning?: () => void;
   /** The editable forecast on the board already describes Lock In. */
@@ -47,17 +57,17 @@ export interface IBattleSurface extends IBattleShots {
   /** The route price the player can already see next to Lock In. */
   readonly visibleMoveBudget?: Pick<IBudgetOption, 'mode' | 'ledgerMp'>;
   readonly posture?: HTMLElement | null;
-  readonly actions?: HTMLElement | null;
   /** Beside the unit's name, in view in every phase. */
   readonly systems?: HTMLElement | null;
   /** An order's question stands there; the panel it came from makes room. */
   readonly setAsking?: (asking: boolean) => void;
-  readonly ledger?: HTMLElement | null;
-  readonly legend?: HTMLElement | null;
   /** Beside the player's own side: what the marks on the hexes stand for. */
   readonly marks?: HTMLElement | null;
   readonly setMarks?: (host: HTMLDivElement | null) => void;
+  /** The panel the player opened. */
   readonly panel: BattlePanel | null;
+  /** The speeds and postures stand beside the pad; no panel is open. */
+  readonly standing?: boolean;
   /** A team request sent from Match Details continues on the board. */
   readonly dismissDetails?: (() => void) | undefined;
   readonly hud: React.ReactNode;
@@ -84,6 +94,9 @@ export function BattleOutlet({
 }: {
   readonly into:
     | 'map'
+    | 'tools'
+    | 'equipment'
+    | 'shotDetails'
     | 'facing'
     | 'menu'
     | 'commit'
@@ -91,18 +104,14 @@ export function BattleOutlet({
     | 'checks'
     | 'news'
     | 'posture'
-    | 'actions'
     | 'systems'
-    | 'ledger'
-    | 'legend'
     | 'marks';
   readonly children: React.ReactNode;
 }): React.ReactNode {
   const surface = useBattleSurface();
   // Each layout moves only the controls it has a home for. A missing host
   // during the first render must not mount a second copy in the old position.
-  if (!surface || (!surface.movementActor && into === 'actions'))
-    return children;
+  if (!surface) return children;
   const host = surface[into];
   // Declined moves also need a visible notice when Orders is closed.
   if ((into === 'feedback' || into === 'checks') && !host) return children;

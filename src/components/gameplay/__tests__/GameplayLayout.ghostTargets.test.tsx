@@ -62,7 +62,7 @@ function shootingTurn(optionalRules: readonly string[]) {
 
 const protectItself = () =>
   screen.queryByRole('button', { name: 'Protect Itself' });
-const shots = () => screen.queryAllByTestId(/^weapon-toggle-/);
+const shots = () => screen.queryAllByTestId('attack-intent-composer');
 
 it('asks for the ghost target first and offers the shots afterwards', () => {
   const { battle, show } = shootingTurn(['ghost_targets']);

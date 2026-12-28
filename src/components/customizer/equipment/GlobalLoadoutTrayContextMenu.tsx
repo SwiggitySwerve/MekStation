@@ -39,11 +39,11 @@ export function GlobalLoadoutTrayContextMenu({
   return (
     <div
       ref={menuRef}
-      className="bg-surface-base border-border-theme fixed z-50 max-h-[70vh] min-w-[200px] overflow-auto rounded-lg border py-1 shadow-xl"
+      className="bg-surface-base border-edge-box rounded-control fixed z-50 max-h-[70vh] min-w-[200px] overflow-auto border py-1 shadow-xl"
       style={{ left: adjustedX, top: adjustedY }}
     >
       <div
-        className={`${trayStyles.padding.header} border-border-theme-subtle border-b py-1.5 ${trayStyles.text.primary} text-text-theme-secondary`}
+        className={`${trayStyles.padding.header} border-edge-box border-b py-1 ${trayStyles.text.primary} text-text-theme-secondary`}
       >
         {equipmentRowName(item.name, item.techTwin)} (
         {plural(item.criticalSlots, 'slot')})
@@ -56,11 +56,11 @@ export function GlobalLoadoutTrayContextMenu({
               onUnassign();
               onClose();
             }}
-            className={`w-full text-left ${trayStyles.padding.header} py-1.5 ${trayStyles.text.primary} text-accent hover:bg-surface-raised transition-colors`}
+            className={`w-full text-left ${trayStyles.padding.header} min-h-8 py-1 ${trayStyles.text.primary} text-accent hover:bg-surface-raised transition-colors`}
           >
             Unassign from {item.location}
           </button>
-          <div className="border-border-theme-subtle my-1 border-t" />
+          <div className="border-edge-box my-1 border-t" />
         </>
       )}
 
@@ -80,7 +80,7 @@ export function GlobalLoadoutTrayContextMenu({
                 onQuickAssign(loc.location);
                 onClose();
               }}
-              className={`w-full text-left ${trayStyles.padding.header} min-h-11 py-1.5 ${trayStyles.text.primary} hover:bg-surface-raised text-text-theme-primary flex items-center justify-between gap-3 whitespace-nowrap transition-colors disabled:opacity-50`}
+              className={`w-full text-left ${trayStyles.padding.header} min-h-11 py-1 ${trayStyles.text.primary} hover:bg-surface-raised text-text-theme-primary flex items-center justify-between gap-3 whitespace-nowrap transition-colors disabled:opacity-50`}
             >
               <span className="flex-shrink-0">Add to {loc.label}</span>
               <span

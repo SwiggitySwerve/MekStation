@@ -244,16 +244,6 @@ function hexAheadOfPlayer(): string {
   return `hex-${unit.position.q}-${unit.position.r - 2}`;
 }
 
-/** What the page shows: the map tooltip text. */
-function pageOutput(): { readonly tooltip: string } {
-  const tooltip = Array.from(
-    document.querySelectorAll('[data-testid$="-tooltip"]'),
-  )
-    .map((node) => node.textContent)
-    .join(' | ');
-  return { tooltip };
-}
-
 beforeEach(() => {
   matchLogStorage.close();
   Object.defineProperty(globalThis, 'indexedDB', {
@@ -283,17 +273,13 @@ describe('play page renders per event and per hover (perf P2)', () => {
 
   it('(b) leaves the page and the log alone for one movement-phase hover', async () => {
     await mountPage(GamePhase.Movement);
-    expect(pageOutput().tooltip).toBe('');
-    const counts = await hoverHex(hexAheadOfPlayer());
-    // The default tabletop reading shows both available modes for this hex.
-    const tooltip = screen.getByTestId('hex-movement-tooltip');
-    expect(tooltip.getAttribute('data-tooltip-density')).toBe('compact');
-    expect(screen.getByTestId('hex-movement-tooltip-status').textContent).toBe(
-      'Walk · 2 MP · Heat +1',
-    );
-    expect(
-      screen.getByTestId('hex-movement-tooltip-mode-options').textContent,
-    ).toBe('Run 2 MP · Heat +2');
+    const hex = hexAheadOfPlayer();
+    const preview = hex.replace('hex-', 'hex-mp-badge-');
+    expect(screen.queryByTestId(preview)).toBeNull();
+    const counts = await hoverHex(hex);
+    // The map prices the hovered hex; the battle screen has no tooltip.
+    expect(screen.getByTestId(preview).textContent).toContain('W2');
+    expect(document.querySelector('[data-testid$="-tooltip"]')).toBeNull();
     expect(counts).toMatchObject({
       commits: 1,
       page: 0,
@@ -306,14 +292,14 @@ describe('play page renders per event and per hover (perf P2)', () => {
   it('(b) leaves the page and the log alone for one weapon-attack-phase hover', async () => {
     await mountPage(GamePhase.WeaponAttack);
     const counts = await hoverHex(hexAheadOfPlayer());
-    const after = pageOutput();
-    expect(after.tooltip).toContain('In range');
     expect(counts).toMatchObject({
       commits: 1,
       page: 0,
       eventLog: 0,
       eventRow: 0,
     });
+    // The hover reached the map.
+    expect(counts.map).toBeGreaterThan(0);
   });
 
   it.each([50, 500, 2000])(

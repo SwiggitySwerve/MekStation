@@ -237,11 +237,11 @@ export function UnitSetupForm({
         )}
       </div>
       <div
-        className={`bg-surface-base border-border-theme-subtle sticky bottom-0 mt-4 flex shrink-0 flex-wrap items-center gap-2 border-t py-3 ${onClose ? 'mx-4 mb-4 sm:mx-6' : ''}`}
+        className={`bg-surface-base border-edge-box sticky bottom-0 mt-4 flex shrink-0 flex-wrap items-center gap-2 border-t py-3 ${onClose ? 'mx-4 mb-4 sm:mx-6' : ''}`}
       >
         <span
           role="status"
-          className="text-text-theme-primary grow text-sm leading-5 font-medium tabular-nums"
+          className="text-text-theme-primary grow text-sm leading-5 font-normal tabular-nums"
         >
           {description}
         </span>

@@ -105,7 +105,7 @@ function RecordedRules({
   const changedKeys = new Set(changes.map((change) => change.key));
   return (
     <>
-      <p className="text-text-theme-secondary text-sm font-medium">
+      <p className="text-text-theme-secondary text-sm font-normal">
         {chosen.length === 0
           ? formatChangeCount(changes.length)
           : `${plural(count, 'rule')} changed`}
@@ -144,7 +144,7 @@ function RecordedRules({
       <ul
         id={panelId}
         hidden={!expanded}
-        className="mt-2 grid gap-2 sm:grid-cols-2"
+        className="mt-2 grid gap-x-6 sm:grid-cols-2"
       >
         {ruleKeys.map((key) => {
           const definition = ruleDefinition(key);
@@ -156,11 +156,11 @@ function RecordedRules({
               key={key}
               role="group"
               aria-labelledby={labelId}
-              className="border-border-theme-subtle rounded border p-3"
+              className="border-edge-box border-t py-3"
             >
               <p
                 id={labelId}
-                className="text-text-theme-primary text-sm font-medium"
+                className="text-text-theme-primary text-sm font-normal"
               >
                 {definition.label}
               </p>
@@ -174,7 +174,7 @@ function RecordedRules({
                 {`Used ${formatRuleValue(value)}`}
               </p>
               <p
-                className={`mt-1 text-xs font-medium ${changed ? 'text-accent' : 'text-text-theme-muted'}`}
+                className={`mt-1 text-xs font-normal ${changed ? 'text-accent' : 'text-text-theme-muted'}`}
               >
                 {changed ? 'Changed' : 'Unchanged'}
               </p>

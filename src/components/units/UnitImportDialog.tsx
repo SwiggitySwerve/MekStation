@@ -243,7 +243,7 @@ export function UnitImportDialog({
             <h3 id={`${noticesId}-construction`} className="font-semibold">
               Construction Issues
             </h3>
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-1 pl-4">
               {constructionWarnings!.map((warning, index) => (
                 <li key={`${index}-${warning}`} className="break-words">
                   {warning}

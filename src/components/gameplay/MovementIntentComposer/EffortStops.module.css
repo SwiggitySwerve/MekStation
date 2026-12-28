@@ -23,6 +23,8 @@
   height: 44px;
   padding: 0;
   border: 0;
+  /* Only the face is round: a rounded button takes no tap in its corners. */
+  border-radius: 0;
   background: transparent;
   color: var(--tactical-text-strong);
   font-size: 14px;
@@ -55,6 +57,10 @@
 }
 
 .stop:focus-visible {
+  outline: 0;
+}
+
+.stop:focus-visible::before {
   outline: 2px solid var(--tactical-primary);
   outline-offset: 1px;
 }

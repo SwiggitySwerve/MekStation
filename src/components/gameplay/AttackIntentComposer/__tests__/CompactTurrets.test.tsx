@@ -73,7 +73,7 @@ describe('the turret control', () => {
   ])('frames the all-round %s like a turret', (name, file, change) => {
     show(file, change);
     const dial = screen.getByRole('radiogroup', { name });
-    expect(dial.parentElement).toHaveClass('turrets');
+    expect(dial).toHaveClass('turret');
     fireEvent.click(screen.getByTestId('twist-option-rear'));
     expect(useGameplayStore.getState().attackIntent.composedTwist).toBe(
       Facing.South,

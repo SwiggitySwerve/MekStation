@@ -63,6 +63,18 @@ export default function Document(): React.ReactElement {
           }}
         />
 
+        {/* The two files every page needs (src/styles/fonts.css) */}
+        {['Regular', 'SemiBold'].map((weight) => (
+          <link
+            key={weight}
+            rel="preload"
+            href={`/fonts/IBMPlexSans-${weight}-Latin1.woff2`}
+            as="font"
+            type="font/woff2"
+            crossOrigin="anonymous"
+          />
+        ))}
+
         {/* PWA Manifest */}
         <link rel="manifest" href="/manifest.json" />
 

@@ -59,7 +59,7 @@ export interface ISoloDeploymentFormProps {
 const fieldsetClass = 'space-y-2';
 const legendClass = 'text-text-theme-primary mb-2 text-sm font-semibold';
 const choiceClass =
-  'border-border-theme-subtle hover:border-border-theme flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-text-theme-primary';
+  'border-edge-press hover:border-border-theme-strong flex min-h-[44px] cursor-pointer items-start gap-3 rounded-control border px-3 py-2 has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-text-theme-primary';
 const controlClass = 'accent-accent mt-1 h-4 w-4 shrink-0';
 
 const terrainOptions = Object.values(TerrainPreset).map((value) => ({
@@ -183,7 +183,7 @@ export function SoloDeploymentForm({
     <form
       aria-label="Prepare Deployment"
       onSubmit={submit}
-      className="space-y-5"
+      className="space-y-4"
       data-testid="solo-deploy-form"
     >
       <div className="grid gap-4 lg:grid-cols-2">
@@ -202,7 +202,7 @@ export function SoloDeploymentForm({
                     onChange={() => setOfferId(item.id)}
                   />
                   <span className="text-sm">
-                    <span className="text-text-theme-primary flex flex-wrap items-center gap-x-2 font-medium">
+                    <span className="text-text-theme-primary flex flex-wrap items-center gap-x-2 font-normal">
                       {item.name}
                       {item.followUp && (
                         <Badge variant="cyan" size="sm">

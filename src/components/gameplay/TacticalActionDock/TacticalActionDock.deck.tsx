@@ -26,6 +26,7 @@ import {
   SWITCH_EQUIPMENT_COMMAND,
   UNIT_ORDER_COMMAND,
 } from './commands/facingCommands';
+import { MOVEMENT_CANCEL_COMMAND } from './commands/movementCommands';
 import { CommandButton } from './TacticalActionDock.commandButton';
 import {
   DOCK_CATEGORY_LABELS,
@@ -39,12 +40,8 @@ import {
 } from './useCommandRegistry';
 
 /** The game master orders in even columns, as the corner panel shows them. */
-const GM_PANEL_ORDERS =
-  'order-first grid w-full grid-cols-3 items-stretch gap-1.5 [&_button]:h-full [&_button]:w-full [&_button]:justify-center [&_button]:px-1 [&_button]:text-xs [&_button]:wrap-anywhere [&_button]:whitespace-normal';
-
-/** The older layout: the same columns on a phone, a row on a wide screen. */
 const GM_ORDERS =
-  'flex flex-wrap items-center gap-1.5 max-sm:order-first max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:items-stretch max-sm:[&_button]:h-full max-sm:[&_button]:w-full max-sm:[&_button]:justify-center max-sm:[&_button]:px-1 max-sm:[&_button]:text-xs max-sm:[&_button]:wrap-anywhere max-sm:[&_button]:whitespace-normal';
+  'order-first grid w-full grid-cols-3 items-stretch gap-1.5 [&_button]:h-full [&_button]:w-full [&_button]:justify-center [&_button]:px-1 [&_button]:text-xs [&_button]:wrap-anywhere [&_button]:whitespace-normal';
 
 function entryGroups(entries: readonly IDockCommandEntry[]) {
   const byId = new Map(entries.map((entry) => [entry.command.id, entry]));
@@ -82,8 +79,8 @@ export function CommandDeck({
 }): React.ReactElement {
   const surface = useBattleSurface();
   const onBoard = surface !== null;
-  // While shots are chosen there is no Orders panel to hold the dumps.
-  const dumps = surface?.shooting
+  const moving = !!surface?.movementActor;
+  const dumps = onBoard
     ? plan.orders.filter(({ command }) => isAmmoDumpCommand(command))
     : [];
   const refusedSpot =
@@ -93,15 +90,21 @@ export function CommandDeck({
   const systems = plan.orders.filter(
     ({ command }) =>
       onBoard &&
+      command.id !== MOVEMENT_CANCEL_COMMAND &&
       !isAmmoDumpCommand(command) &&
-      (UNIT_SYSTEM_ORDERS.has(command.id) ||
+      ((moving && command.category !== 'gm') ||
+        UNIT_SYSTEM_ORDERS.has(command.id) ||
         command.id.startsWith(CLEAR_WEAPON_JAM_COMMAND) ||
         command.id.startsWith(SWITCH_EQUIPMENT_COMMAND) ||
         command.id.startsWith(UNIT_ORDER_COMMAND)),
   );
   const groups = entryGroups(
     plan.orders.filter(
-      (entry) => !systems.includes(entry) && !dumps.includes(entry),
+      (entry) =>
+        !systems.includes(entry) &&
+        !dumps.includes(entry) &&
+        // The board has a button that takes back one order at a time.
+        !(moving && entry.command.id === MOVEMENT_CANCEL_COMMAND),
     ),
   );
   const unitOrders = filterCommandsForFriendlyToken(
@@ -161,9 +164,7 @@ export function CommandDeck({
                 data-command-category={group.category}
                 className={
                   group.category === 'gm'
-                    ? surface?.gmTools
-                      ? GM_PANEL_ORDERS
-                      : GM_ORDERS
+                    ? GM_ORDERS
                     : 'flex flex-wrap items-center gap-1.5'
                 }
               >
@@ -183,9 +184,11 @@ export function CommandDeck({
           ))}
         </div>
       )}
-      <LockedOrdersDisclosure
-        entries={plan.locked.filter((entry) => !refusedSpot.includes(entry))}
-      />
+      {!moving && (
+        <LockedOrdersDisclosure
+          entries={plan.locked.filter((entry) => !refusedSpot.includes(entry))}
+        />
+      )}
       {plan.risky.length > 0 && (
         <BattleOutlet into="menu">
           <div

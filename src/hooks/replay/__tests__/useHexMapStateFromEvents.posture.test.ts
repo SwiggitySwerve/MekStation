@@ -1,12 +1,15 @@
 import {
   Facing,
   GameEventType,
+  GamePhase,
   IGameEvent,
   IMovementDeclaredPayload,
   IMovementInterruptedPayload,
+  IPSRResolvedPayload,
   IUnitFellPayload,
   IUnitToken,
   MovementType,
+  PSRTrigger,
 } from '@/types/gameplay';
 
 import { deriveHexMapStateFromEvents } from '../useHexMapStateFromEvents';
@@ -125,6 +128,115 @@ describe('deriveHexMapStateFromEvents posture scenarios', () => {
       expect(tokenFor(events, 0, 'player-1')?.isProne).toBe(false);
       expect(tokenFor(events, 1, 'player-1')?.isProne).toBe(true);
     });
+
+    it.each([
+      [GamePhase.Movement, false],
+      [GamePhase.WeaponAttack, true],
+    ])('a walk shown in %s that ends prone: prone is %s', (toPhase, prone) => {
+      const events: IGameEvent[] = [
+        makeStandardGameCreatedEvent(),
+        makeEvent({
+          sequence: 1,
+          type: GameEventType.PhaseChanged,
+          payload: { fromPhase: GamePhase.Initiative, toPhase },
+        }),
+        {
+          ...postureMovementEvent(2, {
+            unitId: 'player-1',
+            to: { q: 0, r: -1 },
+            path: [
+              { q: 0, r: 0 },
+              { q: 0, r: -1 },
+            ],
+            movementType: MovementType.Walk,
+            goProneAttempt: true,
+          }),
+          phase: GamePhase.Movement,
+        },
+      ];
+
+      expect(tokenFor(events, 2, 'player-1')?.isProne).toBe(prone);
+    });
+
+    /** Bogs down, then maybe gets free, then walks after the phase is over. */
+    function lateWalkAfterBog(freed: readonly IGameEvent[]): boolean {
+      const events: IGameEvent[] = [
+        makeStandardGameCreatedEvent(),
+        makeEvent({
+          sequence: 1,
+          type: GameEventType.UnitStuck,
+          payload: { unitId: 'player-1', canUnstickByJumping: true },
+        }),
+        ...freed,
+        makeEvent({
+          sequence: 3,
+          type: GameEventType.PhaseChanged,
+          payload: {
+            fromPhase: GamePhase.Movement,
+            toPhase: GamePhase.WeaponAttack,
+          },
+        }),
+        {
+          ...postureMovementEvent(4, {
+            unitId: 'player-1',
+            to: { q: 0, r: -1 },
+            path: [
+              { q: 0, r: 0 },
+              { q: 0, r: -1 },
+            ],
+            movementType: MovementType.Walk,
+            goProneAttempt: true,
+          }),
+          phase: GamePhase.Movement,
+        },
+      ];
+      return tokenFor(events, 4, 'player-1')?.isProne === true;
+    }
+
+    function recoveryRoll(
+      passed: boolean,
+      reasonCode: PSRTrigger = PSRTrigger.SwampUnstuck,
+    ): IGameEvent {
+      return makeEvent({
+        sequence: 2,
+        type: GameEventType.PSRResolved,
+        payload: {
+          unitId: 'player-1',
+          targetNumber: 5,
+          roll: passed ? 9 : 3,
+          modifiers: 0,
+          passed,
+          reason: 'Swamp',
+          reasonCode,
+        } satisfies IPSRResolvedPayload,
+      });
+    }
+
+    it.each([
+      ['is still bogged down', [], false],
+      [
+        'jumped out of the bog',
+        [
+          postureMovementEvent(2, {
+            unitId: 'player-1',
+            movementType: MovementType.Jump,
+          }),
+        ],
+        true,
+      ],
+      ['passed the roll to get out', [recoveryRoll(true)], true],
+      ['failed the roll to get out', [recoveryRoll(false)], false],
+      [
+        'passed another roll',
+        [recoveryRoll(true, PSRTrigger.EnteringRubble)],
+        false,
+      ],
+    ])(
+      'a walk shown after its phase, ending prone, of a unit that %s',
+      (_name, freed, prone) => {
+        expect(lateWalkAfterBog(freed)).toBe(prone);
+      },
+    );
 
     it('goProne step in payload.steps renders the token prone (runner step chain)', () => {
       const events: IGameEvent[] = [

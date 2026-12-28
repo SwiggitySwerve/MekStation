@@ -1,7 +1,7 @@
 /**
  * One live-facts owner feeds the record sheet and the attack preview.
  *
- * - Heat: the attack composer's ledger and the record sheet both show the
+ * - Heat: the volley forecast and the record sheet both show the
  *   dissipation the heat phase applies (`workingHeatSinkCapacity` over
  *   `heatSinks ?? 10`, as `gameSessionHeat.sources.ts` computes it), not the
  *   raw sink count.
@@ -12,9 +12,15 @@
  *   `recordSheetLiveFacts.familyRows.test.tsx`.
  */
 import '@testing-library/jest-dom';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 
-import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
+import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 import {
   createDemoMaxArmor,
@@ -27,9 +33,11 @@ import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
 import { vehicleCrewState } from '@/components/gameplay/recordSheetLiveFacts';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
+import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import {
+  BATTLE_KINDS,
   GamePhase,
   GameplayLayout,
   createDemoSession,
@@ -60,7 +68,7 @@ function sessionWith(
 }
 
 function renderPreview(
-  session: ReturnType<typeof sessionWith>,
+  session: IGameSession,
   heatSinks: Record<string, number>,
 ) {
   return render(
@@ -76,21 +84,20 @@ function renderPreview(
   );
 }
 
-function ledgerDissipation(): number {
-  const total = Number(
-    within(screen.getByTestId('ledger-total-heat')).getByText(/^-?\d+$/)
-      .textContent,
-  );
-  const net = Number(
-    within(screen.getByTestId('ledger-net-heat'))
-      .getByText(/^[+-]?\d+$/)
-      .textContent?.replace('+', ''),
-  );
-  return total - net;
+/** What the volley forecast takes off the heat before the shots and theirs. */
+function forecastDissipation(session: IGameSession): number {
+  // The facing is locked before the weapons and their heat are there.
+  fireEvent.click(screen.getByRole('button', { name: 'Lock Facing' }));
+  const [, shots, end] = /^Weapon heat \+(\d+), end heat (\d+)/.exec(
+    screen.getByTestId('volley-commit-heat').getAttribute('aria-label') ?? '',
+  )!;
+  const before =
+    session.currentState.units[OWN].heat + heatToCome(session, OWN);
+  return before + Number(shots) - Number(end);
 }
 
 function renderSheet(
-  session: ReturnType<typeof sessionWith>,
+  session: IGameSession,
   heatSinks: Record<string, number>,
   maxArmor: Record<string, Record<string, number>> = createDemoMaxArmor(),
   maxStructure: Record<
@@ -117,39 +124,44 @@ function renderSheet(
   );
 }
 
-describe('attack preview and record sheet share working dissipation', () => {
-  const damaged = {
-    componentDamage: {
-      ...buildDefaultComponentDamageState(),
-      heatSinksDestroyed: 3,
-    },
-  };
+describe.each(BATTLE_KINDS)(
+  'attack preview and record sheet share working dissipation in %s',
+  (_name, kind) => {
+    // Hot enough that the forecast ends above zero and shows every sink.
+    const damaged = {
+      heat: 40,
+      componentDamage: {
+        ...buildDefaultComponentDamageState(),
+        heatSinksDestroyed: 3,
+      },
+    };
 
-  it('previews double sinks less destroyed sinks, matching the sheet', () => {
-    const session = sessionWith({ heatSinkType: 'double' }, damaged);
-    const { unmount } = renderPreview(session, { [OWN]: 20 });
-    // (20 - 3) double sinks dissipate 34 heat per turn.
-    expect(ledgerDissipation()).toBe(34);
-    unmount();
+    it('previews double sinks less destroyed sinks, matching the sheet', () => {
+      const session = kind(sessionWith({ heatSinkType: 'double' }, damaged));
+      const { unmount } = renderPreview(session, { [OWN]: 20 });
+      // (20 - 3) double sinks dissipate 34 heat per turn.
+      expect(forecastDissipation(session)).toBe(34);
+      unmount();
 
-    renderSheet(session, { [OWN]: 20 });
-    expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-      'Dissipation: 34 heat/turn',
-    );
-  });
+      renderSheet(session, { [OWN]: 20 });
+      expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
+        'Dissipation: 34 heat/turn',
+      );
+    });
 
-  it('uses the heat phase default of 10 sinks when the count is unknown', () => {
-    const session = sessionWith({}, {});
-    const { unmount } = renderPreview(session, {});
-    expect(ledgerDissipation()).toBe(10);
-    unmount();
+    it('uses the heat phase default of 10 sinks when the count is unknown', () => {
+      const session = kind(sessionWith({}, { heat: 20 }));
+      const { unmount } = renderPreview(session, {});
+      expect(forecastDissipation(session)).toBe(10);
+      unmount();
 
-    renderSheet(session, {});
-    expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
-      'Dissipation: 10 heat/turn',
-    );
-  });
-});
+      renderSheet(session, {});
+      expect(screen.getByTestId('heat-dissipation')).toHaveTextContent(
+        'Dissipation: 10 heat/turn',
+      );
+    });
+  },
+);
 
 describe('record sheet lists the unit family real locations', () => {
   it('labels a quad front legs on its arm locations and rear legs on its legs', () => {

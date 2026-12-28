@@ -1,6 +1,4 @@
-import Link from 'next/link';
-
-import { PageLayout } from '@/components/ui';
+import { PageLayout, PressCard } from '@/components/ui';
 
 const nextSteps = [
   {
@@ -57,31 +55,24 @@ export default function OnboardingPage(): React.ReactElement {
       subtitle="Start with a quick game, then build your own units or run a campaign."
       backLink="/"
       backLabel="Back to Dashboard"
-      maxWidth="narrow"
     >
       <ul className="grid gap-4 md:grid-cols-3">
         {nextSteps.map((step) => (
           <li key={step.href}>
-            <Link
-              prefetch={false}
-              href={step.href}
-              className="group bg-surface-base/40 border-border-theme-subtle hover:border-accent focus-visible:ring-accent block h-full rounded-xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <h2 className="text-text-theme-primary group-hover:text-accent text-lg font-semibold">
+            <PressCard href={step.href} className="block h-full">
+              <h2 className="text-text-theme-primary group-hover:text-accent text-card">
                 {step.title}
               </h2>
               <p className="text-text-theme-secondary mt-1 text-sm">
                 {step.text}
               </p>
-            </Link>
+            </PressCard>
           </li>
         ))}
       </ul>
 
-      <h2 className="text-text-theme-primary mt-8 mb-2 text-lg font-semibold">
-        Glossary
-      </h2>
-      <dl className="divide-border-theme-subtle border-border-theme-subtle divide-y border-y text-sm">
+      <h2 className="text-text-theme-primary text-card mt-8 mb-2">Glossary</h2>
+      <dl className="divide-edge-box border-edge-box divide-y border-y text-sm">
         {glossaryTerms.map((entry) => (
           <div
             key={entry.term}

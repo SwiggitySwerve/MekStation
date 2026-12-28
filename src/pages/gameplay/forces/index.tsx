@@ -86,7 +86,6 @@ export default function ForceRosterPage(): React.ReactElement {
     <PageLayout
       title="Force Roster"
       subtitle="Manage your combat units and lances"
-      maxWidth="wide"
       headerContent={
         isReady && (
           <div className="flex flex-wrap gap-2">
@@ -177,7 +176,7 @@ export default function ForceRosterPage(): React.ReactElement {
               }
             />
           ) : (
-            <div className={`grid grid-cols-1 gap-4 pb-20 ${GRID_COLUMNS}`}>
+            <div className={`grid grid-cols-1 gap-4 ${GRID_COLUMNS}`}>
               {rootForces.map((force) => (
                 <SelectableCard
                   key={force.id}

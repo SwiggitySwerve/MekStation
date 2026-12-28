@@ -119,7 +119,7 @@ export function LocalSeatCredentialPanel({
   return (
     <section
       aria-label="Co-op credential choice"
-      className="border-border-theme bg-surface-deep/50 mb-6 rounded-lg border px-4 py-3"
+      className="border-edge-box bg-surface-deep/50 rounded-control mb-6 border px-4 py-3"
     >
       <div className="flex flex-wrap items-end gap-2">
         <div className="max-w-xs">
@@ -339,7 +339,7 @@ export function CoopCredentialRenewal({
   return (
     <section
       aria-label="Co-op sign-in renewal and recovery"
-      className="mb-4 rounded-lg border border-amber-600 bg-amber-950/40 px-4 py-3 text-sm text-amber-100"
+      className="rounded-control mb-4 border border-amber-600 bg-amber-950/40 px-4 py-3 text-sm text-amber-100"
     >
       <p role="status" aria-live="polite">
         {problem ||

@@ -50,7 +50,7 @@ function Fact({
   return (
     <div>
       <dt className="text-text-theme-muted text-xs">{term}</dt>
-      <dd className={`text-sm font-medium ${tone}`}>
+      <dd className={`text-sm font-normal ${tone}`}>
         {children}
         {detail && (
           <span className="text-text-theme-muted block text-xs font-normal">
@@ -85,12 +85,12 @@ export function QuickGameForceBalance(): React.ReactElement | null {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3
             id={headingId}
-            className="text-text-theme-secondary text-sm font-medium"
+            className="text-text-theme-secondary text-sm font-semibold"
           >
             Force Balance
           </h3>
           <span
-            className={`rounded px-2 py-0.5 text-xs font-semibold ${FIT[fit].style}`}
+            className={`rounded-tag px-2 py-0.5 text-xs font-semibold ${FIT[fit].style}`}
           >
             {FIT[fit].label}
           </span>
@@ -127,10 +127,10 @@ export function QuickGameForceBalance(): React.ReactElement | null {
         </dl>
         {reasons.length > 0 && (
           <div className="mt-3">
-            <h4 className="text-text-theme-secondary text-xs font-medium">
+            <h4 className="text-text-theme-secondary text-xs font-semibold">
               Why It Differs
             </h4>
-            <ul className="text-text-theme-secondary mt-1 list-disc pl-5 text-sm">
+            <ul className="text-text-theme-secondary mt-1 list-disc pl-4 text-sm">
               {reasons.map((reason) => (
                 <li key={reason}>{reason}</li>
               ))}

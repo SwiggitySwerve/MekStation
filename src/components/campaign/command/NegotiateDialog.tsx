@@ -171,7 +171,7 @@ export function NegotiateDialog({
             : `Your reputation of ${reputation.score} pays for no raise. It has to be above 0.`}
         </p>
       )}
-      <ul className="divide-border-theme-subtle mt-3 divide-y">
+      <ul className="divide-edge-box mt-3 divide-y">
         {CONTRACT_TERMS.map((term) => {
           const { label, help } = TERM[term];
           const now = describeTerm(term, steps[term], terms);
@@ -184,7 +184,7 @@ export function NegotiateDialog({
               className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
             >
               <div className="min-w-0">
-                <p className="text-text-theme-primary font-medium">{label}</p>
+                <p className="text-text-theme-primary font-normal">{label}</p>
                 <p className="text-text-theme-secondary text-xs">
                   {term === 'transport' && terms.journeyPay !== undefined
                     ? `The share of ${new Money(terms.journeyPay).format()} the employer pays when you sign, whatever the journey costs.`
@@ -259,7 +259,7 @@ export function NegotiateDialog({
       </div>
       {campaign && <OfferJourney campaign={campaign} offer={agreed} />}
       <Notice className="mt-2">{refusal}</Notice>
-      <div className="border-border-theme mt-4 border-t pt-3">
+      <div className="border-edge-box mt-4 border-t pt-3">
         <div className="flex flex-wrap gap-2">
           <Button
             disabled={noHaggle !== undefined}

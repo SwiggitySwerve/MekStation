@@ -489,10 +489,12 @@ function handleContinueAction(context: GameplayActionContext): void {
 
 function handleTurnChoice(context: GameplayActionContext): void {
   const { interactiveSession: host, payload } = context;
-  if (!host || !context.session.currentState.sequencedTurns) return;
+  if (!host) return;
   const current = host.getSession();
   if (context.actionId === 'choose-order') {
+    // Only a battle with sequenced turns lets the winner choose the order.
     if (
+      !current.currentState.sequencedTurns ||
       pendingInitiativeWinner(current) !== GameSide.Player ||
       !payload?.firstMover
     )

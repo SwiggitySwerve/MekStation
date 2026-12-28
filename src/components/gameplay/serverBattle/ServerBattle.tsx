@@ -41,11 +41,12 @@ import {
 } from '@/utils/gameplay/viewerVisibility';
 
 import type { IServerBattleControls } from '../GameplayLayout.types';
+import type { IFreeOrder } from './useFreeOrder';
 
 import { useGameMovementPlanning } from '../battleMovement/useGameMovementPlanning';
 import { GameplayLayout } from '../GameplayLayout';
 import { lobbyPilotNames } from '../pilotDisplayName';
-import { advanceLabel } from '../turnSequence/turnPresentation';
+import { advanceIcon, advanceLabel } from '../turnSequence/turnPresentation';
 import { useServerMelee } from './useServerMelee';
 import { serverOrderKey, useServerOrders } from './useServerOrders';
 
@@ -60,11 +61,17 @@ export interface IServerBattleProps {
   readonly commandedBy?: IServerBattleControls['commandedBy'];
   readonly sideNames?: IServerBattleControls['sideNames'];
   readonly opponentName?: IServerBattleControls['opponentName'];
+  /**
+   * The player picks the unit, in a hosted match from before units took turns.
+   * `activeUnitId` is then their pick.
+   */
+  readonly freeOrder?: IFreeOrder;
   readonly onOrder: (order: CampaignAction) => void;
   readonly onOpponent?: () => void;
   readonly mode: IServerBattleControls['mode'];
   readonly viewerId?: string;
   readonly paused?: boolean;
+  readonly answering?: boolean;
   readonly wentBackTo?: IServerBattleControls['wentBackTo'];
   /** Set for somebody who only watches: shown instead of the orders. */
   readonly watching?: React.ReactNode;
@@ -75,6 +82,7 @@ export interface IServerBattleProps {
 export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   const { session, activeUnitId, playerSide, gate, onOrder, commandedBy } =
     props;
+  const { freeOrder } = props;
   const watching = Boolean(props.watching);
   // A teammate's unit takes no orders here, like an opposing one.
   const waitingFor = activeUnitId
@@ -83,8 +91,11 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   const state = session.currentState;
   const winner = pendingInitiativeWinner(session);
   const active = state.status === GameStatus.Active;
-  const activationPending = hasPendingActivation(session);
-  const expected = projectActiveUnitId(session);
+  // There the end of the phase settles the units that still owe an order.
+  const activationPending = freeOrder
+    ? freeOrder.waiting
+    : hasPendingActivation(session);
+  const expected = freeOrder ? freeOrder.unitId : projectActiveUnitId(session);
   const inSync = expected === activeUnitId;
   const actor =
     active &&
@@ -167,6 +178,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
     send,
     weaponsOf,
     tonnageOf,
+    freeOrder?.setAside,
   );
   return (
     <BattleDraftContext.Provider value={store}>
@@ -196,6 +208,7 @@ function ProjectedBattle({
   viewerId,
   mode,
   paused,
+  answering,
   wentBackTo,
   watching,
   detailsAction,
@@ -209,6 +222,7 @@ function ProjectedBattle({
   send,
   movementCapabilities,
   orderKey,
+  freeOrder,
 }: IServerBattleProps & {
   readonly orderKey: string;
   readonly activationPending: boolean;
@@ -262,6 +276,10 @@ function ProjectedBattle({
     handleInteractiveHexClick: () => {},
   });
   const chooseTarget = (id: string | null) => {
+    if (id && freeOrder?.open.includes(id)) {
+      freeOrder.choose(id);
+      return;
+    }
     if (
       !actor ||
       !gate.available ||
@@ -279,6 +297,12 @@ function ProjectedBattle({
   const active = state.status === GameStatus.Active;
   const allowed = active && gate.available && inSync;
   const waiting = opponent && !onOpponent;
+  // Rolling initiative also opens the movement phase in an old battle.
+  const rolls = !state.sequencedTurns && state.phase === GamePhase.Initiative;
+  const phaseEnd = {
+    label: rolls ? 'Roll Initiative' : advanceLabel(state),
+    icon: rolls ? ('roll' as const) : advanceIcon(state),
+  };
   const advance =
     !active || actor || winner || watching
       ? undefined
@@ -287,7 +311,8 @@ function ProjectedBattle({
             ? onOpponent
               ? 'Resolve Enemy Activation'
               : `Waiting for ${waitingFor ?? opponentName ?? 'opponent'}`
-            : advanceLabel(state),
+            : phaseEnd.label,
+          icon: opponent ? ('play' as const) : phaseEnd.icon,
           waiting,
           disabled: !allowed || waiting,
           disabledReason: gate.available ? undefined : gate.reason,
@@ -331,6 +356,7 @@ function ProjectedBattle({
         sideNames,
         opponentName,
         paused,
+        answering,
         watching,
         detailsAction,
         wentBackTo,
@@ -340,6 +366,17 @@ function ProjectedBattle({
         notice,
         advance,
         missingProfile,
+        freeOrder:
+          freeOrder && !freeOrder.waiting
+            ? {
+                unitId: freeOrder.unitId,
+                open: gate.available ? freeOrder.open : [],
+                endPhase: {
+                  ...phaseEnd,
+                  run: () => send({ kind: 'AdvancePhase' }),
+                },
+              }
+            : undefined,
         tonnageByUnit: tonnage,
         onOpponent,
         melee,
@@ -471,6 +508,7 @@ function ProjectedBattle({
         finalFacing: movement.finalFacing,
         onPopLastWaypoint: movement.handleWaypointBackspace,
         onFacingSelect: movement.handleFacingSelect,
+        steps: movement.steps,
       }}
     />
   );

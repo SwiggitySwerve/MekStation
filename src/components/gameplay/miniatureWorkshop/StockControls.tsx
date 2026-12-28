@@ -11,7 +11,7 @@ import { mountStyle } from './loadout/mountStyle';
 import { MINIATURE_DETAILS as VOXEL_DETAILS } from './loadout/view';
 
 const control =
-  'border-tactical-border bg-tactical-surface text-tactical-text focus-visible:ring-tactical-primary min-h-11 rounded-lg border text-sm focus-visible:ring-2';
+  'border-tactical-border bg-tactical-surface text-tactical-text focus-visible:ring-tactical-primary min-h-11 rounded-control border text-sm focus-visible:ring-2';
 const pressed =
   'aria-pressed:border-tactical-primary aria-pressed:bg-tactical-primary/10 aria-pressed:text-tactical-primary';
 
@@ -64,7 +64,7 @@ export function StockControls(props: {
           <div
             role="radiogroup"
             aria-label="Voxel detail"
-            className="border-tactical-border flex shrink-0 rounded-lg border p-0.5"
+            className="border-tactical-border rounded-control flex shrink-0 border p-0.5"
           >
             {VOXEL_DETAILS.map((value) => (
               <label
@@ -85,7 +85,7 @@ export function StockControls(props: {
                   className="peer absolute inset-0 size-full cursor-pointer opacity-0"
                   onChange={() => props.onDetail(value)}
                 />
-                <span className="text-tactical-text-secondary peer-checked:bg-tactical-primary/15 peer-checked:text-tactical-primary peer-focus-visible:ring-tactical-primary pointer-events-none grid size-full place-items-center rounded-md text-sm font-semibold tabular-nums peer-focus-visible:ring-2">
+                <span className="text-tactical-text-secondary peer-checked:bg-tactical-primary/15 peer-checked:text-tactical-primary peer-focus-visible:ring-tactical-primary rounded-control pointer-events-none grid size-full place-items-center text-sm font-semibold tabular-nums peer-focus-visible:ring-2">
                   {value}×
                 </span>
               </label>
@@ -95,7 +95,7 @@ export function StockControls(props: {
         <button
           type="button"
           aria-pressed={props.showInternals}
-          className={control + ' ' + pressed + ' shrink-0 px-3 font-medium'}
+          className={control + ' ' + pressed + ' shrink-0 px-3 font-normal'}
           onClick={() => props.onInternals(!props.showInternals)}
         >
           Internals
@@ -118,7 +118,7 @@ export function StockControls(props: {
           </span>
           <button
             type="button"
-            className={control + ' px-3 font-medium'}
+            className={control + ' px-3 font-normal'}
             onClick={props.retry}
           >
             Retry
@@ -149,12 +149,12 @@ export function StockControls(props: {
                         control +
                         ' ' +
                         pressed +
-                        ' flex w-full min-w-0 items-center gap-2 px-2.5 py-1.5 text-left'
+                        ' flex min-h-8 w-full min-w-0 items-center gap-2 px-3 py-1 text-left'
                       }
                       onClick={() => props.onSelect(active ? undefined : mount)}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block font-medium break-words">
+                        <span className="block font-normal break-words">
                           {mount.name}
                         </span>
                         <span className="text-tactical-text-secondary block">
@@ -162,7 +162,7 @@ export function StockControls(props: {
                         </span>
                       </span>
                       {inside && (
-                        <span className="text-tactical-text-secondary border-tactical-border shrink-0 rounded border px-1.5 py-0.5 text-[0.6875rem]">
+                        <span className="text-tactical-text-secondary border-tactical-border rounded-tag shrink-0 border px-2 py-0.5 text-xs">
                           Internal
                         </span>
                       )}

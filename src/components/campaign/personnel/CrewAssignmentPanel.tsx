@@ -100,7 +100,7 @@ export function CrewAssignmentPanel({
     <div className="space-y-4 p-4" data-testid="crew-assignment-panel">
       {current ? (
         <div className="space-y-2">
-          <p className="text-text-theme-primary text-sm font-medium">
+          <p className="text-text-theme-primary text-sm font-normal">
             Currently assigned:{' '}
             <span data-testid="current-assignment-unit">
               {current.unitName}

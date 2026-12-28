@@ -47,12 +47,10 @@ export function SchematicDiagram({
   };
 
   return (
-    <div className="bg-surface-base border-border-theme-subtle rounded-lg border p-4">
+    <div className="bg-surface-base border-edge-box rounded-box border p-4">
       {/* Header */}
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-text-theme-primary text-lg font-semibold">
-          Armor Allocation
-        </h3>
+        <h3 className="text-text-theme-primary text-card">Armor Allocation</h3>
       </div>
 
       {/* Anatomically Correct Grid Layout */}
@@ -98,7 +96,7 @@ export function SchematicDiagram({
       <div className="flex flex-col gap-3 lg:hidden">
         {/* Head */}
         <div>
-          <h4 className="text-text-theme-secondary mb-1 px-1 text-xs font-medium">
+          <h4 className="text-text-theme-secondary mb-1 px-1 text-xs font-semibold">
             Head
           </h4>
           {renderLocation(MechLocation.HEAD)}
@@ -106,7 +104,7 @@ export function SchematicDiagram({
 
         {/* Torso */}
         <div>
-          <h4 className="text-text-theme-secondary mb-1 px-1 text-xs font-medium">
+          <h4 className="text-text-theme-secondary mb-1 px-1 text-xs font-semibold">
             Torso
           </h4>
           <div className="flex flex-col gap-2">
@@ -120,7 +118,7 @@ export function SchematicDiagram({
 
         {/* Arms */}
         <div>
-          <h4 className="text-text-theme-secondary mb-1 px-1 text-xs font-medium">
+          <h4 className="text-text-theme-secondary mb-1 px-1 text-xs font-semibold">
             Arms
           </h4>
           <div className="flex gap-2">
@@ -131,7 +129,7 @@ export function SchematicDiagram({
 
         {/* Legs */}
         <div>
-          <h4 className="text-text-theme-secondary mb-1 px-1 text-xs font-medium">
+          <h4 className="text-text-theme-secondary mb-1 px-1 text-xs font-semibold">
             Legs
           </h4>
           <div className="flex gap-2">

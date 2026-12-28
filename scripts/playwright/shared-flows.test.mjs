@@ -196,7 +196,7 @@ test('movement inputs, reachable hexes, composer and commit each trigger movemen
     'packages/engine/src/utils/gameplay/tacticalMapProjection.ts',
     'src/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries.ts',
     'src/components/gameplay/battleMovement/useIntentComposerMap.ts',
-    'src/components/gameplay/MovementIntentComposer/CostLedger.tsx',
+    'src/components/gameplay/MovementIntentComposer/PosturePalette.tsx',
     'src/components/gameplay/MovementIntentComposer/posturePaletteSource.ts',
     'src/components/gameplay/overlays/FacingPickerOverlay.tsx',
     'src/stores/useGameplayStore.movementPlan.ts',
@@ -231,7 +231,7 @@ test('display details, other movement domains and non-app files skip movement-ru
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.movementOptionRows.tsx',
     'packages/engine/src/utils/gameplay/tacticalMapProjection.movementFormatting.ts',
     'src/components/gameplay/MovementIntentComposer/composer.types.ts',
-    'src/components/gameplay/MovementIntentComposer/__tests__/CostLedger.test.tsx',
+    'src/components/gameplay/MovementIntentComposer/__tests__/PosturePalette.test.tsx',
     'src/components/gameplay/battleMovement/useGameMovementPlanning.test-helpers.ts',
     'packages/engine/src/utils/gameplay/movement/__tests__/commitValidation.turning.test.ts',
     'packages/engine/src/utils/gameplay/aerospace/movement.ts',
@@ -357,13 +357,13 @@ test('the tactical map harness frame and scenario switch select only the journey
   }
 });
 
-test('map controls split out of HexMapDisplay.controls and the map tools tray select battle-view-3d', () => {
+test('map controls split out of HexMapDisplay.controls and the event log over the map select battle-view-3d', () => {
   for (const file of [
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.viewControls.tsx',
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.controlParts.tsx',
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.layerToggles.tsx',
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.projectionControls.ts',
-    'src/components/gameplay/GameplayLayout.mapTools.tsx',
+    'src/components/gameplay/GameplayLayout.eventLogSlot.tsx',
   ]) {
     assert.deepEqual(
       flowSpecsForChanges(map, [file]),

@@ -139,7 +139,7 @@ export function EquipmentCatalogCard({
   );
   return (
     <li
-      className={`group text-text-theme-primary border-border-theme-subtle/40 relative isolate border-b border-l-4 border-solid transition-colors ${workbenchStyles.catalogRow} ${accent}`}
+      className={`group text-text-theme-primary border-edge-box relative isolate border-b border-l-4 border-solid transition-colors ${workbenchStyles.catalogRow} ${accent}`}
       data-testid="equipment-catalog-row"
     >
       <span
@@ -155,7 +155,7 @@ export function EquipmentCatalogCard({
           aria-label={`Details for ${rowName}`}
           aria-expanded={expanded}
           aria-controls={detailId}
-          className={`focus-visible:ring-accent min-h-11 min-w-0 flex-1 rounded text-left focus-visible:ring-2 ${workbenchStyles.catalogInspect}`}
+          className={`focus-visible:ring-accent rounded-control min-h-11 min-w-0 flex-1 text-left focus-visible:ring-2 ${workbenchStyles.catalogInspect}`}
         >
           <AppIcon
             name="chevron-right"
@@ -169,7 +169,7 @@ export function EquipmentCatalogCard({
               className={`${techTwin || troop ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
             >
               <span
-                className="min-w-0 py-0.5 text-base leading-5 font-semibold break-words text-inherit lg:truncate lg:py-0 lg:text-sm"
+                className="text-card min-w-0 py-0.5 leading-5 break-words text-inherit lg:truncate lg:py-0 lg:text-sm"
                 title={equipment.name}
               >
                 {equipment.name}
@@ -273,7 +273,7 @@ export function EquipmentCatalogCard({
       {expanded && (
         <div
           id={detailId}
-          className={`border-border-theme-subtle mr-3 border-t ${workbenchStyles.catalogDetails}`}
+          className={`border-edge-box mr-3 border-t ${workbenchStyles.catalogDetails}`}
         >
           <dl className={workbenchStyles.catalogDetailGrid}>
             <Detail label="Tech Base" value={equipmentTechLabel(equipment)} />
@@ -380,7 +380,7 @@ function Detail({
   return (
     <div>
       <dt className="text-text-theme-secondary">{label}</dt>
-      <dd className="mt-1 font-medium text-inherit">
+      <dd className="mt-1 font-normal text-inherit">
         {value === undefined ? '—' : `${value}${suffix}`}
       </dd>
     </div>

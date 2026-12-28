@@ -23,6 +23,7 @@ import {
   openBattleDetails,
   showEventLogToggle,
 } from './helpers/sharedBattle';
+import { expectReadableWeapons } from './helpers/weaponLayout';
 
 const DESKTOP = { width: 1440, height: 900 };
 
@@ -190,6 +191,11 @@ async function checkRoster(
   await expect(inspect).toHaveAccessibleName(new RegExp('^Inspect ' + unit));
   await inspect[activate]();
   await expect(name).toHaveText(unit);
+  const tabs = panel.getByRole('tablist', { name: 'Unit sections' });
+  const armorTab = tabs.getByRole('tab', { name: 'Armor' });
+  const detailsTab = tabs.getByRole('tab', { name: 'Details' });
+  await expect(armorTab).toHaveAttribute('aria-selected', 'true');
+  await detailsTab[activate]();
   await expect(
     panel.getByTestId('pilot-wounds'),
     'Wounds at ' + width,
@@ -201,6 +207,25 @@ async function checkRoster(
   await page.screenshot({
     path: info.outputPath(`sheet-${unit}-${width}.png`),
   });
+  await tabs.getByRole('tab', { name: 'Weapons' })[activate]();
+  await expectReadableWeapons(panel);
+  if (unit === 'BattleMaster BLR-1G') {
+    // Both Machine Guns used to paint over LA on the finished sheet.
+    const guns = panel
+      .getByTestId(/^weapon-row-/)
+      .filter({ hasText: 'Machine Gun' });
+    await expect(guns).toHaveCount(2);
+    await expect(guns.locator('[data-location="left_arm"]')).toHaveCount(2);
+    await guns.first().scrollIntoViewIfNeeded();
+    await expect(guns.first()).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByTestId('compact-panel-close')).toBeInViewport({
+      ratio: 1,
+    });
+    await page.screenshot({
+      path: info.outputPath(`weapons-${unit}-${width}.png`),
+    });
+    await expect(name).toBeInViewport({ ratio: 1 });
+  }
   const badge = panel.getByTestId('record-sheet-side-badge');
   await expect(badge).toHaveAttribute('data-side', side!);
   await expect(badge).toHaveCSS('color', marker);
@@ -214,7 +239,7 @@ async function checkRoster(
   );
   await expect(replay).toBeInViewport({ ratio: 1 });
   if (phoneViewport) {
-    await panel.getByRole('button', { name: 'Armor' })[activate]();
+    await armorTab[activate]();
     await expect(panel.getByTestId('location-armor-head')).toBeInViewport({
       ratio: 1,
     });
@@ -225,24 +250,26 @@ async function checkRoster(
       timeout: 2000,
     });
     const heading = panel.locator('header').first();
-    const back = heading.getByRole('button', { name: 'Back to Pilot' });
-    await expect(back).toBeInViewport({ ratio: 1, timeout: 2000 });
+    await expect(detailsTab).toBeInViewport({ ratio: 1, timeout: 2000 });
     await expect(heading).toContainText(unit);
     await expect(heading.locator('[data-side="opponent"]')).toHaveText('Bravo');
     await expect(heading.locator('[data-side="opponent"]')).toHaveCSS(
       'color',
       marker,
     );
+    const armor = panel.locator('[data-armor-table]');
+    const locations = armor.getByRole('rowheader');
+    await expect(locations).toHaveCount(8);
     if (width !== 390) {
       await expect(heading).toContainText('1–4 of 8 ↓');
-      await expect(panel.getByRole('rowheader').nth(3)).toBeInViewport({
+      await expect(locations.nth(3)).toBeInViewport({
         ratio: 1,
       });
     }
     await page.screenshot({
       path: info.outputPath(`armor-${unit}-${width}.png`),
     });
-    const headings = panel.getByRole('columnheader');
+    const headings = armor.getByRole('columnheader');
     expect(
       await headings.evaluateAll((nodes) =>
         nodes
@@ -251,15 +278,12 @@ async function checkRoster(
       ),
     ).toEqual([]);
     if (width !== 390) {
-      const last = panel.getByRole('rowheader').last();
+      const last = locations.last();
       // Scroll the actual sheet by the distance to the last location.
-      await panel.getByRole('rowheader').first().hover();
+      await locations.first().hover();
       const end = (await last.boundingBox())!;
-      const frame = (await panel.boundingBox())!;
-      await page.mouse.wheel(
-        0,
-        Math.ceil(end.y + end.height - frame.y - frame.height + 5),
-      );
+      const frame = (await tabs.boundingBox())!;
+      await page.mouse.wheel(0, Math.ceil(end.y + end.height - frame.y + 5));
       await expect(last).toBeInViewport({ ratio: 1 });
       await expect(heading).toContainText(/–8 of 8/);
       await expect(headings.first()).toBeInViewport({ ratio: 1 });
@@ -267,9 +291,10 @@ async function checkRoster(
         path: info.outputPath(`last-rows-${unit}-${width}.png`),
       });
     }
-    await back.tap();
+    await detailsTab.tap();
     await expect(name).toBeInViewport({ ratio: 1 });
-    await expect(heading.getByRole('button', { name: 'Armor' })).toBeVisible();
+    await expect(panel.getByTestId('pilot-name')).toBeInViewport({ ratio: 1 });
+    await expect(armorTab).toBeVisible();
     await panel.getByTestId('compact-panel-close').tap();
     await expect(panel).toBeHidden();
   } else {
@@ -594,7 +619,7 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   await replay.tap({ trial: true });
   await expectBattleRoster(guest);
   await panel.getByRole('button', { name: /Marauder.*Eliminated/ }).tap();
-  await panel.getByRole('button', { name: 'Armor' }).tap();
+  await panel.getByRole('tab', { name: 'Armor' }).tap();
   await expect(result).toBeHidden();
   await expect(panel.getByTestId('location-armor-head')).toBeInViewport({
     ratio: 1,
@@ -659,6 +684,8 @@ for (const [ending, hostOutcome, guestOutcome] of [
         await Promise.all(
           [host, guest].map((page) => finishWithVolley(page, units)),
         );
+      const guestUnit =
+        ending === 'host concedes' ? 'BattleMaster BLR-1G' : 'Marauder MAD-3R';
       const { identityIds, match } = await launchOneVersusOne({
         request,
         hostPage: host,
@@ -667,6 +694,8 @@ for (const [ending, hostOutcome, guestOutcome] of [
         guestName: 'Cal',
         hostPassword: 'HostPassword123!',
         guestPassword: 'GuestPassword123!',
+        units:
+          ending === 'host concedes' ? { 'Bravo 1': guestUnit } : undefined,
         turnLimit: '5',
       });
       ids = identityIds;
@@ -700,13 +729,7 @@ for (const [ending, hostOutcome, guestOutcome] of [
         { width: 520, height: 320 },
         { width: 460, height: 320 },
       ]) {
-        await checkRoster(
-          guest,
-          'Marauder MAD-3R',
-          guestOutcome,
-          info,
-          viewport,
-        );
+        await checkRoster(guest, guestUnit, guestOutcome, info, viewport);
       }
       await guest.getByRole('link', { name: 'Watch Replay' }).tap();
       await expect(guest).toHaveURL(`/replay-library?replay=${match.matchId}`);
@@ -722,7 +745,13 @@ async function expectClearDetails(page: Page) {
     [
       { label: 'Details', locator: battlePanel(page) },
       { label: 'Forces', locator: page.getByTestId('compact-focus') },
-      { label: 'Zoom and reset', locator: page.getByTestId('compact-lens') },
+      // A phone has the camera tools in its menu, at every stage.
+      (await page.locator('[data-phone-battle]').isVisible())
+        ? { label: 'Menu', locator: page.getByTestId('compact-menu') }
+        : {
+            label: 'Zoom and reset',
+            locator: page.getByTestId('compact-lens'),
+          },
     ],
     'Finished board controls',
   );

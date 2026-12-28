@@ -18,7 +18,6 @@ import { isAnyDialogOpen } from '../help/tacticalShortcuts';
 import { isFocusableAlly } from '../HexMapDisplay/unitFocus';
 
 export type BattlePanelHost = (node: HTMLDivElement | null) => void;
-type MovementTool = 'ledger' | 'posture' | 'actions' | 'legend';
 
 export interface IBattlePanels {
   readonly surface: Omit<IBattleSurface, 'hud'>;
@@ -36,15 +35,13 @@ export interface IBattlePanels {
   readonly closeButton: React.RefObject<HTMLButtonElement | null>;
   readonly scrollBody: React.RefObject<HTMLDivElement | null>;
   readonly setMap: BattlePanelHost;
-  readonly movementTool: MovementTool | 'more' | null;
-  readonly toggleOrders: (tool?: MovementTool) => void;
+  readonly setTools: BattlePanelHost;
+  readonly setEquipment: BattlePanelHost;
+  readonly setShotDetails: BattlePanelHost;
   readonly setMenu: BattlePanelHost;
   readonly setFacing: BattlePanelHost;
   readonly setCommit: BattlePanelHost;
   readonly setPosture: BattlePanelHost;
-  readonly setActions: BattlePanelHost;
-  readonly setLegend: BattlePanelHost;
-  readonly setLedger: BattlePanelHost;
   readonly setChecks: BattlePanelHost;
 }
 
@@ -89,28 +86,30 @@ export function useBattlePanels(
   const viewerSide = viewerSideOf(view);
   const { turn, phase } = session.currentState;
   const active = queue.activeUnitId;
-  const [turning, setTurning] = useState(false);
+  // The directional pad is open until the player folds it.
+  const [padFolded, setPadFolded] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [movementTool, setMovementTool] =
-    useState<IBattlePanels['movementTool']>(null);
+  /** The panel the player opened. */
   const [panel, setPanel] = useState<BattlePanel | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const closeButton = useRef<HTMLButtonElement | null>(null);
   const scrollBody = useRef<HTMLDivElement | null>(null);
+  // The one answer for the whole battle, whoever plays and at whatever stage.
+  // Everything else reads it from the surface.
+  const phone = !!view.phoneLayout;
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
+  const [equipment, setEquipment] = useState<HTMLDivElement | null>(null);
+  const [shotDetails, setShotDetails] = useState<HTMLDivElement | null>(null);
   const [map, setMap] = useState<HTMLDivElement | null>(null);
   const [mapSection, setMapSection] = useState<MapSection>('View');
   const [menu, setMenu] = useState<HTMLDivElement | null>(null);
   const [facing, setFacing] = useState<HTMLDivElement | null>(null);
   const [commit, setCommit] = useState<HTMLDivElement | null>(null);
   const [posture, setPosture] = useState<HTMLDivElement | null>(null);
-  const [actions, setActions] = useState<HTMLDivElement | null>(null);
-  const [legend, setLegend] = useState<HTMLDivElement | null>(null);
   const [marks, setMarks] = useState<HTMLDivElement | null>(null);
-  const [ledger, setLedger] = useState<HTMLDivElement | null>(null);
   const [checks, setChecks] = useState<HTMLDivElement | null>(null);
 
   const close = useCallback((restoreFocus: boolean) => {
-    setTurning(false);
     setPanel(null);
     setInspectedUnit(null);
     const trigger = opener.current;
@@ -136,21 +135,33 @@ export function useBattlePanels(
   // player has not moved focus elsewhere.
   const paused = !!view.serverBattle?.paused;
   // The tools are what the game master came for: they open at once, and close
-  // with the mode.
+  // with the mode. On a phone they would cover the map, so there they wait
+  // behind their button.
   const gmTools = view.shellMode === 'gm';
+  const movementActor = view.composerDockContext?.active
+    ? (view.composerDockContext.unit?.id ?? null)
+    : null;
+  // A wide board has room for the speeds and postures beside the pad: they
+  // stand there for the whole move, and make room for a panel.
+  const standing =
+    !panel &&
+    !view.compact &&
+    !gmTools &&
+    !choosing &&
+    movementActor !== null &&
+    phase === GamePhase.Movement;
   const hadGmTools = useRef(false);
   useLayoutEffect(() => {
     if (gmTools === hadGmTools.current) return;
     hadGmTools.current = gmTools;
     opener.current = null;
-    setTurning(false);
     setInspectedUnit(null);
-    setPanel(gmTools ? 'orders' : null);
-  }, [gmTools]);
+    setPanel(gmTools && !phone ? 'orders' : null);
+  }, [gmTools, phone]);
   const wasPaused = useRef(paused);
   useLayoutEffect(() => {
     if (paused) {
-      if (panel || turning) close(false);
+      if (panel) close(false);
       if (view.layout?.eventLogCollapsed === false)
         view.onEventLogCollapsedChange(true);
       if (controls.helpOpen) controls.handleCloseHelp();
@@ -161,7 +172,7 @@ export function useBattlePanels(
         ?.focus({ preventScroll: true });
     }
     wasPaused.current = paused;
-  }, [paused, view, controls, panel, turning, close]);
+  }, [paused, view, controls, panel, close]);
 
   // History owns focus until its native dialog closes.
   const historyOpen = view.layout?.eventLogCollapsed === false;
@@ -170,21 +181,16 @@ export function useBattlePanels(
   }, [historyOpen, panel, close]);
   const dismiss = useCallback(() => close(true), [close]);
   const show: IBattlePanels['show'] = (key, button, section = 'View') => {
-    if (turning) {
-      setTurning(false);
-      if (key === 'orders') {
-        close(false);
-        return;
-      }
-    }
+    // They are in view already.
+    if (key === 'orders' && standing) return;
     if (panel === key && (key !== 'map' || mapSection === section)) {
       dismiss();
       return;
     }
     // The Match/Campaign button is hidden as soon as details open.
-    if (key !== 'details' || panel !== 'menu') opener.current = button;
+    if (panel !== 'menu' || (key !== 'details' && !phone))
+      opener.current = button;
     if (key === 'map') setMapSection(section);
-    if (key === 'orders') setMovementTool(null);
     setInspectedUnit(
       key === 'unit' ? (focusedId ?? active ?? selectedUnitId) : null,
     );
@@ -194,7 +200,6 @@ export function useBattlePanels(
     if (!session.currentState.units[id]) return;
     if (panel !== 'unit' && panel !== 'team' && panel !== 'roster')
       opener.current = null;
-    setTurning(false);
     setInspectedUnit(id);
     setPanel('unit');
   };
@@ -227,15 +232,16 @@ export function useBattlePanels(
     setFocus(focusedId === id ? null : { id, turn: identity });
     if (panel === 'roster' || panel === 'team') dismiss();
   };
-  const movementActor = view.composerDockContext?.active
-    ? (view.composerDockContext.unit?.id ?? null)
-    : null;
+  // A small screen has no room for the pad beside a panel or a question.
+  const turning =
+    movementActor !== null &&
+    !padFolded &&
+    !(phone && (panel !== null || !!view.serverBattle?.answering));
   // Movement selection belongs to GameSessionPage. Choose the local shooter
   // or melee actor once per activation so the compact roster can inspect freely.
   const prepared = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (choosing) {
-      setTurning(false);
       setPanel(null);
       setInspectedUnit(null);
       opener.current = null;
@@ -257,13 +263,14 @@ export function useBattlePanels(
   useLayoutEffect(() => {
     if (identity === previous.current) return;
     previous.current = identity;
-    setTurning(false);
     setFocus(null);
     // A unit sheet opened for the previous activation is stale. Focus returns
     // to the opener only while it is still inside the closing panel.
     if (
       (panel !== 'orders' || gmTools) &&
       panel !== 'menu' &&
+      panel !== 'equipment' &&
+      panel !== 'volley' &&
       panel !== 'unit' &&
       panel !== 'checks'
     )
@@ -274,6 +281,18 @@ export function useBattlePanels(
     const held = document.activeElement;
     close(!held || held === document.body || owner?.contains(held) === true);
   }, [identity, panel, close, gmTools]);
+  useLayoutEffect(() => {
+    if (!phone && (panel === 'equipment' || panel === 'volley')) close(true);
+    // A resize can replace the tool that opened the map. Leave focus on
+    // the selected layer until dismissal, then return to this board's trigger.
+    if (panel === 'map' && !opener.current?.isConnected) {
+      opener.current =
+        scrollBody.current
+          ?.closest('[data-battle-root]')
+          ?.querySelector<HTMLButtonElement>('[data-map-panel-trigger]') ??
+        null;
+    }
+  }, [phone, panel, close]);
   const group = panel === 'map' ? mapSection : null;
   useLayoutEffect(() => {
     if (!panel || panel === 'log' || paused) return;
@@ -293,7 +312,7 @@ export function useBattlePanels(
     if (!closeButton.current) focus?.scrollIntoView?.({ block: 'nearest' });
   }, [panel, group, paused]);
   useEffect(() => {
-    if ((!panel && !turning) || controls.helpOpen) return;
+    if (!panel || controls.helpOpen) return;
     const close = (event: KeyboardEvent) => {
       if (
         event.key !== 'Escape' ||
@@ -303,41 +322,36 @@ export function useBattlePanels(
       )
         return;
       event.preventDefault();
-      if (turning) {
-        setTurning(false);
-        facing
-          ?.querySelector<HTMLButtonElement>(
-            '[data-testid="facing-picker-trigger"]',
-          )
-          ?.focus({ preventScroll: true });
-      } else dismiss();
+      dismiss();
     };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
-  }, [dismiss, panel, controls.helpOpen, turning, facing]);
+  }, [dismiss, panel, controls.helpOpen]);
 
   return {
     surface: {
       historyOpen,
+      phone,
+      tools,
+      equipment,
+      shotDetails,
+      showPanel: show,
       panel,
+      standing,
       map,
       mapSection,
       menu,
       facing,
       turning,
       toggleTurning: () => {
-        if (panel && panel !== 'orders') close(false);
-        // Orders come back at the speeds, not at the group left open.
-        setMovementTool(null);
-        setTurning(!turning);
+        // On a phone the pad and an open panel take turns.
+        if (phone && panel) close(false);
+        setPadFolded(turning);
       },
       commit,
       posture,
-      actions,
-      legend,
       marks,
       setMarks,
-      ledger,
       checks,
       setAsking,
       inspect,
@@ -356,20 +370,13 @@ export function useBattlePanels(
     closeButton,
     scrollBody,
     setMap,
-    movementTool,
-    toggleOrders: (tool) => {
-      if (scrollBody.current) scrollBody.current.scrollTop = 0;
-      setMovementTool((current) =>
-        tool ? (current === tool ? 'more' : tool) : current ? null : 'more',
-      );
-    },
+    setTools,
+    setEquipment,
+    setShotDetails,
     setMenu,
     setFacing,
     setCommit,
     setPosture,
-    setActions,
-    setLegend,
-    setLedger,
     setChecks,
   };
 }

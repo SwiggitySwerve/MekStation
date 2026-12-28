@@ -105,7 +105,7 @@ export function SchematicLocation({
       aria-label={ariaLabel}
       aria-pressed={isSelected}
       onClick={() => onClick(location)}
-      className={`bg-surface-base hover:bg-surface-raised relative rounded-lg border p-3 transition-all duration-150 ${isSelected ? 'border-blue-500 ring-2 ring-blue-500' : 'border-border-theme-subtle'} min-h-[44px] min-w-[44px] focus:ring-2 focus:ring-blue-500 focus:outline-none`}
+      className={`bg-surface-base hover:bg-surface-raised rounded-control relative border p-3 transition-all duration-150 ${isSelected ? 'border-blue-500 ring-2 ring-blue-500' : 'border-edge-press'} min-h-[44px] min-w-[44px] focus:ring-2 focus:ring-blue-500 focus:outline-none`}
     >
       <div className="text-text-theme-secondary mb-1 text-xs font-semibold">
         {label}
@@ -119,7 +119,7 @@ export function SchematicLocation({
           section="front"
         />
         <div className="flex flex-col">
-          <span className="text-text-theme-primary text-lg font-bold tabular-nums">
+          <span className="text-text-theme-primary text-card tabular-nums">
             {current}
           </span>
           <span className="text-text-theme-secondary text-xs">/ {maximum}</span>
@@ -127,7 +127,7 @@ export function SchematicLocation({
       </div>
 
       {showRear && rearFill && (
-        <div className="border-border-theme-subtle mt-2 border-t pt-2">
+        <div className="border-edge-box mt-2 border-t pt-2">
           <div className="text-text-theme-secondary mb-1 text-xs">Rear</div>
           <div className="flex h-6 items-center gap-2">
             <SchematicCapacityBar
@@ -137,7 +137,7 @@ export function SchematicLocation({
               section="rear"
             />
             <div className="flex flex-col">
-              <span className="text-text-theme-primary text-sm font-bold tabular-nums">
+              <span className="text-text-theme-primary text-sm font-semibold tabular-nums">
                 {rear}
               </span>
               <span className="text-text-theme-secondary text-xs">

@@ -35,7 +35,7 @@ function SharedLink({ url }: { readonly url: string }): React.ReactElement {
       <p
         ref={text}
         data-testid="shared-design-link"
-        className="border-border-theme bg-surface-deep text-text-theme-primary rounded border p-2 font-mono text-sm break-all select-all"
+        className="border-edge-box bg-surface-deep text-text-theme-primary rounded-control border p-2 font-mono text-sm break-all select-all"
       >
         {url}
       </p>
@@ -150,7 +150,7 @@ function ShareDesignDialog({
         {caveats.length > 0 && (
           <Notice tone="warning">
             <p>The file leaves something out:</p>
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-1 pl-4">
               {caveats.map((caveat) => (
                 <li key={caveat}>{caveat}</li>
               ))}

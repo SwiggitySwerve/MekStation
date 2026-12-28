@@ -17,7 +17,7 @@ import {
   SearchField,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { pressedTint } from '@/components/units/pressedTint';
+import { pressedTint } from '@/components/ui/choice';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { draftFreeForAll } from '@/lib/multiplayer/client/matchDraft';
 import { useRunningBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
@@ -97,7 +97,6 @@ export default function EncountersListPage(): React.ReactElement {
     <PageLayout
       title="Encounters"
       subtitle="Configure and launch battle scenarios"
-      maxWidth="wide"
       headerContent={
         <div className="flex flex-wrap gap-2">
           {/* An encounter has two sides; more of them are a match. */}
@@ -214,7 +213,7 @@ export default function EncountersListPage(): React.ReactElement {
               }
             />
           ) : (
-            <div className={`grid grid-cols-1 gap-4 pb-20 ${GRID_COLUMNS}`}>
+            <div className={`grid grid-cols-1 gap-4 ${GRID_COLUMNS}`}>
               {filteredEncounters.map((encounter) => (
                 <EncounterCard
                   key={encounter.id}

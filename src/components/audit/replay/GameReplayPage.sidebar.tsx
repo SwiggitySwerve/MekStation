@@ -63,7 +63,7 @@ export function ReplaySidebar({
       topLayer
       className={styles.details}
     >
-      <div className="border-border-theme-subtle flex shrink-0 items-center justify-between border-b px-3">
+      <div className="border-edge-box flex shrink-0 items-center justify-between border-b px-3">
         <h2 id={heading} className="text-text-theme-primary font-semibold">
           Replay Details
         </h2>
@@ -95,9 +95,9 @@ function ReplayDetails({
 }: ReplaySidebarProps &
   Pick<IReplayDetailsProps, 'battleRules'>): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle bg-surface-deep flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain lg:w-80 lg:flex-none lg:border-r">
+    <div className="border-edge-box bg-surface-deep flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain lg:w-80 lg:flex-none lg:border-r">
       <div
-        className={`border-border-theme-subtle shrink-0 p-2 lg:border-b lg:p-3 ${uploadedFilename ? 'order-last mt-auto border-t lg:order-none lg:mt-0 lg:border-t-0' : 'border-b'}`}
+        className={`border-edge-box shrink-0 p-2 lg:border-b lg:p-3 ${uploadedFilename ? 'order-last mt-auto border-t lg:order-none lg:mt-0 lg:border-t-0' : 'border-b'}`}
       >
         <JsonlFileLoader
           onEventsLoaded={onEventsLoaded}
@@ -161,7 +161,7 @@ function ReplayTabs({
   readonly onTabChange: (tab: ReplayViewTab) => void;
 }): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle bg-surface-deep sticky top-0 z-20 flex shrink-0 border-b">
+    <div className="border-edge-box bg-surface-deep sticky top-0 z-20 flex shrink-0 border-b">
       <ReplayTabButton
         isActive={activeTab === 'timeline'}
         onClick={() => onTabChange('timeline')}
@@ -192,7 +192,7 @@ function ReplayTabButton({
       type="button"
       aria-pressed={isActive}
       onClick={onClick}
-      className={`touch-target flex-1 px-3 py-2 text-sm font-medium transition-colors ${
+      className={`touch-target flex-1 px-3 py-2 text-sm font-normal transition-colors ${
         isActive
           ? 'text-accent border-accent bg-surface-base/50 border-b-2'
           : 'text-text-theme-secondary hover:text-text-theme-primary'

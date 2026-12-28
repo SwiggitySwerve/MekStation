@@ -160,7 +160,9 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
     units.filter((unit) => unit.status === status).length;
   const eliminatedCount = terminalCount('destroyed');
   const withdrawnCount = terminalCount('withdrawn');
-  const operationalCount = units.length - eliminatedCount - withdrawnCount;
+  const capturedCount = terminalCount('captured');
+  const operationalCount =
+    units.length - eliminatedCount - withdrawnCount - capturedCount;
   const labelId = `rail-force-${id}-label`;
 
   const remaining = units.filter(
@@ -171,6 +173,7 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
     `${operationalCount} operational`,
     eliminatedCount > 0 && `${eliminatedCount} eliminated`,
     withdrawnCount > 0 && `${withdrawnCount} withdrawn`,
+    capturedCount > 0 && `${capturedCount} captured`,
   ]
     .filter(Boolean)
     .join(' · ');

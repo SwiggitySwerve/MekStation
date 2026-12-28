@@ -15,7 +15,7 @@ import {
 } from '../miniatureAssets/preferences';
 
 const action =
-  'border-tactical-border text-tactical-text hover:bg-tactical-surface-raised focus-visible:ring-tactical-primary inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium focus-visible:ring-2';
+  'border-tactical-border text-tactical-text hover:bg-tactical-surface-raised focus-visible:ring-tactical-primary inline-flex min-h-11 items-center rounded-control border px-3 text-sm font-normal focus-visible:ring-2';
 
 function battleStatus(
   designId: string,
@@ -55,7 +55,7 @@ export function MountUse({
     <div
       role="group"
       aria-label={'Battle appearance for ' + designName}
-      className="border-tactical-border flex flex-wrap items-center gap-2 rounded-xl border p-2"
+      className="border-tactical-border rounded-box flex flex-wrap items-center gap-2 border p-2"
     >
       <p
         aria-live="polite"

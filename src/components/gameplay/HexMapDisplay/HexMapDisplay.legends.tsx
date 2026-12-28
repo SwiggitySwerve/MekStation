@@ -38,27 +38,38 @@ export function MapLegends({
         movementKey={<MapMovementPointLegend {...mpLegend} inMapKey />}
       />
     );
-  const paintKey = !boardOverridden && (
+  const paintKey = (!boardOverridden || (compact && mpLegend)) && (
     <MapPaintKey
       svgRef={svgRef}
       viewportWidth={viewportWidth}
       choice={choice}
-      inMovementLegend={Boolean(mpLegend)}
+      inMovementLegend={Boolean(mpLegend) && !compact}
+      movementKey={
+        compact && mpLegend ? (
+          <MapMovementPointLegend {...mpLegend} keyOnly inMapKey />
+        ) : undefined
+      }
       // In a battle the open key lies on units; one press opens it.
       startsFolded={!!compact || (!!mpLegend && !mpLegend.keyOnly)}
     />
   );
-  if (!mpLegend) return <>{paintKey}</>;
+  if (!compact)
+    return mpLegend ? (
+      <MapMovementPointLegend
+        {...mpLegend}
+        onMovementModeSelect={onMovementModeSelect}
+        paintKey={paintKey}
+      />
+    ) : (
+      <>{paintKey}</>
+    );
+  // In a battle the key is with the map's tools, whatever the phase or screen.
   return (
     <>
-      <BattleOutlet into="legend">
-        <MapMovementPointLegend
-          {...mpLegend}
-          onMovementModeSelect={onMovementModeSelect}
-          paintKey={paintKey}
-        />
+      <BattleOutlet into="map">
+        {compact.mapSection === 'View' && paintKey}
       </BattleOutlet>
-      {compact?.marks && !boardOverridden && (
+      {mpLegend && compact.marks && !boardOverridden && (
         <BattleOutlet into="marks">
           <MapMarkKey svgRef={svgRef} />
         </BattleOutlet>

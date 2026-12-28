@@ -49,11 +49,9 @@ export function PilotCreationWizard({
     >
       {/* Bounded so that the footer stays above the phone bar. */}
       <div className="flex max-h-[85vh] flex-col max-md:max-h-[calc(100vh-10rem)]">
-        <div className="border-border-theme-subtle bg-surface-deep/50 flex items-center justify-between border-b px-6 py-4">
+        <div className="border-edge-box bg-surface-deep/50 flex items-center justify-between border-b px-6 py-4">
           <div>
-            <h2 className="text-text-theme-primary text-lg font-bold">
-              Create Pilot
-            </h2>
+            <h2 className="text-text-theme-primary text-card">Create Pilot</h2>
             <p className="text-text-theme-secondary text-sm">
               MechWarrior personnel record
             </p>

@@ -87,6 +87,8 @@ function panel(
   } as unknown as IGameSession;
   const controls = {
     ...clicks,
+    // Neither clicked unit is one of the player's waiting to act.
+    picksActor: () => false,
     camera: { zoom: 1, pan: { x: 0, y: 0 } },
     view3d: {
       enabled: view3dActive,
@@ -105,8 +107,6 @@ function panel(
   } as unknown as GameplayLayoutControls;
   return (
     <GameplayMapPanel
-      isNarrow={false}
-      mapPanelWidth={100}
       session={session}
       tokens={tokens}
       visibleEvents={events}
@@ -133,8 +133,6 @@ function panel(
       onInteractionReady={jest.fn()}
       controls={controls}
       physicalAttackIntent={undefined}
-      interactivePhase={undefined}
-      hitChance={undefined}
       {...overrides}
     />
   );

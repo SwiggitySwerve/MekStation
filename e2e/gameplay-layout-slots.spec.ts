@@ -26,8 +26,7 @@ test.describe('GameplayLayout slot identity @smoke @game @wave-7-gate', () => {
   }) => {
     // The live demo is a shared desktop battle in the `chromium` project
     // (1280x720): the board fills the window and the record sheet opens in
-    // the one edge panel only when the player inspects a unit. Phones use
-    // the drawer instead and never render this desktop slot.
+    // the one edge panel only when the player inspects a unit.
     const recordSheet = page.locator('[data-testid="record-sheet-panel"]');
     await expect(page.getByTestId('desktop-battle')).toBeVisible();
     await expect(recordSheet).toHaveCount(0);
@@ -74,14 +73,13 @@ test.describe('GameplayLayout slot identity @smoke @game @wave-7-gate', () => {
 
     // The layout shell's own structural slots — none of these should ever
     // duplicate. 0 is acceptable where the slot is not rendered (the live
-    // battle keeps record-sheet-panel closed until a unit is inspected and
-    // has no resize handle); duplicates are not.
+    // battle keeps record-sheet-panel closed until a unit is inspected);
+    // duplicates are not.
     const structuralSlots = [
       'gameplay-main-content',
       'map-panel',
       'tactical-action-dock',
       'record-sheet-panel',
-      'resize-handle',
     ];
 
     for (const slot of structuralSlots) {

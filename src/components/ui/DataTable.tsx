@@ -111,11 +111,11 @@ export function DataTable<Row, Key extends string>({
       <table
         role={role(restyled, 'table')}
         aria-label={label}
-        className={`w-full text-left text-[13px] ${blocks ? '@max-2xl:text-xs' : ''} ${restyled ? '@max-[34rem]:block' : ''} ${className}`}
+        className={`w-full text-left text-xs ${blocks ? '@max-2xl:text-xs' : ''} ${restyled ? '@max-[34rem]:block' : ''} ${className}`}
       >
         <thead
           role={role(restyled, 'rowgroup')}
-          className={`${restyled ? '@max-[34rem]:sr-only' : ''} bg-surface-base text-text-theme-secondary border-border-theme border-b text-xs`}
+          className={`${restyled ? '@max-[34rem]:sr-only' : ''} bg-surface-base text-text-theme-secondary border-edge-box border-b text-xs`}
         >
           <tr role={role(restyled, 'row')}>
             {columns.map((column) => (
@@ -132,7 +132,7 @@ export function DataTable<Row, Key extends string>({
         </thead>
         <tbody
           role={role(restyled, 'rowgroup')}
-          className={`divide-border-theme-subtle/50 divide-y ${restyled ? '@max-[34rem]:block' : ''}`}
+          className={`divide-edge-box divide-y ${restyled ? '@max-[34rem]:block' : ''}`}
         >
           {rows.length === 0 && (
             <tr
@@ -255,7 +255,7 @@ function HeaderCell<Row, Key extends string>({
               : 'none'
           : undefined
       }
-      className={`${blocks ? 'px-1 @2xl:px-2' : 'px-2'} py-1 font-medium ${side} ${column.className ?? ''}`}
+      className={`${blocks ? 'px-1 @2xl:px-2' : 'px-2'} py-1 font-normal ${side} ${column.className ?? ''}`}
     >
       {canSort ? (
         <button

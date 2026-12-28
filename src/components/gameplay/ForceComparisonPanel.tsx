@@ -135,12 +135,12 @@ function MetricRow({
 
   return (
     <tr
-      className="border-border-theme-subtle border-b last:border-b-0"
+      className="border-edge-box border-b last:border-b-0"
       data-testid={`force-comparison-row-${metric}`}
     >
       <th
         scope="row"
-        className="text-text-theme-secondary px-3 py-2 text-left text-xs font-medium"
+        className="text-text-theme-secondary px-3 py-2 text-left text-xs font-normal"
       >
         {label}
       </th>
@@ -195,7 +195,7 @@ function SpaList({ side, summary }: SpaListProps): React.ReactElement {
             tabIndex={0}
             title={`Held by: ${entry.unitIds.join(', ')}`}
             aria-label={`${entry.name}, ${entry.unitIds.length} unit${entry.unitIds.length === 1 ? '' : 's'} (${entry.unitIds.join(', ')})`}
-            className="bg-surface-raised border-border-theme-subtle text-text-theme-primary focus:ring-accent inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs focus:ring-1 focus:outline-none"
+            className="bg-surface-raised border-edge-press text-text-theme-primary focus:ring-accent inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs focus:ring-1 focus:outline-none"
             data-testid={`force-comparison-spa-${side}-${entry.spaId}`}
           >
             <span>{entry.name}</span>
@@ -248,12 +248,12 @@ export function ForceComparisonPanel({
   if (!player && !opponent) {
     return (
       <section
-        className="bg-surface-base border-border-theme-subtle rounded-lg border p-4"
+        className="bg-surface-base border-edge-box rounded-box border p-4"
         data-testid="force-comparison-panel"
         data-state="empty"
       >
         <header className="mb-2">
-          <h3 className="text-text-theme-secondary text-sm font-medium tracking-wider uppercase">
+          <h3 className="text-text-theme-secondary text-sm font-semibold tracking-wider uppercase">
             Force Comparison
           </h3>
         </header>
@@ -266,11 +266,11 @@ export function ForceComparisonPanel({
 
   return (
     <section
-      className="bg-surface-base border-border-theme-subtle rounded-lg border"
+      className="bg-surface-base border-edge-box rounded-control border"
       data-testid="force-comparison-panel"
       data-state={bothConfigured ? 'comparison' : 'partial'}
     >
-      <header className="border-border-theme-subtle flex items-center justify-between border-b px-4 py-3">
+      <header className="border-edge-box flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-2">
           {showWarningIcon && (
             <span
@@ -282,7 +282,7 @@ export function ForceComparisonPanel({
               <AppIcon name="warning" size="inline" aria-hidden="true" />
             </span>
           )}
-          <h3 className="text-text-theme-secondary text-sm font-medium tracking-wider uppercase">
+          <h3 className="text-text-theme-secondary text-sm font-semibold tracking-wider uppercase">
             Force Comparison
           </h3>
         </div>
@@ -348,28 +348,28 @@ export function ForceComparisonPanel({
               Pre-battle force comparison: player vs opponent statistics
             </caption>
             <thead>
-              <tr className="border-border-theme-subtle border-b text-xs">
+              <tr className="border-edge-box border-b text-xs">
                 <th
                   scope="col"
-                  className="text-text-theme-muted px-3 py-2 text-left font-medium"
+                  className="text-text-theme-muted px-3 py-2 text-left font-normal"
                 >
                   Metric
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-2 text-right font-medium text-cyan-400"
+                  className="px-3 py-2 text-right font-normal text-cyan-400"
                 >
                   Player
                 </th>
                 <th
                   scope="col"
-                  className="text-text-theme-muted px-3 py-2 text-center font-medium"
+                  className="text-text-theme-muted px-3 py-2 text-center font-normal"
                 >
                   Δ
                 </th>
                 <th
                   scope="col"
-                  className="px-3 py-2 text-right font-medium text-red-400"
+                  className="px-3 py-2 text-right font-normal text-red-400"
                 >
                   Opponent
                 </th>
@@ -390,13 +390,13 @@ export function ForceComparisonPanel({
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div>
-              <h4 className="text-text-theme-muted mb-1 text-xs font-medium tracking-wider uppercase">
+              <h4 className="text-text-theme-muted mb-1 text-xs font-semibold tracking-wider uppercase">
                 Player SPAs
               </h4>
               <SpaList side="player" summary={player} />
             </div>
             <div>
-              <h4 className="text-text-theme-muted mb-1 text-xs font-medium tracking-wider uppercase">
+              <h4 className="text-text-theme-muted mb-1 text-xs font-semibold tracking-wider uppercase">
                 Opponent SPAs
               </h4>
               <SpaList side="opponent" summary={opponent} />

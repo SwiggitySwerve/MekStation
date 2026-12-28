@@ -2,7 +2,7 @@
  * The orders and weapons a unit's own gear gives it, on a phone and a desktop:
  * hand weapons, the supercharger, TAG, the anti-missile system, PPC capacitors,
  * the Blue Shield, ECM, shutting down, dodging and turning a turret. Also the
- * walk backwards, which stands among the posture orders.
+ * steps back on the directional pad.
  */
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
@@ -12,7 +12,14 @@ import {
   preparePhysicalLayout,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
-import { openOrders } from './helpers/sharedBattle';
+import { expectNoOverlap } from './helpers/layout';
+import {
+  confirmFacing,
+  expectClearBoard,
+  showPad,
+  showUnitActions,
+} from './helpers/mobileBattle';
+import { openOrders, closeBattlePanel, mapTools } from './helpers/sharedBattle';
 
 test.use({ hasTouch: true });
 test.setTimeout(150_000);
@@ -22,6 +29,18 @@ test.beforeEach(async ({ page }) => {
 
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
+const SMALL_PHONES = [
+  { width: 320, height: 480 },
+  { width: 480, height: 320 },
+  { width: 560, height: 360 },
+  { width: 320, height: 568 },
+  { width: 568, height: 320 },
+  // A third melee row appears in landscape. Flight settings can grow
+  // before the lower corner has room for a wide close button.
+  { width: 624, height: 320 },
+  { width: 568, height: 360 },
+  { width: 480, height: 390 },
+];
 
 /** Put a catalog design in the player's force. Quick games list only a few. */
 const field = (sourceUnitId: string, name: string) => (page: Page) =>
@@ -79,9 +98,17 @@ async function holdUntilShooting(page: Page) {
   await advance.dispose();
 }
 
-async function openWeaponWheel(page: Page) {
-  const grip = page.getByTestId('weapon-wheel-grip');
-  if ((await grip.getAttribute('aria-expanded')) !== 'true') await grip.click();
+/** The weapons against the enemy, whether or not one of them reaches it. */
+async function openWeapons(page: Page) {
+  await confirmFacing(page);
+  // The fixture skips the step that lets a tap on the board choose a target.
+  await page.evaluate(() => {
+    const gameplay = window.__ZUSTAND_STORES__!.gameplay.getState();
+    gameplay.focusAttackTarget(
+      gameplay.session!.units.find((unit) => unit.side === 'opponent')!.id,
+    );
+  });
+  await expect(page.getByTestId('weapon-types')).toBeVisible();
 }
 
 /** Look at the same open control on both screens. */
@@ -93,6 +120,9 @@ async function onBothScreens(
 ) {
   for (const size of [DESKTOP, PHONE]) {
     await page.setViewportSize(size);
+    await expect(
+      page.getByTestId(size === PHONE ? 'compact-battle' : 'desktop-battle'),
+    ).toBeVisible();
     await check();
     await page.screenshot({
       path: info.outputPath(`${name}-${size.width}.png`),
@@ -101,10 +131,10 @@ async function onBothScreens(
   }
 }
 
-/** The orders for a unit's own gear stand on the board above its name. */
+/** Equipment uses the same order controls in the phone menu and on desktop. */
 const gearOrders = (page: Page) =>
   page
-    .getByTestId('compact-unit-controls')
+    .getByTestId('compact-system-orders')
     .locator('[data-command-id^="facing."]');
 
 /** Press one order on the board and confirm it. */
@@ -118,21 +148,56 @@ async function giveOrder(
     page.getByRole('button', { name: label, exact: true }),
   );
   await onBothScreens(page, info, label.replace(/\W+/g, '-'), async () => {
+    await showUnitActions(page);
+    await order.scrollIntoViewIfNeeded();
     await expect(order).toBeInViewport({ ratio: 1 });
     await expect(order).toBeEnabled();
   });
   await order.click();
   await page.getByRole('button', { name: confirm, exact: true }).click();
+  if (await page.locator('[data-battle-panel="equipment"]').isVisible())
+    await closeBattlePanel(page);
 }
 
-/** Open one of the tools behind "More movement options". */
-async function openMovementTool(page: Page, name: 'Posture' | 'Unit Actions') {
-  const panel = await openOrders(page);
-  const more = panel.getByRole('button', { name: 'More movement options' });
-  if (await more.isVisible()) await more.click();
-  const tool = panel.getByRole('button', { name, exact: true });
-  if ((await tool.getAttribute('aria-expanded')) !== 'true') await tool.click();
-  return panel;
+/** The dumps open from one button beside the unit. */
+async function openAmmoDumps(page: Page) {
+  const orders = await showUnitActions(page);
+  const shelf = orders.locator('summary[aria-label="Dump Ammunition"]');
+  await shelf.scrollIntoViewIfNeeded();
+  await expect(shelf).toBeInViewport({ ratio: 1 });
+  const box = (await shelf.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  if ((await shelf.locator('..').getAttribute('open')) === null)
+    await shelf.click();
+}
+
+/** The map key takes no room on the board on any screen, in any phase. */
+const expectKeyOffBoard = (page: Page) =>
+  expect(page.getByTestId('map-paint-key')).toBeHidden();
+
+/** It is one icon among the map's View tools and opens on a line below them. */
+async function expectKeyInMapTools(page: Page) {
+  await expectKeyOffBoard(page);
+  const tools = await mapTools(page, 'View');
+  const key = tools.getByRole('button', { name: 'Map Key', exact: true });
+  await expect(key).toBeInViewport({ ratio: 1 });
+  await expect(key).toHaveText('');
+  await expect(key).toHaveAttribute('title', 'Map Key');
+  const body = tools.locator('[data-key-body]');
+  await expect(body).toBeHidden();
+  await key.click();
+  await expect(key).toHaveAttribute('aria-expanded', 'true');
+  await body.scrollIntoViewIfNeeded();
+  await expect(body).toBeInViewport({ ratio: 1 });
+  const [button, list] = [
+    (await key.boundingBox())!,
+    (await body.boundingBox())!,
+  ];
+  expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(44);
+  expect(list.y).toBeGreaterThanOrEqual(button.y + button.height);
+  await key.click();
+  await expect(body).toBeHidden();
+  await closeBattlePanel(page);
 }
 
 const playerUnit = (page: Page) =>
@@ -151,6 +216,79 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     'walk',
     field('centurion-cn9-ylw-yen-lo-wang', 'Centurion CN9-YLW'),
   );
+  // One target and the first attack should fit together without scrolling.
+  for (const size of [...SMALL_PHONES, PHONE]) {
+    await page.setViewportSize(size);
+    const panel = await openOrders(page);
+    const target = panel.getByRole('radio', { name: /Awesome/ });
+    await target.click();
+    await expectClearBoard(page, 'Melee target and attack');
+    await expect(target).toBeInViewport({ ratio: 1 });
+    const punches = panel
+      .getByTestId('physical-attack-preview-toggle-punch-bothArms')
+      .first();
+    await expect(punches).toBeInViewport({ ratio: 1, timeout: 2500 });
+    // On two lines, each arm's damage belongs next to its own target roll.
+    const rows = (title: string) =>
+      punches
+        .locator(`[title="${title}"] b`)
+        .evaluateAll((figures) =>
+          figures.map((figure) => Math.round(figure.getBoundingClientRect().y)),
+        );
+    const rolls = await rows('Roll Needed');
+    expect(rolls).toHaveLength(2);
+    expect(await rows('Damage')).toEqual(rolls);
+    // No half-visible Declare button at the first scroll position.
+    const clipped = await panel.evaluate((el) => {
+      const bounds = el.getBoundingClientRect();
+      return Array.from(
+        el.querySelectorAll('[data-testid^="physical-attack-declare-"]'),
+      )
+        .filter((button) => {
+          const rect = button.getBoundingClientRect();
+          return (
+            rect.top < bounds.bottom - 1 && rect.bottom > bounds.bottom + 1
+          );
+        })
+        .map((button) => button.getAttribute('aria-label'));
+    });
+    expect(clipped, 'Partial melee action at ' + size.width).toEqual([]);
+    await expect(target).toHaveText(/\d+ attacks/);
+    const bases = page.getByTestId('tabletop-mech-base');
+    await expect(bases).toHaveCount(2);
+    await expectNoOverlap(
+      [
+        { label: 'Melee', locator: panel },
+        { label: 'Unit one', locator: bases.first() },
+        { label: 'Unit two', locator: bases.last() },
+      ],
+      'Melee orders leave the units visible at ' + size.width,
+    );
+    // The forecast opens below its row. A tap must reveal it even when
+    // the drawer is only tall enough for the target and first attack.
+    await punches.tap();
+    const preview = panel.getByTestId('physical-attack-preview');
+    await expect(preview.locator('header')).toBeInViewport({
+      ratio: 1,
+      timeout: 2500,
+    });
+    await expect(preview).toBeFocused();
+    const declare = preview.getByTestId('physical-forecast-confirm-button');
+    await declare.scrollIntoViewIfNeeded();
+    await expect(declare).toBeInViewport({ ratio: 1 });
+    const close = preview.getByRole('button', { name: 'Close Preview' });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await expectNoOverlap(
+      [
+        { label: 'Close', locator: close },
+        { label: 'Declare', locator: declare },
+      ],
+      'Melee forecast at ' + size.width,
+    );
+    await page.keyboard.press('Escape');
+    await expect(punches).toBeFocused();
+    await closeBattlePanel(page);
+  }
   const hatchet = page
     .locator('[data-testid^="physical-attack-declare-hatchet-"]')
     .first();
@@ -161,11 +299,12 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     await hatchet.scrollIntoViewIfNeeded();
     await expect(hatchet).toBeInViewport({ ratio: 1 });
     await expect(hatchet).toBeEnabled();
+    if (page.viewportSize()?.width === PHONE.width)
+      await expectClearBoard(page, 'Melee attacks');
   });
 
   await page
     .getByTestId('physical-attack-preview-toggle-punch-bothArms')
-
     .first()
     .click();
   const preview = page.getByTestId('physical-attack-preview');
@@ -200,6 +339,7 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     });
   });
   await onBothScreens(page, info, 'dodge', async () => {
+    await showUnitActions(page);
     await expect(dodge).toBeInViewport({ ratio: 1 });
   });
 });
@@ -219,40 +359,295 @@ test('a Raven switches to ECCM, and shuts down on purpose @game', async ({
   await expect.poll(async () => (await playerUnit(page)).shutdown).toBe(true);
 });
 
-test('a Raven can fire its TAG @game', async ({ page }, info) => {
-  await startMovement(page, 'raven-rvn-3l', 'Raven RVN-3L');
+test('the shooting button keeps a Submachine Gun and its location readable @game', async ({
+  page,
+}, info) => {
+  await startMovement(
+    page,
+    'infantry:beast-infantry-horse-smg',
+    'Beast Infantry (Horse) (SMG)',
+  );
   await holdUntilShooting(page);
-  await onBothScreens(page, info, 'tag', async () => {
-    await openWeaponWheel(page);
-    await page.keyboard.press('End');
-    const tag = page.getByRole('button', { name: /^TAG\b/ });
-    await expect(tag).toBeInViewport();
-    await expect(tag).toBeEnabled();
-    // The gear orders, the target list and the map key share one corner.
-    const orders = (await gearOrders(page).first().boundingBox())!;
-    const targets = page.getByTestId('compact-targets').getByRole('button');
-    const target = (await targets.last().boundingBox())!;
-    expect(target.y + target.height).toBeLessThanOrEqual(orders.y);
-    const key = (await page.getByTestId('map-paint-key').boundingBox())!;
-    expect(key.y + key.height).toBeLessThanOrEqual(orders.y);
+  await onBothScreens(page, info, 'no-enemy', async () => {
+    await expect(page.getByTestId('compact-targets')).toHaveText(
+      'No Valid Targets',
+    );
+    const hold = page.getByTestId('volley-hold-fire-button');
+    await expect(hold).toHaveAccessibleName('Hold Fire');
+    await expect(hold).toBeEnabled();
+    await expect(page.getByTestId('volley-fire-button')).toBeDisabled();
+    await expectNoOverlap(
+      [
+        { label: 'Reason', locator: page.getByTestId('compact-targets') },
+        { label: 'Total', locator: page.getByTestId('shot-total') },
+      ],
+      'No enemy in reach',
+    );
+  });
+  await openWeapons(page);
+  await onBothScreens(page, info, 'submachine-gun', async () => {
+    // The visual label is short. The button still speaks its full name.
+    const button = page
+      .getByTestId('attack-weapon-palette')
+      .getByRole('button', { name: /^Submachine Gun/i });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    if (page.viewportSize()?.width === PHONE.width) {
+      await expectKeyOffBoard(page);
+      await expect(page.getByTestId('compact-lens')).toBeHidden();
+      await expect(page.getByTestId('lock-facing')).toHaveCount(0);
+      await expectClearBoard(page, 'infantry');
+    }
+    const name = button.getByText('SMG', { exact: true });
+    const count = button.getByTestId(/^weapon-count-/);
+    await expectNoOverlap(
+      [
+        { label: 'Weapon', locator: name },
+        { label: 'Count', locator: count },
+      ],
+      'Shooting button',
+    );
+    for (const label of [name, count]) {
+      await expect(label).toBeVisible();
+      expect
+        .soft(
+          await label.evaluate((el) => el.scrollWidth - el.clientWidth),
+          label.toString(),
+        )
+        .toBeLessThanOrEqual(1);
+    }
   });
 });
 
-test('the words for a weapon without targets leave the map key free @game', async ({
+test('an Archer can read both ammunition orders alongside the heat ledger @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'archer-arc-2r', 'Archer ARC-2R');
+  await holdUntilShooting(page);
+  const feeds = page.getByRole('button', { name: /^Feed LRM 20 / });
+  await expect(feeds).toHaveCount(2, { timeout: 5000 });
+  const left = feeds.first();
+  const right = feeds.last();
+  for (const size of [
+    DESKTOP,
+    { width: 568, height: 320 },
+    { width: 320, height: 568 },
+    PHONE,
+  ]) {
+    await page.setViewportSize(size);
+    await expect(page.getByTestId('compact-status')).toBeVisible();
+    if (size !== DESKTOP) {
+      await expect(page.locator('[data-phone-battle]')).toBeVisible();
+      await confirmFacing(page);
+      await expect(page.getByTestId('compact-targets')).toBeVisible();
+      await expect(page.getByTestId('compact-system-orders')).toBeHidden();
+      await expect(page.getByTestId('attack-heat-ledger')).toBeInViewport({
+        ratio: 1,
+      });
+      await expectClearBoard(page, 'Archer');
+      await showUnitActions(page);
+      await expect(feeds).toHaveCount(2);
+      await expect(page.getByTestId('attack-heat-ledger')).toBeHidden();
+      const summary = page.locator('summary[aria-label="Dump Ammunition"]');
+      await expectNoOverlap(
+        [
+          { label: 'First feed', locator: left },
+          { label: 'Second feed', locator: right },
+          { label: 'Dump', locator: summary },
+        ],
+        'Ammo orders on phone',
+      );
+      for (const order of [left, right, summary]) {
+        await order.scrollIntoViewIfNeeded();
+        await expect(order).toBeInViewport({ ratio: 1 });
+        expect(
+          await order.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+        await order.tap({ trial: true });
+      }
+      await expectClearBoard(page, 'Archer unit actions');
+      await page.screenshot({
+        path: info.outputPath('ammo-' + size.width + '.png'),
+      });
+      await closeBattlePanel(page);
+      continue;
+    }
+    await expect(
+      page.getByRole('radiogroup', { name: 'Torso twist' }),
+    ).toBeVisible();
+    await confirmFacing(page);
+    await page.screenshot({
+      path: info.outputPath('ammo-' + size.width + '.png'),
+    });
+    await expectNoOverlap(
+      [
+        { label: 'First feed', locator: left },
+        { label: 'Second feed', locator: right },
+        {
+          label: 'Dump',
+          locator: page.locator('summary[aria-label="Dump Ammunition"]'),
+        },
+        { label: 'Heat', locator: page.getByTestId('attack-heat-ledger') },
+        { label: 'Phase', locator: page.getByTestId('compact-status') },
+        { label: 'Pending', locator: page.getByTestId('compact-pending') },
+        { label: 'Camera', locator: page.getByTestId('compact-lens') },
+        {
+          label: 'Battle tools',
+          locator: page.getByRole('group', { name: 'Battle tools' }),
+        },
+        { label: 'Enemies', locator: page.getByTestId('compact-targets') },
+        {
+          label: 'Fire controls',
+          locator: page.getByTestId('volley-fire-button'),
+        },
+        {
+          label: 'Rotation',
+          locator: page.getByTestId('isometric-rotation-controls'),
+        },
+      ],
+      'Ammo feed at ' + size.width,
+    );
+    await expectKeyOffBoard(page);
+    const phase = page.getByTestId('phase-name');
+    expect
+      .soft(
+        await phase.evaluate((el) => el.scrollWidth - el.clientWidth),
+        'the phase is cut off',
+      )
+      .toBeLessThanOrEqual(1);
+    // The one-line bar leaves the goal to its tooltip and the open turn order.
+    const status = page.getByTestId('compact-status');
+    await expect(status.getByTestId('battle-goal')).toHaveCount(0);
+    await expect(status).toHaveAttribute('title', /\nGoal: \S/);
+    expect((await status.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await status.click();
+    const goal = page.getByTestId('battle-goal-full');
+    await goal.scrollIntoViewIfNeeded();
+    await expect(goal).toBeInViewport({ ratio: 1 });
+    expect(await status.getAttribute('title')).toContain(
+      'Goal: ' + (await goal.locator('strong').textContent()),
+    );
+    expect
+      .soft(
+        await goal.evaluate((el) => el.scrollWidth - el.clientWidth),
+        'the goal is cut off',
+      )
+      .toBeLessThanOrEqual(1);
+    await status.click();
+    await expect(goal).toBeHidden();
+    const prompt = page.getByTestId('compact-targets');
+    // The scrolling order column receives taps even between its buttons.
+    await expectNoOverlap(
+      [
+        { label: 'Orders', locator: page.getByTestId('compact-system-orders') },
+        { label: 'Heat', locator: page.getByTestId('attack-heat-ledger') },
+        { label: 'Enemies', locator: prompt },
+      ],
+      'Ammunition and heat at ' + size.width,
+    );
+    const listed = (await prompt.boundingBox())!;
+    const total = (await page.getByTestId('shot-total').boundingBox())!;
+    expect.soft(total.y - listed.y - listed.height).toBeGreaterThanOrEqual(0);
+    expect.soft(total.y - listed.y - listed.height).toBeLessThanOrEqual(8);
+    if (size.width === DESKTOP.width) {
+      const name = page
+        .getByTestId('tabletop-label')
+        .filter({ hasText: 'Archer' })
+        .locator(':scope > g > rect:first-child');
+      const mixed = page.locator(
+        '[data-projection-status-badge-status="mixed"] > rect',
+      );
+      await expect(name).toBeVisible();
+      await expect(mixed.first()).toBeVisible();
+      const plate = (await name.boundingBox())!;
+      const overlaps = await mixed.evaluateAll(
+        (badges, p) =>
+          badges.filter((badge) => {
+            const r = badge.getBoundingClientRect();
+            return (
+              r.left < p.x + p.width &&
+              r.right > p.x &&
+              r.top < p.y + p.height &&
+              r.bottom > p.y
+            );
+          }).length,
+        plate,
+      );
+      expect.soft(overlaps, 'Archer and mixed projection badges').toBe(0);
+    }
+    for (const order of [left, right]) {
+      await expect(order).toBeInViewport({ ratio: 1, timeout: 1000 });
+      expect(
+        await order.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await order.tap({ trial: true });
+    }
+  }
+});
+
+test('a Raven can fire its TAG @game', async ({ page }, info) => {
+  await startMovement(page, 'raven-rvn-3l', 'Raven RVN-3L');
+  await holdUntilShooting(page);
+  await openWeapons(page);
+  await onBothScreens(page, info, 'tag', async () => {
+    const tag = page.getByRole('button', { name: /^TAG\b/ });
+    await tag.scrollIntoViewIfNeeded();
+    await expect(tag).toBeInViewport({ ratio: 1 });
+    await expect(tag).toBeEnabled();
+    await expectKeyOffBoard(page);
+    if (page.viewportSize()?.width === PHONE.width) {
+      await expect(gearOrders(page).first()).toBeHidden();
+      return;
+    }
+    // The gear orders and the weapons stay apart on desktop.
+    await expectNoOverlap(
+      [
+        { label: 'Gear orders', locator: gearOrders(page).first() },
+        { label: 'Weapons', locator: page.getByTestId('weapon-types') },
+      ],
+      'TAG',
+    );
+  });
+});
+
+test('a weapon without targets says why and leaves the map key free @game', async ({
   page,
 }, info) => {
   await startMovement(page, 'atlas-as7-d', 'Atlas AS7-D');
   await holdUntilShooting(page);
-  await openWeaponWheel(page);
-  await page.getByRole('button', { name: /^AC\/20/ }).click();
+  await openWeapons(page);
   await onBothScreens(page, info, 'no-targets', async () => {
-    const words = page.getByText('No targets for AC/20');
-    const box = (await words.boundingBox())!;
-    const key = (await page.getByTestId('map-paint-key').boundingBox())!;
-    // The key stands beside the words, or above them over a unit's own orders.
-    const beside = box.x + box.width <= key.x;
-    const above = key.y + key.height <= box.y;
-    expect(beside || above, 'The words cover the map key').toBe(true);
+    const gun = page.getByTestId('weapon-type-ac-20');
+    await gun.scrollIntoViewIfNeeded();
+    await expect(gun).toBeInViewport({ ratio: 1 });
+    await expect(gun.getByRole('button', { name: /^AC\/20/ })).toHaveAttribute(
+      'title',
+      /^AC\/20: \S/,
+    );
+    await expect(gun.getByTestId('weapon-count-ac-20')).toHaveText('0/0');
+    await expect(
+      gun.getByRole('button', { name: /^One AC\/20 more/ }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    const phone = page.viewportSize()?.width === PHONE.width;
+    if (phone) await expectClearBoard(page, 'no targets');
+    const tools = page.getByTestId('attack-weapon-palette').getByRole('button');
+    const tooSmall = await tools.evaluateAll((buttons) =>
+      buttons
+        .filter((el) => {
+          const rect = el.getBoundingClientRect();
+          return Math.min(rect.width, rect.height) < 44;
+        })
+        .map((el) => el.getAttribute('aria-label')),
+    );
+    expect.soft(tooSmall, 'Touch controls of the weapon menu').toEqual([]);
+    if (!phone)
+      await expectNoOverlap(
+        [
+          { label: 'Weapons', locator: page.getByTestId('weapon-types') },
+          { label: 'Phase', locator: page.getByTestId('compact-status') },
+        ],
+        'Shooting instructions',
+      );
+    await expectKeyInMapTools(page);
   });
 });
 
@@ -264,6 +659,7 @@ test('a Colossus charges a PPC capacitor @game', async ({ page }, info) => {
 test('a Black Knight raises its shield @game', async ({ page }, info) => {
   await startMovement(page, 'black-knight-blk-nt-2y', 'Black Knight BLK-NT-2Y');
   await giveOrder(page, info, 'Raise Shield (Right Arm)');
+  await showUnitActions(page);
   await expect(
     gearOrders(page).and(
       page.getByRole('button', { name: 'Lower Shield (Right Arm)' }),
@@ -284,6 +680,7 @@ test('the crew of a command console swaps seats @game', async ({
   await startMovement(page, 'atlas-as7-d-dc', 'Atlas AS7-D-DC');
   await giveOrder(page, info, 'Swap Crew Seats');
   await onBothScreens(page, info, 'crew-swap-ordered', async () => {
+    await showUnitActions(page);
     await expect(
       gearOrders(page).and(
         page.getByRole('button', { name: 'Keep Crew Seats' }),
@@ -299,12 +696,15 @@ test('an Exterminator cannot aim its anti-missile system @game', async ({
   await startMovement(page, 'exterminator-ext-4c', 'Exterminator EXT-4C');
   await holdUntilShooting(page);
   await onBothScreens(page, info, 'ams', async () => {
-    await openWeaponWheel(page);
+    await openWeapons(page);
     await expect(
       page.getByRole('button', {
-        name: /Anti-Missile System.*Fires automatically/i,
+        name: /^Anti-Missile System.*Fires automatically/i,
       }),
-    ).toBeDisabled();
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^One Anti-Missile System more/i }),
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 });
 
@@ -321,15 +721,8 @@ test('a tank uses its supercharger and turns both its turrets @game', async ({
     'command-btn-movement.activate-supercharger',
   );
   await onBothScreens(page, info, 'supercharger', async () => {
-    await openOrders(page);
-    if (!(await supercharger.isVisible())) {
-      await page
-        .getByRole('button', { name: 'More movement options', exact: true })
-        .click();
-      await page
-        .getByRole('button', { name: 'Unit Actions', exact: true })
-        .click();
-    }
+    await showUnitActions(page);
+    await supercharger.scrollIntoViewIfNeeded();
     await expect(supercharger).toBeInViewport({ ratio: 1 });
     await expect(supercharger).toBeEnabled();
   });
@@ -382,28 +775,53 @@ test('a Silver Fox puts its Angel suite on ECM & ECCM @game', async ({
 test('a Templar fires a laser in Pulse mode @game', async ({ page }, info) => {
   await startMovement(page, 'templar-tlr1-orisc', 'Templar TLR1-ORISC');
   await holdUntilShooting(page);
-  await openWeaponWheel(page);
-  await page
-    .getByRole('button', { name: /^Large Laser/ })
-    .first()
-    .click();
-  // The fixture skips the step that lets a tap on the board choose a target.
-  await page.evaluate(() => {
-    const gameplay = window.__ZUSTAND_STORES__!.gameplay.getState();
-    gameplay.focusAttackTarget(
-      gameplay.session!.units.find((unit) => unit.side === 'opponent')!.id,
-    );
-  });
+  await openWeapons(page);
+  await page.getByTestId('weapon-pick-large-laser').click();
   const mode = page.getByRole('button', { name: /^Large Laser fire mode/ });
-  await expect(mode).toHaveText('Direct');
+  await expect(mode).toHaveAccessibleName(/· Direct$/);
   await mode.click();
-  const key = (await page.getByTestId('map-paint-key').boundingBox())!;
   const modifiers = page.getByTestId('compact-shot-modifiers');
-  const column = (await modifiers.boundingBox())!;
-  expect(column.x + column.width).toBeLessThanOrEqual(key.x);
+  await expect(modifiers).toBeInViewport({ ratio: 1 });
   await onBothScreens(page, info, 'pulse', async () => {
-    await expect(mode).toHaveText('Pulse');
+    const phone = page.viewportSize()?.width === PHONE.width;
+    if (phone) {
+      await expect(page.getByTestId('compact-system-orders')).toBeHidden();
+      await expect(modifiers).toBeHidden();
+      await page.getByTestId('shot-details').tap();
+      await expectClearBoard(page, 'Templar shot details');
+    }
+    await expect(mode).toHaveAttribute('title', 'Fire mode: Pulse');
     await expect(mode).toBeInViewport({ ratio: 1 });
+    if (phone) {
+      await expect(modifiers).toBeVisible();
+      await closeBattlePanel(page);
+      await showUnitActions(page);
+      await expect(page.getByTestId('compact-system-orders')).toBeVisible();
+      await expect(modifiers).toBeHidden();
+      await expectClearBoard(page, 'Templar unit actions');
+      await closeBattlePanel(page);
+      return;
+    }
+    const orders = page.getByTestId('compact-system-orders');
+    await expect(orders).toBeVisible();
+    const bounds = (await orders.boundingBox())!;
+    await expect(modifiers).toBeVisible();
+    const modifierBox = (await modifiers.boundingBox())!;
+    expect
+      .soft(
+        modifierBox.y + modifierBox.height,
+        'Modifiers above equipment orders',
+      )
+      .toBeLessThanOrEqual(bounds.y);
+    await expectKeyOffBoard(page);
+    await expectNoOverlap(
+      [
+        { label: 'Equipment orders', locator: orders },
+        { label: 'Shot modifiers', locator: modifiers },
+        { label: 'Camera', locator: page.getByTestId('compact-lens') },
+      ],
+      'Selected shot',
+    );
   });
 });
 
@@ -418,11 +836,10 @@ test('a Hachiwara switches its vibroblade on and swings it @game', async ({
   );
   await giveOrder(page, info, 'Vibroblade On (Right Arm)', 'Turn On');
   await page.setViewportSize(DESKTOP);
-  const key = (await page.getByTestId('map-paint-key').boundingBox())!;
+  await expect(page.getByTestId('desktop-battle')).toBeVisible();
   const chips = page.getByTestId('focused-movement-effects');
-  expect(key.y + key.height).toBeLessThanOrEqual(
-    (await chips.boundingBox())!.y,
-  );
+  await expect(chips).toBeInViewport({ ratio: 1 });
+  await expectKeyOffBoard(page);
   const blade = page
     .locator('[data-testid^="physical-attack-declare-vibroblade-"]')
     .first();
@@ -458,36 +875,35 @@ test('a Kiso is offered the tools in its torsos @game', async ({
   });
 });
 
-test('an Atlas walks backwards and keeps facing the enemy @game', async ({
+test('an Atlas steps back with the pad and keeps facing the enemy @game', async ({
   page,
 }, info) => {
   await startMovement(page, 'atlas-as7-d', 'Atlas AS7-D');
   const before = await playerUnit(page);
-  const toggle = page.getByTestId('walk-backwards');
-  await onBothScreens(page, info, 'walk-backwards', async () => {
-    await openMovementTool(page, 'Posture');
-    await expect(toggle).toBeInViewport({ ratio: 1 });
+  const back = page.getByTestId('step-backward');
+  await onBothScreens(page, info, 'direction-pad', async () => {
+    await showPad(page);
+    await expect(back).toBeInViewport({ ratio: 1 });
   });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-
-  // A hex a backward walk reaches without a turn costs its distance in MP.
-  await page.setViewportSize(DESKTOP);
-  const point = await page.waitForFunction(() => {
-    const cells = document.querySelectorAll(
-      '[data-reachable="true"][data-mp-cost="2"]',
-    );
-    for (const cell of cells) {
-      const { left, top, width, height } = cell.getBoundingClientRect();
-      const at = { x: left + width / 2, y: top + height / 2 };
-      if (cell.contains(document.elementFromPoint(at.x, at.y))) return at;
-    }
-    return null;
-  });
-  const { x, y } = (await point.jsonValue())!;
-  await page.mouse.click(x, y);
-  await page.getByRole('button', { name: 'Back to movement' }).click();
+  await expect(page.getByText(/walk backwards/i)).toHaveCount(0);
+  const legs = () =>
+    page.evaluate(() => {
+      const { movementIntent } = window.__ZUSTAND_STORES__!.gameplay.getState();
+      return movementIntent.items.flatMap((item) =>
+        item.kind === 'locomotion' ? item.legs : [],
+      ).length;
+    });
+  await back.tap();
+  await expect.poll(legs).toBe(1);
+  // One hex too many, and back again.
+  if ((await back.getAttribute('aria-disabled')) !== 'true') {
+    await back.tap();
+    await expect.poll(legs).toBe(2);
+    await page.getByTestId('undo-step').tap();
+    await expect.poll(legs).toBe(1);
+  }
   await onBothScreens(page, info, 'backward-route', async () => {
+    await openOrders(page);
     await expect(page.getByTestId('budget-option-walk')).toBeInViewport();
     await expect(page.getByTestId('budget-option-run')).toHaveCount(0);
   });
@@ -496,31 +912,118 @@ test('an Atlas walks backwards and keeps facing the enemy @game', async ({
   await expect
     .poll(async () => (await playerUnit(page)).movedBackwardThisTurn)
     .toBe(true);
-  expect((await playerUnit(page)).position).not.toEqual(before.position);
+  const after = await playerUnit(page);
+  expect(after.position).not.toEqual(before.position);
+  expect(after.facing).toBe(before.facing);
 });
 
 test('an Atlas dumps an ammunition bin from its unit actions @game', async ({
   page,
 }, info) => {
   await startMovement(page, 'atlas-as7-d', 'Atlas AS7-D');
-  // Five bins: their orders stand in the panel, not on the board.
-  await expect(gearOrders(page).filter({ hasText: 'Dump' })).toHaveCount(0);
+  // Five bins: their orders wait behind one button, not on the board.
+  await expect(gearOrders(page).filter({ hasText: / rounds$/ })).toHaveCount(5);
+  for (const bin of await gearOrders(page)
+    .filter({ hasText: / rounds$/ })
+    .all())
+    await expect(bin).toBeHidden();
   const label = 'Dump Ammunition (SRM 6, Left Torso, 15 rounds)';
   const dump = page.getByRole('button', { name: label, exact: true });
   const question = page.getByRole('group', { name: `${label}?` });
   const confirm = question.getByRole('button', { name: `Confirm ${label}` });
   await onBothScreens(page, info, 'dump', async () => {
-    await openMovementTool(page, 'Unit Actions');
+    await openAmmoDumps(page);
     await dump.scrollIntoViewIfNeeded();
     await expect(dump).toBeInViewport({ ratio: 1 });
   });
   await onBothScreens(page, info, 'dump-confirm', async () => {
-    if (await question.isVisible())
-      await question.getByRole('button', { name: 'Cancel' }).click();
+    const cancel = question.getByRole('button', { name: 'Cancel' });
+    await openAmmoDumps(page);
     await dump.click();
+    await expect(cancel).toBeFocused();
+    if (await page.locator('[data-phone-battle]').isVisible())
+      await expectClearBoard(page, 'Confirm dump');
+    await confirm.scrollIntoViewIfNeeded();
     await expect(confirm).toBeInViewport({ ratio: 1 });
+    await cancel.click();
+    await expect(question).toHaveCount(0);
+    await expect(dump).toBeFocused();
   });
+  await dump.click();
   await confirm.click();
+  await expect
+    .poll(async () =>
+      Object.values((await playerUnit(page)).ammoState ?? {}).map(
+        ({ dump }) => dump,
+      ),
+    )
+    .toContain('ordered');
+});
+
+test('an unanswered dump question closes on a resize and leaves the orders free @game', async ({
+  page,
+}) => {
+  await startMovement(page, 'atlas-as7-d', 'Atlas AS7-D');
+  await openAmmoDumps(page);
+  await page.getByRole('button', { name: /^Dump Ammunition \(SRM 6/ }).click();
+  const question = page.getByRole('group', { name: /^Dump Ammunition .*\?$/ });
+  const cancel = question.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeFocused();
+  await page.setViewportSize(PHONE);
+  await expect(page.getByTestId('compact-battle')).toBeVisible();
+  // The new layout has a new button, so the question goes, as for Shut Down.
+  await expect(question).toHaveCount(0);
+  await showUnitActions(page);
+  await page.getByRole('button', { name: 'Shut Down', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Confirm Shut Down', exact: true }),
+  ).toBeVisible();
+});
+
+test('an Atlas in melee opens its ammunition from the one button beside it @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(DESKTOP);
+  await preparePhysicalLayout(page);
+  const bins = page.getByRole('button', {
+    name: /^Dump Ammunition \(.+, \d+ rounds\)$/,
+    includeHidden: true,
+  });
+  await onBothScreens(page, info, 'melee-dump', async () => {
+    // Every bin is behind that button, and none among the melee orders.
+    await expect(bins).toHaveCount(5);
+    await expect(gearOrders(page).filter({ hasText: / rounds$/ })).toHaveCount(
+      5,
+    );
+    await openAmmoDumps(page);
+    // Without scrolling: all five on a desktop, three or more on a phone.
+    const phone = await page.locator('[data-phone-battle]').isVisible();
+    const inView = async () => {
+      const shown = await Promise.all(
+        (await bins.all()).map((bin) =>
+          bin.evaluate(
+            (row) =>
+              new Promise<boolean>((resolve) =>
+                new IntersectionObserver(([entry], observer) => {
+                  observer.disconnect();
+                  resolve(entry.intersectionRatio > 0.99);
+                }).observe(row),
+              ),
+          ),
+        ),
+      );
+      return shown.filter(Boolean).length;
+    };
+    await expect.poll(inView).toBeGreaterThanOrEqual(phone ? 3 : 5);
+    for (const bin of await bins.all()) {
+      await bin.scrollIntoViewIfNeeded();
+      await expect(bin).toBeInViewport({ ratio: 1 });
+      await bin.click({ trial: true });
+    }
+  });
+  await bins.first().click();
+  const question = page.getByRole('group', { name: /^Dump Ammunition .*\?$/ });
+  await question.getByRole('button', { name: /^Confirm Dump/ }).click();
   await expect
     .poll(async () =>
       Object.values((await playerUnit(page)).ammoState ?? {}).map(
@@ -536,18 +1039,86 @@ test('a Stuka turns, flies its orders and takes no ground moves @game', async ({
   await startMovement(page, 'aerospace:stuka-stu-k5', 'Stuka STU-K5');
   const flight = page.getByRole('group', { name: 'Flight Orders' });
   const fly = flight.getByRole('button', { name: 'Fly', exact: true });
+  const checkFlightActions = async () => {
+    for (const name of ['Fly', 'Fly Straight On', 'Land', 'Vertical Landing']) {
+      await expect(
+        flight.getByRole('button', { name, exact: true }),
+      ).toBeInViewport({ ratio: 1, timeout: 2500 });
+    }
+  };
+  for (const size of [DESKTOP, ...SMALL_PHONES, PHONE]) {
+    await page.setViewportSize(size);
+    const panel = await openOrders(page);
+    if (size === DESKTOP) {
+      await checkFlightActions();
+      // Scroll through all the load choices without losing the summary
+      // or either landing action, then return to the steering controls.
+      const lastLoad = flight.getByRole('button', {
+        name: 'Increase Light Air-to-Air Missiles',
+      });
+      await lastLoad.scrollIntoViewIfNeeded();
+      await expect(lastLoad).toBeInViewport({ ratio: 1 });
+      await expect(flight.getByTestId('flight-summary')).toBeInViewport({
+        ratio: 1,
+      });
+      await checkFlightActions();
+      await flight
+        .getByRole('button', { name: 'Increase Velocity' })
+        .scrollIntoViewIfNeeded();
+    } else await expectClearBoard(page, 'Flight settings');
+    const stuka = page.locator(
+      '[data-testid^="unit-token-"][aria-label*="Stuka"]',
+    );
+    const nameplate = page
+      .getByTestId('tabletop-label')
+      .filter({ hasText: /Stuka/ })
+      .locator('rect')
+      .first();
+    const opponent = page.getByTestId('tabletop-mech-base');
+    const markers = [stuka, nameplate, opponent];
+    if (size === DESKTOP)
+      markers.push(
+        page
+          .getByTestId('tabletop-label')
+          .filter({ hasText: /Awesome/ })
+          .locator('rect')
+          .first(),
+      );
+    for (const locator of markers) {
+      await expect(locator).toBeInViewport({ ratio: 1 });
+      await expectNoOverlap(
+        [
+          { label: 'Flight controls', locator: panel },
+          { label: 'Unit or nameplate', locator },
+        ],
+        `Flight orders at ${size.width} × ${size.height}`,
+      );
+    }
+    for (const name of ['Increase Velocity', 'Increase Altitude'])
+      await expect(flight.getByRole('button', { name })).toBeInViewport({
+        ratio: 1,
+        timeout: 2500,
+      });
+    await closeBattlePanel(page);
+  }
   await onBothScreens(page, info, 'flight', async () => {
     await openOrders(page);
     await expect(flight).toBeVisible();
     await fly.scrollIntoViewIfNeeded();
     await expect(fly).toBeInViewport({ ratio: 1 });
     await expect(fly).toBeEnabled();
+    if (page.viewportSize()?.width === PHONE.width)
+      await expectClearBoard(page, 'Flight orders');
     // The ground movement panel stays away.
     await expect(page.getByText(/Commit Move/)).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Pass Activation', exact: true }),
     ).toHaveCount(0);
   });
+  // The drawer shrinks when the available height changes. Keep the
+  // flight action the player scrolled to in reach.
+  await page.setViewportSize({ width: 320, height: 480 });
+  await checkFlightActions();
   await flight.getByRole('button', { name: 'Turn Left' }).click();
   await flight.getByRole('button', { name: 'Increase Altitude' }).click();
   await onBothScreens(page, info, 'flight-turned', async () => {
@@ -675,7 +1246,7 @@ test('a Stuka can fire the rocket pod it took aboard @game', async ({
     .not.toBe('pending');
   await holdUntilShooting(page);
   await onBothScreens(page, info, 'rocket-pod', async () => {
-    await openWeaponWheel(page);
+    await openWeapons(page);
     await page.keyboard.press('End');
     const pod = page.getByRole('button', { name: /^Rocket Launcher 10 Pod/ });
     await expect(pod).toBeInViewport();

@@ -67,7 +67,7 @@ const COMPONENT_EDIT_TAB: Partial<Record<TechBaseComponent, CustomizerTabId>> =
  * and focus. No underline, so it never reads as a different kind of control.
  */
 const VALUE_LINK =
-  'group focus-visible:ring-accent inline-flex min-w-0 items-center gap-1 rounded !p-0 text-left !leading-6 transition-colors hover:text-text-theme-primary focus-visible:ring-2 focus-visible:outline-none [@media(pointer:coarse)]:min-h-11';
+  'group focus-visible:ring-accent inline-flex min-w-0 items-center gap-1 rounded-control !p-0 text-left !leading-6 transition-colors hover:text-text-theme-primary focus-visible:ring-2 focus-visible:outline-none [@media(pointer:coarse)]:min-h-11';
 
 function useComponentValues(): IComponentValues {
   const engineType = useUnitStore((s) => s.engineType);
@@ -157,7 +157,7 @@ export function ComponentTechnologyCard({
     >
       {/* No gap under the rule: the first row starts on the same pitch as the
           rest of the list. */}
-      <div className="border-border-theme flex flex-col gap-1 border-b pb-3 @sm:flex-row @sm:items-baseline @sm:justify-between">
+      <div className="border-edge-box flex flex-col gap-1 border-b pb-3 @sm:flex-row @sm:items-baseline @sm:justify-between">
         <div className="min-w-0">
           <h3 id="overview-component-tech-title" className={cs.text.cardTitle}>
             Component Technology
@@ -192,7 +192,7 @@ export function ComponentTechnologyCard({
           return (
             <div
               key={component}
-              className="border-border-theme-subtle flex min-h-11 items-center justify-between gap-3 border-b py-1 text-sm"
+              className="border-edge-box flex min-h-11 items-center justify-between gap-3 border-b py-1 text-sm"
               title={TECH_BASE_COMPONENT_DESCRIPTIONS[component]}
             >
               <dt className="text-text-theme-secondary shrink-0">
@@ -236,7 +236,7 @@ export function ComponentTechnologyCard({
         title={readOnly ? 'Tech Base Settings' : 'Change Tech Base'}
         open={isEditorOpen}
         onOpenChange={setIsEditorOpen}
-        className="border-border-theme -mt-px border-t"
+        className="border-edge-box -mt-px border-t"
       >
         <TechBaseConfiguration
           mode={techBaseMode}

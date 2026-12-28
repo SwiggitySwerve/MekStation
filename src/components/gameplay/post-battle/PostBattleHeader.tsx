@@ -84,20 +84,20 @@ export function PostBattleHeader({
       data-outcome={outcomeKey}
     >
       <h1
-        className={`text-5xl font-black tracking-tight ${outcomeColorClass}`}
+        className={`text-page tracking-tight ${outcomeColorClass}`}
         data-testid="post-battle-outcome"
       >
         {outcomeLabel}
       </h1>
       <p
-        className="text-text-theme-secondary mt-2 text-base"
+        className="text-text-theme-secondary mt-2 text-sm"
         data-testid="post-battle-end-reason"
       >
         <KindSign
           kind={battleEndKind(reasonText, outcome.endReason, outcomeKey)}
           word=""
         />
-        <span className="ml-1.5">{reasonText}</span> &middot;{' '}
+        <span className="ml-1">{reasonText}</span> &middot;{' '}
         <KindSign kind="turns" word="Turn" /> {outcome.report.turnCount}
         {winnerName && (
           <>
@@ -112,7 +112,7 @@ export function PostBattleHeader({
           data-testid="post-battle-contract-name"
         >
           <KindSign kind="contract" word="Contract:" />{' '}
-          <span className="font-medium">{contractName}</span>
+          <span className="font-normal">{contractName}</span>
         </p>
       ) : null}
     </div>

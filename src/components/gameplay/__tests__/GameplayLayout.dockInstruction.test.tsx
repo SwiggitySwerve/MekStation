@@ -65,11 +65,14 @@ describe('dock instruction with the phase queue', () => {
 });
 
 describe('locked orders toggle', () => {
-  it('includes the visible count and label in the toggle’s accessible name', () => {
+  it('shows a lock and the count, and names the orders for tooltip and reader', () => {
     renderLayout(sessionIn(GamePhase.Movement, LockState.Pending));
 
     const toggle = screen.getByTestId('tactical-action-dock-locked-toggle');
-    expect(toggle).toHaveTextContent(/^\d+ locked orders?$/);
-    expect(toggle).toHaveAccessibleName(`Show ${toggle.textContent}`);
+    expect(toggle).toHaveTextContent(/^\d+$/);
+    expect(toggle.querySelector('[data-icon-name="lock"]')).not.toBeNull();
+    const name = new RegExp(`^Show ${toggle.textContent} Locked Orders?$`);
+    expect(toggle).toHaveAccessibleName(name);
+    expect(toggle.title).toMatch(name);
   });
 });
