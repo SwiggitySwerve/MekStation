@@ -480,6 +480,15 @@ describe('API GETs are network-only', () => {
     },
   );
 
+  it('asks the server again for a model, so a wrong stored copy is replaced', async () => {
+    const path = '/miniatures/atlas-r3.board.glb?v=0123456789abcdef';
+    const worker = workerHarness(null, 'build-A');
+    worker.network.mockResolvedValueOnce(assetResponse('wrong-mesh'));
+    await worker.dispatch(path, '');
+    worker.network.mockResolvedValueOnce(assetResponse('right-mesh'));
+    expect(await (await worker.dispatch(path, ''))?.text()).toBe('right-mesh');
+  });
+
   it('Remove clears old miniature cache entries but keeps other assets', async () => {
     const origin = 'http://127.0.0.1:3642';
     const cache = new Map(

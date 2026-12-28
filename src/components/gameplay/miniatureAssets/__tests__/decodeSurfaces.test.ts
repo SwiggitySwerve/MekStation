@@ -14,6 +14,7 @@ import { encodeMiniature } from '../encode';
 import { assetIdentity, assetPath, mountPartPath } from '../pack';
 import { surfaceDigest } from '../surfaces';
 import { itWithModels } from './modelFiles.test-support';
+import { tri } from './triangle.test-support';
 
 function sampleSurfaces(): IMiniatureSurface[] {
   return [
@@ -71,6 +72,18 @@ describe('decodeSurfaces and partsFromSurfaces', () => {
     expect(fromSlice).toEqual(fromBuffer);
   });
 
+  it('preserves signed zero when normalizing a flat face with mixed zero coordinates', () => {
+    const face = tri(G.Lower, M.Frame, 0);
+    face.positions[2] = -0;
+    const bytes = encodeMiniature([face], {
+      ...identity,
+      credit: 'Test Credit',
+    });
+    const [part] = decodeMiniature(bytes, identity);
+    expect(part.center[2]).toBe(0);
+    expect(part.skin.positions[2]).toBe(-0);
+  });
+
   it('partsFromSurfaces copies before normalizing so repeated calls never mutate cached surfaces', () => {
     const raw = sampleSurfaces();
     const posSnapshot = raw.map((s) => new Float32Array(s.positions));
@@ -98,6 +111,10 @@ describe('decodeSurfaces and partsFromSurfaces', () => {
     const buf = new Uint8Array(glb).buffer;
 
     const viaDecode = decodeMiniature(buf, identity);
+    expect(viaDecode.map((part) => part.id)).toEqual([
+      'model/test-bare/lower/frame',
+      'model/test-bare/upper/armor',
+    ]);
     const viaSplit = partsFromSurfaces(
       identity.id,
       decodeSurfaces(buf, identity),

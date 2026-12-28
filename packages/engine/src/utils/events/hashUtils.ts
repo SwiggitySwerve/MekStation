@@ -33,14 +33,14 @@ export function toCanonicalJson(obj: unknown): string {
 // SHA-256 Hashing
 
 /**
- * Compute SHA-256 hash of a string.
+ * Compute SHA-256 hash of a string or of raw bytes.
  * Prefers Web Crypto when available (browser and Node 15+); otherwise falls
  * back to the pure-JS js-sha256 implementation.
  */
-export async function sha256(data: string): Promise<string> {
+export async function sha256(data: string | ArrayBuffer): Promise<string> {
   if (typeof crypto !== 'undefined' && crypto.subtle) {
-    const encoder = new TextEncoder();
-    const dataBuffer = encoder.encode(data);
+    const dataBuffer =
+      typeof data === 'string' ? new TextEncoder().encode(data) : data;
     const hashBuffer = await crypto.subtle.digest('SHA-256', dataBuffer);
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');

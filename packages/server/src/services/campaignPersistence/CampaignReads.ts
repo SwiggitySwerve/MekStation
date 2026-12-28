@@ -18,6 +18,7 @@ import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampa
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
 
+import { readCampaignRows, type IStoredCampaignRow } from './campaignRows';
 import { soloWorkspaceIds } from './SoloWorkspaceStore';
 
 export type CampaignReadResult =
@@ -67,13 +68,11 @@ export function readCampaign(
  * are returned in `omitted` (id, name and reason only) so the API can
  * surface the gap without leaking the unreadable payload.
  */
-export function listCampaignSummaries(): ICampaignListResult {
-  const db = getSQLiteService().getDatabase();
+export function summarizeCampaignRows(
+  rows: readonly IStoredCampaignRow[],
+  db: Database.Database = getSQLiteService().getDatabase(),
+): ICampaignListResult {
   const hostInstanceId = getOrCreateHostInstanceId(db);
-  const rows = db
-    .prepare('SELECT id, name, payload FROM campaigns ORDER BY saved_at DESC')
-    .all() as Array<{ id: string; name: string; payload: string }>;
-
   const summaries: ICampaignSummary[] = [];
   const workspaces = rows.length ? soloWorkspaceIds(db) : new Set<string>();
   const omitted: ICampaignListOmission[] = [];
@@ -117,6 +116,11 @@ export function listCampaignSummaries(): ICampaignListResult {
     );
   }
   return { summaries, omitted };
+}
+
+export function listCampaignSummaries(): ICampaignListResult {
+  const db = getSQLiteService().getDatabase();
+  return summarizeCampaignRows(readCampaignRows(db), db);
 }
 
 /**
