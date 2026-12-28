@@ -54,12 +54,16 @@ const CALIBRE_MODIFIER: Readonly<Record<string, number>> = {
  * undefined when they add none: other rounds, a hit that reached the structure
  * or that armor reduced to nothing, and hardened, Ferro-Lamellor or reactive
  * armor (TWRulesArmor.java:66-71). Reflective armor adds 2 and impact
- * resistant armor 1 (TWDamageManager.java:3164-3171).
+ * resistant armor 1 (TWDamageManager.java:3164-3171). A glancing blow makes
+ * these rounds' own roll 2 worse (`glancingModifier`), on top of what it takes
+ * from every roll of the hit (ACAPHandler.java:130-139,
+ * SRMTandemChargeHandler.java:155-157).
  */
 export function armorPiercingCriticalModifier(
   bin: Pick<IAmmoSlotState, 'weaponType' | 'munition'> | undefined | null,
   hit: IStruckLocation | undefined,
   armorTypeByLocation: ArmorTypeByLocation | undefined,
+  glancingModifier = 0,
 ): number | undefined {
   const tandem = isTandemChargeBin(bin);
   if (!bin || !(tandem || isArmorPiercingBin(bin))) return undefined;
@@ -69,9 +73,11 @@ export function armorPiercingCriticalModifier(
     .toLowerCase()
     .replace(/[^a-z]/g, '');
   if (/hardened|ferrolamellor|reactive/.test(armor)) return undefined;
-  const modifier = tandem
-    ? TANDEM_CHARGE_CRITICAL_MODIFIER
-    : (CALIBRE_MODIFIER[/\d+/.exec(bin.weaponType)?.[0] ?? ''] ?? 0);
+  const modifier =
+    glancingModifier +
+    (tandem
+      ? TANDEM_CHARGE_CRITICAL_MODIFIER
+      : (CALIBRE_MODIFIER[/\d+/.exec(bin.weaponType)?.[0] ?? ''] ?? 0));
   if (armor.includes('reflective')) return modifier + 2;
   return armor.includes('impactresistant') ? modifier + 1 : modifier;
 }

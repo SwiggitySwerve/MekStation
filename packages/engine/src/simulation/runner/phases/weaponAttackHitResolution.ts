@@ -464,6 +464,7 @@ export function resolveWeaponHit(options: {
       options.roundBin,
       firstHit,
       targetBefore.armorTypeByLocation,
+      lowProfileCriticalHitModifier,
     );
   if (firstHit && !firstHit.destroyed && extraRoll !== undefined)
     extraRolls.push([firstHit.location as CombatLocation, extraRoll]);
