@@ -498,6 +498,9 @@ export function selectBudgetOptions(
       continue;
     }
     if (resolvedUnit && movingOnRefusal(resolvedUnit, mode)) continue;
+    if (mode === MovementType.Evade && effectiveCapability.evadeBarred) {
+      continue;
+    }
     const budgetMp = getEnvironmentalMaxMP(
       effectiveCapability,
       mode,

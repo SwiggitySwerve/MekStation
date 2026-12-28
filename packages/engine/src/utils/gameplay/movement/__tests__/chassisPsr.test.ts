@@ -59,8 +59,8 @@ import {
 import { buildInteractiveMovementTerrainEvents } from '@/utils/gameplay/gameSessionMovementTerrain';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { hasHipCrit } from '@/utils/gameplay/movement/hipCrit';
 import {
-  hasHipCrit,
   planRunningWithDamagePSR,
   type IRunningDamageMover,
   type RunningDamageStep,

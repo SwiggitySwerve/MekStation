@@ -13,6 +13,7 @@ import {
   catalogBattle,
   type ICatalogBattleSetting,
 } from '@/engine/__tests__/catalogBattle';
+import { destroySlot } from '@/engine/__tests__/meleeBattle';
 import { recordEvent } from '@/engine/__tests__/recordEvent';
 import {
   addPostureActionReducer,
@@ -554,5 +555,28 @@ describe('posture orders drafted in the movement composer', () => {
     expect(
       intent.items.map((item) => item.kind === 'posture' && item.action),
     ).toEqual(['EVADE', 'CAREFUL_STAND']);
+  });
+
+  // MoveStep.java:2249: a hip critical bars Evade, moving or in place.
+  it('refuses to evade with a hip critical', () => {
+    const atlas = movingAtlas();
+    destroySlot(atlas.battle, 'Hip', 'left_leg');
+
+    expect(atlas.session.getMovementCapability('attacker')!.evadeBarred).toBe(
+      'A unit with a hip critical cannot evade',
+    );
+    for (const hexes of [0, 1]) {
+      expect(lockable(atlas, draft(atlas, [['EVADE', 0]], hexes))).toEqual([]);
+    }
+    const { position, facing } = atlas.unit();
+    atlas.session.applyMovement(
+      'attacker',
+      position,
+      facing,
+      MovementType.Evade,
+      [position],
+    );
+    expect(declared(atlas)).toBeUndefined();
+    expect(atlas.unit().isEvading).not.toBe(true);
   });
 });
