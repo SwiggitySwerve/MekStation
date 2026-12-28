@@ -469,14 +469,14 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
   })),
   {
     control: 'Go first',
-    find: '[aria-label="Initiative order"] button:nth-of-type(1)',
+    find: '[aria-label="Initiative order"] button:nth-of-type(2)',
     name: 'Go first',
     icon: 'first',
     phases: ['First Move'],
   },
   {
     control: 'Let the enemy go first',
-    find: '[aria-label="Initiative order"] button:nth-of-type(2)',
+    find: '[aria-label="Initiative order"] button:nth-of-type(1)',
     name: 'Let the enemy go first',
     icon: 'skip-forward',
     phases: ['First Move'],

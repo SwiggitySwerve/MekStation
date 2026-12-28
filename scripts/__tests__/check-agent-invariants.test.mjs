@@ -401,7 +401,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       );
     });
 
-    it('accepts the system, coloured edges, sentences and the battle', () => {
+    it('accepts the system, coloured edges and sentences on and off the board', () => {
       assert.deepEqual(
         found({
           'src/components/x/Good.tsx':
@@ -409,9 +409,25 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
           'src/components/x/Good.module.css':
             '/* padding: 5px; */\n.a { padding: 8px; }\n.b {\n  border-radius: 50%;\n  padding: 0 1rem;\n  border-color: var(--edge-box);\n}\n',
           'src/components/gameplay/compactBattle/Bar.tsx':
-            "export const a = 'rounded-lg p-5';\n",
+            "export const a = 'rounded-control p-2';\n",
         }),
         [],
+      );
+    });
+
+    it('also rejects off-scale corners and spacing in battle and hosted controls', () => {
+      assert.deepEqual(
+        found({
+          'src/components/gameplay/compactBattle/Bar.tsx':
+            "export const a = 'rounded-lg p-5';\n",
+          'src/components/multiplayer/NetworkedGameSurface.tsx':
+            "export const b = 'p-5';\n",
+        }).sort(),
+        [
+          'Bar.tsx:1 Corner: rounded-lg',
+          'Bar.tsx:1 Space: p-5',
+          'NetworkedGameSurface.tsx:1 Space: p-5',
+        ],
       );
     });
 

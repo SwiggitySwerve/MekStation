@@ -373,11 +373,19 @@ test('each player commands their own unit and the host can take over', async ({
       .getByRole('button', { name: 'Agree to Computer Control for Cal' })
       .click();
     await expect(wait).toHaveCount(0, { timeout: 20_000 });
-    await expect(
-      bea
-        .getByTestId('unit-control-notice')
-        .filter({ hasText: 'Cal is away. The computer now commands' }),
-    ).toBeVisible();
+    const takeover = bea
+      .getByTestId('unit-control-notice')
+      .filter({ hasText: 'Cal is away. The computer now commands' });
+    await expect(takeover).toBeAttached();
+    // An unanswered order on this device takes priority over team news.
+    if (!(await takeover.isVisible())) {
+      await bea
+        .getByRole('button', { name: /Show \d+ unread message/ })
+        .click();
+    }
+    await expect(takeover).toBeVisible();
+    const closeNews = bea.getByRole('button', { name: 'Close messages' });
+    if (await closeNews.isVisible()) await closeNews.click();
 
     // Back on their page, Cal commands again from the next phase.
     await cal.goto(`/multiplayer/lobby/${room}`);
