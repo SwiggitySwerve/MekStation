@@ -3,13 +3,13 @@
 
 appId: com.mekstation.desktop
 productName: MekStation
+icon: assets/icons/icon.png
 copyright: Copyright © 2025-2026 SwiggitySwerve
 
 # Directories
 # Paths are relative to the desktop directory when running from desktop/
 directories:
   output: release
-  # buildResources: assets  # Commented out to avoid auto-detecting icons
 
 # Files to include in the application
 # Paths are relative to the desktop directory when running from desktop/
@@ -27,6 +27,9 @@ files:
 
 # Extra resources to include (outside of app.asar)
 extraResources:
+  - from: '..'
+    to: licenses
+    filter: ['LICENSE', 'LICENSE.assets', 'LICENSE.code']
   # The hydrated standalone server, which already includes `.next/static`
   # (checked by desktop/scripts/rebuild-next-standalone.js). Plain Node and
   # Electron load the same SQLite binary, so it is packed as `npm run build` left it.
@@ -58,7 +61,6 @@ asarUnpack:
 # =============================================================================
 mac:
   category: public.app-category.games
-  # icon: assets/icons/icon.icns  # TODO: Generate .icns from SVG
   darkModeSupport: true
   hardenedRuntime: false # Disable for unsigned builds
   gatekeeperAssess: false
@@ -122,7 +124,7 @@ portable:
 # Linux Configuration
 # =============================================================================
 linux:
-  # icon: assets/icons  # TODO: Generate PNG icons from SVG
+  syncDesktopName: true
   category: Game
   synopsis: MekStation - BattleTech unit construction tool
   description: >
@@ -146,6 +148,8 @@ deb:
   afterRemove: scripts/linux/after-remove.sh
 
 appImage:
+  # Override the legacy AppImage desktop entry's unconditional --no-sandbox.
+  executableArgs: []
   artifactName: '${productName}-${version}.AppImage'
 
 # =============================================================================
@@ -169,9 +173,6 @@ compression: normal
 
 # Consistent artifact naming across platforms/architectures
 artifactName: '${productName}-${version}-${os}-${arch}.${ext}'
-
-# Build metadata
-buildVersion: '1'
 
 # Skip downloading signing tools when signing is disabled
 # This prevents symlink extraction errors on Windows
