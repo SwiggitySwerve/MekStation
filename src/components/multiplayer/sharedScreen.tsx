@@ -21,7 +21,7 @@ import {
   BattleAction,
   BattleMessage,
 } from '../gameplay/compactBattle/BattleWindow';
-import { SideMark } from './SidePanel';
+import { SideMark } from './SideMark';
 
 interface IBattleView {
   readonly session: IGameSession | null;

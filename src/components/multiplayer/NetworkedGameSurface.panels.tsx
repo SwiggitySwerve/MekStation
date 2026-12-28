@@ -47,7 +47,7 @@ export function NetworkedCommandResultFeed({
   const hiddenCount = Math.max(0, results.length - MAX_VISIBLE_COMMAND_RESULTS);
   const visible = results.slice(hiddenCount);
   return (
-    <div className="border-edge-box bg-surface-deep/50 text-text-theme-primary rounded-control border p-2 text-xs">
+    <div className="border-edge-box text-text-theme-primary border-t py-1 text-xs">
       <ul
         data-testid="network-command-result-feed"
         aria-label="Command results"
@@ -134,7 +134,7 @@ export function NetworkedAuthorityStrip({
       {projection.publicResultOnly && (
         <span
           data-testid="network-command-authority-public-only"
-          className="rounded-tag border border-emerald-700/70 bg-emerald-950/40 px-2 py-0.5 text-emerald-200"
+          className="py-1 text-emerald-200"
         >
           Public results
         </span>
@@ -142,7 +142,7 @@ export function NetworkedAuthorityStrip({
       {projection.canViewPrivateGmMetadata && (
         <span
           data-testid="network-command-authority-private"
-          className="rounded-tag border border-violet-700/70 bg-violet-950/40 px-2 py-0.5 text-violet-200"
+          className="py-1 text-violet-200"
         >
           GM-private
         </span>

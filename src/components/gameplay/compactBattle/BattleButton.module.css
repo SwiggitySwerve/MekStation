@@ -28,6 +28,8 @@
 
 /* The glass has no border: it fills the whole touch target, and the rim is
    drawn inside it. */
+.frame [data-weapon-headings],
+.frame [data-armor-table] [role='rowgroup']:first-child,
 .glass,
 .readout,
 .effort::before,

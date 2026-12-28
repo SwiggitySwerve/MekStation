@@ -2,9 +2,9 @@ import React, { useMemo, useRef } from 'react';
 
 import type { GameSide, IGameSession } from '@/types/gameplay';
 
+import { BattleSection } from '@/components/gameplay/compactBattle/BattleWindow';
 import { FOG_DETAIL_LABEL } from '@/components/gameplay/fogDetailLabels';
-import { Button } from '@/components/ui/Button';
-import { Disclosure } from '@/components/ui/Disclosure';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { LogSign } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
 import { KnowledgeTrail } from '@/lib/battle-session/fogView/knowledgeTrail';
@@ -78,7 +78,7 @@ export function GameMasterReveal({
     <section
       aria-labelledby="game-master-reveal"
       data-testid="game-master-reveal"
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-1"
     >
       <div>
         <h3
@@ -100,7 +100,7 @@ export function GameMasterReveal({
         );
         const name = sideNames[learner] ?? 'The Other Side';
         return (
-          <div key={learner} className="flex flex-col gap-2">
+          <BattleSection key={learner}>
             <h4 className="text-text-theme-secondary text-sm font-normal">
               What {name} Knows
             </h4>
@@ -108,11 +108,13 @@ export function GameMasterReveal({
               const contact = knowledge[learner]?.[unit.id];
               const news = newsFor(contact);
               return (
-                <Disclosure
+                <details
+                  name={`reveal-${learner}`}
                   key={unit.id}
                   data-testid={`reveal-${learner}-${unit.id}`}
-                  title={
-                    <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
+                >
+                  <summary className="min-h-11 cursor-pointer content-center py-1">
+                    <span className="inline-flex w-[calc(100%-1.5rem)] min-w-0 flex-wrap justify-between gap-x-2">
                       <span className="text-text-theme-primary">
                         {unit.name}
                       </span>
@@ -120,21 +122,27 @@ export function GameMasterReveal({
                         <KnownSign contact={contact} />
                       </span>
                     </span>
-                  }
-                >
+                  </summary>
                   {news.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-col">
                       <span className="text-text-theme-secondary text-sm">
                         Reveal to {name}:
                       </span>
                       {news.map((detail) => (
-                        <Button
+                        <button
+                          type="button"
+                          className="min-h-11 text-left disabled:opacity-60"
                           key={detail}
                           disabled={disabled}
                           onClick={() => onReveal(unit.id, detail, learner)}
                         >
+                          <AppIcon
+                            name="eye"
+                            size="inline"
+                            className="mr-2 inline"
+                          />
                           {FOG_DETAIL_LABEL[detail]}
-                        </Button>
+                        </button>
                       ))}
                     </div>
                   ) : (
@@ -142,10 +150,10 @@ export function GameMasterReveal({
                       {name} knows everything about this unit.
                     </p>
                   )}
-                </Disclosure>
+                </details>
               );
             })}
-          </div>
+          </BattleSection>
         );
       })}
     </section>

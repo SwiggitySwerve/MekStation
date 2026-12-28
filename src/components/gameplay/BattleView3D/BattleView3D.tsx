@@ -55,7 +55,7 @@ export interface BattleView3DProps extends BattleView3DBoardProps {
 }
 
 const HEADING_BUTTON_CLASS =
-  'bg-transparent text-text-theme-primary hover:bg-tactical-text/10 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-tag p-2 shadow';
+  'bg-transparent text-text-theme-primary hover:bg-tactical-text/10 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-tag p-2';
 
 export function BattleView3D({
   onContextLost,

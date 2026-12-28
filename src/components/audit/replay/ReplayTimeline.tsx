@@ -1,12 +1,13 @@
+import React, { useMemo, useRef, useState } from 'react';
 /**
  * ReplayTimeline Component
  * Horizontal timeline scrubber with event markers and seek functionality.
  */
 
-import React, { useMemo, useRef, useState } from 'react';
-
 import type { IEventMarker } from '@/hooks/replay';
 import type { IGameEvent } from '@/types/gameplay';
+
+import { BattleWindow } from '@/components/gameplay/compactBattle/BattleWindow';
 
 import { KeyMomentMarkers } from './KeyMomentMarkers';
 import { PhaseChangeMarkers } from './PhaseChangeMarkers';
@@ -110,7 +111,7 @@ export function ReplayTimeline({
       {/* Timeline Track */}
       <div className="relative">
         <div
-          className={`bg-surface-base/60 border-edge-press focus-visible:ring-accent rounded-control relative h-8 cursor-pointer touch-none overflow-hidden border select-none focus-visible:ring-2 focus-visible:outline-none ${isDragging ? 'ring-accent/30 ring-2' : 'hover:bg-surface-base/80'}`}
+          className={`border-edge-press focus-visible:ring-accent rounded-control relative h-11 cursor-pointer touch-none overflow-hidden border select-none focus-visible:ring-2 focus-visible:outline-none ${isDragging ? 'ring-accent/30 ring-2' : 'hover:border-accent'}`}
           tabIndex={0}
           onPointerDown={startScrub}
           onPointerMove={(event) => {
@@ -129,7 +130,7 @@ export function ReplayTimeline({
         >
           {/* Progress Fill */}
           <div
-            className="from-accent/40 to-accent/60 absolute inset-y-0 left-0 bg-gradient-to-r"
+            className="bg-accent/40 absolute inset-y-0 left-0"
             style={{ width: `${progress * 100}%` }}
           />
 
@@ -150,7 +151,7 @@ export function ReplayTimeline({
               return (
                 <div
                   key={marker.id}
-                  className={`absolute w-1.5 cursor-pointer rounded-full bg-amber-500 hover:bg-amber-400 hover:transition-all hover:duration-150 ${isCurrentEvent ? 'h-6 shadow-lg ring-2 ring-white/50' : 'h-3 opacity-70 hover:h-5 hover:opacity-100'} `}
+                  className={`absolute w-1.5 cursor-pointer rounded-full bg-current text-amber-500 hover:text-amber-400 hover:transition-all hover:duration-150 ${isCurrentEvent ? 'h-6 ring-2 ring-white/50' : 'h-3 opacity-70 hover:h-5 hover:opacity-100'} `}
                   style={{
                     left: `${marker.position * 100}%`,
                     transform: 'translateX(-50%)',
@@ -166,7 +167,7 @@ export function ReplayTimeline({
 
           {/* Current Position Indicator (Playhead) */}
           <div
-            className={`absolute top-0 bottom-0 w-0.5 bg-white shadow-lg ${isDragging ? 'w-1' : ''} `}
+            className={`absolute top-0 bottom-0 w-0.5 bg-current ${isDragging ? 'w-1' : ''} `}
             style={{
               left: `${progress * 100}%`,
               transform: 'translateX(-50%)',
@@ -174,7 +175,7 @@ export function ReplayTimeline({
           >
             {/* Playhead Handle */}
             <div
-              className={`border-accent absolute -top-1 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full border-2 bg-white shadow-md transition-transform duration-150 ${isDragging ? 'scale-125' : 'hover:scale-110'} `}
+              className={`border-accent absolute -top-1 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full border-2 bg-current transition-transform duration-150 ${isDragging ? 'scale-125' : 'hover:scale-110'} `}
             />
           </div>
         </div>
@@ -188,8 +189,9 @@ export function ReplayTimeline({
 
       {/* Marker Tooltip */}
       {hoveredMarker && (
-        <div
-          className="bg-surface-raised/95 border-edge-box text-text-theme-primary rounded-control pointer-events-none absolute -top-10 z-10 border px-2 py-1 text-xs whitespace-nowrap shadow-xl backdrop-blur-sm"
+        <BattleWindow
+          at="playback"
+          className="text-text-theme-primary rounded-control pointer-events-none absolute -top-10 z-10 border px-2 py-1 text-xs whitespace-nowrap"
           style={{
             left: `${hoveredMarker.position * 100}%`,
             transform: 'translateX(-50%)',
@@ -199,7 +201,7 @@ export function ReplayTimeline({
           <span className="text-text-theme-muted ml-1">
             #{hoveredMarker.sequence}
           </span>
-        </div>
+        </BattleWindow>
       )}
 
       {/* Time/Progress Indicators */}

@@ -9,7 +9,7 @@
 }
 .row {
   grid-template-columns: 20px var(--action-columns) minmax(0, 30%);
-  font-size: min(0.875rem, 4.5cqi);
+  font-size: 14px;
   line-height: 1.15;
 }
 .row > .pair {
@@ -34,7 +34,7 @@
 .row > :last-child:not(.pair) {
   min-width: 0;
   text-align: right;
-  font-size: min(0.8125rem, 3.95cqi);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .pair > [data-combatant]:first-child {

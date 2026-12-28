@@ -36,7 +36,7 @@ interface IPhaseRailProps {
   readonly expanded?: boolean;
 }
 const TAB =
-  'text-tactical-text-muted hover:bg-tactical-surface-hover focus-visible:ring-tactical-primary aria-[current=true]:border-tactical-primary aria-[current=true]:text-tactical-primary aria-[current=true]:bg-tactical-primary/10 min-h-8 pointer-coarse:min-h-11 py-0! px-2! border-b-2 border-transparent text-[0.8125rem]! leading-tight! font-normal focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset';
+  'text-tactical-text-muted hover:text-tactical-primary focus-visible:ring-tactical-primary aria-[current=true]:border-tactical-primary aria-[current=true]:text-tactical-primary aria-[current=true]:bg-tactical-primary/10 min-h-8 pointer-coarse:min-h-11 py-0! px-2! border-b-2 border-transparent text-sm! leading-tight! font-normal focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset';
 
 /** Lock Movement shares the Movement stage, so its button sits right next
  * to the movement actions. Tag an empty early window in place. */
@@ -67,7 +67,7 @@ export function DemoPhaseRail({
           aria-haspopup="dialog"
           aria-label={`T${active.turn} ${current}, turn ${active.turn}`}
           onClick={onOpen}
-          className="text-tactical-text hover:bg-tactical-surface-hover flex min-h-[44px] w-full items-center gap-1 px-[8px]! py-0! text-left text-[length:var(--step-text)]! leading-tight!"
+          className="text-tactical-text hover:text-tactical-primary flex min-h-[44px] w-full items-center gap-1 px-[8px]! py-0! text-left text-[length:var(--step-text)]! leading-tight!"
         >
           <span className="text-tactical-primary shrink-0 font-semibold tabular-nums">
             T{active.turn}
@@ -88,7 +88,7 @@ export function DemoPhaseRail({
       className={
         expanded
           ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-1 p-1 [&>button]:min-h-11'
-          : 'border-tactical-border bg-tactical-surface flex flex-wrap items-stretch border-b'
+          : 'border-tactical-border flex flex-wrap items-stretch border-b'
       }
     >
       {Array.from(first, ([name, index]) => {

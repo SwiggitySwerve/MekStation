@@ -150,7 +150,7 @@ function VolleyBreakdown({
             type="button"
             disabled={review < 0}
             onClick={() => onReview(review)}
-            className={`hover:bg-tactical-surface-hover border-tactical-border block min-h-11 w-full border-t px-3! py-1! text-left text-xs! ${FOCUS_RING}`}
+            className={`hover:text-tactical-primary border-tactical-border block min-h-11 w-full border-t px-3! py-1! text-left text-xs! ${FOCUS_RING}`}
           >
             <span className="text-tactical-text-strong block font-semibold">
               {demoUnitName(lock, attackerId)} → {demoUnitName(lock, targetId)}
@@ -199,7 +199,7 @@ function TeamSection({
   const down = members.filter(isDemoUnitDestroyed).length;
   return (
     <div role="group" aria-labelledby={headingId}>
-      <div className="bg-tactical-surface-raised border-tactical-border text-tactical-text-muted sticky top-0 z-10 flex h-[1.375rem] items-center gap-2 border-b px-3 text-xs font-semibold tracking-wider uppercase">
+      <div className="border-tactical-border text-tactical-text-muted flex h-7 items-center gap-2 border-b px-3 text-xs font-semibold tracking-wider uppercase">
         <span
           aria-hidden="true"
           className={`size-2 rounded-full ${dotClass}`}
@@ -249,8 +249,8 @@ function UnitCard({
       onClick={() => onSelect(selected ? null : token.unitId)}
       className={`flex min-h-11 w-full flex-col gap-0.5 px-3! py-1! text-left transition-colors ${FOCUS_RING} ${
         selected
-          ? 'bg-tactical-primary/15 shadow-[inset_3px_0_0_var(--color-tactical-primary)]'
-          : 'hover:bg-tactical-surface-hover'
+          ? 'bg-tactical-primary/15 border-l-tactical-primary border-l-4'
+          : 'hover:text-tactical-primary'
       }`}
     >
       <span className="flex w-full flex-wrap items-baseline gap-x-2">
@@ -343,7 +343,7 @@ function Gauge({
       <span className="text-tactical-text-muted">{label}</span>
       <span
         aria-hidden="true"
-        className="bg-tactical-surface-hover h-1 overflow-hidden rounded-full"
+        className="bg-tactical-border h-1 overflow-hidden rounded-full"
       >
         <span
           className={`block h-full rounded-full ${barClass}`}

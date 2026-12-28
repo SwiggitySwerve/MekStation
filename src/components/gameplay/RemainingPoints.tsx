@@ -53,8 +53,8 @@ export function RemainingPoints({
           className="bg-tactical-danger/60 rounded-tag pointer-events-none absolute -inset-x-1 inset-y-0"
           style={{
             // The hatching marks the hit for players who cannot see the red.
-            backgroundImage:
-              'repeating-linear-gradient(45deg, rgba(0,0,0,0.18) 0 4px, transparent 4px 8px)',
+            maskImage:
+              'repeating-linear-gradient(45deg, #000 0 4px, #0009 4px 8px)',
           }}
         />
       )}

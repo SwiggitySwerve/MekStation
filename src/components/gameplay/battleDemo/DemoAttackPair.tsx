@@ -44,7 +44,7 @@ export function DemoAttackPair({
         {loss && (
           <strong
             data-melee-loss=""
-            className="text-tactical-warning text-[.85em] tabular-nums"
+            className="text-tactical-warning text-xs tabular-nums"
           >
             {' '}
             −{loss.amount}

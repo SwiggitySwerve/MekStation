@@ -131,7 +131,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Result',
     find: id('compact-status'),
     name: /^Round 1 (· )?Bravo wins Inspect Units Turn Order$/,
-    icon: 'chevron-down',
+    icon: 'trophy,chevron-down',
     reads: /^Round 1 (· )?Bravo wins$/,
     phases: ['Finished'],
   },
@@ -197,10 +197,17 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     phases: ROUND,
   },
   {
+    control: 'Objective',
+    find: '[aria-label="Objective"]',
+    name: 'Objective',
+    icon: 'objective',
+    fold: 'menu',
+  },
+  {
     control: 'Eject',
     find: id('command-btn-utility.eject'),
     name: 'Eject (requires confirmation)',
-    icon: 'upload',
+    icon: 'ejected',
     fold: 'menu',
     phases: ACTING,
   },
@@ -389,7 +396,15 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
   },
   // The unit.
   {
+    control: 'Forces',
+    find: id('compact-focus'),
+    name: '{unit}, team roster',
+    icon: 'force',
+    phases: ['Initiative', 'First Move', 'Finished'],
+  },
+  {
     control: 'Unit',
+    phases: ROUND,
     find: id('compact-focus'),
     name: '{unit}, team roster',
     icon: '',
@@ -456,14 +471,14 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Go first',
     find: '[aria-label="Initiative order"] button:nth-of-type(1)',
     name: 'Go first',
-    icon: '',
+    icon: 'first',
     phases: ['First Move'],
   },
   {
     control: 'Let the enemy go first',
     find: '[aria-label="Initiative order"] button:nth-of-type(2)',
     name: 'Let the enemy go first',
-    icon: '',
+    icon: 'skip-forward',
     phases: ['First Move'],
   },
   {
@@ -585,14 +600,6 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     phases: ['Melee'],
   },
   {
-    control: 'Skip the attack',
-    find: id('compact-panel') + ' ' + id('physical-attack-skip-button'),
-    name: 'Skip',
-    icon: 'no-melee',
-    fold: 'orders',
-    phases: ['Melee'],
-  },
-  {
     control: 'Melee target',
     find: '[data-testid^="physical-attack-target-unit-"]',
     name: /^Hunchback HBK-4G/,
@@ -606,7 +613,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Locked weapons',
     find: '[data-testid="compact-panel"] summary:not([aria-label])',
     name: 'Weapons (Locked)',
-    icon: 'lock,weapon,chevron-down',
+    icon: 'lock,weapon',
     fold: 'orders',
     phases: ['Melee'],
   },
@@ -760,13 +767,14 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     },
   },
   // The end.
-  {
+  ...([undefined, 'roster'] as const).map((fold) => ({
     control: 'Watch Replay',
     find: id('match-result') + ' a',
     name: 'Watch Replay',
     icon: 'play',
-    phases: ['Finished'],
-  },
+    phases: ['Finished'] as const,
+    fold,
+  })),
 ];
 
 /** Where a listed finding holds. Nothing named means everywhere. */
@@ -786,23 +794,7 @@ type IBattleWords = IFindingPlace & {
   readonly words: RegExp;
 } & ({ readonly step: number } | { readonly why: string });
 
-const ANSWER = 'An answer to a question. No picture tells the two apart.';
-const RESULT = 'A heading or a link on the result of a finished battle.';
-
-export const WORDS: readonly IBattleWords[] = [
-  { control: 'Go first', words: /^Go first$/, why: ANSWER },
-  {
-    control: 'Let the enemy go first',
-    words: /^Let the enemy go first$/,
-    why: ANSWER,
-  },
-  {
-    control: 'Result',
-    words: /^Round 1 (· )?Bravo wins Inspect Units$/,
-    why: RESULT,
-  },
-  { control: 'Watch Replay', words: /^Watch Replay$/, why: RESULT },
-];
+export const WORDS: readonly IBattleWords[] = [];
 
 /** Buttons a finger cannot hit well yet. */
 export const TOO_SMALL: readonly (IFindingPlace & {

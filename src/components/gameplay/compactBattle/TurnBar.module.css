@@ -51,7 +51,7 @@
     --round-width: 13rem;
   }
   .roundWindow[data-expanded] .roundBody {
-    max-height: min(29cqh, 10rem);
+    max-height: min(28cqh, 10rem);
   }
 }
 @container battle (height < 400px) and (orientation: landscape) {
@@ -65,6 +65,12 @@
 }
 .roundWindow:not([data-expanded]):has(.roundBody > [data-battle-result]) {
   width: min(15rem, 100%);
+}
+@container battle (orientation: landscape) and (width < 575px) {
+  .battle:is([data-panel='log'], [data-panel='unit'])
+    .roundWindow:not([data-expanded]):has(.roundBody > [data-battle-result]) {
+    width: 196px;
+  }
 }
 @container battle (width < 360px) or (height < 400px) {
   .battle[data-finished] .roundWindow[data-expanded] {
@@ -100,7 +106,7 @@
 .controls .row.turnRow {
   display: grid;
   grid-template-columns:
-    minmax(0, max-content) minmax(0, max-content)
+    minmax(0, max-content) max-content minmax(0, max-content)
     max-content max-content;
   grid-template-rows: 28px;
   justify-content: center;
@@ -126,12 +132,12 @@
   grid-area: 1 / 2;
 }
 .turnRow > [data-message-toggle] {
-  grid-area: 1 / 3;
+  grid-area: 1 / 4;
   gap: 4px;
   font-size: 12px;
 }
 .turnRow > .phoneMenu {
-  grid-area: 1 / 4;
+  grid-area: 1 / 5;
 }
 
 /* The resting bar stays 28px high with 44px hit areas. An open row
@@ -144,7 +150,7 @@
   white-space: nowrap;
 }
 .waiting {
-  grid-area: 1 / 2;
+  grid-area: 1 / 3;
   max-width: min(30cqw, 15rem);
   min-width: 0;
 }
@@ -358,8 +364,39 @@
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
+.battle[data-panel='menu'] .roundWindow:has(.phoneMenu) [data-battle-result] {
+  visibility: hidden;
+}
+
 @container battle (width < 560px) and (height < 560px) {
   .battle[data-panel='menu'] .roundWindow:has(.phoneMenu) {
     width: min(190px, 100%);
+  }
+}
+
+/* A narrow landscape panel replaces the result until it closes.
+   Keep its measured footprint for the camera and remove it from tab order. */
+@container battle (width < 450px) and (orientation: landscape) {
+  .battle[data-finished]:is(
+      [data-panel='roster'],
+      [data-panel='unit'],
+      [data-panel='log'],
+      [data-panel='goal']
+    )
+    .roundWindow {
+    position: relative;
+  }
+  .battle[data-finished]:is(
+      [data-panel='roster'],
+      [data-panel='unit'],
+      [data-panel='log'],
+      [data-panel='goal']
+    )
+    [data-battle-result] {
+    position: absolute;
+    visibility: hidden;
+    top: 36px;
+    right: 0;
+    width: 100%;
   }
 }

@@ -20,6 +20,7 @@ import {
 } from './BattleSurface';
 import {
   BattleMessage,
+  BattleRow,
   BattleMessages,
   BattleWindow,
   MessageToggle,
@@ -269,7 +270,8 @@ export function BattleTopControls({
                 </span>
               )}
           </h1>
-          {waiting ? (
+          {!finished && <PendingUnits view={view} />}
+          {waiting && (
             <div
               className={styles.waiting}
               data-map-fit-inset
@@ -288,8 +290,6 @@ export function BattleTopControls({
                 }
               />
             </div>
-          ) : (
-            !finished && <PendingUnits view={view} />
           )}
           <span id={descriptionId} hidden>
             {view.phaseAdvanceControl?.disabledReason || instruction}
@@ -318,6 +318,14 @@ export function BattleTopControls({
             />
           )}
           {view.serverBattle?.notice}
+          {finished && view.shellMode === 'spectator' && !view.serverBattle && (
+            <BattleRow data-battle-result="" data-testid="spectator-results">
+              <AppIcon name="trophy" size="inline" />
+              <span>
+                {(state.result?.reason ?? 'Battle complete').replace(/_/g, ' ')}
+              </span>
+            </BattleRow>
+          )}
           {view.serverBattle?.missingProfile && (
             <BattleMessage priority="waiting">
               {view.serverBattle.missingProfile === 'loading' ? (

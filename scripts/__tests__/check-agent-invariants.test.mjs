@@ -427,6 +427,89 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     });
   });
 
+  describe('battle-window-owner', () => {
+    it('rejects a private skin on a lazy panel, including native and utility spellings', () => {
+      const root = createTempRepo({
+        'src/components/gameplay/GameplayLayout.tsx':
+          "import './board.css'; import('./Overlay'); import '../multiplayer/sharedScreen';",
+        'src/components/gameplay/Overlay.tsx': [
+          "import { Dialog as Popup } from '@/components/ui';",
+          'const a = <section className="bg-red-900" />;',
+          'const b = <aside className="bg-[#152332]" />;',
+          'const c = <div style={{backgroundColor: chosen}} />;',
+          'const d = <div className="shadow-[0_0_4px_black]" />;',
+          'const e = <div role={"dialog"} />;',
+          'const f = <span className="bg-transparent" />;',
+        ].join('\n'),
+        'src/components/gameplay/board.css': '@import "./skin.css";',
+        'src/components/gameplay/skin.css': [
+          '.menu { background-color: #112233; }',
+          '.screen { background: var(--tactical-surface); }',
+          '.panel { box-shadow: 0 1px 3px black; }',
+          '.news { background-image: linear-gradient(black, black); }',
+          '.shelf { --tool-glass: var(--tactical-surface); }',
+          '.dot { background: transparent; }',
+        ].join('\n'),
+        'src/components/multiplayer/sharedScreen.tsx':
+          'const handoff = <main className="bg-surface-deep" />;',
+      });
+      const faults = auditAgentInvariants({ root })
+        .violations.filter((v) => v.rule === 'battle-window-owner')
+        .map((v) => path.posix.basename(v.file) + ':' + v.line)
+        .sort();
+      assert.deepEqual(faults, [
+        'Overlay.tsx:1',
+        'Overlay.tsx:2',
+        'Overlay.tsx:3',
+        'Overlay.tsx:4',
+        'Overlay.tsx:5',
+        'Overlay.tsx:6',
+        'skin.css:1',
+        'skin.css:2',
+        'skin.css:3',
+        'skin.css:4',
+        'skin.css:5',
+      ]);
+    });
+
+    it('follows the board through a re-export, dynamic import and sheet, without pulling in the lobby', () => {
+      const root = createTempRepo({
+        'src/components/gameplay/GameplayLayout.tsx':
+          "import { Board } from './Board'; import type { Seat } from './Lobby';",
+        'src/components/gameplay/Board.ts': "export * from './Round';",
+        'src/components/gameplay/Round.tsx':
+          "import { Notice as Banner } from '@/components/ui';\nimport('./News');\nimport './round.css';\nexport const bar = <div className=\"bg-surface-deep/85\" />;",
+        'src/components/gameplay/News.tsx':
+          "import { AppIcon } from '@/components/ui/AppIcon';\nconst pop = <dialog style={{backgroundColor: '#14181a'}} />;",
+        'src/components/gameplay/round.css':
+          '/* background: white; */\n.pop { backdrop-filter: blur(5px); }\n.alert { background:\n var(--hud-surface); }',
+        'src/components/gameplay/Lobby.tsx':
+          "import { Dialog } from '@/components/ui/Dialog';",
+        'src/components/multiplayer/NetworkedGameSurface.tsx':
+          "import { Modal } from '../ui/Modal';",
+        'src/components/audit/replay/GameReplayPage.footer.tsx':
+          'const bar = <div className="shadow-xl" />;',
+      });
+      const faults = auditAgentInvariants({ root })
+        .violations.filter((v) => v.rule === 'battle-window-owner')
+        .map(
+          (v) =>
+            `${path.posix.basename(v.file)}:${v.line} ${v.message.split('.')[0]}`,
+        )
+        .sort();
+      assert.deepEqual(faults, [
+        'GameReplayPage.footer.tsx:1 Independent window style',
+        'NetworkedGameSurface.tsx:1 App window',
+        'News.tsx:2 Independent dialog',
+        'News.tsx:2 Window background',
+        'Round.tsx:1 App window',
+        'Round.tsx:4 Window background',
+        'round.css:2 Independent window style',
+        'round.css:3 Window background',
+      ]);
+    });
+  });
+
   describe('battle-control-owner', () => {
     const BATTLE = 'src/components/gameplay/compactBattle';
     const SHOOTING = 'src/components/gameplay/AttackIntentComposer';

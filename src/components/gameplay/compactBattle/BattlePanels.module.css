@@ -481,7 +481,7 @@
 @container battle (height < 400px) or (width < 360px) {
   .panel[data-gm-tools] {
     width: min(16rem, 100%);
-    max-height: min(100%, 132px);
+    max-height: min(100%, 116px);
   }
 }
 

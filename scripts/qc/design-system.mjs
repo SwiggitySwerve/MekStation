@@ -32,81 +32,6 @@ const OUTSIDE = [
 
 /** One class or value in one file that stays off the steps, and why. */
 const EXCEPTIONS = {
-  'src/components/gameplay/battleDemo/DemoActionSheet.tsx': {
-    'text-[length:min(.8125rem,4.75cqi)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
-  'src/components/gameplay/battleDemo/DemoAttackPair.tsx': {
-    'text-[.85em]':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
-  'src/components/gameplay/battleDemo/DemoHeatTable.tsx': {
-    'text-[length:min(.875rem,max(13px,4.4cqi))]':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'text-[.9em]':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
-  'src/components/gameplay/battleDemo/DemoInspector.timeline.tsx': {
-    'text-[length:min(.875rem,5cqi)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'text-[min(0.6875rem,18px)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'text-[min(0.6875rem,14px)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
-  'src/components/gameplay/battleDemo/DemoInspector.tsx': {
-    'text-[length:min(.875rem,5cqi)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
-  'src/components/gameplay/battleDemo/DemoNarration.tsx': {
-    'text-[length:min(1.125rem,5.45cqi)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'text-[length:min(1.125rem,6.25cqi)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'text-[length:min(.875rem,4.45cqi)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'text-[length:min(.9375rem,5.8cqi)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'text-[0.8125rem]':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
-  'src/components/gameplay/battleDemo/DemoPhaseRail.tsx': {
-    'text-[0.8125rem]':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
-  'src/pages-modules/gameplay/GuidedBattlePage.tsx': {
-    'text-[0.6875rem]':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'text-[length:min(1.125rem,5.3cqi)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'text-[length:min(.875rem,4.6cqi)]':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
-  'src/components/gameplay/WeaponRow.module.css': {
-    '0.6875rem': 'The readout fits a fixed column in the weapon list.',
-  },
-  'src/components/gameplay/battleDemo/DemoActionLine.module.css': {
-    'min(0.875rem, 4.5cqi)':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'min(0.8125rem, 3.95cqi)':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
-  'src/components/gameplay/battleDemo/DemoDamageTable.module.css': {
-    'min(0.875rem, max(13px, 4.9cqi))':
-      'The guided battle scales this line to its column so it stays with the action.',
-    '0.9em':
-      'The guided battle scales this line to its column so it stays with the action.',
-    '0.94em':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'min(1rem, 5.6cqi)':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
-  'src/components/gameplay/battleDemo/DemoSheet.module.css': {
-    'min(1rem, 5.6cqi)':
-      'The guided battle scales this line to its column so it stays with the action.',
-    'min(0.875rem, max(13px, 4.3cqi))':
-      'The guided battle scales this line to its column so it stays with the action.',
-  },
   'src/components/gameplay/compactBattle/MapTools.module.css': {
     0: 'The button speaks its name and shows only its icon.',
   },
@@ -126,9 +51,6 @@ const EXCEPTIONS = {
   },
   'src/components/customizer/tabs/overview/TonnageBreakdownBar.tsx': {
     'border-surface-base': 'The gap between two parts of a bar.',
-  },
-  'src/components/units/UnitQuirkSummary.tsx': {
-    'border-slate-400': 'The colour of an unknown quirk, beside green and red.',
   },
   'src/components/ui/SearchField.tsx': {
     'pl-9': 'Room for the magnifier in the field.',

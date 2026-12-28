@@ -1,16 +1,5 @@
-/**
- * PhaseChangeAnnouncer — a short on-map line when a phase the player acts in
- * begins.
- *
- * The turn rail recolours on a phase change, but the board itself said
- * nothing, so a change made by the AI or by "End Phase" was easy to miss.
- * Only the phases with a player decision are announced (Initiative, Heat and
- * End advance on their own); the new round rides on its Movement line. The
- * line reads phase/round/initiative from the session view-model only, sits
- * in one compact row at the top edge so it covers as little board as it can,
- * never blocks input (pointer-events none) and, under reduced motion, appears
- * and disappears without a fade.
- */
+/** Announce decision phases to screen readers. Only the first mover adds
+ * information beyond the round bar, so only that line needs map space. */
 
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -18,9 +7,9 @@ import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { GamePhase, GameSide } from '@/types/gameplay';
 
 import { useBattleSides } from './battleSidesContext';
+import { BattleMessage } from './compactBattle/BattleWindow';
 import { getPhaseDisplayName } from './EventLogDisplay.helpers';
 import { relativeSideName } from './sideLook';
-import { getPhaseBgClass } from './TacticalTurnRail/TacticalTurnRail';
 
 export const PHASE_ANNOUNCE_DWELL_MS = 1600;
 export const PHASE_ANNOUNCE_FADE_MS = 300;
@@ -87,28 +76,42 @@ export function PhaseChangeAnnouncer({
       ? `${relativeSideName(firstMover, playerSide, sides, 'Allied', 'Opposing')} force moves first`
       : null;
 
+  const attributes = {
+    'data-testid': 'phase-change-announcer',
+    'data-phase': phase,
+    'data-turn': turn,
+    'data-stage': stage,
+  };
+  const description = (
+    <>
+      Round {turn} · {getPhaseDisplayName(phase)}
+    </>
+  );
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 top-1.5 z-20 flex justify-center"
       role="status"
-      aria-live="polite"
+      className="pointer-events-none"
       data-testid="phase-change-announcer-region"
     >
-      {stage !== null && (
-        <div
-          className={`${getPhaseBgClass(phase)} flex items-center gap-2 rounded-full px-3 py-0.5 text-center text-xs leading-5 text-white shadow ring-1 ring-white/30 ${
-            reducedMotion ? '' : 'transition-opacity duration-300'
-          } ${stage === 'fading' ? 'opacity-0' : 'opacity-90'}`}
-          data-testid="phase-change-announcer"
-          data-phase={phase}
-          data-turn={turn}
-          data-stage={stage}
-        >
-          <span className="font-semibold opacity-80">Round {turn}</span>
-          <span className="font-semibold">{getPhaseDisplayName(phase)}</span>
-          {initiativeLine && <span>{initiativeLine}</span>}
-        </div>
-      )}
+      {stage !== null &&
+        (initiativeLine ? (
+          <BattleMessage
+            priority="waiting"
+            className={`pointer-events-none text-center text-xs ${
+              reducedMotion ? '' : 'transition-opacity duration-300'
+            } ${stage === 'fading' ? 'opacity-0' : 'opacity-90'}`}
+            {...attributes}
+          >
+            <span>
+              <span className="sr-only">{description} · </span>
+              {initiativeLine}
+            </span>
+          </BattleMessage>
+        ) : (
+          <span className="sr-only" {...attributes}>
+            {description}
+          </span>
+        ))}
     </div>
   );
 }

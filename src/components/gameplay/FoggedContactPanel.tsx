@@ -88,7 +88,7 @@ export function FoggedContactPanel({
         )}
       </div>
       <span
-        className="rounded-tag self-start border border-amber-500 bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
+        className="text-tactical-warning self-start py-1 text-xs font-semibold"
         data-testid="fogged-contact-status"
       >
         {words.status}

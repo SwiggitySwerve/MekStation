@@ -180,7 +180,7 @@ const HOTKEY_GROUPS: readonly IHotkeyGroup[] = [
 
 function KeyCap({ label }: { label: string }): React.ReactElement {
   return (
-    <kbd className="border-edge-box text-text-theme-primary rounded-tag inline-flex min-w-[22px] items-center justify-center border px-2 py-0.5 font-mono text-xs shadow-sm">
+    <kbd className="border-edge-box text-text-theme-primary rounded-tag inline-flex min-w-[22px] items-center justify-center border px-2 py-0.5 font-mono text-xs">
       {label}
     </kbd>
   );

@@ -122,7 +122,7 @@ export function OrderCorner({
   const { serverBattle, phaseAdvanceControl: advance } = view;
   const state = view.session.currentState;
   const local = commandsActiveUnit(view);
-  const watching = serverBattle?.watching;
+  const watching = view.shellMode === 'spectator' || serverBattle?.watching;
   const wide = !!surface?.desktop;
   const shooting = !!surface?.shooting;
   const move = passOnly ? null : decision;

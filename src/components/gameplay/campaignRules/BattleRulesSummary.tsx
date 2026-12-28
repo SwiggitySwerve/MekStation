@@ -6,9 +6,11 @@ import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
-import { CampaignPanel } from '@/components/campaign/CampaignPanel';
-import { Button, Notice } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import {
+  BattleAction,
+  BattleRow,
+  BattleSection,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
   recordedHouseRulesSchema,
@@ -57,26 +59,28 @@ export function BattleRulesSummary({
       })
     : undefined;
 
+  const Heading = heading;
   return (
-    <CampaignPanel
-      title={title}
-      level={heading === 'h2' ? 2 : 3}
+    <BattleSection
+      role="region"
+      aria-label={title}
       data-testid="battle-rules-summary"
-      actions={
-        record && (
-          <span className="text-text-theme-muted text-xs">
+    >
+      <BattleRow>
+        <Heading className="flex-1 font-semibold">{title}</Heading>
+        {record && (
+          <span className="text-xs">
             {formatBaseName(record.baseId, record.baseVersion)}
           </span>
-        )
-      }
-    >
+        )}
+      </BattleRow>
       {rules === undefined ? (
         <p className="text-text-theme-secondary text-sm">Rules not recorded</p>
       ) : !record || !review?.ok ? (
-        <Notice>
+        <BattleRow role="alert">
           The recorded battle rules could not be read. Nothing was assumed in
           their place.
-        </Notice>
+        </BattleRow>
       ) : (
         <RecordedRules
           record={record}
@@ -85,7 +89,7 @@ export function BattleRulesSummary({
         />
       )}
       {children && <div className="mt-3 space-y-3">{children}</div>}
-    </CampaignPanel>
+    </BattleSection>
   );
 }
 
@@ -125,22 +129,13 @@ function RecordedRules({
           ))}
         </ul>
       )}
-      <Button
-        type="button"
-        variant="ghost"
-        className="mt-3"
+      <BattleAction
+        icon={expanded ? 'chevron-up' : 'chevron-down'}
+        label={expanded ? 'Hide All Rules' : 'Show All Rules'}
         aria-expanded={expanded}
         aria-controls={panelId}
         onClick={() => setExpanded((open) => !open)}
-        leftIcon={
-          <AppIcon
-            name={expanded ? 'chevron-down' : 'chevron-right'}
-            size="inline"
-          />
-        }
-      >
-        {expanded ? 'Hide All Rules' : 'Show All Rules'}
-      </Button>
+      />
       <ul
         id={panelId}
         hidden={!expanded}

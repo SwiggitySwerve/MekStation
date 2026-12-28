@@ -13,7 +13,7 @@
 }
 .title {
   min-width: 0;
-  font-size: min(1rem, 5.6cqi);
+  font-size: 16px;
   padding-block: 4px;
   text-wrap: balance;
 }
@@ -22,7 +22,7 @@
   text-align: center;
 }
 .subtitle {
-  font-size: min(0.875rem, max(13px, 4.3cqi));
+  font-size: 14px;
   margin-top: 2px;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
@@ -71,5 +71,20 @@
   }
   .inspector {
     height: 100dvh;
+  }
+}
+
+/* Details replace the caption. Keep one row per unit on short boards. */
+.details .body :global(.text-sm) {
+  font-size: 14px;
+  line-height: 1.15;
+}
+.details .body :global(.text-xs) {
+  font-size: 12px;
+  line-height: 1.2;
+}
+@container (width < 300px) {
+  .details .body :global(.text-sm) {
+    font-size: 12px;
   }
 }

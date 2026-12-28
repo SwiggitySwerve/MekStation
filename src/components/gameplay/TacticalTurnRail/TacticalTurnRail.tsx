@@ -26,7 +26,6 @@ import React, { useMemo } from 'react';
 
 import { getPhaseRailLabel } from '@/components/gameplay/EventLogDisplay.helpers';
 import { MoraleIndicator } from '@/components/gameplay/MoraleIndicator';
-import { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
 import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 
 import type {
@@ -47,23 +46,6 @@ import {
   RAIL_SURFACE_CLASS,
   type ForceTone,
 } from './TacticalTurnRail.tokens';
-
-export function getPhaseBgClass(phase: GamePhase): string {
-  switch (phase) {
-    case GamePhase.Initiative:
-      return 'bg-blue-700';
-    case GamePhase.Movement:
-      return 'bg-green-700';
-    case GamePhase.WeaponAttack:
-      return 'bg-red-700';
-    case GamePhase.PhysicalAttack:
-      return 'bg-orange-700';
-    case GamePhase.Heat:
-      return 'bg-yellow-700';
-    default:
-      return 'bg-transparent';
-  }
-}
 
 export function TacticalTurnRail({
   projection,

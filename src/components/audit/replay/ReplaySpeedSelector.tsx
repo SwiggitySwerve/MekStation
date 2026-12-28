@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 
+import { BattleWindow } from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useCloseOnOutsideMouseDown } from '@/hooks/audit/useCloseOnOutsideMouseDown';
 import {
@@ -70,7 +71,7 @@ export function ReplaySpeedSelector({
         ref={buttonRef}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
-        className={`bg-surface-raised/60 border-edge-press hover:bg-surface-raised hover:border-border-theme-strong touch-target rounded-control flex items-center justify-center gap-1 border px-2 py-2 transition-all duration-150 sm:gap-2 sm:px-3 ${isOpen ? 'ring-accent/30 border-edge-press ring-2' : ''} `}
+        className={`touch-target rounded-control flex items-center justify-center gap-1 px-2 py-2 transition-all duration-150 sm:gap-2 sm:px-3 ${isOpen ? 'ring-accent/30 border-edge-press ring-2' : ''} `}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`Playback Speed: ${formatSpeed(speed)}`}
@@ -90,9 +91,10 @@ export function ReplaySpeedSelector({
       </button>
 
       {isOpen && (
-        <div
+        <BattleWindow
+          at="playback"
           ref={dropdownRef}
-          className="bg-surface-raised/95 border-edge-box animate-in fade-in slide-in-from-top-2 rounded-control absolute top-full right-0 z-50 mt-1 max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-w-[120px] overflow-y-auto overscroll-contain border py-1 shadow-xl backdrop-blur-md duration-150"
+          className="absolute top-full right-0 z-50 mt-1 max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-w-[120px] overflow-y-auto overscroll-contain py-1"
           role="listbox"
           aria-label="Select Playback Speed"
         >
@@ -106,7 +108,7 @@ export function ReplaySpeedSelector({
                 className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 font-mono text-sm transition-colors duration-100 ${
                   isSelected
                     ? 'bg-accent/20 text-text-theme-primary'
-                    : 'text-text-theme-secondary hover:bg-surface-base/60 hover:text-text-theme-primary'
+                    : 'text-text-theme-secondary hover:text-text-theme-primary'
                 } `}
                 role="option"
                 aria-selected={isSelected}
@@ -122,7 +124,7 @@ export function ReplaySpeedSelector({
               </button>
             );
           })}
-        </div>
+        </BattleWindow>
       )}
     </div>
   );

@@ -110,7 +110,7 @@ export function DemoActionSheet({
         {resolved && <DemoDamageTable step={step} />}
         {step.heat && resolved && <DemoHeatTable rows={step.heat} />}
         {note && (
-          <p className="text-tactical-text-secondary text-[length:min(.8125rem,4.75cqi)] leading-snug">
+          <p className="text-tactical-text-secondary text-xs leading-snug">
             {note}
           </p>
         )}

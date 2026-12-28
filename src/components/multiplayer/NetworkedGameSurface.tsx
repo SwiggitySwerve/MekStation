@@ -129,7 +129,7 @@ import {
   useSharedScreen,
   type ISharedScreen,
 } from './sharedScreen';
-import { ViewerSideLabel } from './SidePanel';
+import { ViewerSideLabel } from './SideMark';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,

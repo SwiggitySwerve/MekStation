@@ -6,6 +6,7 @@ import { GameSide } from '@/types/gameplay';
 
 import { sideColor } from '../sideLook';
 import styles from './BattleWindow.module.css';
+import { useCommandFeedback } from './useCommandFeedback';
 
 // For native elements and map controls that keep their own tag and ref.
 export const battleWindowClass = styles.window;
@@ -139,12 +140,14 @@ export function BattleLayer({
  */
 export function BattleDialog({
   label,
+  at = 'orders',
   describedBy,
   testId,
   children,
   onCancel,
 }: {
   readonly label: string;
+  readonly at?: Place;
   readonly describedBy?: string;
   readonly testId?: string;
   readonly children: React.ReactNode;
@@ -161,7 +164,7 @@ export function BattleDialog({
   if (typeof document === 'undefined') return null;
   return createPortal(
     <BattleLayer
-      at="orders"
+      at={at}
       data-testid={testId}
       ref={dialog}
       aria-label={label}
@@ -290,16 +293,31 @@ export function BattleMessageProvider({
     () => ({ entries, register }),
     [entries, register],
   );
-  return <Feed.Provider value={feed}>{children}</Feed.Provider>;
+  return (
+    <Feed.Provider value={feed}>
+      <CommandFeedback />
+      {children}
+    </Feed.Provider>
+  );
 }
 
 /** News waits behind the count. Refusals and questions remain in view.
  * Keep the same list items mounted when folding, including any active vote. */
-export function useBattleMessages(): readonly IEntry[] {
+function useBattleMessages(): readonly IEntry[] {
   const feed = React.useContext(Feed);
   return feed?.entries ?? EMPTY_FEED;
 }
 const EMPTY_FEED: readonly IEntry[] = [];
+
+// A visible blocker, refusal or wait is already readable on the map.
+function foldedCount(entries: readonly IEntry[]): number {
+  return entries.length && entries[0].priority !== 'news' ? 1 : 0;
+}
+
+export function useHasFoldedMessages(): boolean {
+  const entries = useBattleMessages();
+  return entries.length > foldedCount(entries);
+}
 
 export function MessageToggle({
   open,
@@ -316,7 +334,8 @@ export function MessageToggle({
     if (open && entries.length === 0) onEmpty?.();
     if (open || !entries.length) setSeen(entries);
   }, [open, entries, onEmpty]);
-  const count = entries.filter((entry) => !seen.includes(entry)).length;
+  const hidden = entries.slice(foldedCount(entries));
+  const count = hidden.filter((entry) => !seen.includes(entry)).length;
   if (!entries.length || (!open && !count)) return null;
   const label = open
     ? 'Close messages'
@@ -337,7 +356,7 @@ export function MessageToggle({
         name={
           open
             ? 'chevron-up'
-            : entries[0].priority === 'news'
+            : hidden[0].priority === 'news'
               ? 'info'
               : 'warning'
         }
@@ -355,7 +374,7 @@ export function BattleMessages({
 }): React.ReactElement | null {
   const entries = useBattleMessages();
   if (!entries.length) return null;
-  const folded = !expanded && entries[0].priority === 'news';
+  const folded = !expanded && foldedCount(entries) === 0;
   return (
     <div
       className={styles.messages}
@@ -405,4 +424,21 @@ export function BattleMessage({
   );
   // The same publisher can appear in a pre-battle view without a round bar.
   return !register ? row : host && createPortal(row, host);
+}
+
+function CommandFeedback(): React.ReactElement {
+  const { messages, dismiss } = useCommandFeedback();
+  return (
+    <>
+      {messages.map(({ message }) => (
+        <BattleMessage
+          key={message}
+          priority="refusal"
+          onDismiss={() => dismiss(message)}
+        >
+          <span>{message}</span>
+        </BattleMessage>
+      ))}
+    </>
+  );
 }

@@ -135,7 +135,7 @@ export default function GuidedBattleViewer({
                 aria-haspopup="dialog"
                 aria-label={`Battle Log, step ${playback.index + 1}/${steps.length}`}
                 onClick={open(DemoTool.Log)}
-                className="text-tactical-text-secondary hover:bg-tactical-surface-hover inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-[4px] px-[8px]! py-0! text-[length:var(--step-text)]! leading-tight! tabular-nums"
+                className="text-tactical-text-secondary hover:text-tactical-primary inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-[4px] px-[8px]! py-0! text-[length:var(--step-text)]! leading-tight! tabular-nums"
               >
                 <AppIcon name="list" size="control" /> {playback.index + 1}/
                 {steps.length}

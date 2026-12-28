@@ -1,12 +1,3 @@
-/**
- * A unit that withdrew, or that a GM marked as rescued, is off the map: its
- * hex is free by the rules, so no board may still draw it there. A unit whose
- * pilot ejected is out of the battle too, but stays as a wreck.
- */
-import {
-  buildSpectatorTokens,
-  buildUnitInfoLookup,
-} from '@/components/gameplay/SpectatorView.logic';
 import { deriveHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
 import { buildGameplayTokens } from '@/lib/battle-session/gameplayTokens';
 import {
@@ -25,6 +16,12 @@ import {
   createGameSession,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
+/**
+ * A unit that withdrew, or that a GM marked as rescued, is off the map: its
+ * hex is free by the rules, so no board may still draw it there. A unit whose
+ * pilot ejected is out of the battle too, but stays as a wreck.
+ */
+import { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
 
 const unit = (id: string, side: GameSide) => ({
   id,
@@ -58,12 +55,12 @@ const ids = (tokens: readonly { readonly unitId: string }[]) =>
 
 const BOARDS: Record<string, (session: IGameSession) => readonly IUnitToken[]> =
   {
-    tactical: (session) =>
+    'tactical and spectator': (session) =>
       buildGameplayTokens({
         currentState: session.currentState,
         config: session.config,
         session,
-        unitInfoLookup: buildUnitInfoLookup(session),
+        unitInfoLookup: buildUnitInfoLookup(session.units),
         selectedUnitId: null,
         validTargetIds: [],
         activeTargetId: null,
@@ -71,8 +68,6 @@ const BOARDS: Record<string, (session: IGameSession) => readonly IUnitToken[]> =
         localFogPlayerId: 'player',
         visibilityState: { ...session.currentState, sideOwners: null },
       }),
-    spectator: (session) =>
-      buildSpectatorTokens(session, buildUnitInfoLookup(session)),
     'replay and hosted': ({ events }) =>
       deriveHexMapStateFromEvents(events, events.length).tokens,
   };

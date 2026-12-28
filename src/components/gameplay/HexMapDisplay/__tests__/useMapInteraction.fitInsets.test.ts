@@ -397,4 +397,26 @@ it('leaves the two result rows clear even before opening the roster on a short p
     height: 320,
   });
   expect(frame.insets).toEqual([{ x: 320, y: 52, width: 240, height: 135 }]);
+  expect(
+    measureFitFrame(root, { left: 0, top: 0, width: 390, height: 844 }).insets,
+  ).toEqual(frame.insets);
+});
+
+it('keeps the reviewed hit and its roll clear of the finished shot summary', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.dataset.finished = '';
+  battle.dataset.panel = 'log';
+  battle.innerHTML =
+    '<main><section data-layout="edge" data-map-label-inset></section></main>';
+  const root = battle.firstElementChild!;
+  root.firstElementChild!.getBoundingClientRect = () =>
+    ({ left: 8, top: 58, width: 171, height: 138 }) as DOMRect;
+  const viewport = { left: 0, top: 0, width: 460, height: 320 };
+  expect(measureFitFrame(root, viewport)).toEqual({
+    refitDetails: true,
+    insets: [{ x: 8, y: 58, width: 171, height: 138 }],
+  });
+  delete battle.dataset.finished;
+  expect(measureFitFrame(root, viewport).refitDetails).toBe(false);
 });

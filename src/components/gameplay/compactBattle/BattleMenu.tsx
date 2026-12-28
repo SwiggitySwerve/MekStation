@@ -12,7 +12,7 @@ import type { IBattleControlsProps } from './PlayableBattle';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
 import { BattleLayoutToggle } from './BattleLayoutToggle';
-import { BattleAction, BattleRow, useBattleMessages } from './BattleWindow';
+import { BattleAction, BattleRow, useHasFoldedMessages } from './BattleWindow';
 import {
   BATTLE_MENU_ITEM as ITEM,
   GAMES_ROUTE,
@@ -70,7 +70,7 @@ export function BattleFullscreenButton({
         </button>
       )}
       {fullscreenMessage && (
-        <BattleRow role="alert" data-fullscreen-refused>
+        <BattleRow role="status" data-fullscreen-refused>
           {fullscreenMessage}
         </BattleRow>
       )}
@@ -217,7 +217,7 @@ export function BattleMenuPanel({
   const { controls } = view;
   const { surface, openHelp } = panels;
   const { panel } = surface;
-  const messages = useBattleMessages();
+  const hasFoldedMessages = useHasFoldedMessages();
   return (
     <div hidden={panel !== 'menu'} className={mapStyles.actions}>
       {/* Filled where the map tools fold into this menu; empty otherwise. */}
@@ -227,7 +227,7 @@ export function BattleMenuPanel({
         label="Objective"
         onClick={(event) => panels.show('goal', event.currentTarget)}
       />
-      {messages.length > 0 && (
+      {hasFoldedMessages && (
         <BattleAction
           icon="list"
           label="Battle messages"

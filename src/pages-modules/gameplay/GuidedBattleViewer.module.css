@@ -27,10 +27,10 @@
 
 .caption {
   grid-area: caption;
-  background: var(--tactical-surface);
+  composes: frame glass from '../../components/gameplay/compactBattle/BattleButton.module.css';
   min-height: 0;
   container-type: inline-size;
-  --step-text: min(0.8125rem, 4cqi + 7px);
+  --step-text: 14px;
 }
 
 .playback {
@@ -46,6 +46,7 @@
 }
 
 .inspector {
+  composes: frame glass from '../../components/gameplay/compactBattle/BattleButton.module.css';
   grid-area: inspector;
   min-height: 0;
   min-width: 0;
@@ -84,5 +85,21 @@
   }
   .caption > section {
     flex: 1;
+  }
+}
+
+@media (max-width: 640px), (max-height: 540px) {
+  .page > header h1,
+  .caption > section h2 {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  .page > header select,
+  .caption > section :global(.text-sm) {
+    font-size: 14px !important;
+    line-height: 1.2;
+  }
+  .caption [data-attack-pair] strong {
+    font-size: 12px;
   }
 }

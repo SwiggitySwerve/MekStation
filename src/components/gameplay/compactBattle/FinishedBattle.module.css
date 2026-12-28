@@ -30,7 +30,10 @@
 }
 @container battle (450px <= width < 82rem) {
   .battle[data-finished] .panel[data-battle-panel='unit'] {
-    width: var(--inspection-width);
+    width: min(
+      var(--inspection-width),
+      100cqw - var(--panel-left) - var(--panel-right) - 204px
+    );
   }
 }
 /* Short landscape boards share the top edge with both unit labels.
@@ -75,7 +78,15 @@
 }
 @container battle (450px <= width < 664px) {
   .battle[data-finished] .panel [data-armor-table] [role='row'] {
-    padding-block: 2px;
+    padding-block: 0;
+    min-height: 20px;
+    align-content: center;
+  }
+  .battle[data-finished]
+    .panel
+    [data-armor-table]
+    :is([role='cell'], [role='rowheader'], [role='columnheader']) {
+    line-height: 16px;
   }
 }
 /* A wreck may have most of its armor. Name the loss first and keep
@@ -153,4 +164,21 @@
 
 .battle[data-pointer][data-finished] .roster [data-force-tone]:enabled {
   background: transparent;
+}
+
+@container battle (450px <= width < 500px) {
+  .panel
+    [data-armor-table]
+    :global(.grid):has(> [role='columnheader']:nth-child(4)),
+  .panel [data-armor-table] :global(.grid):has(> [role='cell']:nth-child(4)) {
+    grid-template-columns: minmax(0, 1fr) 38px 28px 56px;
+  }
+  .panel [data-armor-table] [role='rowheader'] {
+    font-size: 12px;
+  }
+  .battle[data-finished] .controls .status .phaseInfo {
+    white-space: normal;
+    line-height: 14px;
+    font-size: 12px;
+  }
 }

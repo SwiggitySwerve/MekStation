@@ -11,7 +11,7 @@ import type {
   IPilotHitPayload,
 } from '@/types/gameplay';
 
-import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
+import { QuirkList } from '@/components/units/QuirkList';
 import {
   GameEventType,
   GameSide,
@@ -309,8 +309,7 @@ export function RecordSheetDisplay({
 
             <div hidden={active !== null && active !== 'details'}>
               {/* The state's quirks: empty in a battle played without them. */}
-              <UnitQuirkSummary
-                collapsible
+              <QuirkList
                 className="mt-3"
                 quirks={state.unitQuirks}
                 weaponQuirks={state.weaponQuirks}

@@ -1,4 +1,4 @@
-import { toast } from '@/components/shared/Toast';
+import { reportBattleFeedback } from '@/stores/battleFeedback';
 import { GamePhase } from '@/types/gameplay';
 
 export type PhaseGatedIntent = 'movement' | 'attack';
@@ -29,7 +29,7 @@ function notifyOutOfPhaseIntent(
   intent: PhaseGatedIntent,
   currentPhase: GamePhase,
 ): void {
-  toast({
+  reportBattleFeedback({
     message: `${formatIntent(intent)} is unavailable during ${
       PHASE_LABELS[currentPhase]
     }. Use ${ADVANCE_CONTROL_LABELS[currentPhase]} to advance the phase.`,

@@ -201,15 +201,32 @@ export function RoundRoster({
           <span>{passReason}</span>
         </BattleRow>
       )}
-      {view.phaseAdvanceControl?.disabledReason && (
-        <BattleRow>
-          <AppIcon name="warning" size="inline" />
-          <span>{view.phaseAdvanceControl.disabledReason}</span>
-        </BattleRow>
-      )}
+      {/* The rows already show each outstanding unit. Leave the long
+          per-unit explanation in the objective and expose other blockers here. */}
+      {view.phaseAdvanceControl?.disabledReason &&
+        !(
+          view.phaseQueueProjection?.blockers.length &&
+          view.commandGate?.available !== false
+        ) && (
+          <BattleRow>
+            <AppIcon name="warning" size="inline" />
+            <span>{view.phaseAdvanceControl.disabledReason}</span>
+          </BattleRow>
+        )}
       {roster}
 
-      {controls.arrival && (
+      {view.shellMode === 'spectator' &&
+        !view.serverBattle &&
+        view.session.units.map((unit) => {
+          const due = currentState.reinforcements?.[unit.id];
+          return due ? (
+            <BattleRow key={unit.id}>
+              <AppIcon name="clock" size="inline" />
+              <span>{unit.name}</span>Arrives Turn {due.turn}
+            </BattleRow>
+          ) : null;
+        })}
+      {view.shellMode !== 'spectator' && controls.arrival && (
         <ArrivalOrders arrival={controls.arrival} onPick={dismiss} />
       )}
     </BattleSection>

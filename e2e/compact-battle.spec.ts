@@ -518,10 +518,10 @@ async function checkToolRow(page: Page, id: string) {
     await expectClearBoard(page, id);
     const flyout = (await panel(page).boundingBox())!;
     expect(flyout.y).toBeGreaterThanOrEqual(origin.y + origin.height);
-    expect(flyout.x + flyout.width / 2).toBeCloseTo(
-      page.viewportSize()!.width / 2,
-      0,
-    );
+    const size = page.viewportSize()!;
+    if (size.height < 400 && size.width > size.height)
+      expect(flyout.x + flyout.width).toBeCloseTo(origin.x + origin.width, 0);
+    else expect(flyout.x + flyout.width / 2).toBeCloseTo(size.width / 2, 0);
     expect(await buttons.count()).toBeGreaterThan(1);
     for (const button of await buttons.all()) {
       await button.scrollIntoViewIfNeeded();
@@ -924,6 +924,7 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
   await phase.evaluate((el) => {
     el.textContent = 'Early Melee';
   });
+  await openBattleObjective(page);
   await goal.evaluate((el) => {
     el.textContent = 'Hold both objectives until turn 20';
   });
@@ -1071,15 +1072,18 @@ test('phone turn list and unit shortcuts leave the middle of the field clear @ga
     await meter.scrollIntoViewIfNeeded();
     await expect(meter).toBeInViewport({ ratio: 1, timeout: 500 });
   }
-  // Under the units the list says what happens to routes, and which units
-  // must still move before the phase can end. It scrolls to both.
+  // The menu holds the complete help and per-unit explanation. Opening
+  // it must leave the same staged route and camera as the roster.
+  await expect(turn.getByText(/Routes stay on the map/)).toHaveCount(0);
+  await openBattleObjective(page);
+  await expect(turn).toHaveAttribute('data-battle-panel', 'goal');
   await expect(
     turn.getByText(/Routes stay on the map until movement locks\.$/),
   ).toHaveCount(1);
   await expect(
     turn.getByText(/^Resolve required actions before advancing: .+: movement/),
   ).toHaveCount(1);
-  await phase.tap();
+  await page.keyboard.press('Escape');
   await expect(sizer).toHaveAttribute('viewBox', camera!);
   await expect(turn).toBeHidden();
   const name = (await focus.boundingBox())!;
@@ -2754,7 +2758,9 @@ test('phone battle keeps a one-line bar and clear corners, then locks facing bef
   const box = await bar.boundingBox();
   // One flat line, the same height at every size.
   expect(box!.height).toBeLessThanOrEqual(28);
-  expect(Math.abs(box!.x + box!.width / 2 - 360)).toBeLessThan(2);
+  // On short landscape phones the bar and all its topics stay at the right.
+  expect(box!.x).toBeGreaterThanOrEqual(360);
+  expect(box!.x + box!.width).toBeCloseTo(720 - 8, 0);
   await expectTouchSquare(
     hud.getByTestId('compact-status'),
     hud.getByTestId('compact-pending'),

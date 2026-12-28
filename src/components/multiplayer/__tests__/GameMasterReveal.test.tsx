@@ -160,7 +160,7 @@ it('offers the watching host of an open battle its corrections', async () => {
     screen.queryByRole('button', { name: /Correct a Value/ });
   expect(button()).toHaveAccessibleName(/Correct a Value.*GM Tools/);
   fireEvent.click(button()!);
-  fireEvent.click(screen.getByText('Correct a Value', { selector: 'summary' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Correct a Value' }));
   expect(await screen.findByLabelText('Correction')).toBeInTheDocument();
   rerender(board(open, { playerId: 'somebody' }).element);
   expect(button()).not.toBeInTheDocument();
@@ -174,7 +174,19 @@ describe('the corrections of the game master in a hidden battle', () => {
     await screen.findByLabelText('Correction');
   };
   const pick = (label: string, value: string): void => {
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const field = screen.getByLabelText(label);
+    if (field.tagName === 'INPUT') {
+      fireEvent.change(field, { target: { value } });
+      return;
+    }
+    fireEvent.click(field);
+    const option = within(
+      screen.getByRole('group', { name: label + ' choices' }),
+    )
+      .getAllByRole('button')
+      .find((button) => button.getAttribute('value') === value);
+    if (!option) throw new Error('Missing choice ' + value);
+    fireEvent.click(option);
   };
   const correct = () => screen.getByRole('button', { name: 'Correct' });
   const status = () => screen.getByTestId('gm-correction-status');

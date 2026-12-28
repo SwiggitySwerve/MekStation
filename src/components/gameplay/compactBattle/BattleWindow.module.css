@@ -339,3 +339,9 @@
   [data-place-choice] {
   max-width: 55%;
 }
+
+.dialog[open][data-battle-window='playback'] {
+  margin: max(56px, env(safe-area-inset-top)) 8px auto auto;
+  width: min(22rem, calc(100% - 16px));
+  max-height: min(50dvh, 28rem);
+}

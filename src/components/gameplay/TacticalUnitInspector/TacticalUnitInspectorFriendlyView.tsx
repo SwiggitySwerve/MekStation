@@ -13,7 +13,7 @@ import {
 } from './TacticalUnitInspectorViewPrimitives';
 
 function pilotStatusColor(projection: FriendlyProjection): string {
-  if (!projection.pilotConscious) return 'text-red-600';
+  if (!projection.pilotConscious) return 'text-tactical-danger';
   return projection.pilotWounds >= 3
     ? 'text-amber-600'
     : 'text-text-theme-primary';
@@ -46,7 +46,7 @@ function FriendlyHeader({
       </div>
       {spotterEntry && (
         <div
-          className="rounded-tag mt-1 inline-block bg-amber-100 px-2 py-0.5 text-xs font-normal text-amber-800"
+          className="text-tactical-warning mt-1 inline-block text-xs font-normal"
           data-testid="inspector-spotting-badge"
         >
           Spotting for: {spotterEntry.attackerId}
@@ -129,14 +129,14 @@ function CriticalEffects({
   if (effects.length === 0) return null;
 
   return (
-    <div className="rounded-tag bg-red-50 p-2">
-      <div className="mb-1 text-xs font-normal text-red-700">
+    <div className="border-tactical-danger border-l-2 px-2">
+      <div className="text-tactical-danger mb-1 text-xs font-normal">
         Critical Damage
       </div>
       {effects.map((effect, i) => (
         <div
           key={i}
-          className="text-xs text-red-600"
+          className="text-tactical-danger text-xs"
           data-testid={`inspector-crit-${i}`}
         >
           {effect}

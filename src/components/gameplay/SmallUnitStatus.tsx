@@ -84,7 +84,7 @@ function TrooperRows({
             className={`rounded-tag flex items-center justify-between gap-2 border px-2 py-1 text-xs ${
               trooper.alive
                 ? 'border-emerald-500/50'
-                : 'border-red-500 bg-red-950/60'
+                : 'text-tactical-danger border-red-500'
             }`}
           >
             <span>Trooper {index + 1}</span>

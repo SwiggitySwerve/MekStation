@@ -117,11 +117,11 @@ export function SheetNavigation({
                 type="button"
                 className={styles.names}
                 aria-pressed={full}
+                aria-label="Full Names"
                 title="Show full weapon and location names"
                 onClick={() => setFull(!full)}
               >
-                <AppIcon name="check" size="inline" aria-hidden="true" />
-                Full Names
+                <AppIcon name="list" size="control" aria-hidden="true" />
               </button>
             )}
           </>,

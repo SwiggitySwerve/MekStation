@@ -27,16 +27,13 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding-inline: 8px;
-  box-shadow: inset 0 0 0 1px var(--tactical-border-strong);
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: var(--control-radius);
   font-size: 12px;
   font-weight: 600;
   color: var(--tactical-text-strong);
-}
-.identity .names[aria-pressed='false'] svg {
-  visibility: hidden;
 }
 .identity .names[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1px currentColor;
@@ -90,4 +87,14 @@
   .content [data-testid='weapons-section'] [role='row'] {
     padding-block: 2px;
   }
+}
+
+/* Keep the column labels legible while the locations slide underneath. */
+.content [data-weapon-headings],
+.content [data-armor-table] [role='rowgroup']:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--tactical-text-strong);
+  border-radius: 0;
 }

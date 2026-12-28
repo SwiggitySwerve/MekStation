@@ -40,6 +40,13 @@ export function BattleGoal({
           <span>{turnInstruction(currentState, viewerSideOf(view))}</span>
         </BattleRow>
       )}
+      {view.phaseQueueProjection?.blockers.length > 0 &&
+        view.phaseAdvanceControl?.disabledReason && (
+          <BattleRow>
+            <AppIcon name="warning" size="inline" />
+            <span>{view.phaseAdvanceControl.disabledReason}</span>
+          </BattleRow>
+        )}
     </BattleSection>
   );
 }

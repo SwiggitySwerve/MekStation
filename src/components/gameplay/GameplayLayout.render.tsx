@@ -48,7 +48,7 @@ import type { PhaseAdvanceControlProps } from './TacticalTurnRail';
 import { useFindRows } from './battleLog/useFindRows';
 import { BattleSidesProvider } from './battleSidesContext';
 import { C3NetworkOrder } from './C3NetworkOrder';
-import { BattleRow } from './compactBattle/BattleWindow';
+import { BattleAction, BattleRow } from './compactBattle/BattleWindow';
 import { PlayableBattle } from './compactBattle/PlayableBattle';
 import { useBattleFullscreen } from './compactBattle/useBattleFullscreen';
 import { ElectedSpottersProvider } from './ElectedSpotters';
@@ -59,6 +59,7 @@ import { GameplayMainContentArea } from './GameplayLayout.mainContent';
 import { RecordSheetBody } from './GameplayLayout.sections';
 import { viewerSideOf } from './GameplayLayout.types';
 import { RecordSheetOrInspector } from './GameplayLayout.unitDetails';
+import { withoutUnitOrders } from './GameplayLayout.unitOrders';
 import { TacticalTurnRail } from './TacticalTurnRail';
 import { LocalTurnBar } from './turnSequence/LocalTurnBar';
 
@@ -131,30 +132,13 @@ export interface IGameplayLayoutViewProps {
   readonly onEventLogCollapsedChange: (collapsed: boolean) => void;
 }
 
-/**
- * In the battle layout the game master's tools take the place of the unit's own
- * orders: a tap picks the unit to correct and plots nothing.
- */
-function withoutUnitOrders(
-  view: IGameplayLayoutViewProps,
-): IGameplayLayoutViewProps {
-  return {
-    ...view,
-    planningPanel: undefined,
-    intentComposer: undefined,
-    composerDockContext: undefined,
-    attackComposerContext: undefined,
-    mpLegend: undefined,
-    onMovementModeSelect: undefined,
-  };
-}
-
 export function GameplayLayoutView(
   props: IGameplayLayoutViewProps,
 ): React.ReactElement {
-  const gmTools = props.shellMode === 'gm';
-  const view = gmTools ? withoutUnitOrders(props) : props;
+  const noOrders = props.shellMode === 'gm' || props.shellMode === 'spectator';
+  const view = noOrders ? withoutUnitOrders(props) : props;
   const {
+    compact,
     className,
     session,
     interactiveSession,
@@ -203,10 +187,10 @@ export function GameplayLayoutView(
     phaseAdvanceControl,
     onEventLogCollapsedChange,
   } = view;
-  const { compact } = view;
+
   const fullscreen = useBattleFullscreen(session.id);
   // Set Initiative is one of the tools, so the choice does not cover them.
-  const choosing = !gmTools && !!pendingInitiativeWinner(session);
+  const choosing = shellMode === 'combat' && !!pendingInitiativeWinner(session);
   const activeId = phaseQueueProjection.activeUnitId;
   const busy = commandGate?.available === false || !isPlayerTurn;
   const flightDraft = useGameplaySelector((state) => state.flightOrders);
@@ -220,7 +204,7 @@ export function GameplayLayoutView(
     stayOrders(mover, view.composerDockContext?.capability?.movementMode);
   // The flight orders carry their own pass, "Fly Straight On".
   const passControl =
-    !gmTools &&
+    !noOrders &&
     !showsFlightOrders &&
     viewerSideOf(view) &&
     activeId &&
@@ -295,7 +279,7 @@ export function GameplayLayoutView(
     );
     return (
       <>
-        {id && !contact && !view.commandedBy(id) && (
+        {!noOrders && id && !contact && !view.commandedBy(id) && (
           <C3NetworkOrder
             session={session}
             unitId={id}
@@ -340,14 +324,12 @@ export function GameplayLayoutView(
       {view.serverBattle?.onOpponent &&
         pendingInitiativeWinner(session) &&
         pendingInitiativeWinner(session) !== playerSide && (
-          <button
-            type="button"
-            className="bg-tactical-primary text-tactical-surface min-h-11 rounded-full px-4 font-semibold"
+          <BattleAction
+            icon="first"
+            label="Resolve enemy choice"
             disabled={commandGate?.available === false}
             onClick={view.serverBattle.onOpponent}
-          >
-            Resolve enemy choice
-          </button>
+          />
         )}
     </>
   );
@@ -379,36 +361,37 @@ export function GameplayLayoutView(
       physicalAttackIntent={physicalAttackIntent}
     />
   );
-  const dock = (
-    <GameplayActionDockSlot
-      serverBattle={view.serverBattle}
-      hasPhaseAdvanceControl={phaseAdvanceControl !== undefined}
-      phaseAdvanceLabel={
-        session.currentState.sequencedTurns
-          ? phaseAdvanceControl?.label
-          : undefined
-      }
-      pendingUnitCount={
-        phaseQueueProjection.phase === actionContext.phase
-          ? phaseQueueProjection.unresolvedUnits.length
-          : undefined
-      }
-      actionContext={actionContext}
-      shellMode={shellMode}
-      gmIntervention={gmIntervention}
-      commandGate={commandGate}
-      onAction={onAction}
-      commandPreviewInputs={commandPreviewInputs}
-      composerDockContext={composerDockContext}
-      attackComposerContext={attackComposerContext}
-      interactivePhase={interactivePhase}
-      isPlayerTurn={isPlayerTurn}
-      interactiveSession={interactiveSession}
-      sessionId={session.id}
-      playerSide={playerSide}
-      selectedUnit={selectedUnitModel.selectedUnit}
-    />
-  );
+  const dock =
+    shellMode === 'spectator' && !view.serverBattle ? null : (
+      <GameplayActionDockSlot
+        serverBattle={view.serverBattle}
+        hasPhaseAdvanceControl={phaseAdvanceControl !== undefined}
+        phaseAdvanceLabel={
+          session.currentState.sequencedTurns
+            ? phaseAdvanceControl?.label
+            : undefined
+        }
+        pendingUnitCount={
+          phaseQueueProjection.phase === actionContext.phase
+            ? phaseQueueProjection.unresolvedUnits.length
+            : undefined
+        }
+        actionContext={actionContext}
+        shellMode={shellMode}
+        gmIntervention={gmIntervention}
+        commandGate={commandGate}
+        onAction={onAction}
+        commandPreviewInputs={commandPreviewInputs}
+        composerDockContext={composerDockContext}
+        attackComposerContext={attackComposerContext}
+        interactivePhase={interactivePhase}
+        isPlayerTurn={isPlayerTurn}
+        interactiveSession={interactiveSession}
+        sessionId={session.id}
+        playerSide={playerSide}
+        selectedUnit={selectedUnitModel.selectedUnit}
+      />
+    );
   return (
     <BattleSidesProvider units={session.units}>
       <ElectedSpottersProvider>

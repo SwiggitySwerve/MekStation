@@ -53,7 +53,7 @@ export function DemoEffectPicker({
           const cue = cues.find((c) => c.stepId === event.target.value);
           if (cue) playback.playStep(cue.index);
         }}
-        className={`border-tactical-border bg-tactical-surface text-tactical-text hover:bg-tactical-surface-hover rounded-control h-8 w-full min-w-0 cursor-pointer border bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-2! text-[length:min(.875rem,5cqi)]! leading-tight disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-[44px] ${FOCUS_RING}`}
+        className={`border-tactical-border text-tactical-text hover:text-tactical-primary rounded-control h-8 w-full min-w-0 cursor-pointer border bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-2! text-sm! leading-tight disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-[44px] ${FOCUS_RING}`}
       >
         <option value="" disabled>
           Jump to…
@@ -141,7 +141,7 @@ function TurnGroup({
     <div role="group" aria-labelledby={headingId}>
       <h3
         id={headingId}
-        className="bg-tactical-surface-raised border-tactical-border text-tactical-text-muted sticky top-0 z-10 flex h-[clamp(22px,1.375rem,30px)] items-center border-b px-2 text-[min(0.6875rem,18px)] font-semibold tracking-wider uppercase"
+        className="border-tactical-border text-tactical-text-muted flex h-[clamp(22px,1.375rem,30px)] items-center border-b px-2 text-sm font-semibold tracking-wider uppercase"
       >
         Turn {group.turn}
       </h3>
@@ -179,8 +179,8 @@ function TurnGroup({
                 onClick={() => onPlay(index)}
                 className={`block! w-full scroll-mt-[clamp(22px,1.375rem,30px)] rounded-none! p-0! text-left transition-colors ${FOCUS_RING} ${
                   active
-                    ? 'bg-tactical-primary/15 font-semibold shadow-[inset_3px_0_0_var(--color-tactical-primary)]'
-                    : 'hover:bg-tactical-surface-hover'
+                    ? 'bg-tactical-primary/15 border-l-tactical-primary border-l-4 font-semibold'
+                    : 'hover:text-tactical-primary border-l-4 border-l-transparent'
                 }`}
               >
                 {lines.map((weapon, n) => (
@@ -191,7 +191,7 @@ function TurnGroup({
                   >
                     <span
                       aria-hidden="true"
-                      className={`text-right text-[min(0.6875rem,14px)] tabular-nums ${
+                      className={`text-right tabular-nums ${
                         active
                           ? 'text-tactical-primary'
                           : 'text-tactical-text-muted'

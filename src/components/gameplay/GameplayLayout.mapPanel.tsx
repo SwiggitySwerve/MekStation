@@ -545,12 +545,14 @@ export function GameplayMapPanel({
           onShow={controls.centerOnUnit}
         />
       )}
-      <PhaseChangeAnnouncer
-        phase={session.currentState.phase}
-        turn={session.currentState.turn}
-        firstMover={session.currentState.firstMover}
-        playerSide={watching ? null : playerSide}
-      />
+      {!surface?.finished && (
+        <PhaseChangeAnnouncer
+          phase={session.currentState.phase}
+          turn={session.currentState.turn}
+          firstMover={session.currentState.firstMover}
+          playerSide={watching ? null : playerSide}
+        />
+      )}
       <BattleEventAnnouncer
         sessionId={session.id}
         events={visibleEvents}

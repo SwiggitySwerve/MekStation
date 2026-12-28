@@ -6,7 +6,6 @@
 import type { IGameSession } from '@/types/gameplay';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { toast } from '@/components/shared/Toast';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
   createGameSessionChannel,
@@ -18,6 +17,7 @@ import {
 } from '@/lib/p2p';
 import { createMirrorDiceRoller } from '@/lib/p2p/mirrorDiceRoller';
 import { useSyncRoomStore } from '@/lib/p2p/useSyncRoomStore';
+import { reportBattleFeedback } from '@/stores/battleFeedback';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { logger } from '@/utils/logger';
 
@@ -28,7 +28,7 @@ export function reportReconnectFailure(error: unknown): void {
   logger.error('P2P reconnect failed; current session kept', error);
   const detail =
     error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-  toast({
+  reportBattleFeedback({
     message: `P2P reconnect failed (${detail}). Current session kept.`,
     variant: 'error',
     duration: 8000,

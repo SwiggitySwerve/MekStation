@@ -1,3 +1,11 @@
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+  createContext,
+  useContext,
+  useMemo,
+} from 'react';
 /**
  * Toast Notification Component
  *
@@ -7,16 +15,8 @@
  * @module components/shared/Toast
  */
 
-import React, {
-  useEffect,
-  useState,
-  useCallback,
-  createContext,
-  useContext,
-  useMemo,
-} from 'react';
-
 import { AppIcon } from '@/components/ui/AppIcon';
+import { receiveBattleFeedback } from '@/stores/battleFeedback';
 import { logger } from '@/utils/logger';
 
 // =============================================================================
@@ -311,6 +311,8 @@ export function ToastProvider({
     });
     return id;
   }, []);
+
+  useEffect(() => receiveBattleFeedback(showToast, 'outside'), [showToast]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) =>

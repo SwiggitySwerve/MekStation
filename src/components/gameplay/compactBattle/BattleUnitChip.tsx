@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { ViewerSideLabel } from '@/components/multiplayer/SidePanel';
+import { ViewerSideLabel } from '@/components/multiplayer/SideMark';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattlePanelControls } from './useBattlePanels';

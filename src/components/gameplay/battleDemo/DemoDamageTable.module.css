@@ -1,7 +1,7 @@
 .table {
   width: 100%;
   text-align: left;
-  font-size: min(0.875rem, max(13px, 4.9cqi));
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   overflow-wrap: normal;
@@ -26,7 +26,7 @@
   vertical-align: middle;
 }
 .shot thead {
-  font-size: 0.9em;
+  font-size: 12px;
 }
 .locations {
   display: flex;
@@ -39,14 +39,14 @@
   gap: 0.25em;
   padding: 2px 4px;
   border-radius: 4px;
-  font-size: 0.94em;
+  font-size: 12px;
 }
 .hit abbr {
-  font-size: 0.9em;
+  font-size: 12px;
   font-weight: 400;
 }
 .shot {
-  font-size: min(1rem, 5.6cqi);
+  font-size: 16px;
 }
 .shot thead th:not(:first-child) {
   text-align: right;
@@ -64,5 +64,14 @@
   .hit {
     gap: 4px;
     padding: 0 4px;
+  }
+}
+
+@container (width < 300px) {
+  .table {
+    font-size: 12px;
+  }
+  .table :is(th, td) {
+    padding-block: 2px;
   }
 }

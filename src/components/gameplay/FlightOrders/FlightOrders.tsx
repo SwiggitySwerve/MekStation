@@ -9,13 +9,10 @@ import type { IGameSession, IHexGrid } from '@/types/gameplay';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 
 import {
-  Button,
-  Checkbox,
-  IconButton,
-  Notice,
-  Select,
-  Stepper,
-} from '@/components/ui';
+  BattleAction,
+  BattleRow,
+} from '@/components/gameplay/compactBattle/BattleWindow';
+import { Checkbox, Select, Stepper } from '@/components/ui';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { plural } from '@/utils/formatting/plural';
 import {
@@ -79,17 +76,18 @@ function Summary({
         {strikes.length > 0 && ` Can strike: ${strikes.join(', ')}.`}
         {passed && ` Flies over ${passed.names.join(', ')}. ${passed.reason}.`}
       </p>
-      <Notice tone="warning">
-        {(aboveSafe || controlRolls.length + strainRolls.length > 0) && (
-          <>
+
+      {(aboveSafe || controlRolls.length + strainRolls.length > 0) && (
+        <BattleRow role="alert" className="text-tactical-warning">
+          <span>
             {aboveSafe && 'Above safe thrust. '}
             {strainRolls.length > 0 &&
               `Rolls during the flight: ${strainRolls.join('; ')}. `}
             {controlRolls.length > 0 &&
               `Control roll at the end of the turn: ${controlRolls.join(', ')}.`}
-          </>
-        )}
-      </Notice>
+          </span>
+        </BattleRow>
+      )}
     </>
   );
 }
@@ -115,14 +113,13 @@ export function FlightOrders({
     onCommit ??
     ((orders: IAircraftOrders | null) => commitFlight(unitId, orders));
   const passButton = (
-    <Button
-      type="button"
+    <BattleAction
+      label="Fly Straight On"
+      icon="arrow-up"
       aria-describedby={describedBy}
       disabled={disabled}
       onClick={() => commit(null)}
-    >
-      Fly Straight On
-    </Button>
+    />
   );
   const frame = (children: React.ReactNode) => (
     <div
@@ -240,7 +237,9 @@ export function FlightOrders({
               </Field>
               <div className="flex gap-2" data-flight-turns>
                 {(['left', 'right'] as const).map((direction) => (
-                  <Button
+                  <BattleAction
+                    label={direction === 'left' ? 'Turn Left' : 'Turn Right'}
+                    icon={direction === 'left' ? 'rotate-left' : 'rotate-right'}
                     key={direction}
                     type="button"
                     disabled={disabled}
@@ -249,9 +248,7 @@ export function FlightOrders({
                         turns: [...orders.turns, { afterHexes, direction }],
                       })
                     }
-                  >
-                    {direction === 'left' ? 'Turn Left' : 'Turn Right'}
-                  </Button>
+                  />
                 ))}
               </div>
             </div>
@@ -267,7 +264,7 @@ export function FlightOrders({
               >
                 {turn.direction === 'left' ? 'Left' : 'Right'} after{' '}
                 {plural(turn.afterHexes, 'hex', 'hexes')}
-                <IconButton
+                <BattleAction
                   icon="close"
                   label={`Remove Turn ${index + 1}`}
                   disabled={disabled}
@@ -346,19 +343,18 @@ export function FlightOrders({
           )}
         </>
       ) : (
-        <Notice>{plan.reason}.</Notice>
+        <BattleRow role="alert">{plan.reason}.</BattleRow>
       )}
 
       <div className="flex flex-wrap gap-2" data-flight-actions>
-        <Button
-          type="button"
-          variant="primary"
+        <BattleAction
+          label="Fly"
+          icon="aircraft"
+          tone="primary"
           aria-describedby={describedBy}
           disabled={disabled || !plan.ok}
           onClick={() => plan.ok && commit(plan.orders)}
-        >
-          Fly
-        </Button>
+        />
         {passButton}
         <LandingButtons
           disabled={disabled}

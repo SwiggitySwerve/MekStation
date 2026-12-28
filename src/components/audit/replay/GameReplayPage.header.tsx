@@ -2,7 +2,10 @@ import Link from 'next/link';
 
 import { ReplaySpeedSelector } from '@/components/audit/replay';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
-import { Notice } from '@/components/ui';
+import {
+  BattleRow,
+  BattleWindow,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { plural } from '@/utils/formatting/plural';
 
@@ -30,14 +33,14 @@ export function ReplayBattleRules({
 }): React.ReactElement {
   return (
     <div
-      className="border-edge-box bg-surface-base border-b px-4 py-2"
+      className="border-edge-box border-t p-2"
       data-testid="replay-battle-rules"
     >
       {battleRules.kind === 'unreadable' ? (
-        <Notice>
+        <BattleRow role="alert">
           The battle rules in this replay could not be read. Nothing was assumed
           in their place.
-        </Notice>
+        </BattleRow>
       ) : (
         <BattleRulesSummary
           title={BATTLE_RULES_TITLE}
@@ -63,8 +66,9 @@ export function ReplayHeader({
   detailsOpen = false,
 }: ReplayHeaderProps): React.ReactElement {
   return (
-    <div
-      className="bg-surface-base/85 lg:bg-surface-base border-edge-box flex h-12 flex-shrink-0 items-center justify-between gap-1 border-b pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] backdrop-blur-sm sm:gap-3 sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] lg:h-14"
+    <BattleWindow
+      at="playback"
+      className="border-edge-box flex h-12 flex-shrink-0 items-center justify-between gap-1 border-b pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] sm:gap-3 sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))]"
       data-testid="replay-header"
     >
       <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-4">
@@ -110,7 +114,7 @@ export function ReplayHeader({
           className={`touch-target rounded-control flex items-center justify-center transition-colors ${
             showKeyboardHelp
               ? 'bg-accent/20 text-accent'
-              : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised'
+              : 'text-text-theme-secondary hover:text-text-theme-primary'
           }`}
           title="Keyboard Shortcuts (?)"
           aria-label="Show Keyboard Shortcuts"
@@ -125,7 +129,7 @@ export function ReplayHeader({
             className={`touch-target rounded-control flex items-center justify-center transition-colors ${
               detailsOpen
                 ? 'bg-accent/20 text-accent'
-                : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised'
+                : 'text-text-theme-secondary hover:text-text-theme-primary'
             }`}
             title="Replay Details"
             aria-label="Replay Details"
@@ -141,6 +145,6 @@ export function ReplayHeader({
           </button>
         )}
       </div>
-    </div>
+    </BattleWindow>
   );
 }

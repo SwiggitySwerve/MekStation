@@ -135,6 +135,14 @@
   display: block;
   color: var(--tactical-warning);
 }
+@container battle (height < 400px) and (orientation: landscape) {
+  .finished {
+    top: auto;
+    bottom: calc(var(--tool-step) + 4px);
+    font-size: 12px;
+    left: 0;
+  }
+}
 @container battle (width < 450px) and (orientation: landscape) {
   .finished {
     width: 48cqw;

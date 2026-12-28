@@ -68,7 +68,7 @@
     font-size: 0.75rem;
   }
   [data-full-names] :is(.headings, [data-ammo-low]) {
-    font-size: 0.6875rem;
+    font-size: 12px;
   }
 }
 @container weapons (width < 16rem) {
@@ -80,6 +80,6 @@
       );
   }
   .headings {
-    font-size: 0.6875rem;
+    font-size: 12px;
   }
 }

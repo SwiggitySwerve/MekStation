@@ -53,7 +53,7 @@ export function DemoNarration({
       aria-haspopup="dialog"
       aria-label="Action Details"
       onClick={onDetails}
-      className="text-tactical-text-secondary hover:bg-tactical-surface-hover float-right grid size-[44px] shrink-0 place-items-center p-0! @max-[310px]:self-center"
+      className="text-tactical-text-secondary hover:text-tactical-primary float-right grid size-[44px] shrink-0 place-items-center p-0! @max-[310px]:self-center"
     >
       <AppIcon name="info" size="toolbar" />
     </button>
@@ -71,11 +71,11 @@ export function DemoNarration({
           aria-live="polite"
           aria-atomic="true"
         >
-          <h2 className="text-tactical-text-strong text-[length:min(1.125rem,5.45cqi)] leading-tight font-semibold @max-[310px]:text-[length:min(1.125rem,6.25cqi)]">
+          <h2 className="text-tactical-text-strong text-card leading-tight font-semibold">
             {heading}
           </h2>
           <div
-            className={`text-tactical-text-secondary mt-[2px] flex flex-wrap items-center gap-x-1 gap-y-[2px] text-[length:min(.875rem,4.45cqi)] leading-tight tabular-nums @max-[310px]:justify-center @max-[310px]:text-[length:min(.9375rem,5.8cqi)] ${attack ? 'justify-center' : ''}`}
+            className={`text-tactical-text-secondary mt-[2px] flex flex-wrap items-center gap-x-1 gap-y-[2px] text-sm leading-tight tabular-nums @max-[310px]:justify-center ${attack ? 'justify-center' : ''}`}
           >
             {attack ? (
               <DemoAttackFacts
@@ -100,7 +100,7 @@ export function DemoNarration({
       aria-label="Current Action"
       aria-live="polite"
       aria-atomic="true"
-      className="border-tactical-border bg-tactical-surface focus-visible:ring-tactical-primary h-full overflow-y-auto overscroll-contain border-t px-3 py-2 focus-visible:ring-2 focus-visible:ring-inset lg:px-3 lg:py-1"
+      className="border-tactical-border focus-visible:ring-tactical-primary h-full overflow-y-auto overscroll-contain border-t px-3 py-2 focus-visible:ring-2 focus-visible:ring-inset lg:px-3 lg:py-1"
     >
       {details}
       <div className="text-tactical-text-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-normal tabular-nums">
@@ -129,7 +129,7 @@ export function DemoNarration({
           <DemoAttackFacts step={step} attack={attack} resolved={resolved} />
         </div>
       ) : (
-        <p className="text-tactical-text-secondary mt-0.5 max-w-[120ch] text-[0.8125rem] leading-snug min-[800px]:text-sm">
+        <p className="text-tactical-text-secondary mt-0.5 max-w-[120ch] text-sm leading-snug min-[800px]:text-sm">
           {step.description}
         </p>
       )}

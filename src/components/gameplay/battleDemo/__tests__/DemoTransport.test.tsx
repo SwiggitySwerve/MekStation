@@ -21,6 +21,11 @@ describe('DemoTransport', () => {
   it('names every control and shows the step position', () => {
     renderTransport();
     expect(
+      screen
+        .getByRole('button', { name: 'Play' })
+        .closest('[data-battle-playback]'),
+    ).not.toBeNull();
+    expect(
       screen.getByRole('group', { name: 'Demo Playback' }),
     ).toBeInTheDocument();
     for (const name of [

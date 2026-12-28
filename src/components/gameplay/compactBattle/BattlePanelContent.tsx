@@ -100,6 +100,7 @@ export function BattlePanelContent({
         panel === 'log' ||
         (surface.phone && hasOrders && panels.asking)
       }
+      role={title && panel !== 'log' ? 'region' : undefined}
       aria-label={panel === 'log' ? undefined : title}
       className={`${styles.panel} ${tools || phoneMenu ? mapStyles.flyout : ''} ${tools ? styles.roundTools : ''}`}
       style={

@@ -13,7 +13,10 @@ import type {
 } from '@/types/gameplay';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 
-import { Button, Notice } from '@/components/ui';
+import {
+  BattleAction,
+  BattleRow,
+} from '@/components/gameplay/compactBattle/BattleWindow';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { planLanding } from '@/utils/gameplay/aerospace/landing';
 import {
@@ -112,25 +115,23 @@ export function RunwayPanel({
       {plan.ok ? (
         <p data-testid="runway-forecast">{plan.text}</p>
       ) : (
-        <Notice>{plan.reason}.</Notice>
+        <BattleRow role="alert">{plan.reason}.</BattleRow>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="primary"
+        <BattleAction
+          icon="check"
+          tone="primary"
+          label={landing ? LANDING_LABELS[landing] : TAKE_OFF_LABELS[takeOff]}
           aria-describedby={describedBy}
           disabled={disabled || !plan.ok}
           onClick={onCommit}
-        >
-          {landing ? LANDING_LABELS[landing] : TAKE_OFF_LABELS[takeOff]}
-        </Button>
-        <Button
-          type="button"
+        />
+        <BattleAction
+          icon="arrow-left"
+          label="Back"
           disabled={disabled}
           onClick={() => onChange(landing ? flight : null)}
-        >
-          Back
-        </Button>
+        />
       </div>
       {!landing && (
         <BombLoads
@@ -155,14 +156,14 @@ export function LandingButtons({
   return (
     <>
       {KINDS.map((kind) => (
-        <Button
+        <BattleAction
+          label={LANDING_LABELS[kind]}
+          icon={kind === 'runway' ? 'landed' : 'arrow-down'}
           key={kind}
           type="button"
           disabled={disabled}
           onClick={() => onChoose(kind)}
-        >
-          {LANDING_LABELS[kind]}
-        </Button>
+        />
       ))}
     </>
   );

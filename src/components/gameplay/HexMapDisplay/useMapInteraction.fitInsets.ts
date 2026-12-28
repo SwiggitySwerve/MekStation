@@ -136,6 +136,10 @@ function focusedRecord(root: Element) {
 function mapOrderPanel(root: Element) {
   const battle = root.closest('[data-battle-root]');
   switch (battle?.getAttribute('data-panel')) {
+    case 'log':
+      return battle.hasAttribute('data-finished')
+        ? battle.querySelector('[data-layout="edge"][data-map-label-inset]')
+        : null;
     case 'volley':
       return battle.hasAttribute('data-phone-battle')
         ? battle.querySelector(':scope > [data-battle-panel="volley"]')
@@ -176,6 +180,9 @@ export function measureFitFrame(
 } {
   const { width = 0, height = 0 } = viewport;
   const details = root instanceof Element && playerDetails(root);
+  const reviewing =
+    root instanceof Element &&
+    !!root.closest('[data-battle-root][data-finished][data-panel="log"]');
   const includeResult =
     height > width ||
     (details && details.parentElement?.dataset.battleRoot === 'compact');
@@ -186,14 +193,16 @@ export function measureFitFrame(
     .flatMap((el) => insetElements(el, 'fit'))
     .map((el) => {
       const frame = relativeFrame(el, viewport);
-      // On short phones the two forces unfold down the right edge below
+      // On phones the two forces unfold below
       // the result. Frame the models clear of both touch rows from the start
       // so opening Turn Order cannot move the map or cover a wreck.
       return !details &&
+        !reviewing &&
         height > 0 &&
-        height < 400 &&
-        width > height &&
+        ((height < 400 && width > height) ||
+          (width <= 480 && height > width)) &&
         frame.height > 0 &&
+        el.hasAttribute('data-map-fit-inset') &&
         el.hasAttribute('data-battle-result')
         ? { ...frame, height: frame.height + 2 * (44 + 1) }
         : frame;

@@ -5,6 +5,7 @@ import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEve
 import type { IGameEvent } from '@/types/gameplay';
 
 import { ReplayControls, ReplayTimeline } from '@/components/audit/replay';
+import { BattleWindow } from '@/components/gameplay/compactBattle/BattleWindow';
 import { formatSpeed } from '@/hooks/replay';
 
 import type { ReplayTransport } from './GameReplayPage.types';
@@ -31,7 +32,10 @@ export function ReplayFooter({
   currentLine,
 }: IReplayFooterProps): React.ReactElement {
   return (
-    <div className="bg-surface-base/85 lg:bg-surface-base border-edge-box grid shrink-0 items-center gap-1 border-t py-1 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] backdrop-blur-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-3 lg:p-3">
+    <BattleWindow
+      at="playback"
+      className="grid shrink-0 items-center gap-1 py-1 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-3 lg:px-3"
+    >
       {currentLine && (
         // A fixed height keeps the map's framing still from event to event.
         <p
@@ -50,20 +54,20 @@ export function ReplayFooter({
           events={events}
         />
       </div>
-      <div className="flex items-center justify-center">
-        <ReplayControls {...replayControlProps(replay)} />
-      </div>
       <ReplayProgress
         replay={replay}
         events={events}
         showEventCount={showEventCount}
       />
-    </div>
+      <div className="flex items-center justify-center">
+        <ReplayControls {...replayControlProps(replay)} />
+      </div>
+    </BattleWindow>
   );
 }
 
 /**
- * Status line under the controls: the cursor's own turn and stage from the
+ * Status line above the controls: the cursor's own turn and stage from the
  * displayed prefix, plus playback state. A stopped replay asks for Play only
  * while the cursor sits at the start.
  */

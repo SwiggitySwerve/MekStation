@@ -44,7 +44,7 @@ interface KeyMoment {
 // =============================================================================
 
 const CRITICAL_HIT = {
-  color: 'bg-orange-500 hover:bg-orange-400',
+  color: 'bg-current text-orange-500 hover:text-orange-400',
   label: 'Critical Hit',
 };
 
@@ -56,21 +56,21 @@ const MARKERS: Partial<
   Record<GameEventType, { readonly color: string; readonly label: string }>
 > = {
   [GameEventType.UnitDestroyed]: {
-    color: 'bg-red-500 hover:bg-red-400',
+    color: 'bg-current text-red-500 hover:text-red-400',
     label: 'Unit Destroyed',
   },
   [GameEventType.CriticalHit]: CRITICAL_HIT,
   [GameEventType.CriticalHitResolved]: CRITICAL_HIT,
   [GameEventType.AmmoExplosion]: {
-    color: 'bg-purple-500 hover:bg-purple-400',
+    color: 'bg-current text-purple-500 hover:text-purple-400',
     label: 'Ammo Explosion',
   },
   [GameEventType.PilotHit]: {
-    color: 'bg-yellow-500 hover:bg-yellow-400',
+    color: 'bg-current text-yellow-500 hover:text-yellow-400',
     label: 'Pilot Hit',
   },
   [GameEventType.UnitFell]: {
-    color: 'bg-gray-400 hover:bg-gray-300',
+    color: 'bg-current text-tactical-text-muted hover:text-tactical-text',
     label: 'Unit Fell',
   },
 };
