@@ -12,6 +12,7 @@ import type {
   ICriticalSlotEntry,
 } from './types';
 
+import { structureLoss } from '../damage/structureTypes';
 import { type D6Roller, roll2d6 } from '../hitLocation';
 import { criticalRollModifier } from './criticalRollModifier';
 import { applyCriticalHitEffect } from './effects';
@@ -284,8 +285,13 @@ function resolveSelectedCriticalHits(
     );
     if (explodes) {
       reactive = false;
-      // The blast's last point takes a location down to its last one with it.
-      if ((structure?.[front] ?? Infinity) <= 1) break;
+      // The blast's point takes a location with no more left than that costs it
+      // (composite structure loses 2).
+      const cost = structureLoss(
+        input.edgeOptions.target.structureTypeByLocation?.[front],
+        1,
+      );
+      if ((structure?.[front] ?? Infinity) <= cost) break;
     }
     if (result.secondaryCriticals !== undefined) {
       critCount += result.secondaryCriticals;

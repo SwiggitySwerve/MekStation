@@ -63,7 +63,7 @@ export type ArmorHitKind =
 
 /** Ballistic weapons that are neither autocannons, rifle cannons, Gauss nor machine guns. */
 const OTHER_BALLISTIC =
-  /(?<![a-z])hag(?![a-z])|magshot|recoilless|rivet|nail gun|(?<![a-z])m[\s-]?pod|pop-?up mine/i;
+  /(?<![a-z])hag(?![a-z])|magshot|recoilless|rivet|nail gun|(?<![a-z])m[\s-]?pod/i;
 
 /** Armor type names per location, in catalog or display spelling. */
 export type ArmorTypeByLocation = Readonly<Record<string, string>>;
@@ -110,13 +110,18 @@ export function hitKindArmorFor(
  * reductions (ReengineeredLaserWeaponHandler.java:54), and the hit of an
  * infantry weapon has no type (InfantryWeaponHandler.java:502), so neither has
  * a kind.
+ *
+ * A battle armor squad's guns, mortars, LB-X and plasma rifle fire through a
+ * plain WeaponHandler, BAMGHandler or BALBXHandler, which set no type
+ * (WeaponHandler.java:140), so they have no kind either. Its pop-up mine is
+ * ballistic (PopUpMineLauncherHandler extends AmmoWeaponHandler).
  */
 export function weaponHitKind(
   weaponId: string,
   weaponName: string | undefined,
   bin?: Pick<IAmmoSlotState, 'munition'> | null,
-  /** The shooter's facts on this weapon, which tell an infantry weapon. */
-  facts?: Pick<ISmallUnitWeaponFacts, 'damagePerTrooper'>,
+  /** The shooter's facts on this weapon, which tell infantry and battle armor. */
+  facts?: Pick<ISmallUnitWeaponFacts, 'damagePerTrooper' | 'carriedBy'>,
 ): ArmorHitKind | undefined {
   if (facts?.damagePerTrooper !== undefined) return undefined;
   if (isTandemChargeBin(bin)) return 'tandem-charge';
@@ -124,22 +129,23 @@ export function weaponHitKind(
   if (isAntiArmorBin(bin)) return 'anti-armor';
   const text = weaponTypeText(weaponId, weaponName);
   if (/re-?engineered/i.test(text)) return undefined;
-  if (
-    isEnergyWeapon(text) ||
-    isPlasmaRifle(weaponId, text) ||
-    isPlasmaCannon(weaponId, text)
-  )
-    return 'energy';
+  const squad =
+    facts !== undefined &&
+    facts.carriedBy !== 'platoon' &&
+    facts.carriedBy !== 'fieldGun';
+  if (isPlasmaRifle(weaponId, text)) return squad ? undefined : 'energy';
+  if (isEnergyWeapon(text) || isPlasmaCannon(weaponId, text)) return 'energy';
+  if (isMortar(weaponId, text)) return squad ? undefined : 'missile';
   if (
     isMissileClusterWeapon(weaponId, text) ||
-    isSingleMissileWeapon(weaponId, text) ||
-    isMortar(weaponId, text)
+    isSingleMissileWeapon(weaponId, text)
   )
     return 'missile';
-  return isAutocannon(weaponId, text) ||
-    isDirectFireBallisticWeapon(text) ||
-    isPopUpMineLauncher(weaponId, text) ||
-    OTHER_BALLISTIC.test(text)
+  if (isPopUpMineLauncher(weaponId, text)) return 'ballistic';
+  return !squad &&
+    (isAutocannon(weaponId, text) ||
+      isDirectFireBallisticWeapon(text) ||
+      OTHER_BALLISTIC.test(text))
     ? 'ballistic'
     : undefined;
 }
@@ -205,7 +211,7 @@ export function damagePastHalvingArmor(
   >,
   weapon: { readonly id: string; readonly name: string },
   bin?: Pick<IAmmoSlotState, 'munition'> | null,
-  facts?: Pick<ISmallUnitWeaponFacts, 'damagePerTrooper'>,
+  facts?: Pick<ISmallUnitWeaponFacts, 'damagePerTrooper' | 'carriedBy'>,
 ): ((damage: number) => number) | undefined {
   const hitKind = weaponHitKind(weapon.id, weapon.name, bin, facts);
   const squad = target.combatState?.kind === 'squad';

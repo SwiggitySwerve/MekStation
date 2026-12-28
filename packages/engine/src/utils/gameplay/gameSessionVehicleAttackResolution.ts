@@ -361,21 +361,23 @@ function strikeVehicle(
       ? undefined
       : params.attackerState?.ammoState?.[params.ammoBinId ?? ''];
   const hitKind =
-    params.hitKind ??
-    (physical
-      ? undefined
-      : weaponHitKind(
-          params.weaponId,
-          params.weaponData.weaponName,
-          roundBin,
-          params.attackerState?.smallUnitWeaponsById?.[params.weaponId],
-        ));
+    params.hitKind !== undefined
+      ? (params.hitKind ?? undefined)
+      : physical
+        ? undefined
+        : weaponHitKind(
+            params.weaponId,
+            params.weaponData.weaponName,
+            roundBin,
+            params.attackerState?.smallUnitWeaponsById?.[params.weaponId],
+          );
   const damageResult = vehicleResolveDamage(vehicle, hitLocation, damage, {
     diceRoller: params.d6Roller,
     armorTypeByLocation: unit.armorTypeByLocation,
     armoredMotiveSystem: definition?.vehicleInit?.armoredMotiveSystem,
-    // A blow that names its kind is a shot, which a rotor takes a tenth of.
-    physical: physical && !params.areaEffect && !params.hitKind,
+    // A blow that names its kind, or names none, is no impact: a rotor takes a
+    // tenth of it.
+    physical: physical && !params.areaEffect && params.hitKind === undefined,
     areaEffect: params.areaEffect !== undefined,
     hitKind,
     internal: pierce || blow.structureOnly,

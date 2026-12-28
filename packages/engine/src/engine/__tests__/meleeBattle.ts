@@ -20,7 +20,11 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 
 import { chooseAIPhysicalAttack } from '../aiPhysicalAttack';
 import { toAIUnitState } from '../GameEngine.helpers';
-import { catalogBattle, type ICatalogBattleSetting } from './catalogBattle';
+import {
+  catalogBattle,
+  type CatalogUnitFile,
+  type ICatalogBattleSetting,
+} from './catalogBattle';
 import { of } from './catalogSupport.test-helpers';
 import { recordEvent } from './recordEvent';
 import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
@@ -30,7 +34,7 @@ const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
 export function closeQuarters(
   attacker: string,
-  target: string,
+  target: string | CatalogUnitFile,
   setting?: ICatalogBattleSetting,
   optionalRules: readonly string[] = [],
 ) {
@@ -110,7 +114,7 @@ export function simulate(
 /** Adjacent, neither having moved, the target's activation passed. */
 export function duel(
   attacker: string,
-  target = ATLAS,
+  target: string | CatalogUnitFile = ATLAS,
   setting?: ICatalogBattleSetting,
   optionalRules?: readonly string[],
 ): MeleeBattle {

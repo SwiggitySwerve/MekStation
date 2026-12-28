@@ -236,7 +236,7 @@ export function struckInGroupsEvents(
     readonly table: PhysicalHitTable;
     readonly areaEffect?: INativeAttackHit['areaEffect'];
     /** What the blow is to armor, where it is no impact or area effect. */
-    readonly hitKind?: INativeAttackHit['hitKind'];
+    readonly hitKind?: NonNullable<INativeAttackHit['hitKind']>;
     readonly sparesMotive?: boolean;
   },
   options: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
