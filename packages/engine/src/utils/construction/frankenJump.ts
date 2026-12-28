@@ -1,13 +1,22 @@
+import type { IMovementCapability } from '@/types/gameplay';
 import type { UnitState } from '@/unit-editor/unitState';
 
+import { mapMovementConfiguration } from '@/services/units/unitLoaderService/movementConfiguration';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { JUMP_JET_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
+import { applyPartialWingJumpBonus } from '@/utils/gameplay/movement/movementCapability';
 
 import { calculateRatedWalkMP } from './engineCalculations';
 import { placedJetWeight } from './frankenMek';
-import { jumpCountsWing } from './mechMovement';
+import {
+  getPartialWingJumpWeightClassBonus,
+  jumpCountsWing,
+} from './mechMovement';
 import { getMaxJumpMP, JumpJetType } from './movementCalculations';
-import { installedJumpJetLocations } from './retainedEquipmentWeight';
+import {
+  installedJumpJetLocations,
+  sourceJumpJetType,
+} from './retainedEquipmentWeight';
 
 interface IJets extends Pick<UnitState, 'frankenStructure' | 'equipment'> {
   readonly bvContext?: Pick<
@@ -99,6 +108,50 @@ export function openedJumpJets(
 }
 
 /**
+ * The jump MP a 'Mech jumps with: what its jets give and, while they give any,
+ * a partial wing's on top (MegaMek 48fcb2f64 Mek.java:1854-1862), added as a
+ * battle adds it. Mechanical jump boosters are no jets. Atmosphere and damage
+ * are a battle's business.
+ */
+export function totalJumpMP(mech: JumpingMech): number {
+  const jumpMP = mechJumpMP(mech);
+  if (mech.jumpJetType === JumpJetType.MECHANICAL || !hasPartialWing(mech))
+    return jumpMP;
+  const jets: IMovementCapability = { walkMP: 0, runMP: 0, jumpMP };
+  return applyPartialWingJumpBonus(
+    jets,
+    getPartialWingJumpWeightClassBonus(mech.tonnage),
+  ).jumpMP;
+}
+
+/**
+ * Whether the jets are still of the file's type. Cells the editor has not
+ * turned into jets are the file's own; a file that names no type has it in
+ * its cells.
+ */
+function jetTypeAsLoaded(
+  mech: Pick<UnitState, 'jumpJetType'> | { readonly jumpJetType?: JumpJetType },
+  context: Pick<
+    NonNullable<UnitState['bvContext']>,
+    'source' | 'sourceOnlySlots'
+  >,
+): boolean {
+  if (
+    context.sourceOnlySlots?.some(({ text }) => sourceJumpJetType(text)) ||
+    mech.jumpJetType === undefined
+  )
+    return true;
+  const fromCells = Object.values(context.source.criticalSlots ?? {})
+    .flat()
+    .map((text) => (text ? sourceJumpJetType(text) : undefined))
+    .find(Boolean);
+  return (
+    mech.jumpJetType ===
+    (fromCells ?? mapMovementConfiguration(context.source.movement).jumpJetType)
+  );
+}
+
+/**
  * The jump MP a saved design states: its jump jets, or the file's own number
  * while the jets are still those it counted a partial wing's MP beside.
  */
@@ -112,11 +165,13 @@ export function writtenJumpMP(
 ): number {
   const { bvContext: context, jumpMP = 0, tonnage } = state;
   const stated = context?.source.movement?.jump ?? 0;
+  const lifted = mechJumpMP(state);
   const asLoaded =
     context &&
     hasPartialWing(state) &&
-    jumpCountsWing(jumpMP, stated, tonnage) &&
+    jumpCountsWing(lifted, stated, tonnage) &&
     openedJumpJets({ ...state, equipment: context.equipment }, stated) ===
-      jumpMP;
-  return asLoaded ? stated : mechJumpMP(state);
+      jumpMP &&
+    jetTypeAsLoaded(state, context);
+  return asLoaded ? stated : lifted;
 }

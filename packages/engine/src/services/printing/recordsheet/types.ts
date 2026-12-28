@@ -75,6 +75,8 @@ export interface IUnitConfig extends IBaseRecordSheetUnitConfig {
     walkMP: number;
     runMP: number;
     jumpMP: number;
+    /** The jets alone, where a partial wing makes `jumpMP` more than them. */
+    jumpJets?: number;
   };
   equipment: Array<{
     /** Mount instance id; the printed row keeps it. */

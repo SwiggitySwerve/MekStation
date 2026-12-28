@@ -663,10 +663,17 @@ export function verifyCatalogUnit(
         data.header.battleValue,
         getCalculationService().calculateBattleValue(projection.editableMech),
       );
+      // A partial wing adds 2 to a jump up to 55 tons, 1 above
+      // (Mek.java:1854-1862); MegaMekLab prints the total.
+      const winged = /partial[- ]?wing/i.test(
+        JSON.stringify([source.equipment, source.criticalSlots]),
+      );
+      const wingMP =
+        winged && state.jumpMP > 0 ? (state.tonnage <= 55 ? 2 : 1) : 0;
       check(
         'movement',
         [data.movement.walkMP, data.movement.runMP, data.movement.jumpMP],
-        [projection.walkMP, projection.runMP, state.jumpMP],
+        [projection.walkMP, projection.runMP, state.jumpMP + wingMP],
       );
       const expectedLocations = configurationRegistry.getLocationDefinitions(
         state.configuration,
