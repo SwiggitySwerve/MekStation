@@ -850,10 +850,53 @@ test('a small phone keeps the round, phase and weapon columns aligned @game', as
     expect.soft(turn.iconOnly).toBe(true);
     expect.soft(Math.min(turn.width, turn.height)).toBeGreaterThanOrEqual(44);
   }
-  await openBattleObjective(page);
+  // A flyout may displace name tags. It must not change the automatic
+  // framing or rotation of the board, or shift the next tap on the bar.
+  const frame = () =>
+    page.evaluate(() => {
+      const bounds = (el: Element) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [x, y, width, height];
+      };
+      const tiles = Array.from(
+        document.querySelectorAll('[data-testid^="tabletop-tile-"]'),
+      ).filter((el) =>
+        /^tabletop-tile--?\d+--?\d+$/.test(el.getAttribute('data-testid')!),
+      );
+      return {
+        tiles: Object.fromEntries(
+          tiles.map((el) => [el.getAttribute('data-testid'), bounds(el)]),
+        ),
+        controls: Array.from(
+          document.querySelectorAll(
+            '[data-testid="compact-round-bar"], [data-testid="turn-number"], [data-testid="phase-name"], [data-testid="compact-menu"]',
+          ),
+          bounds,
+        ),
+      };
+    });
+  const rest = await frame();
+  expect(Object.keys(rest.tiles).length).toBeGreaterThan(0);
+  expect(rest.controls).toHaveLength(4);
+  await page.getByTestId('compact-menu').tap();
+  const objective = page.getByRole('button', {
+    name: 'Objective',
+    exact: true,
+  });
+  await expect(objective).toBeVisible();
+  expect(await frame()).toEqual(rest);
+  await objective.tap();
   await expect(goal).toBeVisible();
+  expect(await frame()).toEqual(rest);
   await status.tap();
   await expect(goal).toBeHidden();
+  await expect(page.getByTestId('rail-force-opposing')).toBeVisible();
+  expect(await frame()).toEqual(rest);
+  // Each piece of glass must sample the board. Filtering the parent
+  // instead leaves the hex lines sharp through its child.
+  const turnList = panel(page);
+  await expect(turnList).toHaveCSS('backdrop-filter', /blur/);
+  await expect(turnList.locator('..')).toHaveCSS('backdrop-filter', 'none');
   await page.getByTestId('rail-unit-unit-player-1').tap();
   if (!(await page.getByTestId('compact-unit').isVisible()))
     await page.getByTestId('compact-focus').tap();
@@ -1094,9 +1137,11 @@ test('phone turn list and unit shortcuts leave the middle of the field clear @ga
   await expect(turn.getByText(/Routes stay on the map/)).toHaveCount(0);
   await openBattleObjective(page);
   await expect(turn).toHaveAttribute('data-battle-panel', 'goal');
+  await expect(turn.getByText(/Routes stay on the map/)).toBeHidden();
+  await turn.getByRole('button', { name: 'Phase instructions' }).tap();
   await expect(
     turn.getByText(/Routes stay on the map until movement locks\.$/),
-  ).toHaveCount(1);
+  ).toBeVisible();
   await expect(
     turn.getByText(/^Resolve required actions before advancing: .+: movement/),
   ).toHaveCount(1);
@@ -1619,6 +1664,8 @@ test('opening the other battle overlays leaves the same playable field and stage
     await buttons[0].tap({ trial: true });
     const camera = await viewport.getAttribute('viewBox');
     for (const trigger of buttons) {
+      const roundBar = page.locator('[data-battle-window="round"]');
+      const folded = (await roundBar.boundingBox())!;
       await trigger.tap();
       await expect(panel(page)).toBeInViewport({ ratio: 1 });
       const key = await panel(page).getAttribute('data-battle-panel');
@@ -1666,11 +1713,13 @@ test('opening the other battle overlays leaves the same playable field and stage
           expect(box.width).toBeLessThanOrEqual(236);
           // The menu continues straight down from the bar even on a short
           // landscape phone where the bar lives against the right edge.
-          const bar = (await page
-            .locator('[data-battle-window="round"]')
-            .boundingBox())!;
-          expect(box.x).toBeCloseTo(bar.x, 0);
-          expect(box.width).toBeCloseTo(bar.width, 0);
+          const bar = (await roundBar.boundingBox())!;
+          expect(bar.x).toBeCloseTo(folded.x, 0);
+          expect(bar.width).toBeCloseTo(folded.width, 0);
+          if (size.width > size.height)
+            expect(box.x + box.width).toBeCloseTo(bar.x + bar.width, 0);
+          else
+            expect(box.x + box.width / 2).toBeCloseTo(bar.x + bar.width / 2, 0);
           expect(box.y).toBeCloseTo(bar.y + bar.height, 0);
         } else if (size.width < size.height) {
           const columns = key === 'orders' ? 2 : 1;
@@ -2039,6 +2088,18 @@ test('small phones leave 70% of the field clear while deciding initiative and re
       size.width + 'px',
     );
     await expect(activeLabel).toBeInViewport({ ratio: 1 });
+    // Folding the directional pad for a round topic must not release
+    // its camera space, even before the first manual pan or zoom.
+    const board = page.getByTestId('map-viewport-sizer');
+    const before = await board.getAttribute('viewBox');
+    expect(before).toBeTruthy();
+    await openBattleObjective(page);
+    await expect(board).toHaveAttribute('viewBox', before!);
+    await page.getByTestId('compact-status').tap();
+    await expect(panel(page)).toHaveAttribute('data-battle-panel', 'roster');
+    await expect(board).toHaveAttribute('viewBox', before!);
+    await page.getByTestId('compact-status').tap();
+    await expect(board).toHaveAttribute('viewBox', before!);
     const reachable = await page.locator('[data-reachable="true"]').count();
     expect(reachable).toBeGreaterThan(0);
     await expect(prices).toHaveCount(reachable, { timeout: 3000 });
@@ -2937,9 +2998,12 @@ test('phone battle keeps a one-line bar and clear corners, then locks facing bef
   await record('targets');
   await page.setViewportSize(viewport(480, 320));
   await record('targets-compact');
-  const candidates = page.getByTestId('compact-targets').getByRole('button');
+  const targets = page.getByTestId('compact-targets');
+  const candidates = targets.getByRole('button', { name: /^Target \d+/ });
+  const excluded = targets.getByRole('button', { name: '1 without a shot' });
   await expect(candidates).toHaveCount(3);
-  await expectMenuRow(...(await candidates.all()));
+  await expect(excluded).toHaveAttribute('aria-expanded', 'false');
+  await expectMenuRow(...(await candidates.all()), excluded);
   await page
     .getByTestId('compact-targets')
     .getByRole('button', { name: /Awesome/i })

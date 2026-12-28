@@ -36,9 +36,9 @@ it('reads only theme properties that are defined', () => {
 });
 
 it('keeps keyboard focus on the battle menu distinct from a gold order', () => {
-  const css = read('src/components/gameplay/compactBattle/MapTools.module.css');
+  const css = read('src/components/gameplay/compactBattle/TurnBar.module.css');
   const focus = css.match(
-    /\.parents button\[data-testid='compact-menu'\]:focus-visible\s*\{([^}]+)\}/,
+    /\.menuTrigger button:focus-visible\s*\{([^}]+)\}/,
   )?.[1];
   expect(focus).toContain('outline: 2px solid currentColor');
   expect(focus).toContain('color: var(--tactical-text-strong)');

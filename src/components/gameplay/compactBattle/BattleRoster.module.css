@@ -75,14 +75,14 @@
   min-height: 44px;
 }
 .roster [data-force-heading] button {
-  padding: 0;
+  padding: 0 0 0 8px;
   gap: 4px;
   display: flex;
   align-items: center;
   font-weight: 600;
   min-height: 44px;
   width: 100%;
-  justify-content: center;
+  justify-content: flex-start;
 }
 .roster [data-force-heading]:has([role='meter']) button {
   padding-bottom: 16px;
@@ -128,6 +128,9 @@
   border: 1px solid var(--tactical-surface);
   border-radius: 50%;
   background: var(--side-color, var(--tactical-allied));
+}
+.roster :is([data-force-tone], [data-force-heading] button)::before {
+  margin-inline-end: 4px;
 }
 .unitFocus strong[data-side='opponent']::before,
 .roster [data-force-tone][data-side='opponent']::before,

@@ -237,14 +237,6 @@
   );
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
-/* Returning focus to the menu must not mark it as the next order. */
-.parents button[data-testid='compact-menu']:focus-visible {
-  color: var(--tactical-text-strong);
-
-  box-shadow: var(--button-rim);
-  outline: 2px solid currentColor;
-  outline-offset: -2px;
-}
 /* Paint the entire touch target, including the transparent mouse rim. */
 @media (pointer: coarse), (max-width: 599.98px) {
   .spin [data-testid='isometric-rotation-controls'] {
@@ -405,12 +397,6 @@
   align-items: center;
   position: relative;
 }
-.flyout .danger:not(:empty)::before {
-  content: '';
-  position: absolute;
-  inset: 0 4px auto;
-  border-top: 1px solid var(--edge-box);
-}
 .flyout .history {
   order: -1;
 }
@@ -465,11 +451,26 @@
   display: none;
 }
 
-[data-phone-battle]
-  [data-battle-window].flyout[data-phone-menu][data-battle-panel='menu'] {
+[data-battle-root] [data-battle-window].flyout[data-battle-panel='menu'] {
+  grid-area: under-bar / rail-start / foot / rail-end;
+  place-self: start center;
   margin-top: calc(44px - 54px);
   border-top-left-radius: 0;
   border-top-right-radius: 0;
+}
+[data-battle-root]:not([data-phone-battle])
+  [data-battle-window].flyout[data-battle-panel='menu'] {
+  width: 272px;
+}
+/* Single actions can finish the first row. Keep confirmations full width. */
+.flyout
+  .danger:not(
+    :has(
+      [data-order-confirmation],
+      [data-testid='withdraw-disclosure']:not([hidden])
+    )
+  ) {
+  flex-basis: auto;
 }
 @container battle (height < 400px) and (orientation: landscape) {
   [data-phone-battle]

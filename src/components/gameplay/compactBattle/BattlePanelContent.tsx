@@ -76,7 +76,7 @@ export function BattlePanelContent({
     surface.phone && (tools || panel === 'equipment' || panel === 'volley');
   const slot =
     panel === 'map'
-      ? COMPACT_MAP_GROUPS.findIndex((name) => name === surface.mapSection) + 1
+      ? COMPACT_MAP_GROUPS.findIndex((name) => name === surface.mapSection)
       : 0;
   const list =
     phoneMenu ||
@@ -124,6 +124,7 @@ export function BattlePanelContent({
       data-gm-tools={(hasOrders && gmTools) || undefined}
       data-phone-menu={phoneMenu || undefined}
       data-map-label-inset={
+        panel === 'menu' ||
         (phoneMenu && panel !== 'volley') ||
         (finished && panel === 'unit') ||
         undefined

@@ -95,13 +95,10 @@ function relativeFrame(
   };
 }
 
-/** Phone tools, finished rosters and inspectors are siblings of the map.
+/** The round menu and unit panels are siblings of the map at every size.
  * Displace labels around them without moving the player's camera. */
 function labelOverlays(root: Element) {
-  const scope =
-    root.closest(
-      '[data-battle-root]:is([data-finished], [data-phone-battle])',
-    ) ?? root;
+  const scope = root.closest('[data-battle-root]') ?? root;
   return scope.querySelectorAll(LABEL_INSET_SELECTOR);
 }
 
@@ -136,13 +133,6 @@ function focusedRecord(root: Element) {
 function mapOrderPanel(root: Element) {
   const battle = root.closest('[data-battle-root]');
   switch (battle?.getAttribute('data-panel')) {
-    case 'roster':
-      // A phone turn list can cover a whole file of adjacent units. A
-      // finished board already reserves the two rows with its result.
-      return battle.hasAttribute('data-phone-battle') &&
-        !battle.hasAttribute('data-finished')
-        ? battle.querySelector('[data-battle-panel="roster"]')
-        : null;
     case 'log':
       return battle.hasAttribute('data-finished')
         ? battle.querySelector('[data-layout="edge"][data-map-label-inset]')

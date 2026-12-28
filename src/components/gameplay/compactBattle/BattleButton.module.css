@@ -30,7 +30,8 @@
    drawn inside it. */
 .frame [data-weapon-headings],
 .frame [data-armor-table] [role='rowgroup']:first-child,
-.glass,
+.glass:where(:not([data-split-glass])),
+.glass[data-split-glass]::before,
 .readout,
 .effort::before,
 .moveOrders [role='status']:not(:empty),
@@ -57,6 +58,18 @@
   background: var(--tool-glass);
   box-shadow: var(--button-rim);
   backdrop-filter: blur(5px);
+}
+
+/* Filter the bar on its own layer so the list below can still blur
+   the map. An ancestor filter would isolate the list from the board. */
+.glass[data-split-glass]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 /* The corner is round to the eye only. The browser takes no tap in a rounded

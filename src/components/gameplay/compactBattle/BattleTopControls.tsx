@@ -35,8 +35,8 @@ const toolIcons = {
   Targeting: <AppIcon name="aim" className="size-5" />,
 };
 
-/** Each mobile group owns the same row of actions until its next tap. */
-function BattleTools({ view, panel, show }: IBattlePanelControls) {
+/** The menu stays on the round bar when the map tools move to a rail. */
+function BattleMenuTrigger({ view, panel, show }: IBattlePanelControls) {
   const surface = useBattleSurface();
   const section = surface?.mapSection;
   const phone = surface?.phone;
@@ -53,6 +53,37 @@ function BattleTools({ view, panel, show }: IBattlePanelControls) {
       menu.current?.focus({ preventScroll: true });
     wasReading.current = reading;
   }, [panel, reading, view.serverBattle?.paused]);
+  return (
+    <div
+      className={styles.menuTrigger}
+      role="group"
+      aria-label="Battle tools"
+      data-minimap-avoid
+    >
+      <button
+        type="button"
+        ref={menu}
+        data-map-fit-inset
+        data-testid="compact-menu"
+        data-map-panel-trigger={phone || undefined}
+        aria-controls="compact-battle-panel"
+        aria-expanded={!!open}
+        onClick={(event) =>
+          show(open && panel ? panel : 'menu', event.currentTarget, section)
+        }
+        title="Battle menu"
+        aria-label="Battle menu"
+      >
+        <AppIcon name="menu" className="size-5" />
+      </button>
+    </div>
+  );
+}
+
+function MapTools({ view, panel, show }: IBattlePanelControls) {
+  const surface = useBattleSurface();
+  const section = surface?.mapSection;
+  const phone = surface?.phone;
   const tools = (
     <>
       {phone && (
@@ -93,32 +124,16 @@ function BattleTools({ view, panel, show }: IBattlePanelControls) {
       )}
     </>
   );
-  return (
+  return phone ? (
+    <BattleOutlet into="tools">{tools}</BattleOutlet>
+  ) : (
     <div
-      className={
-        !phone ? `${mapStyles.parents} ${styles.roundTools}` : styles.phoneMenu
-      }
+      className={`${mapStyles.parents} ${styles.roundTools}`}
       role="group"
-      aria-label="Battle tools"
+      aria-label="Map tools"
       data-minimap-avoid
     >
-      <button
-        type="button"
-        ref={menu}
-        data-map-fit-inset
-        data-testid="compact-menu"
-        data-map-panel-trigger={phone || undefined}
-        aria-controls="compact-battle-panel"
-        aria-expanded={!!open}
-        onClick={(event) =>
-          show(open && panel ? panel : 'menu', event.currentTarget, section)
-        }
-        title="Battle menu"
-        aria-label="Battle menu"
-      >
-        <AppIcon name="menu" className="size-5" />
-      </button>
-      {phone ? <BattleOutlet into="tools">{tools}</BattleOutlet> : tools}
+      {tools}
     </div>
   );
 }
@@ -200,7 +215,6 @@ export function BattleTopControls({
   const trigger = battlePanelTrigger(panel, show);
   const advance = view.phaseAdvanceControl;
   const waiting = !finished && !view.serverBattle?.watching && advance?.waiting;
-  const tools = <BattleTools view={view} panel={panel} show={show} />;
   const expanded =
     panel === 'roster' || panel === 'messages' || panel === 'goal';
   return (
@@ -209,6 +223,7 @@ export function BattleTopControls({
         at="round"
         className={styles.roundWindow}
         data-expanded={expanded || undefined}
+        data-split-glass={(expanded && !finished) || undefined}
       >
         <div
           className={`${styles.row} ${styles.turnRow}`}
@@ -313,10 +328,12 @@ export function BattleTopControls({
             onClick={trigger('messages').onClick}
             onEmpty={surface?.dismissPanel}
           />
-          {phone && tools}
+          <BattleMenuTrigger view={view} panel={panel} show={show} />
         </div>
         <div
-          className={styles.roundBody}
+          className={
+            expanded && !finished ? styles.roundFlyout : styles.roundBody
+          }
           data-battle-scroll
           tabIndex={expanded ? -1 : undefined}
           ref={expanded ? scrollBody : undefined}
@@ -367,7 +384,7 @@ export function BattleTopControls({
           {children}
         </div>
       </BattleWindow>
-      {!phone && tools}
+      <MapTools view={view} panel={panel} show={show} />
     </>
   );
 }

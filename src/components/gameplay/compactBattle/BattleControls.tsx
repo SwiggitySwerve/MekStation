@@ -203,7 +203,7 @@ export function RoundRoster({
         </BattleRow>
       )}
       {/* The rows already show each outstanding unit. Leave the long
-          per-unit explanation in the objective and expose other blockers here. */}
+          per-unit explanation in the phase instructions and expose other blockers here. */}
       {view.phaseAdvanceControl?.disabledReason &&
         !(
           view.phaseQueueProjection?.blockers.length &&

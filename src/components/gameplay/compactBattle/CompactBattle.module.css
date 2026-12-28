@@ -6,7 +6,7 @@
   --tool-step: 46px;
   --map-step: var(--tool-step);
   --tool-top: 0px;
-  --tool-rows: 4;
+  --tool-rows: 3;
   --zoom-rows: 3;
   --camera-space: calc(
     var(--zoom-rows) * var(--map-step) + var(--fullscreen-space, 0px)
@@ -67,7 +67,7 @@
    that has a test id if any `:has()` rule on the page ends in one. A changed
    variable restyles every hex. Put both on the few parts that read them. */
 .battle[data-orbit] {
-  --tool-rows: 2;
+  --tool-rows: 1;
   --zoom-rows: 0;
 }
 .battle[data-fullscreen-available] {
@@ -76,6 +76,7 @@
 /* A phone has its tools in the menu and no rail. */
 .battle[data-phone-battle] {
   --sheet-left: var(--panel-left);
+  --round-clearance: 0px;
   /* Half: the name of a unit under it needs a place beside it. */
   --sheet-share: 50cqw;
 }

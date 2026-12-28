@@ -130,8 +130,7 @@ export function useHexMapDisplayState({
   const holdFrame =
     compact?.panel === 'details'
       ? compact.serverMode !== 'hosted' || !!compact.finished
-      : !!compact?.panel &&
-        !['roster', 'messages', 'goal'].includes(compact.panel);
+      : !!compact?.panel;
   // On resize the new frame must fit a phone's move even with Orders open.
   // Holding the insets prevents menu changes alone from turning the board.
   const boardFrame =

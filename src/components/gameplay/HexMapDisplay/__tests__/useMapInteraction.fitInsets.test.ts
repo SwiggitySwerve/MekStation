@@ -116,13 +116,12 @@ it('clears phone panels, the finished roster and notices, leaving the gap for na
         height,
       }) as DOMRect;
   });
-  // The desktop menu is separate. A live phone flyout and a finished
-  // roster both share space with the labels, without moving the camera.
+  // Live and finished menus share space with labels at every size.
   battle.dataset.phoneBattle = 'true';
   expect(measureLabelInsets(map, viewport, [])).toEqual(boxes);
   expect(measureFitInsets(map, viewport)).toEqual([]);
   delete battle.dataset.phoneBattle;
-  expect(measureLabelInsets(map, viewport, [])).toEqual(boxes.slice(0, 2));
+  expect(measureLabelInsets(map, viewport, [])).toEqual(boxes);
   battle.dataset.finished = 'true';
   expect(measureLabelInsets(map, viewport, [])).toEqual(boxes);
   expect(measureFitInsets(map, viewport)).toEqual([]);
@@ -421,21 +420,29 @@ it('keeps the reviewed hit and its roll clear of the finished shot summary', () 
   expect(measureFitFrame(root, viewport).refitDetails).toBe(false);
 });
 
-it('keeps units clear of an open phone turn list without reserving it while folded', () => {
-  const battle = document.createElement('div');
-  battle.dataset.battleRoot = 'compact';
-  battle.dataset.phoneBattle = 'true';
-  battle.innerHTML =
-    '<div id="map"><section data-battle-panel="roster"></section></div>';
-  const map = battle.querySelector('#map')!;
-  const panel = battle.querySelector('section')!;
-  const viewport = { left: 0, top: 0, width: 568, height: 320 };
-  panel.getBoundingClientRect = () => new DOMRect(321, 52, 239, 128);
-  expect(measureFitInsets(map, viewport)).toEqual([]);
-  battle.dataset.panel = 'roster';
-  expect(measureFitInsets(map, viewport)).toEqual([
-    { x: 321, y: 52, width: 239, height: 128 },
-  ]);
-  battle.dataset.finished = 'true';
-  expect(measureFitInsets(map, viewport)).toEqual([]);
-});
+it.each(['roster', 'goal', 'menu'])(
+  'keeps the auto-fit camera still while %s displaces labels',
+  (panel) => {
+    const battle = document.createElement('div');
+    battle.dataset.battleRoot = 'compact';
+    battle.dataset.phoneBattle = 'true';
+    battle.innerHTML =
+      '<div id="map"><button data-map-fit-inset></button></div>';
+    const map = battle.querySelector('#map')!;
+    const viewport = { left: 0, top: 0, width: 568, height: 320 };
+    map.querySelector('button')!.getBoundingClientRect = () =>
+      new DOMRect(380, 8, 180, 44);
+    const rest = measureFitFrame(map, viewport);
+    battle.dataset.panel = panel;
+    const body = document.createElement('section');
+    body.dataset.battlePanel = panel;
+    body.dataset.mapLabelInset = '';
+    body.getBoundingClientRect = () => new DOMRect(321, 52, 239, 128);
+    battle.append(body);
+    expect(measureFitFrame(map, viewport)).toEqual(rest);
+    expect(measureLabelInsets(map, viewport, rest.insets)).toEqual([
+      ...rest.insets,
+      { x: 321, y: 52, width: 239, height: 128 },
+    ]);
+  },
+);

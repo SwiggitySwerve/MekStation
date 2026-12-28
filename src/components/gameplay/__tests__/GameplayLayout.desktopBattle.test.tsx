@@ -293,12 +293,15 @@ describe('Wide battle uses the shared edge controls', () => {
 
   it('keeps zoom and camera turns on the board and moves the same layer state between Map, Terrain and Targeting', async () => {
     play();
-    const tools = within(screen.getByRole('group', { name: 'Battle tools' }));
+    expect(
+      screen.getByRole('group', { name: 'Battle tools' }),
+    ).toContainElement(screen.getByTestId('compact-menu'));
+    const tools = within(screen.getByRole('group', { name: 'Map tools' }));
     expect(
       tools
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Battle menu', 'Map', 'Terrain', 'Targeting']);
+    ).toEqual(['Map', 'Terrain', 'Targeting']);
     const view = screen.getByTestId('compact-map');
     const terrain = screen.getByTestId('compact-terrain');
     const targeting = screen.getByTestId('compact-targeting');

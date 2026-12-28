@@ -21,22 +21,43 @@
   align-self: center;
   flex: none;
   width: max-content;
-  max-width: calc(100% - 104px);
+  max-width: calc(100% - var(--round-clearance, 104px));
   pointer-events: auto;
   z-index: 2;
   margin-block: 8px;
 }
-.roundWindow:has(.phoneMenu) {
-  max-width: 100%;
-}
-.roundWindow[data-expanded],
-.roundWindow:has(.roundBody > [data-map-label-inset]) {
+.battle[data-finished] .roundWindow[data-expanded],
+.roundWindow:not([data-expanded]):has(.roundBody > [data-map-label-inset]) {
   width: min(var(--round-width, 17rem), 100%);
 }
 .roundBody {
   overflow: auto;
   overscroll-behavior: contain;
   max-height: min(40cqh, 22rem);
+}
+.roundFlyout {
+  composes: roundBody;
+  composes: glass from './BattleButton.module.css';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  width: min(
+    var(--round-width, 17rem),
+    100cqw - var(--panel-left) - var(--panel-right)
+  );
+}
+.roundWindow[data-split-glass] {
+  position: relative;
+  padding-bottom: 8px;
+}
+@container battle (height < 400px) and (orientation: landscape) {
+  .roundFlyout {
+    left: auto;
+    right: 0;
+    translate: none;
+    border-top-right-radius: 0;
+  }
 }
 .roundWindow[data-expanded] .roundBody {
   max-height: min(38cqh, 22rem);
@@ -55,7 +76,7 @@
 }
 @container battle (width < 360px) {
   .roundWindow[data-expanded] {
-    --round-width: 13rem;
+    --round-width: 13.5rem;
   }
   .roundWindow[data-expanded] .roundBody {
     max-height: min(28cqh, 10rem);
@@ -143,13 +164,15 @@
   gap: 4px;
   font-size: 12px;
 }
-.turnRow > .phoneMenu {
+.turnRow > .menuTrigger {
   grid-area: 1 / 5;
 }
 
 /* The resting bar stays 28px high with 44px hit areas. An open row
    starts after the full button, so adjacent taps never overlap. */
-.roundWindow:has(.roundBody > :not([hidden], :empty, :global(.sr-only)))
+.roundWindow:not([data-split-glass]):has(
+    .roundBody > :not([hidden], :empty, :global(.sr-only))
+  )
   .turnRow {
   margin-bottom: 8px;
 }
@@ -288,20 +311,20 @@
   color: var(--tactical-warning);
 }
 .pendingSlot::before,
-.turnRow > .phoneMenu::before {
+.turnRow > .menuTrigger::before {
   content: '';
   align-self: center;
   width: 1px;
   height: 14px;
   background: var(--edge-box);
 }
-.phoneMenu {
+.menuTrigger {
   pointer-events: auto;
   display: flex;
   align-items: center;
   color: var(--tactical-text-strong);
 }
-.controls .row.turnRow :is(.status, .pending, .phoneMenu button) {
+.controls .row.turnRow :is(.status, .pending, .menuTrigger button) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -320,6 +343,12 @@
 .controls .row.turnRow button:is([aria-expanded='true'], :active) {
   color: var(--tactical-primary);
 }
+/* Returning focus to the menu must not mark it as the next order. */
+.controls .row.turnRow .menuTrigger button:focus-visible {
+  color: var(--tactical-text-strong);
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
 .controls .row.turnRow .heading .watching {
   position: absolute;
   top: 40px;
@@ -330,7 +359,7 @@
 /* Every pixel of the line is 44px of covered board, and a small board keeps
    at least 70% clear: there its parts close up. */
 @container battle (width < 580px) or (height < 580px) {
-  .controls .row.turnRow :is(.status, .pending, .phoneMenu button) {
+  .controls .row.turnRow :is(.status, .pending, .menuTrigger button) {
     padding-inline: 4px;
   }
   .controls .row.turnRow .livePhase {
@@ -352,11 +381,12 @@
   font-size: 12px;
 }
 .roundBody [data-testid='battle-goal-full'] [data-battle-row] {
+  padding-block: 4px;
   align-items: flex-start;
 }
 
 .roundWindow[data-expanded]:has([data-message-toggle][aria-expanded='true']) {
-  --round-width: min(16rem, 100%);
+  --round-width: 16rem;
 }
 @container battle (width < 360px) {
   .roundWindow[data-expanded]:has([data-message-toggle][aria-expanded='true'])
@@ -365,20 +395,14 @@
   }
 }
 
-.battle[data-panel='menu'] .roundWindow:has(.phoneMenu) {
-  width: min(236px, 100%);
+/* Only the body unfolds. Keep the row's glass and touch targets in place. */
+.battle[data-panel='menu'] .roundWindow {
   padding-bottom: 8px;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
-.battle[data-panel='menu'] .roundWindow:has(.phoneMenu) [data-battle-result] {
+.battle[data-panel='menu'] .roundWindow [data-battle-result] {
   visibility: hidden;
-}
-
-@container battle (width < 560px) and (height < 560px) {
-  .battle[data-panel='menu'] .roundWindow:has(.phoneMenu) {
-    width: min(190px, 100%);
-  }
 }
 
 /* A narrow landscape panel replaces the result until it closes.
@@ -411,7 +435,7 @@
 /* A partial row shows its name, rather than just a border. */
 @container battle (width < 360px) or ((height < 400px) and (orientation: landscape)) {
   .roundWindow[data-expanded] .roundBody[data-battle-panel='roster'] {
-    max-height: 128px;
+    max-height: 135px;
   }
 }
 

@@ -191,11 +191,37 @@ it.each([false, true])(
         .getByTestId('compact-menu')
         .querySelector('[data-icon-name]')!
         .getAttribute('data-icon-name');
+    const row = status.closest('[data-battle-window="round"]');
+    expect(row).toContainElement(screen.getByTestId('compact-menu'));
     expect(menu()).toBe('menu');
     rerender(bar('menu'));
     expect(menu()).toBe('menu');
   },
 );
+
+it('shows the objective before the phase instructions or the list of blockers', () => {
+  const base = view();
+  const game = {
+    ...base,
+    phaseQueueProjection: { ...base.phaseQueueProjection, blockers: ['a'] },
+    phaseAdvanceControl: { disabledReason: 'Atlas still needs to move.' },
+  } as unknown as IGameplayLayoutViewProps;
+  within(
+    false,
+    <BattleTopControls view={game} panel="goal" show={jest.fn()} />,
+  );
+  expect(screen.getByText(/Cripple 50%/)).toBeVisible();
+  const reason = screen.getByText('Atlas still needs to move.', {
+    selector: '[data-battle-row] span',
+  });
+  expect(reason).not.toBeVisible();
+  const toggle = screen.getByRole('button', { name: 'Phase instructions' });
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(reason).toBeVisible();
+  fireEvent.click(toggle);
+  expect(reason).not.toBeVisible();
+});
 
 describe('the count of units left to act', () => {
   const pendingView = (unresolvedUnits: string[], active = 'b') => {

@@ -8,7 +8,7 @@ import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import { viewerSideOf } from '../GameplayLayout.types';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import { turnInstruction } from '../turnSequence/turnPresentation';
-import { BattleRow, BattleSection } from './BattleWindow';
+import { BattleAction, BattleRow, BattleSection } from './BattleWindow';
 
 /** What wins this battle and how it stands, for the one who reads it. */
 export function BattleGoal({
@@ -17,6 +17,9 @@ export function BattleGoal({
   readonly view: IGameplayLayoutViewProps;
 }): React.ReactElement {
   const { currentState, config } = view.session;
+  const [expanded, setExpanded] = React.useState(false);
+  const instructions = React.useId();
+  const live = currentState.status !== GameStatus.Completed;
   const goal = shownBattleGoal(
     currentState,
     config.turnLimit,
@@ -25,28 +28,35 @@ export function BattleGoal({
   return (
     <BattleSection data-testid="battle-goal-full">
       <BattleRow>
-        <AppIcon name="objective" size="inline" />
         <span>
           <strong>{goal.label}</strong>
-          {currentState.status !== GameStatus.Completed && (
-            <span>{goal.detail}</span>
-          )}
+          {live && <span>{goal.detail}</span>}
           {goal.standing && <span>{goal.standing}</span>}
         </span>
-      </BattleRow>
-      {currentState.status !== GameStatus.Completed && (
-        <BattleRow>
-          <AppIcon name="info" size="inline" />
-          <span>{turnInstruction(currentState, viewerSideOf(view))}</span>
-        </BattleRow>
-      )}
-      {view.phaseQueueProjection?.blockers.length > 0 &&
-        view.phaseAdvanceControl?.disabledReason && (
-          <BattleRow>
-            <AppIcon name="warning" size="inline" />
-            <span>{view.phaseAdvanceControl.disabledReason}</span>
-          </BattleRow>
+        {live && (
+          <BattleAction
+            label="Phase instructions"
+            icon={expanded ? 'chevron-up' : 'info'}
+            aria-controls={instructions}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          />
         )}
+      </BattleRow>
+      {live && (
+        <BattleSection id={instructions} hidden={!expanded}>
+          <BattleRow>
+            <span>{turnInstruction(currentState, viewerSideOf(view))}</span>
+          </BattleRow>
+          {view.phaseQueueProjection?.blockers.length > 0 &&
+            view.phaseAdvanceControl?.disabledReason && (
+              <BattleRow>
+                <AppIcon name="warning" size="inline" />
+                <span>{view.phaseAdvanceControl.disabledReason}</span>
+              </BattleRow>
+            )}
+        </BattleSection>
+      )}
     </BattleSection>
   );
 }

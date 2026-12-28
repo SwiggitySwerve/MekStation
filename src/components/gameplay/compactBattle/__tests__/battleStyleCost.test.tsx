@@ -83,7 +83,9 @@ function askedOf(selector: string): string[] {
 
 it('reads the rules it guards', () => {
   const guarded = selectors.map(({ selector }) => selector);
-  expect(guarded).toContain('.roundWindow:has(.phoneMenu)');
+  expect(guarded).toContain(
+    '.roundWindow:not([data-expanded]):has(.roundBody > [data-map-label-inset])',
+  );
   expect(guarded).toContain(".row .unit:has([aria-pressed='true'])");
   expect(
     guarded.some((s) => s.includes('.panel[') && s.includes(':has(')),
