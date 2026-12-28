@@ -85,6 +85,27 @@ describe('planDockCommands', () => {
 });
 
 describe('CommandDeck on the live board', () => {
+  it('keeps all selected-unit GM commands visible during a common refusal', () => {
+    const ctx = makeCtx({ selectedUnitId: 'atlas', activeUnitId: null });
+    const plan = planDockCommands(
+      buildCommandRegistry(ctx, 'gm'),
+      ctx,
+      {
+        available: false,
+        reason: 'Board is behind.',
+      },
+      { hidePhaseAdvance: false },
+    );
+    render(<CommandDeck plan={plan} onDispatch={jest.fn()} />);
+    const group = within(screen.getByRole('group', { name: 'Unit orders' }));
+    const buttons = group.getAllByRole('button');
+    expect(buttons).toHaveLength(4);
+    for (const button of buttons) expect(button).toBeDisabled();
+    expect(
+      group.getByText('Board is behind.', { selector: '[data-refusal]' }),
+    ).toBeVisible();
+  });
+
   it('marks the orders with an icon, which share one row on a small screen', () => {
     const order = (weaponId: string, label: string) => ({
       weaponId,

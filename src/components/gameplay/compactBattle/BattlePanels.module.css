@@ -94,7 +94,7 @@
   letter-spacing: 0.01em;
   color: var(--tactical-text-strong);
 }
-.panel:not([data-battle-panel='unit']) .header span {
+.panel:not([data-battle-panel='unit']) .header > span {
   margin-right: auto;
   color: var(--tactical-text-secondary);
   white-space: nowrap;
@@ -557,6 +557,13 @@
   .panel[data-gm-tools] {
     width: min(16rem, 100%);
     max-height: min(100%, 116px);
+  }
+  /* The no-unit prompt replaces two rows. Leave half the next battle
+     order showing so the end of the list doesn't look like a hard stop. */
+  .panel[data-gm-tools]:has(
+      [data-gm-scope='unit'] > [data-refusal]:only-child
+    ) {
+    max-height: min(100%, 140px);
   }
 }
 

@@ -1709,6 +1709,74 @@ test('opening the other battle overlays leaves the same playable field and stage
   expect(await draft(page)).toEqual(staged);
 });
 
+test('empty Game Master tools show battle orders and a clear continuation on short screens @game', async ({
+  page,
+}) => {
+  await page.setViewportSize(viewport(320, 568));
+  await page.goto('/gameplay/games/demo?mode=gm');
+  await page.getByTestId('compact-orders').click();
+  const orders = page.getByTestId('command-group-gm');
+  await expect(orders.getByRole('button')).toHaveCount(5);
+  await expect(orders.getByText('Select a unit for its orders')).toBeVisible();
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [390, 844],
+  ]) {
+    await page.setViewportSize(viewport(width, height));
+    await expect(
+      orders.getByTestId('command-btn-gm.correct-attack'),
+    ).toBeInViewport({ ratio: 0.4 });
+    if (width === 390)
+      await expect(
+        orders.getByTestId('command-btn-gm.set-objective'),
+      ).toBeInViewport({ ratio: 1 });
+    await expectClearBoard(page, 'Game Master without a unit');
+  }
+  await page.getByTestId('unit-token-unit-player-1').click();
+  await expect(orders.getByRole('button')).toHaveCount(9);
+  await page.getByTestId('command-btn-gm.set-damage').click();
+  const header = page
+    .getByTestId('gm-intervention-confirmation')
+    .locator('[data-battle-heading]');
+  await expect(header).toContainText('Atlas');
+  await expect(header).toContainText('Left Arm');
+  for (const [width, height] of [
+    [390, 844],
+    [320, 568],
+    [568, 320],
+  ]) {
+    await page.setViewportSize(viewport(width, height));
+    await expect
+      .poll(() =>
+        header
+          .locator('h3, [data-place-choice] strong')
+          .evaluateAll((nodes) =>
+            nodes.every(
+              (el) =>
+                el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1,
+            ),
+          ),
+      )
+      .toBe(true);
+  }
+  await page.getByTestId('gm-intervention-cancel').click();
+  await page.getByTestId('command-btn-gm.set-heat-ammo').click();
+  for (const [width, height] of [
+    [568, 320],
+    [320, 568],
+  ]) {
+    await page.setViewportSize(viewport(width, height));
+    const heat = page.getByTestId('gm-value-heat');
+    await heat.fill(width === 320 ? '6' : '5');
+    await expect(heat).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('gm-value-rounds')).toBeInViewport({
+      ratio: 1,
+    });
+    await expectClearBoard(page, 'Game Master editing heat');
+  }
+});
+
 test('the battle menu opens the game master tools and they lead back @game', async ({
   page,
 }, info) => {

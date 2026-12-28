@@ -89,10 +89,9 @@ export function BattleHeading({
         <span data-heading-action="">{label}</span>
         {unit && side && (
           <>
-            {' '}
             <span
               aria-hidden="true"
-              className="mx-1"
+              className="mx-1 inline-flex align-middle"
               style={{
                 color: sideColor(
                   side,

@@ -235,7 +235,10 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       expect(
         within(unit).queryByTestId('command-btn-gm.set-damage'),
       ).toBeNull();
-      expect(within(unit).getByText(/unit/i)).toBeVisible();
+      expect(
+        within(unit).getByText('Select a unit for its orders'),
+      ).toBeVisible();
+      expect(within(unit).queryAllByRole('button')).toHaveLength(0);
       expect(screen.getByTestId('command-btn-gm.set-initiative')).toBeVisible();
       fireEvent.click(screen.getByTestId('unit-token-unit-player-1'));
       expect(

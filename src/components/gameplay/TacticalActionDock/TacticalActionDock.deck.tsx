@@ -177,10 +177,12 @@ export function CommandDeck({
                 availability.available ? [] : [availability.reason],
               ),
             );
+            // A missing unit locks its commands in the registry. A shared
+            // gate refusal leaves selected-unit commands in their places.
             const needsUnit =
               scope === 'unit' &&
               reasons.size === 1 &&
-              entries.every((entry) => !entry.availability.available);
+              entries.every((entry) => plan.locked.includes(entry));
             return (
               <BattleSection
                 key={scope}

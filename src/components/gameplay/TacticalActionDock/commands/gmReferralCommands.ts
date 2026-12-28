@@ -115,7 +115,7 @@ function selectedOrActiveUnitAvailability(
   ctx: Parameters<ITacticalCommand['availability']>[0],
 ): CommandAvailability {
   if (!ctx.selectedUnitId && !ctx.activeUnitId) {
-    return { available: false, reason: 'Select a unit first.' };
+    return { available: false, reason: 'Select a unit for its orders' };
   }
   return { available: true };
 }
