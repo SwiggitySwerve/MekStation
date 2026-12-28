@@ -28,6 +28,11 @@ import {
   resolveMountedFieldGunEntry,
 } from '@/utils/construction/infantry/fieldGuns';
 import {
+  isInfantrySourceAmmo,
+  platoonFieldGunLines,
+  unknownFieldGunLines,
+} from '@/utils/construction/infantry/infantrySourceMounts';
+import {
   resolveInfantryWeapon,
   UnresolvedInfantryWeaponError,
   type IResolvedInfantryWeapon,
@@ -72,6 +77,12 @@ const MOTIVE_TYPE_BY_HINT: ReadonlyMap<string, InfantryRecordSheetMotiveType> =
 
 /** Infantry-specific unit config fields. */
 export interface IInfantryUnitConfig extends IBaseRecordSheetUnitConfig {
+  /** The unit's equipment rows; the field gun lines are read from them. */
+  readonly equipment?: readonly {
+    readonly id?: string;
+    readonly name?: string;
+    readonly location?: string;
+  }[];
   /** Total troopers in the platoon. */
   platoonSize?: number;
   /** Construction composition. */
@@ -276,7 +287,19 @@ function resolveFieldGuns(
   unit: IInfantryUnitConfig,
   platoonSize: number,
 ): readonly IInfantryFieldGunSheet[] {
-  const listed = unit.fieldGuns ?? [];
+  // A gun the catalog lacks may stand only among the equipment rows; it prints
+  // by name, without figures.
+  const { guns: lines } = platoonFieldGunLines(unit);
+  const given = (unit.fieldGuns ?? []).filter(
+    ({ name }) =>
+      name === undefined || !isInfantrySourceAmmo({ id: name, name }),
+  );
+  const listed = [
+    ...given,
+    ...unknownFieldGunLines(lines)
+      .filter((line) => !given.some(({ name }) => name === line))
+      .map((name): InfantryFieldGunInput => ({ name, weaponId: name })),
+  ];
   const kinds = new Map<
     string | undefined,
     [InfantryFieldGunInput, ...InfantryFieldGunInput[]]

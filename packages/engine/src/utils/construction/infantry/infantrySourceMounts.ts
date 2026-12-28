@@ -125,11 +125,48 @@ export function mapInfantryMountedInstallations(
   });
 }
 
+/**
+ * Whether a platoon's line is a bin: the catalog's record of that name says so,
+ * or, for a name the catalog lacks, the name itself does.
+ */
 export const isInfantrySourceAmmo = (
   mount: Pick<InfantryEquipmentRow, 'id' | 'name'>,
-): boolean =>
-  getEquipmentEntry((mount.name ?? mount.id).replace(/:Shots\d+#/i, ''))
-    ?.shotsPerTon !== undefined;
+): boolean => {
+  const line = mount.name ?? mount.id;
+  const entry = getEquipmentEntry(line.replace(/:Shots\d+#/i, ''));
+  return entry
+    ? entry.shotsPerTon !== undefined
+    : /ammo|pods$|rounds$|:Shots\d+#/i.test(line);
+};
+
+/**
+ * A platoon's field gun lines by name, guns apart from bins: its `FIELD_GUNS`
+ * equipment rows, or the `fieldGuns` list of a unit that has no such row
+ * (BLKInfantryFile.java:229-230).
+ */
+export function platoonFieldGunLines(unit: {
+  readonly equipment?: readonly {
+    readonly id?: string;
+    readonly name?: string;
+    readonly location?: string;
+  }[];
+  readonly fieldGuns?: readonly {
+    readonly id?: string;
+    readonly name?: string;
+  }[];
+}): { readonly guns: string[]; readonly bins: string[] } {
+  const rows = (unit.equipment ?? []).filter(
+    ({ location }) => location === FIELD_GUNS,
+  );
+  const names = (rows.length > 0 ? rows : (unit.fieldGuns ?? [])).flatMap(
+    ({ id, name }) => name ?? id ?? [],
+  );
+  const isBin = (name: string) => isInfantrySourceAmmo({ id: name, name });
+  return {
+    guns: names.filter((name) => !isBin(name)),
+    bins: names.filter(isBin),
+  };
+}
 
 interface InternalMountRow {
   readonly assignmentId?: string;
@@ -348,6 +385,19 @@ export function removeMountedInstallationRow(
     (inst) => inst.location === FIELD_GUNS && !isBin(inst),
   );
   const removedGroup = ammoGroup(row(target));
+  // Nothing says what an unknown gun fired. Once no unknown gun is left, a bin
+  // goes with it unless a gun left behind fires it.
+  const isUnknown = (inst: IInfantryMountedInstallation) =>
+    unknownFieldGunLines([inst.name]).length > 0;
+  if (isUnknown(target) && !guns.some(isUnknown)) {
+    const fired = new Set(guns.map((inst) => ammoGroup(row(inst))));
+    return remaining.filter(
+      (inst) =>
+        inst.location !== FIELD_GUNS ||
+        guns.includes(inst) ||
+        fired.has(ammoGroup(row(inst))),
+    );
+  }
   if (removedGroup === undefined) {
     return guns.length > 0
       ? remaining
