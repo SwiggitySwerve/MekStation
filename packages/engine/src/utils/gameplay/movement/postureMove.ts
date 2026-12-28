@@ -1,25 +1,39 @@
 /** Which posture orders may share a move (MegaMek 48fcb2f64). */
+import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   MovementType,
+  type IEnvironmentalConditions,
   type IMovementCapability,
+  type IUnitGameState,
   type StandUpMode,
 } from '@/types/gameplay';
 
 import { canUnitGoProne } from '../gameSessionProne';
-import { isMekStyleHullDownExitCapability } from './hullDownExit';
+import {
+  isMekStyleHullDownExitCapability,
+  getGoProneMpCost,
+} from './hullDownExit';
+import { resolveMovementCapabilityWithUnitLegProfile } from './lateralShift';
+import { mpSpentBeforeFall } from './movingOnAfterFall';
+import { getEnvironmentalMaxMP } from './validation';
 
 /**
  * Why the orders cannot share one move, or null. A careful stand takes the
  * whole move, and a prone 'Mech may only turn or get up
  * (MoveStep.java:2437-2445). A hull-down unit goes prone only where it is.
- * Turns and Evade go with going prone and going hull down (MoveStep.java:2248-2257, :2872-2897).
+ * Turns and Evade go with going prone and going hull down (MoveStep.java:2248-2257, :2872-2897),
+ * but a move ends in one of the two.
  */
 export function postureMoveRefusal(order: {
   readonly standUpMode?: StandUpMode;
   readonly goProneAttempt?: boolean;
+  readonly hullDownEntryAttempt?: boolean;
   readonly leavesHex: boolean;
   readonly hullDown?: boolean;
 }): string | null {
+  if (order.goProneAttempt && order.hullDownEntryAttempt) {
+    return 'A move ends prone or hull down, not both';
+  }
   if (order.standUpMode === 'careful' && order.leavesHex) {
     return 'Careful stand consumes the movement for this turn';
   }
@@ -81,4 +95,26 @@ export function goProneRefusal(order: {
   return mekStyle
     ? null
     : 'Hull-down go-prone is only available for Mek-style movement';
+}
+
+/**
+ * The gait of a drop ordered alone, from the unit's feet: a walk, or a run
+ * once the walk MP is used up (MoveStep.java:2460-2540).
+ */
+export function goProneGait(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+  conditions?: IEnvironmentalConditions,
+): MovementType {
+  const legs =
+    resolveMovementCapabilityWithUnitLegProfile(unit, capability) ?? capability;
+  const walkMP = getEnvironmentalMaxMP(
+    legs,
+    MovementType.Walk,
+    getHeatMovementPenalty(unit.heat),
+    conditions,
+  );
+  return mpSpentBeforeFall(unit) + getGoProneMpCost(unit) > walkMP
+    ? MovementType.Run
+    : MovementType.Walk;
 }

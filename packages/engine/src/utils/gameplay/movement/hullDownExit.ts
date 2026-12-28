@@ -82,6 +82,13 @@ function getStandingHullDownEntryCost(
   return STANDING_HULL_DOWN_ENTRY_MP_COST;
 }
 
+/** The drop is 1 MP from the feet and free from hull down (GoProneStep.java:55-59). */
+export function getGoProneMpCost(unit: {
+  readonly hullDown?: boolean;
+}): number {
+  return unit.hullDown === true ? 0 : 1;
+}
+
 export function getHullDownEntryCost(
   unit: HullDownEntryUnitState,
   capability: IMovementCapability,

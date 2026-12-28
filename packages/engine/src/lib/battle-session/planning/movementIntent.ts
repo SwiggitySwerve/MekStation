@@ -59,6 +59,7 @@ import {
   standUpHeatCost,
 } from '@/utils/gameplay/movement/declaredHeat';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
+import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 import {
   calculateAttackerMovementModifier,
   calculateMovementHeat,
@@ -67,8 +68,12 @@ import {
   movingOnRefusal,
   mpSpentBeforeFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
-import { moverBeforeProne } from '@/utils/gameplay/movement/postureMove';
+import {
+  goProneGait,
+  moverBeforeProne,
+} from '@/utils/gameplay/movement/postureMove';
 import { proneTurnRefusal } from '@/utils/gameplay/movement/proneTurn';
+import { destroyedGyroBlockedReason } from '@/utils/gameplay/movement/runtimeCapability';
 import { sprintBlockedReason } from '@/utils/gameplay/movement/sprint';
 import {
   hasPendingStandaloneStandUp,
@@ -345,6 +350,7 @@ const CANDIDATE_MODES: readonly MovementType[] = [
 function draftModes(
   state: IMovementIntentState,
   unit: IUnitGameState | undefined,
+  { capability, environmentalConditions }: IBudgetProjectionContext,
 ): readonly MovementType[] {
   if (draftRefusal(state, unit)) return [];
   if (draftsPosture(state, 'EVADE')) return [MovementType.Evade];
@@ -352,9 +358,15 @@ function draftModes(
   if (state.items.some((item) => item.kind === 'locomotion')) {
     return CANDIDATE_MODES;
   }
-  // In place the drop is free from hull down and walked from the feet.
+  // In place the drop is free from hull down; from the feet it is a walk, or
+  // a run once the walk MP is used up.
   if (draftsPosture(state, 'GO_PRONE')) {
-    return [unit?.hullDown ? MovementType.Stationary : MovementType.Walk];
+    if (unit?.hullDown) return [MovementType.Stationary];
+    return [
+      unit
+        ? goProneGait(unit, capability, environmentalConditions)
+        : MovementType.Walk,
+    ];
   }
   if (draftsPosture(state, 'HULL_DOWN')) return [MovementType.Walk];
   return CANDIDATE_MODES;
@@ -500,7 +512,8 @@ export function selectBudgetOptions(
     ((hasLocomotion || context.plottingRoute === true) &&
       capability.backward === true);
   const options: IBudgetOption[] = [];
-  for (const mode of draftModes(state, resolvedUnit)) {
+  const draftFacts = { ...context, environmentalConditions };
+  for (const mode of draftModes(state, resolvedUnit, draftFacts)) {
     if (goesBackward && !mayMoveBackward(capability, mode)) continue;
     // A unit that stays down turns at a walk or a run, or evades.
     if (
@@ -522,6 +535,18 @@ export function selectBudgetOptions(
       continue;
     }
     if (resolvedUnit && movingOnRefusal(resolvedUnit, mode)) continue;
+    // A posture draft has no route for the commit check to refuse.
+    if (
+      resolvedUnit &&
+      selectLedgerTotalMpForMode(state, mode) > 0 &&
+      destroyedGyroBlockedReason(
+        resolvedUnit,
+        movementModeForPath(mode, effectiveCapability),
+        context.session?.config.optionalRules,
+      )
+    ) {
+      continue;
+    }
     if (
       mode === MovementType.Evade &&
       (effectiveCapability.evadeBarred ||
