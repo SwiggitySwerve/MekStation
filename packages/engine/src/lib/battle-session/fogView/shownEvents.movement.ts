@@ -270,6 +270,8 @@ export const MOVEMENT_RULES = {
       unitId: 'contact',
       retreatEdge: 'contact',
       turn: 'contact',
+      // Whoever sees the squad sees what it clings to: they share a hex.
+      capturedBy: 'contact',
     } satisfies Record<keyof IUnitRetreatedPayload, Field>),
     leaves: () => true,
   } as IRule,

@@ -27,7 +27,10 @@ import type {
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import { isSalvageFor } from '@/lib/battle-session/outcome/deltaExitReason';
+import {
+  isSalvageFor,
+  readDeltaExitReason,
+} from '@/lib/battle-session/outcome/deltaExitReason';
 import {
   squadWreckIsLost,
   type SalvageDiceCampaign,
@@ -202,7 +205,8 @@ export function deriveCoopBattleConsequences(input: {
   const { outcome, campaign, playerSide, missionPayout, designations } = input;
 
   // Roster changes — every player-side unit that took damage or was
-  // destroyed. An intact unit produces no change event.
+  // destroyed, and a squad carried off by a side that kept the field, which is
+  // lost like a destroyed unit. Any other intact unit produces no change event.
   const rosterChanges: ICoopRosterChange[] = [];
   // Salvage — a coarse estimate from what the OpFor left on the field. A richer
   // loop computes BV-weighted salvage; the default credits a flat
@@ -212,14 +216,17 @@ export function deriveCoopBattleConsequences(input: {
 
   for (const delta of outcome.unitDeltas) {
     if (delta.side === playerSide) {
-      if (delta.finalStatus === UnitFinalStatus.Intact) {
+      const carriedOff =
+        readDeltaExitReason(outcome, delta) === 'captured' &&
+        outcome.report.winner !== playerSide;
+      if (delta.finalStatus === UnitFinalStatus.Intact && !carriedOff) {
         continue;
       }
       rosterChanges.push({
         unitId: delta.unitId,
         designation: designations[delta.unitId] ?? delta.unitId,
         status:
-          delta.finalStatus === UnitFinalStatus.Destroyed
+          carriedOff || delta.finalStatus === UnitFinalStatus.Destroyed
             ? 'destroyed'
             : 'damaged',
       });

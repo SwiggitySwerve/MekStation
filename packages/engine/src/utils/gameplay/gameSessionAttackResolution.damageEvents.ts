@@ -117,6 +117,8 @@ export function emitDamageCriticalEvents(input: {
   readonly buildTargetCriticalEdgeOptions: CriticalEdgeOptionsFactory;
   /** The bin the hit's round came from. */
   readonly roundBin?: IAmmoSlotState;
+  /** What a glancing blow adds to the critical rolls. */
+  readonly glancingModifier?: number;
   /** Of the critical roll a pop-up mine adds; undefined for other weapons. */
   readonly mineModifier?: number;
 }): { session: IGameSession; damageResult: AttackDamageResult } {
@@ -262,6 +264,7 @@ export function emitDamageCriticalEvents(input: {
       input.roundBin,
       firstHit,
       input.targetStateForDamage.armorTypeByLocation,
+      input.glancingModifier,
     );
   if (firstHit && !firstHit.destroyed && extraRoll !== undefined)
     rollUnopened(firstHit.location as CombatLocation, extraRoll);

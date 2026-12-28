@@ -25,7 +25,8 @@ tell that the other side has entries.
 - The members of a side share what any of them sees, a unit the computer plays
   for them included. Sight is the sight of the battle rules
   (`utils/gameplay/visibility.ts`). Wrecks and units that left the map see
-  nothing.
+  nothing. Exits recorded one right after another happen at once: whoever saw a
+  unit before the first of them is told that it left.
 - Only new hidden battles carry `flightSight` in their opening. Older battles keep
   measuring range to the current hex and choosing fire at the point of passage.
   With this flag a unit on the ground sees an aircraft in flight whose path came near enough

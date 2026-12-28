@@ -67,8 +67,8 @@ export interface INativeAttackHit {
   readonly physical?: boolean;
   /** A gas cloud, which open ground does not double on a platoon. */
   readonly gas?: boolean;
-  /** Inside a vehicle: no open ground, but the air counts. */
-  readonly aboard?: boolean;
+  /** Inside a vehicle or building: no open ground, but the air counts. */
+  readonly indoors?: boolean;
   /**
    * A blast, which harms a platoon twice as much and every trooper of a squad.
    * It finds a platoon in the open always, or as the ground has it.
@@ -273,7 +273,7 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly grid?: IHexGrid;
   readonly lance?: boolean;
   readonly gas?: boolean;
-  readonly aboard?: boolean;
+  readonly indoors?: boolean;
   readonly fromFront?: boolean;
   readonly areaEffect?: INativeAttackHit['areaEffect'];
   readonly hitKind?: ArmorHitKind | null;

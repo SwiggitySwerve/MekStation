@@ -4,7 +4,11 @@
  * at -2 where the armor held, a trooper of a squad killed on 10 or more, and
  * half the usual points against a platoon.
  */
-import type { IDamageAppliedPayload, IGameEvent } from '@/types/gameplay';
+import type {
+  IAttackDeclaredPayload,
+  IDamageAppliedPayload,
+  IGameEvent,
+} from '@/types/gameplay';
 
 import {
   buildScenario,
@@ -125,6 +129,43 @@ describe('tandem-charge SRMs', () => {
       );
       expect(damageTo(events)[0].structureRemaining).toBeGreaterThan(0);
       expect(criticals(events).length > 0).toBe(reached);
+    },
+  );
+
+  // SRMTandemChargeHandler.java: a glancing hit makes the roll -4, and the
+  // blow itself takes 2 more (TWDamageManager.java:3179).
+  // A BattleMech's criticals start at 8 and a tank's at 6 (Tank.java:2062), so
+  // each takes the highest roll that -6 leaves short and -4 does not.
+  it.each([
+    ['a BattleMech', ATLAS, [6, 6]],
+    ['a tank', TANK, [6, 5]],
+  ] as const)(
+    'roll at -6 on a glancing hit on a low-profile %s',
+    (_name, file, crit) => {
+      const quirks = { ...readCatalogUnit(file), quirks: ['low_profile'] };
+      // The two missiles make the same rolls.
+      const rolled = (attack: readonly [number, number]) => {
+        const battle = catalogBattle(TANDEM, 3, quirks);
+        const hit = [3, 4, ...single(...crit, 1, 1, 1, 1)];
+        const { events } = battle.fire(
+          [srmOf(battle).id],
+          [...attack, 1, 1, ...hit, ...hit],
+        );
+        const [declared] = payloads<IAttackDeclaredPayload>(
+          events,
+          GameEventType.AttackDeclared,
+        );
+        return {
+          events,
+          toHit: declared.weaponAttacks![0].toHitNumber!,
+        };
+      };
+      const clean = rolled([6, 6]);
+      expect(criticals(clean.events).length).toBeGreaterThan(0);
+      // A roll of exactly the number needed is a glancing hit.
+      const glancing = rolled([clean.toHit - 1, 1]);
+      expect(damageTo(glancing.events).length).toBeGreaterThan(0);
+      expect(criticals(glancing.events)).toEqual([]);
     },
   );
 

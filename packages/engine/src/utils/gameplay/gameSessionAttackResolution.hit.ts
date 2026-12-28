@@ -732,6 +732,7 @@ function applyHitGroup(
     d6Roller,
     buildTargetCriticalEdgeOptions,
     roundBin,
+    glancingModifier: glancing.criticalHitModifier,
     mineModifier: popUpMineCriticalModifier(
       input.weaponId,
       input.weaponName,

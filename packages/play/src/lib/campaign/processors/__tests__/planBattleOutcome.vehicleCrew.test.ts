@@ -349,6 +349,8 @@ it('never captures somebody an old injury killed in the battle', () => {
       campaign,
       outcome,
       roster.map((entry) => ({ ...entry, status })),
+      [],
+      false,
     );
     return held.length + lost.length;
   };

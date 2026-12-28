@@ -1,4 +1,5 @@
 import { withUnitState } from '@/__tests__/helpers/sessionState';
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import {
   Facing,
   GameEventType,
@@ -202,6 +203,65 @@ describe('requestSpot', () => {
       expect(spot(at(10, true))).toBeNull();
       expect(spot(at(11))).toBeNull();
     });
+  });
+
+  // Entity.java:2297 and :11287-11293: getting off leaves a unit inactive.
+  it('rejects a platoon that got off its carrier this turn', () => {
+    const { session } = catalogBattle(
+      'vehicles/Heavy Tracked APC',
+      10,
+      undefined,
+      [],
+      { friend: 'infantry/clan-foot-point-rifle' },
+    );
+    const state = () => session.getSession().currentState;
+    const reach = (phase: GamePhase): void => {
+      do session.advancePhase();
+      while (state().phase !== phase);
+    };
+    const drive = (kind: 'load' | 'unload'): void =>
+      session.applyMovement(
+        'attacker',
+        state().units.attacker.position,
+        state().units.attacker.facing,
+        MovementType.Stationary,
+        undefined,
+        undefined,
+        { cargo: { kind, unitIds: ['friend'] } },
+      );
+    reach(GamePhase.Movement);
+    session.applyMovement(
+      'attacker',
+      state().units.friend.position,
+      state().units.attacker.facing,
+      MovementType.Walk,
+      undefined,
+      undefined,
+      { cargo: { kind: 'load', unitIds: ['friend'] } },
+    );
+    reach(GamePhase.Movement);
+    drive('unload');
+    reach(GamePhase.WeaponAttack);
+    expect(state().units.friend).toBeDefined();
+
+    expect(() => session.requestSpot('friend', 'target')).toThrow(
+      'This unit cannot spot.',
+    );
+  });
+
+  // Tank.java:2377-2379.
+  it('rejects a vehicle with a stunned crew', () => {
+    const stunned = {
+      kind: 'vehicle',
+      state: { motive: { crewStunnedPhases: 1 } },
+    } as unknown as IGameSession['currentState']['units'][string]['combatState'];
+    expect(() =>
+      requestSpot(
+        weaponAttackSession({ combatState: stunned }),
+        'player-a',
+        'opponent-a',
+      ),
+    ).toThrow('This unit cannot spot.');
   });
 
   it('rejects friendly and terminal targets', () => {

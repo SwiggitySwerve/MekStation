@@ -4,21 +4,30 @@
  * bar which attack, and what the computer does with a swarm.
  */
 import type { IMovementEvent } from '@/simulation/ai/AIPlayerEvents';
-import type { IGameSession } from '@/types/gameplay';
+import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
+import recorded from '@/lib/events/replay/__fixtures__/swarmedHostFled.recorded.json';
+import { COMBAT_MISSION_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMissionBaselineSchemaPack';
+import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   GamePhase,
   GameSide,
+  GameStatus,
   MovementType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import { resolveSwarmDamage } from '@/utils/gameplay/battlearmor/swarmSession';
 import { createVTOLCrashCheckEvent } from '@/utils/gameplay/gameEvents';
+import { createSwarmAttachedEvent } from '@/utils/gameplay/gameEvents/battleArmorSwarm';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { resolveAllAttacks } from '@/utils/gameplay/gameSessionAttackResolution';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { hexNeighbors } from '@/utils/gameplay/hexMath';
+import { exitProgress } from '@/utils/gameplay/objectives/battleMission';
 import {
   platoonMayAttackLegs,
   platoonMaySwarm,
@@ -27,14 +36,18 @@ import { swarmFacts } from '@/utils/gameplay/physicalAttacks/swarmAttack';
 
 import { chooseAIShakeOffOrder } from '../aiShakeOffSwarm';
 import { createMinimalGrid } from '../GameEngine.helpers';
+import { InteractiveSession } from '../InteractiveSession';
 import {
   adapted,
   catalogBattle,
+  pilot,
+  place,
   readCatalogUnit,
   type CatalogUnitFile,
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
+import { recordEvent } from './recordEvent';
 import { attach } from './swarmBattle.test-helpers';
 
 const ELEMENTAL = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
@@ -417,5 +430,158 @@ describe("a computer driver's shake-off", () => {
 
   it('is not ordered against riders who do no damage', () => {
     expect(order(DONKEY, false).result).toBeNull();
+  });
+});
+
+// TWGameManager.java:6411-6430.
+describe('a swarmed unit that leaves the map', () => {
+  it('takes the squad with it, so neither is left on the field', () => {
+    const battle = attach(catalogBattle(ELEMENTAL, 0));
+    place(battle.session, {
+      attacker: { q: 0, r: -20 },
+      target: { q: 0, r: -20 },
+    });
+    battle.session.declareWithdrawal('target', 'north');
+    battle.session.advancePhase();
+
+    expect(
+      session(battle)
+        .events.filter(({ type }) => type === GameEventType.UnitRetreated)
+        .map(({ actorId }) => actorId),
+    ).toEqual(['attacker', 'target']);
+    expect(units(battle).attacker).toMatchObject({
+      hasRetreated: true,
+      capturedBy: 'target',
+    });
+    expect(units(battle).target.capturedBy).toBeUndefined();
+    expect(units(battle).target.swarmedByUnitId).toBeUndefined();
+    // Nothing is left on either side.
+    expect(session(battle).currentState.result).toMatchObject({
+      winner: 'draw',
+    });
+    const { unitDeltas } = deriveCombatOutcome(session(battle));
+    expect(
+      unitDeltas.map(({ unitId, exitReason, destroyed }) => [
+        unitId,
+        exitReason,
+        destroyed,
+      ]),
+    ).toEqual([
+      ['attacker', 'captured', false],
+      ['target', 'retreated', false],
+    ]);
+  });
+
+  // MegaMek gives the captured squad no way it fled (:6428-6432).
+  it('does not count the squad as through the edge it was bound for', () => {
+    const battle = attach(catalogBattle(ELEMENTAL, 0));
+    place(battle.session, {
+      attacker: { q: 0, r: -20 },
+      target: { q: 0, r: -20 },
+    });
+    battle.session.declareWithdrawal('attacker', 'north');
+    battle.session.declareWithdrawal('target', 'north');
+    battle.session.advancePhase();
+    expect(units(battle).attacker.retreatTargetEdge).toBe('north');
+
+    const exit = {
+      edge: 'north' as const,
+      percent: 100,
+      unitIds: ['attacker'],
+    };
+    expect(
+      exitProgress({
+        units: units(battle),
+        mission: {
+          kind: 'convoy',
+          attacker: 'player',
+          crippledAtStart: [],
+          exit,
+        },
+      }),
+    ).toEqual({ through: 0, possible: 0, needed: 1 });
+  });
+
+  // Written by the code before an exit could say it was a capture.
+  it('replays a log recorded without capturedBy as it was', () => {
+    const events = recorded.events as unknown as readonly IGameEvent[];
+    const registry = new ReplaySchemaRegistry({
+      events: COMBAT_MISSION_BASELINE_SCHEMA_PACK,
+    });
+    const exits = events.filter(
+      ({ type }) => type === GameEventType.UnitRetreated,
+    );
+    expect(exits).toHaveLength(1);
+    for (const { type, payload } of exits)
+      expect(() => registry.upcast(type, 1, payload)).not.toThrow();
+    const state = hydrateGameSessionFromEvents(
+      events[0]!.gameId,
+      events,
+    ).currentState;
+    expect(JSON.parse(JSON.stringify(state))).toEqual(recorded.currentState);
+  });
+
+  it('reads a capture through the strict schema, and nothing but a unit id', () => {
+    const registry = new ReplaySchemaRegistry({
+      events: COMBAT_MISSION_BASELINE_SCHEMA_PACK,
+    });
+    const exit = { unitId: 'squad', retreatEdge: 'north', turn: 3 };
+    expect(() =>
+      registry.upcast('unit_retreated', 1, { ...exit, capturedBy: 'host' }),
+    ).not.toThrow();
+    expect(() =>
+      registry.upcast('unit_retreated', 1, { ...exit, capturedBy: 5 }),
+    ).toThrow();
+  });
+});
+
+// A concession is MekStation's own end of a battle: only its units leave.
+describe('a side that concedes while another side swarms it', () => {
+  it('leaves that squad on the field, freed from its host', () => {
+    const battle = new InteractiveSession(
+      8,
+      0,
+      new SeededRandom(7),
+      createMinimalGrid(8),
+      [adapted(ATLAS, GameSide.Player, 'host')],
+      [
+        adapted(ELEMENTAL, GameSide.Opponent, 'squad'),
+        adapted(ATLAS, GameSide.Third, 'third'),
+      ],
+      [
+        pilot('host', GameSide.Player),
+        pilot('squad', GameSide.Opponent),
+        pilot('third', GameSide.Third),
+      ],
+      {},
+      () => 3,
+      [],
+      ['elimination'],
+      7,
+      undefined,
+      undefined,
+      { sequencedTurns: false },
+    );
+    battle.advancePhase();
+    recordEvent(battle, ({ id, currentState }, sequence) =>
+      createSwarmAttachedEvent({
+        gameId: id,
+        sequence,
+        turn: currentState.turn,
+        phase: currentState.phase,
+        unitId: 'squad',
+        targetUnitId: 'host',
+        rollTotal: 9,
+        targetNumber: 5,
+      }),
+    );
+    battle.concede(GameSide.Player);
+
+    const state = battle.getSession().currentState;
+    expect(state.units.host.hasRetreated).toBe(true);
+    expect(state.units.squad.hasRetreated ?? false).toBe(false);
+    expect(state.units.squad.isSwarming ?? false).toBe(false);
+    // The two sides left standing fight on.
+    expect(state.status).toBe(GameStatus.Active);
   });
 });

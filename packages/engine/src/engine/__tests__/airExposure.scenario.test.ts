@@ -4,7 +4,7 @@
  */
 import type { AirTaintKind, IHexCoordinate } from '@/types/gameplay';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { resolveAirExposure } from '@/utils/gameplay/airExposure';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
@@ -18,6 +18,8 @@ const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const SUITED = 'infantry/foot-platoon-laser-xct';
 const UNSEALED = 'vehicles/Manticore Heavy Tank';
 const SEALED = 'vehicles/Rommel Tank (Sealed)';
+const SEALED_CARRIER = "vehicles/Packrat LRPV 'Gespenst'";
+const UNSEALED_CARRIER = 'vehicles/Heavy Tracked APC';
 
 /** A battle in which nobody does anything; every die is a 3. */
 function waiting(
@@ -107,4 +109,64 @@ it('kills the crew of an unsealed vehicle after 90 turns', () => {
   ).toMatchObject([{ turn: 91, phase: GamePhase.End }]);
   expectReloads(tank.session.getSession());
   expect(waiting(SEALED).through(91).destroyed ?? false).toBe(false);
+});
+
+/** The platoon aboard `carrier` from the first turn, both waiting. */
+function riding(carrier: string) {
+  const { session } = catalogBattle(carrier, 10, ATLAS, [], {
+    friend: SUITED,
+    conditions: createEnvironmentalConditions({
+      taint: 'tainted',
+      taintKind: 'poison',
+    }),
+  });
+  const state = () => session.getSession().currentState;
+  const reach = (turn: number, phase: GamePhase): void => {
+    for (let phases = 0; phases < 1000; phases++) {
+      if (state().turn === turn && state().phase === phase) return;
+      session.advancePhase();
+    }
+    throw new Error(`Never reached turn ${turn}, ${phase}`);
+  };
+  const drive = (kind: 'load' | 'unload'): void => {
+    const to = kind === 'load' ? state().units.friend : state().units.attacker;
+    session.applyMovement(
+      'attacker',
+      to.position,
+      state().units.attacker.facing,
+      kind === 'load' ? MovementType.Walk : MovementType.Stationary,
+      undefined,
+      undefined,
+      { cargo: { kind, unitIds: ['friend'] } },
+    );
+  };
+  // The battle opens in the weapon phase of turn 1.
+  reach(2, GamePhase.Movement);
+  drive('load');
+  const troopers = () =>
+    (state().passengers?.friend?.unit ?? state().units.friend).structure
+      .platoon;
+  return { session, reach, drive, troopers };
+}
+
+// TaintedAtmosphereRules.java:316-321.
+it('does not count the turns aboard a sealed vehicle', () => {
+  const { session, reach, drive, troopers } = riding(SEALED_CARRIER);
+  const whole = troopers();
+  reach(32, GamePhase.Movement);
+  expect(troopers()).toBe(whole);
+  drive('unload');
+  reach(33, GamePhase.Movement);
+  expect(troopers()).toBe(whole);
+  expectReloads(session.getSession());
+});
+
+it('wears down a platoon aboard an unsealed vehicle', () => {
+  const { session, reach, troopers } = riding(UNSEALED_CARRIER);
+  const whole = troopers()!;
+  reach(31, GamePhase.Movement);
+  expect(troopers()).toBe(whole);
+  reach(32, GamePhase.Movement);
+  expect(troopers()).toBeLessThan(whole);
+  expectReloads(session.getSession());
 });

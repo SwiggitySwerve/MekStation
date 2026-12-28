@@ -403,6 +403,7 @@ function strikeVehicle(
     d6Roller: params.d6Roller,
     emitDamage,
     roundBin,
+    glancingModifier: params.glancingModifier,
     mineModifier: physical
       ? undefined
       : popUpMineCriticalModifier(

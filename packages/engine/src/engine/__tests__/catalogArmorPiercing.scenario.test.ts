@@ -191,6 +191,10 @@ describe('the critical roll of an armor-piercing round', () => {
     expect(on('Reactive')).toBeUndefined();
   });
 
+  it('is 2 worse on a glancing hit', () => {
+    expect(armorPiercingCriticalModifier(bin, hit, undefined, -2)).toBe(-3);
+  });
+
   it('is not rolled once the structure is reached', () => {
     const opened = { ...hit, structureDamage: 1 };
     expect(

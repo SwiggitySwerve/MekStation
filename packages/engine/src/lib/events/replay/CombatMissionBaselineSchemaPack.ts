@@ -269,6 +269,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       retreatEdge: mapEdgeSchema,
       turn: finiteNumber,
+      capturedBy: z.string().optional(),
     })
     .strict(),
   [GameEventType.ArrivalHexChosen]: z

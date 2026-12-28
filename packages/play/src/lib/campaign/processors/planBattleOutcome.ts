@@ -215,6 +215,7 @@ export function planBattleOutcome({
     // As the battle left them: a strained old injury can have killed someone.
     roster.map((entry) => ({ ...entry, ...battlePatches.get(entry.pilotId) })),
     crewDeltas,
+    holdsField,
   );
   // Whoever was gone before this battle was applied is not there to be taken.
   const wasThere = ({ pilotId }: { readonly pilotId: string }) =>

@@ -301,6 +301,7 @@ const SOURCE = {
   isRetreating: 'battle',
   retreatTargetEdge: 'battle',
   hasRetreated: 'battle',
+  capturedBy: 'battle',
   hasEjected: 'battle',
   isWithdrawing: 'battle',
   crippledInTurn: 'battle',
