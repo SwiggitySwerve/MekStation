@@ -204,31 +204,13 @@ function postureOrders(state: IMovementIntentState) {
   };
 }
 
-/**
- * Why no movement mode can declare the drafted orders together, or null.
- * `plottingRoute` asks for the next waypoint, which leaves the hex and so may
- * lift a refusal.
- */
-export function draftRefusal(
-  state: IMovementIntentState,
-  plottingRoute = false,
-): string | null {
+/** Why no movement mode can declare the drafted orders together, or null. */
+export function draftRefusal(state: IMovementIntentState): string | null {
   const move = state.items.find(
     (item): item is LocomotionItem => item.kind === 'locomotion',
   );
   const leavesHex = (move?.legs.length ?? 0) > 0;
-  const order = {
-    ...postureOrders(state),
-    evades: draftsPosture(state, 'EVADE'),
-  };
-  const refusal = postureMoveRefusal({
-    ...order,
-    leavesHex,
-    turns: move !== undefined && !leavesHex,
-  });
-  return plottingRoute && !postureMoveRefusal({ ...order, leavesHex: true })
-    ? null
-    : refusal;
+  return postureMoveRefusal({ ...postureOrders(state), leavesHex });
 }
 
 /**

@@ -67,6 +67,7 @@ import {
   movingOnRefusal,
   mpSpentBeforeFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { moverBeforeProne } from '@/utils/gameplay/movement/postureMove';
 import { sprintBlockedReason } from '@/utils/gameplay/movement/sprint';
 import {
   hasPendingStandaloneStandUp,
@@ -338,11 +339,8 @@ const CANDIDATE_MODES: readonly MovementType[] = [
  * movement. Going prone, or hull down, where the unit is has one way to be
  * declared. Orders that cannot share a move have none.
  */
-function draftModes(
-  state: IMovementIntentState,
-  plottingRoute?: boolean,
-): readonly MovementType[] {
-  if (draftRefusal(state, plottingRoute)) return [];
+function draftModes(state: IMovementIntentState): readonly MovementType[] {
+  if (draftRefusal(state)) return [];
   if (draftsPosture(state, 'EVADE')) return [MovementType.Evade];
   if (draftsPosture(state, 'CAREFUL_STAND')) return [MovementType.Walk];
   if (state.items.some((item) => item.kind === 'locomotion')) {
@@ -460,7 +458,10 @@ export function selectBudgetOptions(
   // A Jump turns free and declares no hexes, so a drafted same-hex turn is a
   // ground move only (the engine would accept it as a free Jump turn).
   const sameHexTurnDrafted = selectSameHexTurn(state) !== undefined;
-  const accountingUnit = resolvedUnit ?? STANDING_FALLBACK_UNIT;
+  // A draft that ends prone never gets a hull-down unit up first.
+  const goesProne = draftsPosture(state, 'GO_PRONE');
+  const orderUnit = resolvedUnit && moverBeforeProne(resolvedUnit, goesProne);
+  const accountingUnit = orderUnit ?? STANDING_FALLBACK_UNIT;
   const effectiveCapability = resolvedUnit
     ? (resolveMovementCapabilityWithUnitLegProfile(
         resolvedUnit,
@@ -480,7 +481,7 @@ export function selectBudgetOptions(
     ((hasLocomotion || context.plottingRoute === true) &&
       capability.backward === true);
   const options: IBudgetOption[] = [];
-  for (const mode of draftModes(state, context.plottingRoute)) {
+  for (const mode of draftModes(state)) {
     if (goesBackward && !mayMoveBackward(capability, mode)) continue;
     // A prone turn is a walk or a run.
     if (stayProne && mode !== MovementType.Walk && mode !== MovementType.Run) {
@@ -538,10 +539,10 @@ export function selectBudgetOptions(
         jumpHexes,
         standingHeat:
           !stayProne &&
-          resolvedUnit &&
+          orderUnit &&
           (standUpInLedger || hasLocomotion) &&
-          getsUpForOrder(resolvedUnit, mode)
-            ? standUpHeatCost(resolvedUnit)
+          getsUpForOrder(orderUnit, mode)
+            ? standUpHeatCost(orderUnit)
             : 0,
         movementHeatProfile: context.movementHeatProfile,
         partialWingJumpBonus: effectiveCapability.partialWingJumpBonus,
@@ -646,6 +647,7 @@ export function selectRouteCheckedBudgetOptions(
           facing: declaration.facing,
           stayProne: declaration.stayProne,
           standUpMode: declaration.standUpMode,
+          goProneAttempt: declaration.goProneAttempt,
           validated: lockIn,
         })
       : { heatGenerated: lockIn.heatGenerated };

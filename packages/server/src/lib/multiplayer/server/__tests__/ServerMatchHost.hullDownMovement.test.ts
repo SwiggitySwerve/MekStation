@@ -866,3 +866,107 @@ describe('ServerMatchHost multiplayer hullDownEntryAttempt boundary', () => {
     );
   });
 });
+
+// Turns and Evade go with the posture orders (MegaMek 48fcb2f64
+// MoveStep.java:2248-2257, :2872-2897); going prone from hull down is free and
+// each hexside is 1 MP (GoProneStep.java:55-59, TurnStep.java:76-99).
+describe('ServerMatchHost posture orders with a turn or Evade', () => {
+  it('takes Evade with hull down where the unit stands, and shooters see both', async () => {
+    const match = await setupCoverMatch({ matchId: 'mp-evade-hull-down' });
+    const { host, guestSocket, matchId } = match;
+
+    guestSocket.inbound({
+      kind: 'Intent',
+      matchId,
+      ts: nowIso(),
+      playerId: GUEST_PLAYER,
+      intent: toServerIntent(
+        declareMovementIntent(GUEST_PLAYER, {
+          unitId: 'opp-1',
+          to: OPP_POS,
+          facing: Facing.South,
+          movementType: 'evade',
+          hullDownEntryAttempt: true,
+        }),
+      ),
+      intentId: 'evade-hull-down',
+    });
+    await flushSocketQueue();
+
+    expect(host.getSessionForTests().currentState.units['opp-1']).toMatchObject(
+      { hullDown: true, isEvading: true },
+    );
+
+    await finishMovement(match, '-evade');
+    const attack = await fireAtTarget(match, '-evade');
+    // TN 6 against the hull-down unit, and 1 more for the evasion.
+    expect(attack.toHitNumber).toBe(7);
+  });
+
+  it.each([
+    { order: 'a turn', movementType: 'walk', turn: 1, heat: 1 },
+    { order: 'Evade', movementType: 'evade', turn: 0, heat: 4 },
+    { order: 'a turn and Evade', movementType: 'evade', turn: 1, heat: 4 },
+  ])('takes going prone with $order', ({ movementType, turn, heat }) => {
+    const { session } = buildHostSession({
+      mapRadius: 8,
+      turnLimit: 5,
+      random: new SeededRandom(42),
+      diceSeed: 42,
+      grid: makeCoverGrid(),
+      playerUnits: [
+        makeMech('player-1', GameSide.Player, PLAYER_POS, Facing.North),
+      ],
+      opponentUnits: [
+        makeMech('opp-1', GameSide.Opponent, OPP_POS, Facing.South),
+      ],
+      gameUnits: [
+        makeGameUnit('player-1', GameSide.Player),
+        makeGameUnit('opp-1', GameSide.Opponent),
+      ],
+    });
+    const state = () => session.getSession().currentState;
+    const toMovement = () => {
+      do dispatchToEngine(session, { kind: 'AdvancePhase' });
+      while (state().phase !== GamePhase.Movement);
+    };
+    const move = {
+      kind: 'Move' as const,
+      unitId: 'opp-1',
+      to: OPP_POS,
+    };
+    toMovement();
+    dispatchToEngine(session, {
+      ...move,
+      facing: Facing.South,
+      movementType: 'walk',
+      hullDownEntryAttempt: true,
+    });
+    toMovement();
+    expect(state().units['opp-1']?.hullDown).toBe(true);
+
+    const facing = (Facing.South + turn) % 6;
+    dispatchToEngine(session, {
+      ...move,
+      facing,
+      movementType,
+      goProneAttempt: true,
+    });
+
+    expect(state().units['opp-1']).toMatchObject({
+      prone: true,
+      hullDown: false,
+      facing,
+      isEvading: movementType === 'evade',
+    });
+    const declared = session
+      .getSession()
+      .events.filter((event) => event.type === GameEventType.MovementDeclared)
+      .at(-1)?.payload as IMovementDeclaredPayload;
+    expect(declared).toMatchObject({
+      mpUsed: turn,
+      heatGenerated: heat,
+      goProneAttempt: true,
+    });
+  });
+});

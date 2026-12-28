@@ -300,11 +300,9 @@ export function MovementIntentComposer({
 
   // Say which order stands in the way of the draft.
   const postureRefusal = draftRefusal(movementIntent);
-  const hasRoute = movementIntent.items.some(
-    (item) => item.kind === 'locomotion' && item.legs.length > 0,
-  );
+  // Every refusal is of an order together with a route.
   const blockedOrderHint = postureRefusal
-    ? `${postureRefusal}. ${hasRoute ? 'Remove the route or the order.' : 'Remove an order to continue.'}`
+    ? `${postureRefusal}. Remove the route or the order.`
     : null;
 
   const stayingProne = turnsWhileProne(movementIntent);

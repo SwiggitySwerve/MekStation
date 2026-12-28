@@ -44,6 +44,7 @@ import { pendingRuntimeMovementOptions } from './declaredOptions';
 import { getHullDownExitCost } from './hullDownExit';
 import { hexesMovedSinceGearChange } from './mixedMove';
 import { orderOfTheTurn } from './movingOnAfterFall';
+import { moverBeforeProne } from './postureMove';
 import { standingMover } from './sprint';
 import { terrainAt, terrainFeaturesFromTag } from './terrainFeatureQueries';
 
@@ -72,6 +73,8 @@ interface IAcceptedMoveInput {
   readonly standUpMode?: StandUpMode;
   /** A prone unit turns in its hex and does not get up. */
   readonly stayProne?: boolean;
+  /** The move ends with the unit dropping prone. */
+  readonly goProneAttempt?: boolean;
   readonly validated: Pick<
     Extract<CommittedMovementValidationResult, { valid: true }>,
     'path' | 'mpCost' | 'heatGenerated' | 'backward' | 'backwardHexes'
@@ -89,7 +92,9 @@ export function forecastAcceptedMove({
   validated,
   standUpMode,
   stayProne,
+  goProneAttempt,
 }: IAcceptedMoveInput): IAcceptedMoveForecast | IBlockedMoveForecast {
+  const mover = moverBeforeProne(unit, goProneAttempt);
   const standUpAttempt = movementAttemptsStandUp(unit, movementType, stayProne);
   const rosterUnit = standUpAttempt
     ? session.units.find((entry) => entry.id === unit.id)
@@ -140,16 +145,17 @@ export function forecastAcceptedMove({
       standUpSucceeded: standUpAttempt,
       standUpMode: standUpMode ?? 'normal',
       stayProne,
+      goProneAttempt,
       hullDownExitAttempt:
-        getHullDownExitCost(unit, capability, movementType) > 0,
+        getHullDownExitCost(mover, capability, movementType) > 0,
     },
   });
-  const mover = entryAt(
+  const moved = entryAt(
     applyMovementDeclared(session.currentState, declared).units,
     unit.id,
   );
   const target = buildWeaponAttackTargetToHitState(
-    mover,
+    moved,
     false,
     terrainFeaturesFromTag(terrainAt(grid, to)),
   );
@@ -157,7 +163,7 @@ export function forecastAcceptedMove({
     grid,
     declared,
     fromFacing: unit.facing,
-    mover,
+    mover: moved,
     capability,
   });
   const boosterChecks = movementBoosterChecks({
@@ -182,7 +188,7 @@ export function forecastAcceptedMove({
     // The declaration leaves out the try to get up.
     heatGenerated:
       declared.heatGenerated +
-      (!stayProne && getsUpForOrder(unit, movementType)
+      (!stayProne && getsUpForOrder(mover, movementType)
         ? standUpHeatCost(unit)
         : 0),
     attackerToHitModifier: calculateAttackerMovementModifier(

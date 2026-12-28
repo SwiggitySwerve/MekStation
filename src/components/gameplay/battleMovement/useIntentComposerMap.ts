@@ -238,10 +238,9 @@ export function useIntentComposerMap({
       ...inputs,
       intent: movementIntent,
     });
-    // A draft refused as it stands may still take the route that lifts it;
-    // conversely, an order that forbids leaving the hex (Careful Stand,
-    // Go Prone) projects no reachable route hexes.
-    const routing = draftRefusal(routingIntent, true)
+    // A refused draft has no route to plot; an order that forbids leaving the
+    // hex (Careful Stand, Go Prone) projects no reachable route hexes.
+    const routing = draftRefusal(routingIntent)
       ? []
       : routingIntent === movementIntent && options.length > 0
         ? options

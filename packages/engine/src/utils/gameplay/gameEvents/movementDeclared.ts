@@ -193,8 +193,16 @@ export function movementDeclaredPayload(
           ...((path?.length ?? 0) > 1 ? {} : inPlace('hullDown', mpUsed)),
         }
       : {}),
+    // Going prone from hull down is free: the move's MP is its turn's.
     ...(options?.goProneAttempt
-      ? { goProneAttempt: true, ...inPlace('goProne', 0) }
+      ? {
+          goProneAttempt: true,
+          ...inPlace('goProne', 0),
+          turningMpCost: Math.max(
+            0,
+            mpUsed - conversionMpCost - altitudeControlMpCost,
+          ),
+        }
       : {}),
   };
 }

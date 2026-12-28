@@ -46,7 +46,7 @@ import {
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
 import { mpSpentBeforeFall } from './movingOnAfterFall';
-import { postureMoveRefusal } from './postureMove';
+import { moverBeforeProne, postureMoveRefusal } from './postureMove';
 import { validateProneTurn } from './proneTurn';
 import { projectMovementRangeHexForDestination } from './reachableDestination';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
@@ -115,7 +115,10 @@ export type CommittedMovementValidationResult =
 export function validateCommittedMovement(
   input: ICommittedMovementValidationInput,
 ): CommittedMovementValidationResult {
-  const move = validateMove(input);
+  const move = validateMove({
+    ...input,
+    unit: moverBeforeProne(input.unit, input.goProneAttempt),
+  });
   const staysPut =
     hexEquals(input.unit.position, input.to) &&
     input.facing === input.unit.facing;
@@ -205,10 +208,7 @@ function validateMove(
   const postureRefusal = postureMoveRefusal({
     standUpMode: input.unit.prone ? context.standUpMode : undefined,
     goProneAttempt: input.goProneAttempt,
-    hullDownEntryAttempt: input.hullDownEntryAttempt,
-    evades: input.movementType === MovementType.Evade,
     leavesHex,
-    turns: !leavesHex && input.facing !== input.unit.facing,
   });
   if (postureRefusal) {
     return {

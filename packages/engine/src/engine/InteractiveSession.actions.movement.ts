@@ -51,6 +51,7 @@ import { automaticWigeLandingRuntimePatch } from '@/utils/gameplay/movement/auto
 import { pendingConversionMovementCost } from '@/utils/gameplay/movement/conversionAccounting';
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
 import { hexesMovedSinceGearChange } from '@/utils/gameplay/movement/mixedMove';
+import { moverBeforeProne } from '@/utils/gameplay/movement/postureMove';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 import {
@@ -272,7 +273,9 @@ export function applyInteractiveSessionMovement(
   const mpUsed = validation.mpCost + shakeOffMp + cargoMpCost(input.cargo);
 
   // A 'Mech that goes somewhere or turns first is recorded as a move below.
-  const movesFirst = !hexEquals(from, input.to) || input.facing !== unit.facing;
+  const turns = input.facing !== unit.facing;
+  const movesFirst = !hexEquals(from, input.to) || turns;
+  const evades = input.movementType === MovementType.Evade;
   if (input.hullDownEntryAttempt === true) {
     const invalidHullDownEntryDetails = hullDownEntryInvalidDetails({
       // By the end of a move the 'Mech is on its feet.
@@ -289,16 +292,16 @@ export function applyInteractiveSessionMovement(
     const hullDownEntryCost = movementCapability
       ? getHullDownEntryCost(unit, movementCapability) + priorStandingCost
       : 0;
-    const effectiveWalkMp = movementCapability
+    const allowedMp = movementCapability
       ? getMaxMP(
           movementCapability,
-          MovementType.Walk,
+          evades ? MovementType.Evade : MovementType.Walk,
           getHeatMovementPenalty(unit.heat),
         )
       : 0;
     const combinedHullDownInvalidDetails =
       invalidHullDownEntryDetails ??
-      (priorStandingCost > 0 && effectiveWalkMp < hullDownEntryCost
+      (priorStandingCost > 0 && allowedMp < hullDownEntryCost
         ? `Needs ${hullDownEntryCost} MP to stand and enter hull-down`
         : null);
     if (combinedHullDownInvalidDetails) {
@@ -327,9 +330,9 @@ export function applyInteractiveSessionMovement(
         from,
         from,
         unit.facing,
-        MovementType.Walk,
+        evades ? MovementType.Evade : MovementType.Walk,
         hullDownEntryCost,
-        inPlaceWalkHeat(movementCapability),
+        evades ? validation.heatGenerated : inPlaceWalkHeat(movementCapability),
         [from],
         { hullDownEntryAttempt: true },
       );
@@ -343,6 +346,7 @@ export function applyInteractiveSessionMovement(
       unit,
       movementCapability,
       movementType: input.movementType,
+      turns,
     });
     if (invalidGoProneDetails) {
       return appendInteractiveMovementInvalid({
@@ -359,21 +363,24 @@ export function applyInteractiveSessionMovement(
       });
     }
 
-    let session = input.session;
-    session = declareMovement(
-      session,
-      input.unitId,
-      from,
-      from,
-      unit.facing,
-      MovementType.Stationary,
-      0,
-      0,
-      [from],
-      { goProneAttempt: true },
-    );
-    session = lockMovement(session, input.unitId);
-    return session;
+    // A turn or Evade is recorded as a move below.
+    if (!turns && !evades) {
+      let session = input.session;
+      session = declareMovement(
+        session,
+        input.unitId,
+        from,
+        from,
+        unit.facing,
+        MovementType.Stationary,
+        0,
+        0,
+        [from],
+        { goProneAttempt: true },
+      );
+      session = lockMovement(session, input.unitId);
+      return session;
+    }
   }
 
   const standUpAttempt =
@@ -381,7 +388,11 @@ export function applyInteractiveSessionMovement(
     movementAttemptsStandUp(unit, input.movementType, input.stayProne);
   const hullDownExitAttempt =
     movementCapability !== undefined &&
-    getHullDownExitCost(unit, movementCapability, input.movementType) > 0;
+    getHullDownExitCost(
+      moverBeforeProne(unit, input.goProneAttempt),
+      movementCapability,
+      input.movementType,
+    ) > 0;
 
   const boosted = appendMovementBoosterChecks(
     input.session,
@@ -454,6 +465,7 @@ export function applyInteractiveSessionMovement(
       shakeOffSwarm: input.shakeOffSwarm,
       stayProne: input.stayProne,
       hullDownEntryAttempt: input.hullDownEntryAttempt,
+      goProneAttempt: input.goProneAttempt,
       standUpAttempt,
       standUpSucceeded,
       standUpMode,

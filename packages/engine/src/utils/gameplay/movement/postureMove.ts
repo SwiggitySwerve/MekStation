@@ -4,32 +4,31 @@ import type { StandUpMode } from '@/types/gameplay';
 /**
  * Why the orders cannot share one move, or null. A careful stand takes the
  * whole move, and a prone 'Mech may only turn or get up
- * (MoveStep.java:2437-2445). This game also cannot turn or evade while going
- * prone, or evade into hull down without a move or a turn; MegaMek's move
- * rules accept those three.
+ * (MoveStep.java:2437-2445). Turns and Evade go with going prone and going
+ * hull down (MoveStep.java:2248-2257, :2872-2897).
  */
 export function postureMoveRefusal(order: {
   readonly standUpMode?: StandUpMode;
   readonly goProneAttempt?: boolean;
-  readonly hullDownEntryAttempt?: boolean;
-  readonly evades?: boolean;
   readonly leavesHex: boolean;
-  /** Turns where it stands. */
-  readonly turns?: boolean;
 }): string | null {
   if (order.standUpMode === 'careful' && order.leavesHex) {
     return 'Careful stand consumes the movement for this turn';
   }
-  if (order.goProneAttempt) {
-    if (order.leavesHex) {
-      return 'Going prone ends the move; it cannot leave the hex';
-    }
-    if (order.turns) return 'Going prone cannot be combined with a turn';
-    if (order.evades) return 'Going prone cannot be combined with Evade';
-  }
-  const staysPut = !order.leavesHex && !order.turns;
-  if (order.hullDownEntryAttempt && order.evades && staysPut) {
-    return 'Going hull down in place cannot be combined with Evade';
+  if (order.goProneAttempt && order.leavesHex) {
+    return 'Going prone ends the move; it cannot leave the hex';
   }
   return null;
+}
+
+/**
+ * The unit as its move finds it. A move that ends prone lies down out of hull
+ * down, so it never gets up first: going prone costs nothing there
+ * (GoProneStep.java:55-59) and each turn is paid (TurnStep.java:76-99).
+ */
+export function moverBeforeProne<T extends { readonly hullDown?: boolean }>(
+  unit: T,
+  goesProne: boolean | undefined,
+): T {
+  return goesProne && unit.hullDown ? { ...unit, hullDown: false } : unit;
 }

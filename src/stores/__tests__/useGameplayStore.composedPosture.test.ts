@@ -33,6 +33,7 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { createUnitFellEvent } from '@/utils/gameplay/gameEvents';
+import { calculateTargetEvasionModifier } from '@/utils/gameplay/toHit/movementModifiers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
@@ -255,6 +256,152 @@ describe('posture orders drafted in the movement composer', () => {
     expect(atlas.unit()).toMatchObject({ prone: true, hullDown: false });
   });
 
+  /** The draft with its final facing turned `hexsides` further, as picked. */
+  function turned(
+    atlas: ReturnType<typeof movingAtlas>,
+    intent: IMovementIntentState,
+    hexsides: number,
+  ) {
+    const unit = atlas.unit();
+    const facing = (unit.facing + hexsides) % 6;
+    const cost = finalFacingTurningMpCost(
+      intent,
+      unit,
+      atlas.session.getMovementCapability('attacker')!,
+      facing,
+    );
+    return {
+      facing,
+      cost,
+      intent: setFinalFacingReducer(intent, facing, cost, unit.facing),
+    };
+  }
+
+  // Going prone from hull down costs nothing and each hexside 1 MP (MegaMek
+  // GoProneStep.java:55-59, TurnStep.java:76-99): the 'Mech never gets up.
+  it('turns and goes prone from hull down without getting up', () => {
+    const atlas = movingAtlas('hullDown');
+    const { facing, cost, intent } = turned(
+      atlas,
+      draft(atlas, [['GO_PRONE', 0]]),
+      2,
+    );
+
+    expect(cost).toBe(2);
+    expect(lockable(atlas, intent)).toContain(MovementType.Walk);
+    lockIn(intent, MovementType.Walk);
+    expect(declared(atlas)).toMatchObject({
+      facing,
+      mpUsed: 2,
+      turningMpCost: 2,
+      goProneAttempt: true,
+    });
+    expect(declared(atlas)?.hullDownExitAttempt).toBeUndefined();
+    expect(atlas.unit()).toMatchObject({
+      facing,
+      prone: true,
+      hullDown: false,
+    });
+  });
+
+  // An evading unit is running (MoveStep.java:2248-2257); a prone one gets no
+  // evasion bonus (Entity.java:14813-14816).
+  it('evades and goes prone from hull down', () => {
+    const atlas = movingAtlas('hullDown');
+    const intent = draft(atlas, [
+      ['GO_PRONE', 0],
+      ['EVADE', 0],
+    ]);
+
+    expect(lockable(atlas, intent)).toEqual([MovementType.Evade]);
+    lockIn(intent, MovementType.Evade);
+    expect(declared(atlas)).toMatchObject({
+      movementType: MovementType.Evade,
+      mpUsed: 0,
+      heatGenerated: 4,
+      goProneAttempt: true,
+    });
+    expect(atlas.unit()).toMatchObject({
+      prone: true,
+      hullDown: false,
+      isEvading: true,
+    });
+    expect(
+      calculateTargetEvasionModifier(
+        atlas.unit().isEvading,
+        atlas.unit().prone === true,
+        atlas.unit().evasionBonus,
+      ),
+    ).toBeNull();
+  });
+
+  it('turns, evades and goes prone in one order', () => {
+    const atlas = movingAtlas('hullDown');
+    const { facing, intent } = turned(
+      atlas,
+      draft(atlas, [
+        ['GO_PRONE', 0],
+        ['EVADE', 0],
+      ]),
+      1,
+    );
+
+    expect(lockable(atlas, intent)).toEqual([MovementType.Evade]);
+    lockIn(intent, MovementType.Evade);
+    expect(declared(atlas)).toMatchObject({ facing, mpUsed: 1 });
+    expect(atlas.unit()).toMatchObject({ prone: true, isEvading: true });
+  });
+
+  // Hull down costs 2 MP from the feet (HullDownStep.java:94) and a hull-down
+  // unit that evades keeps the bonus (Entity.java:14813-14832).
+  it('evades and goes hull down where the unit stands', () => {
+    const atlas = movingAtlas();
+    const intent = draft(atlas, [
+      ['HULL_DOWN', 2],
+      ['EVADE', 0],
+    ]);
+
+    expect(lockable(atlas, intent)).toEqual([MovementType.Evade]);
+    lockIn(intent, MovementType.Evade);
+    expect(declared(atlas)).toMatchObject({
+      movementType: MovementType.Evade,
+      mpUsed: 2,
+      heatGenerated: 4,
+      hullDownEntryAttempt: true,
+    });
+    expect(atlas.unit()).toMatchObject({
+      hullDown: true,
+      prone: false,
+      isEvading: true,
+    });
+    expect(
+      calculateTargetEvasionModifier(true, false, atlas.unit().evasionBonus)
+        ?.value,
+    ).toBe(1);
+    expect(draftedCount()).toBe(0);
+  });
+
+  // From prone, hull down is 1 MP and no roll to stand (HullDownStep.java:63-91).
+  it('evades from prone into hull down without standing up', () => {
+    const atlas = movingAtlas('prone');
+    const intent = draft(atlas, [
+      ['HULL_DOWN', 1],
+      ['EVADE', 0],
+    ]);
+
+    expect(lockable(atlas, intent)).toEqual([MovementType.Evade]);
+    lockIn(intent, MovementType.Evade);
+    expect(declared(atlas)).toMatchObject({ mpUsed: 1, heatGenerated: 4 });
+    expect(
+      newEvents(atlas).some((event) => event.type === GameEventType.UnitStood),
+    ).toBe(false);
+    expect(atlas.unit()).toMatchObject({
+      hullDown: true,
+      prone: false,
+      isEvading: true,
+    });
+  });
+
   it('refuses going prone with a move and keeps the draft', () => {
     const atlas = movingAtlas('hullDown');
     const intent = draft(atlas, [['GO_PRONE', 0]], 1);
@@ -299,47 +446,6 @@ describe('posture orders drafted in the movement composer', () => {
       });
     },
   );
-
-  it.each([
-    {
-      order: 'evading into hull down where it stands',
-      posture: undefined,
-      postures: [
-        ['EVADE', 0],
-        ['HULL_DOWN', 2],
-      ],
-      turns: false,
-      mode: MovementType.Evade,
-    },
-    {
-      order: 'evading while going prone',
-      posture: 'hullDown',
-      postures: [
-        ['EVADE', 0],
-        ['GO_PRONE', 0],
-      ],
-      turns: false,
-      mode: MovementType.Evade,
-    },
-    {
-      order: 'going prone with a turn',
-      posture: 'hullDown',
-      postures: [['GO_PRONE', 0]],
-      turns: true,
-      mode: MovementType.Walk,
-    },
-  ] as const)('offers no budget for $order', (drafted) => {
-    const atlas = movingAtlas(drafted.posture);
-    const { facing } = atlas.unit();
-    const orders = draft(atlas, drafted.postures);
-    const intent = drafted.turns
-      ? setFinalFacingReducer(orders, (facing + 1) % 6, 1, facing)
-      : orders;
-
-    expect(lockable(atlas, intent)).toEqual([]);
-    lockIn(intent, drafted.mode);
-    expect(declared(atlas)).toBeUndefined();
-  });
 
   it('lets a route be plotted to evade into hull down', () => {
     const atlas = movingAtlas();
