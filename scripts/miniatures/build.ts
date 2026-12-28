@@ -4,8 +4,8 @@
  * With `--models` only the named models are converted and every other entry
  * is taken from the installed manifest.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import type { MiniatureLevel } from '@/components/gameplay/miniatureAssets/format';
@@ -25,7 +25,7 @@ import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitS
 import { prepareSculpture, readStl, TRIANGLE_TARGETS } from './convert';
 import { digest, hash } from './digest';
 import { encodeMiniature } from './encode';
-import { checkPack, writePack, type Save } from './output';
+import { addToPack, checkPack, writePack, type Save } from './output';
 import { thumbnail } from './preview';
 import {
   readRecipes,
@@ -276,6 +276,18 @@ export async function build(
   return pack;
 }
 
+/** Builds into `root`. A partial build adds to the folder; a full one replaces
+ * it. Either way a build which fails leaves the folder as it was. */
+export async function buildInto(
+  root: string,
+  paths: readonly string[],
+  partial?: IPartialBuild,
+) {
+  return partial
+    ? addToPack(root, (save) => build(paths, save, partial))
+    : writePack(root, (save) => build(paths, save));
+}
+
 async function main() {
   const {
     values: { out, check, models },
@@ -302,16 +314,9 @@ async function main() {
       'Provide the local source directory and any standalone STL files. Add --check to compare without writing.',
     );
   const root = resolve(out);
-  // A partial build adds to its folder. A full one replaces the folder.
-  const add: Save = (name, data) => {
-    mkdirSync(root, { recursive: true });
-    writeFileSync(join(root, name), data);
-  };
   const pack = check
     ? await build(positionals, checkPack(root), partial)
-    : partial
-      ? await build(positionals, add, partial)
-      : await writePack(root, (save) => build(positionals, save));
+    : await buildInto(root, positionals, partial);
   const total = (selector: (body: IMiniatureBody) => number) =>
     pack.bodies.reduce((n, b) => n + selector(b), 0);
   process.stdout.write(

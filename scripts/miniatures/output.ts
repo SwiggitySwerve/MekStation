@@ -40,6 +40,31 @@ function checkDestination(root: string, names: ReadonlySet<string>) {
   }
 }
 
+/** Adds files to a folder, or replaces them there, only after `produce` has
+ * made all of them. Until then they wait in a private sibling directory, so a
+ * failure leaves the folder as it was. They move in in the order saved. */
+export async function addToPack<T>(
+  root: string,
+  produce: (save: Save) => Promise<T>,
+): Promise<T> {
+  const path = resolve(root);
+  mkdirSync(dirname(path), { recursive: true });
+  const work = mkdtempSync(join(dirname(path), '.miniatures-'));
+  const names: string[] = [];
+  try {
+    const result = await produce((name, data) => {
+      checkName(name);
+      writeFileSync(join(work, name), data, { flag: 'wx' });
+      names.push(name);
+    });
+    mkdirSync(path, { recursive: true });
+    for (const name of names) renameSync(join(work, name), join(path, name));
+    return result;
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
 export async function writePack<T>(
   root: string,
   produce: (save: Save) => Promise<T>,
