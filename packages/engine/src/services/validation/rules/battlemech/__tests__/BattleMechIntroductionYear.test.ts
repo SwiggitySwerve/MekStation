@@ -496,6 +496,38 @@ describe('BattleMech component introduction years', () => {
       'Omni technology exists from 3052, the check is for 3046',
     ]);
   });
+  // Reactive armor is from 3063 for the Inner Sphere and 3065 for the Clans
+  // (ArmorType.java via getJavaArmorTechProgression).
+  it('dates armor that differs by location on its own side', () => {
+    const said = (
+      overrides: Partial<IValidatableUnit>,
+      techBaseByLocation?: Record<string, 'CLAN' | 'INNER_SPHERE'>,
+    ) =>
+      check({
+        introductionYear: 3059,
+        patchworkArmor: {
+          typeByLocation: { LEFT_ARM: 2, RIGHT_ARM: 2, HEAD: 0 },
+          techBaseByLocation,
+        },
+        ...overrides,
+      } as Partial<IValidatableUnit>).introWarnings.map(
+        ({ message }) => message,
+      );
+    const clanReactive = [
+      'Reactive exists from 3065, this design is from 3059',
+    ];
+
+    // Without a side, the armor is the design's own.
+    expect(said({})).toEqual([]);
+    expect(said({ techBase: TechBase.CLAN })).toEqual(clanReactive);
+    // Both sides on one design: the later one is still reported.
+    expect(
+      said(
+        { techBaseMode: TechBaseMode.MIXED },
+        { LEFT_ARM: 'CLAN', RIGHT_ARM: 'INNER_SPHERE' },
+      ),
+    ).toEqual(clanReactive);
+  });
   it('does not apply the mech rule to vehicles', () => {
     expect(
       check({

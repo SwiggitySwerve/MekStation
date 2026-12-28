@@ -21,6 +21,8 @@ feed it without validator changes or cached dates. The
 editor supplies armor identity and mixed-tech mode alongside its other types.
 Pinned `TestEntity.java:1471-1622` at `48fcb2f64` skips ammunition,
 deduplicates equipment types and exempts retrofittable EI/DNI cockpit mods.
+Armor that differs by location is checked type by type, each on its location's
+own tech side (`:1526-1557`).
 A single-tech design uses its own date side; mixed-tech small cockpits use
 the earliest side. The validation year (explicit campaign year when supplied,
 otherwise design introduction) permits dates through year + 5 inclusively.

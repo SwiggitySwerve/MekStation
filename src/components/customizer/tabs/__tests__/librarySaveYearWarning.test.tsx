@@ -52,6 +52,8 @@ jest.mock('@/components/shared/Toast', () => ({
 const yearWarnings = (year: number) => [
   `Warning: CASE II exists from 3064, this design is from ${year}`,
   `Warning: Composite exists from 3061, this design is from ${year}`,
+  // The armor of the arms and legs only.
+  `Warning: Reactive exists from 3063, this design is from ${year}`,
 ];
 
 function EditorMessages(): React.ReactElement {

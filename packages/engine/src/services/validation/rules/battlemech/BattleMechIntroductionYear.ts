@@ -1,6 +1,10 @@
 import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
+import type { BattleMechArmorValidationContext } from '@/utils/validation/mechValidationProjection.types';
 
-import { ARMOR_DEFINITIONS } from '@/types/construction/ArmorType';
+import {
+  ARMOR_DEFINITIONS,
+  javaArmorIntroduction,
+} from '@/types/construction/ArmorType';
 import {
   COCKPIT_DEFINITIONS,
   getCockpitIntroductionYear,
@@ -137,6 +141,29 @@ function getMechComponentIntroductionDates(
     GYRO_DEFINITIONS.find((e) => e.type === unit.gyroType),
   ]) {
     if (definition) components.push(definition);
+  }
+  // Armor that differs by location: each type on its own side or else the
+  // unit's (TestEntity.java:1526-1557; MtfFile.java:483-525). The two sides of
+  // a type share a name, so the name is reported once, with the later year.
+  const { patchworkArmor } = unit as IValidatableUnit &
+    BattleMechArmorValidationContext;
+  const locationArmors = new Map<string, number>();
+  for (const [location, code] of Object.entries(
+    patchworkArmor?.typeByLocation ?? {},
+  )) {
+    const side = patchworkArmor?.techBaseByLocation?.[location];
+    const armor = javaArmorIntroduction(
+      code,
+      side ? side === 'CLAN' : clan,
+      clan,
+      mixed,
+    );
+    if (!armor) continue;
+    const latest = Math.max(armor.year, locationArmors.get(armor.name) ?? 0);
+    locationArmors.set(armor.name, latest);
+  }
+  for (const [name, introductionYear] of Array.from(locationArmors)) {
+    components.push({ name, introductionYear });
   }
   const engine = ENGINE_DEFINITIONS.find((e) => e.type === unit.engineType);
   if (engine) {

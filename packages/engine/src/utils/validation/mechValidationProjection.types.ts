@@ -5,7 +5,10 @@ import type {
   MechConfiguration,
   UnitType,
 } from '@/types/unit/BattleMechInterfaces';
-import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
+import type {
+  ISerializedArmor,
+  ISerializedStructure,
+} from '@/types/unit/UnitSerialization';
 import type {
   IArmorByLocation,
   ICriticalSlotIssue,
@@ -47,6 +50,11 @@ export interface BattleMechArmorValidationContext {
   readonly sourceArmorType?: string;
   /** Whether the unit uses patchwork armor */
   readonly hasPatchworkArmor?: boolean;
+  /** A patchwork design's source armor: each location's type code and, where stated, tech side. */
+  readonly patchworkArmor?: Pick<
+    ISerializedArmor,
+    'typeByLocation' | 'techBaseByLocation'
+  >;
   /** FrankenMek per-location structure donor metadata, when present */
   readonly frankenStructure?: Pick<ISerializedStructure, 'locationTonnage'>;
 }
