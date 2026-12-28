@@ -702,7 +702,13 @@ function applyHitGroup(
     d6Roller,
     {
       rollCriticalHits: false,
-      hitKind: weaponHitKind(input.weaponId, input.weaponName, roundBin),
+      hitKind: weaponHitKind(
+        input.weaponId,
+        input.weaponName,
+        roundBin,
+        currentSession.currentState.units[input.attackerId]
+          ?.smallUnitWeaponsById?.[input.weaponId],
+      ),
       shields: true,
     },
   );

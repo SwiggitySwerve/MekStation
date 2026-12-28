@@ -18,6 +18,8 @@ import type {
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
 
+import type { ArmorHitKind } from './damage/specialArmor';
+
 import {
   type IGroundedDropshipHitResult,
   rollGroundedDropshipHit,
@@ -72,6 +74,11 @@ export interface INativeAttackHit {
    * It finds a platoon in the open always, or as the ground has it.
    */
   readonly areaEffect?: 'open' | 'terrain';
+  /**
+   * What the hit is to armor where the weapon does not tell: an explosion's
+   * blast, or a homing round's direct hit.
+   */
+  readonly hitKind?: ArmorHitKind;
   /** The location struck makes a vehicle roll nothing for its motive system. */
   readonly sparesMotive?: boolean;
   /** A lance blow, which may pierce the armor it leaves. */
@@ -268,6 +275,7 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly aboard?: boolean;
   readonly fromFront?: boolean;
   readonly areaEffect?: INativeAttackHit['areaEffect'];
+  readonly hitKind?: ArmorHitKind;
   readonly destroysRotor?: boolean;
   readonly sparesMotive?: boolean;
   /** The physical phase when left out. */

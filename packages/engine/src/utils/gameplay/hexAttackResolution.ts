@@ -491,6 +491,8 @@ function homingHitEvents(
       groups: [damage],
       arc: calculateFiringArc(from, target.position, target.facing),
       table: 'normal',
+      // The gun's own hit, not its blast (AmmoWeaponHandler.java:70).
+      hitKind: 'ballistic',
     },
     options,
   );

@@ -3,6 +3,7 @@ import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import { CATALOG_TO_RUNNER_LOC } from '@/types/gameplay/CatalogCombatLocations';
 import { antiArmorRaisesDamage } from '@/utils/gameplay/antiArmorMissiles';
 import {
+  armorHalves,
   hitKindArmorFor,
   isAblationArmor,
   specialArmorFor,
@@ -50,6 +51,7 @@ export function recordedArmorTypes(
       (type) =>
         specialArmorFor(type) ||
         hitKindArmorFor(type) ||
+        armorHalves(type, 'missile') ||
         isAblationArmor(type) ||
         heatArmorFor(type) ||
         antiArmorRaisesDamage(type),

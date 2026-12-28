@@ -431,7 +431,12 @@ export function resolveWeaponHit(options: {
     damage,
     d6Roller,
     {
-      hitKind: weaponHitKind(weaponId, weapon.name, options.roundBin),
+      hitKind: weaponHitKind(
+        weaponId,
+        weapon.name,
+        options.roundBin,
+        currentState.units[unitId]?.smallUnitWeaponsById?.[weaponId],
+      ),
       shields: true,
     },
   );

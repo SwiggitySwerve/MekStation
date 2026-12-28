@@ -34,8 +34,9 @@ function atmGroupDamage(optionalRules: readonly string[] | undefined): number {
 
 /**
  * What is left of a shot's average `damage` once a building takes `absorption`
- * off each group that strikes on its own: a group of a rack, a shell of a burst
- * or a pellet of a cluster round. `listed` is what one shot of the weapon does.
+ * off each group that strikes on its own, and the target's armor counts what
+ * `pastArmor` leaves of the rest: a group of a rack, a shell of a burst or a
+ * pellet of a cluster round. `listed` is what one shot of the weapon does.
  */
 export function averageThroughShelter(
   weapon: { readonly id: string; readonly name: string },
@@ -43,8 +44,13 @@ export function averageThroughShelter(
   mode: WeaponFireMode | undefined,
   damage: number,
   absorption: number,
+  pastArmor?: (group: number) => number,
 ): number {
-  if (absorption === 0 || !(damage > 0)) return damage;
+  if ((absorption === 0 && !pastArmor) || !(damage > 0)) return damage;
+  const left = (group: number) => {
+    const sheltered = Math.max(0, group - absorption);
+    return pastArmor ? pastArmor(sheltered) : sheltered;
+  };
   const rack = clusterRackSize(weapon.id, weapon.name);
   if (rack !== undefined && mode !== 'Cluster')
     return projectileDamageGroups({
@@ -53,10 +59,10 @@ export function averageThroughShelter(
       perProjectile: listed / rack,
       landedDamage: damage,
       optionalRules: undefined,
-    }).reduce((sum, group) => sum + Math.max(0, group - absorption), 0);
+    }).reduce((sum, group) => sum + left(group), 0);
   const group =
     mode === 'Cluster' ? 1 : shotsOfMode(mode) > 1 ? listed : damage;
-  return (damage * Math.max(0, group - absorption)) / group;
+  return (damage * left(group)) / group;
 }
 
 /** Projectiles of one damage point that hit a location together. */

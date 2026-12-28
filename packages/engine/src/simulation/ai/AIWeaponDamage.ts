@@ -14,6 +14,7 @@ import {
   expectedClusterHits,
   expectedClusterHitsForSize,
 } from '@/utils/gameplay/damage/expectedDamage';
+import { damagePastHalvingArmor } from '@/utils/gameplay/damage/specialArmor';
 import {
   averageHitDamage,
   infernoDamage,
@@ -100,6 +101,8 @@ export function damageAgainst(
     target.blueShieldActive === true,
   );
   const combatState = target.estimatedShotContext?.terrainUnit?.combatState;
+  const unit = target.estimatedShotContext?.unit;
+  const struck = { ...unit, combatState };
   // Heat and burned vehicles stay worth the damage of ordinary missiles.
   if (combatState?.kind === 'platoon') {
     const burned = infernoDamage(weapon, { combatState }, attacker?.ammoState);
@@ -111,10 +114,7 @@ export function damageAgainst(
     : averageSmallUnitDamage(
         {
           attacker: {},
-          target: {
-            combatState,
-            airConditions: target.estimatedShotContext?.unit?.airConditions,
-          },
+          target: struck,
           facts: undefined,
           weapon,
           round: roundOf(weapon, attacker),
@@ -126,7 +126,6 @@ export function damageAgainst(
       );
   if (onPlatoon !== undefined && share !== 1)
     return antiArmorPlatoonPoints(onPlatoon);
-  const unit = target.estimatedShotContext?.unit;
   return (
     onPlatoon ??
     (unit ? shockWorth(weapon, unit) : 0) +
@@ -139,6 +138,12 @@ export function damageAgainst(
           { unitType: target.unitType, combatState },
         ),
         shelter,
+        damagePastHalvingArmor(
+          struck,
+          weapon,
+          roundOf(weapon, attacker),
+          weapon.smallUnit,
+        ),
       )
   );
 }

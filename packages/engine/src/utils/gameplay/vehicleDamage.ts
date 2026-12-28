@@ -183,12 +183,8 @@ export interface IVehicleResolveDamageOptions {
   readonly physical?: boolean;
   /** An artillery blast. */
   readonly areaEffect?: boolean;
-  /** An energy weapon's hit, which reflective armor halves. */
-  readonly energy?: boolean;
-  /** An armor-piercing round, which hardened armor does not reduce. */
-  readonly armorPiercing?: boolean;
-  /** An anti-armor missile, which eats some armor faster. */
-  readonly antiArmor?: boolean;
+  /** What a weapon's hit is to the armor it strikes. */
+  readonly hitKind?: ArmorHitKind;
   /** The damage goes past the armor to the structure. */
   readonly internal?: boolean;
 }
@@ -233,15 +229,10 @@ export function motiveRollFor(
 function vehicleHitKind({
   physical,
   areaEffect,
-  energy,
-  armorPiercing,
-  antiArmor,
+  hitKind,
 }: IVehicleResolveDamageOptions): ArmorHitKind | undefined {
   if (areaEffect) return 'area-effect';
-  if (physical) return 'physical';
-  if (armorPiercing) return 'armor-piercing';
-  if (antiArmor) return 'anti-armor';
-  return energy ? 'energy' : undefined;
+  return physical ? 'physical' : hitKind;
 }
 
 /**
@@ -262,7 +253,7 @@ export function vehicleResolveDamage(
   const armorType = options.armorTypeByLocation?.[armorKey];
   const lostInRotor =
     hit.location === 'rotor' &&
-    options.antiArmor === true &&
+    options.hitKind === 'anti-armor' &&
     specialArmorFor(armorType) !== 'hardened';
   const { state: struck, result } = applyVehicleDamageToLocation(
     state,

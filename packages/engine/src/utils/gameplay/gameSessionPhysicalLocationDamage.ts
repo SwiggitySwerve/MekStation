@@ -10,6 +10,7 @@ import {
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
+import type { ArmorHitKind } from './damage/specialArmor';
 import type { D6Roller } from './diceTypes';
 
 import { shelterSessionBlows } from './buildingShelter';
@@ -68,7 +69,7 @@ export function resolvePhysicalLocationDamage(
   location: CombatLocation,
   damage: number,
   d6Roller: D6Roller,
-  hitKind: 'physical' | 'area-effect' | null = 'physical',
+  hitKind: ArmorHitKind | null = 'physical',
   attackerPosition?: IHexCoordinate,
 ): PhysicalDamageResult {
   return resolveDamagePipeline(

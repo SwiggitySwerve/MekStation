@@ -187,6 +187,9 @@ function explode<Log extends ICombatLog>(
         fromFront: here,
         table: 'normal',
         areaEffect: 'terrain',
+        // An explosion halves on a reactive suit; a shell does not
+        // (AreaEffectHelper.java:997-1027).
+        hitKind: 'area-effect',
       },
       { d6Roller, grid: now },
     ).reduce(appendEvent, next);

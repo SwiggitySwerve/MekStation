@@ -25,6 +25,7 @@ import {
   type IClusterPilot,
 } from './damage/expectedDamage';
 import { damageAtRange } from './damage/rangeDamage';
+import { damagePastHalvingArmor } from './damage/specialArmor';
 import { averageHitDamage, infernoDamage } from './damage/targetHeat';
 import { type determineArc, firingArcProjectionLabel } from './firingArcs';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
@@ -73,12 +74,20 @@ export function weaponImpactForStatus(
           distance,
         )
       : undefined;
+  const pastArmor =
+    target &&
+    damagePastHalvingArmor(
+      target,
+      weapon,
+      round,
+      shooter?.smallUnitWeaponsById?.[weapon.id],
+    );
   const landsInAir =
     inAir &&
-    attackValueGroups(inAir.value, inAir.groups).reduce(
-      (sum, points) => sum + Math.max(0, points - shelter),
-      0,
-    );
+    attackValueGroups(inAir.value, inAir.groups).reduce((sum, points) => {
+      const sheltered = Math.max(0, points - shelter);
+      return sum + (pastArmor?.(sheltered) ?? sheltered);
+    }, 0);
   const listed = damageAtRange(
     weapon.name,
     weaponDamageValue(weapon),
@@ -128,6 +137,7 @@ export function weaponImpactForStatus(
         weapon.mode,
         target ? averageHitDamage({ ...weapon, damage }, target) : damage,
         shelter,
+        pastArmor,
       ),
     ammoConsumed:
       ammoRemaining === undefined
