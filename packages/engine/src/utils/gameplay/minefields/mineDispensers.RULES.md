@@ -12,7 +12,9 @@ and the orders, `mineLaying.ts` the laying. MegaMek
   `MoveStep.java:2998-3020`). After a move battle armor lays them only where it
   jumped or flew to.
 - The order for the last step is given before the move and can be taken back. It
-  lapses if the unit falls, is stopped on the way or can no longer act.
+  lapses if the unit falls, is stopped on the way or can no longer act. An
+  order that ends the move without one, such as a shutdown, lays them first
+  (`MovePathHandler.java:3079,3317`).
 - A unit that laid mines does not fire that turn, nor make a leg or swarm attack
   (`ComputeToHitIsImpossible.java:334`, `Entity.java:8122`). It may still make
   other melee attacks.
