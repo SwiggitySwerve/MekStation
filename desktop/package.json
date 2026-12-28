@@ -27,8 +27,9 @@
     "start": "electron dist/electron/main.js",
     "dev": "node scripts/dev.js",
     "rebuild:next-standalone": "node scripts/rebuild-next-standalone.js",
-    "pack": "npm run rebuild:next-standalone && electron-builder --dir",
-    "dist": "npm run rebuild:next-standalone && electron-builder",
+    "prepare:release": "npm --prefix .. run miniatures:fetch && node --import tsx ../scripts/miniatures/desktopNotices.ts && npm run rebuild:next-standalone",
+    "pack": "npm run prepare:release && electron-builder --dir",
+    "dist": "npm run prepare:release && electron-builder",
     "clean": "node -e \"for (const d of ['dist', 'release', 'release-test']) fs.rmSync(d, { recursive: true, force: true })\"",
     "test": "node ../node_modules/jest/bin/jest.js",
     "type-check": "node ../node_modules/typescript7/bin/tsc --noEmit && node ../node_modules/typescript7/bin/tsc -p tsconfig.test.json --noEmit",
@@ -56,5 +57,6 @@
   "build": {
     "extends": "../electron-builder.yml",
     "afterPack": "scripts/electron-builder/afterPack.js"
-  }
+  },
+  "desktopName": "mekstation-desktop.desktop"
 }

@@ -276,15 +276,19 @@ jobs:
           test -d public/record-sheets || { echo "Missing public/record-sheets"; exit 1; }
           test -f public/record-sheets/mm-data-version.json || { echo "Missing mm-data-version.json"; exit 1; }
 
-      - name: Prepare the standalone server for Electron
+      - name: Prepare the standalone server, miniatures and licences for Electron
         working-directory: desktop
         shell: bash
-        run: npm run rebuild:next-standalone
+        run: npm run prepare:release
 
       - name: Build Electron application (Linux)
         if: matrix.platform == 'linux'
         working-directory: desktop
-        run: npx electron-builder --linux --config.extraMetadata.version="$APP_VERSION" --publish never
+        # deb writes package-type and apparmor-profile into linux-unpacked.
+        # Build the tar in a fresh tree so its inventory matches that tree.
+        run: |
+          npx electron-builder --linux AppImage deb --config.extraMetadata.version="$APP_VERSION" --publish never
+          ELECTRON_BUILDER_COMPRESSION_LEVEL=3 npx electron-builder --linux tar.gz --config.extraMetadata.version="$APP_VERSION" --publish never
 
       - name: Build Electron application (Windows)
         if: matrix.platform == 'win'
@@ -345,15 +349,18 @@ jobs:
           }
           case "$PLATFORM" in
             linux)
+              require_artifact 'latest-linux.yml'
               require_artifact '*.AppImage'
               require_artifact '*.deb'
               require_artifact '*.tar.gz'
               ;;
             win)
+              require_artifact 'latest.yml'
               require_artifact "MekStation-${APP_VERSION}-win-x64.exe"
               require_artifact "MekStation-${APP_VERSION}-portable.exe"
               ;;
             mac-*)
+              require_artifact "latest-mac-${MAC_ARCH}.yml"
               require_artifact "MekStation-${APP_VERSION}-mac-${MAC_ARCH}.dmg"
               require_artifact "MekStation-${APP_VERSION}-mac-${MAC_ARCH}.zip"
               ;;
