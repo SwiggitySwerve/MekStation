@@ -44,12 +44,23 @@ export interface IFetchOptions {
   /** Delete files in the pack folders that neither manifest names. */
   readonly prune: boolean;
   readonly log: (line: string) => void;
+  /** Interactive downloads can stop after the current writes finish. */
+  readonly signal?: AbortSignal;
+  readonly onBundle?: (bytes: number, kind: BundleKind) => void;
+  readonly readBundle?: (entry: IIndexBundle) => Promise<Buffer>;
+  readonly releaseBundle?: (entry: IIndexBundle) => Promise<void>;
+  readonly present?: typeof checkPresent;
+  readonly parallel?: number;
+  /** Only a systemic failure (lost network or full disk) stops other jobs. */
+  readonly stopOnError?: (error: unknown) => boolean;
 }
 
 export interface IFetchSummary {
   readonly bundlesFetched: number;
   readonly filesWritten: number;
   readonly filesPresent: number;
+  readonly missingBytes: number;
+  readonly largestBundle: number;
   /** Bundle bytes downloaded (or, in a dry run, that would be). */
   readonly bytes: number;
   /** Leftover temporary files removed at the start. */
@@ -100,7 +111,7 @@ async function loadJobs(
   );
   const flags = options.force
     ? items.map(() => false)
-    : await checkPresent(items);
+    : await (options.present ?? checkPresent)(items);
   let at = 0;
   return plan.bundles.map((bundle) => {
     const count = bundle.files.length;
@@ -120,32 +131,45 @@ async function download(
   needed: readonly IBundleJob[],
   failures: string[],
 ) {
+  let stopped = false;
   const tally = { bundles: 0, files: 0, bytes: 0 };
   // Thumbnails start first: pickers can show every body before its models land.
-  const ordered = [
-    ...needed.filter((j) => j.bundle.kind === BundleKind.Thumbnails),
-    ...needed.filter((j) => j.bundle.kind !== BundleKind.Thumbnails),
+  const batches = [
+    needed.filter((j) => j.bundle.kind === BundleKind.Thumbnails),
+    needed.filter((j) => j.bundle.kind !== BundleKind.Thumbnails),
   ];
-  await inPool(ordered, MAX_PARALLEL_BUNDLES, async (job) => {
-    try {
-      const data = await options.source.read(job.bundle.name);
-      tally.bytes += data.length;
-      const files = await openBundle(job.bundle, job.entry, data);
-      let wrote = 0;
-      for (let i = 0; i < files.length; i++) {
-        if (job.present[i]) continue;
-        await writeAtomic(job.targets[i], files[i].data);
-        wrote += 1;
-      }
-      tally.bundles += 1;
-      tally.files += wrote;
-      options.log(
-        `fetched ${job.bundle.name}: ${wrote} files, ${data.length} bytes`,
-      );
-    } catch (error) {
-      failures.push(errorMessage(error));
-    }
-  });
+  for (const batch of batches) {
+    await inPool(
+      batch,
+      options.parallel ?? MAX_PARALLEL_BUNDLES,
+      async (job) => {
+        if (options.signal?.aborted || stopped) return;
+        try {
+          const data = options.readBundle
+            ? await options.readBundle(job.entry)
+            : await options.source.read(job.bundle.name);
+          tally.bytes += data.length;
+          const files = await openBundle(job.bundle, job.entry, data);
+          let wrote = 0;
+          for (let i = 0; i < files.length; i++) {
+            if (job.present[i]) continue;
+            await writeAtomic(job.targets[i], files[i].data);
+            wrote += 1;
+          }
+          await options.releaseBundle?.(job.entry);
+          tally.bundles += 1;
+          tally.files += wrote;
+          options.onBundle?.(data.length, job.bundle.kind);
+          options.log(
+            `fetched ${job.bundle.name}: ${wrote} files, ${data.length} bytes`,
+          );
+        } catch (error) {
+          failures.push(errorMessage(error));
+          if (options.stopOnError?.(error)) stopped = true;
+        }
+      },
+    );
+  }
   return tally;
 }
 
@@ -187,6 +211,8 @@ export async function runFetch(options: IFetchOptions): Promise<IFetchSummary> {
     bundlesFetched: 0,
     filesWritten: 0,
     filesPresent: 0,
+    missingBytes: 0,
+    largestBundle: 0,
     bytes: 0,
     temporaryRemoved: 0,
     unnamed: [],
@@ -220,6 +246,19 @@ export async function runFetch(options: IFetchOptions): Promise<IFetchSummary> {
       summary = {
         ...summary,
         bundlesFetched: needed.length,
+        missingBytes: needed.reduce(
+          (sum, job) =>
+            sum +
+            job.bundle.files.reduce(
+              (n, file, i) => n + (job.present[i] ? 0 : file.bytes),
+              0,
+            ),
+          0,
+        ),
+        largestBundle: needed.reduce(
+          (n, job) => Math.max(n, job.entry.bytes),
+          0,
+        ),
         filesWritten: requested - filesPresent,
         filesPresent,
         bytes: needed.reduce((n, j) => n + j.entry.bytes, 0),
