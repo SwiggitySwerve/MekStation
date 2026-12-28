@@ -81,7 +81,7 @@ export function projectVehicleAmmoPools(
     weapons: (input.defensiveEquipment ?? [])
       .filter(
         (entry) =>
-          getDefensiveEquipmentKind(entry.id) === 'ams' &&
+          getDefensiveEquipmentKind(entry.id, entry.isAmmo) === 'ams' &&
           !isOneShotBVWeapon(entry.id),
       )
       .map((entry) => ({

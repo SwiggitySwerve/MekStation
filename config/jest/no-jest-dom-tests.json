@@ -3988,6 +3988,7 @@
   "src/__tests__/integration/rosterEmploymentDerive.test.ts",
   "src/__tests__/integration/salvageEnrollment.test.ts",
   "src/__tests__/integration/sharedCampaignState.integration.test.ts",
+  "src/__tests__/integration/sharedIdAmmoBattleValue.test.ts",
   "src/__tests__/integration/unitLabels.test.ts",
   "src/__tests__/integration/withdrawnUnitLeavesMap.test.ts",
   "src/__tests__/pages/_app.matchLogs.test.tsx",

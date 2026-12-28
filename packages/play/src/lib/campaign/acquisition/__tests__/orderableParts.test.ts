@@ -61,9 +61,9 @@ it('keeps unofficial parts and rounds from a campaign below Unofficial', () => {
   const chosen = ids({ techLevel: 4 }, 3140);
   for (const id of unofficial) expect(chosen).toContain(id);
   expect(listed.filter((id) => unofficial.includes(id))).toEqual([]);
-  // A save from before the limits counted reads as the default.
+  // A save from before the limits counted never chose a level, so has none.
   const old = ids({ partLimitsCount: false, techLevel: 0 }, 3140);
-  expect(old.filter((id) => unofficial.includes(id))).toEqual([]);
+  for (const id of unofficial) expect(old).toContain(id);
   expect(old).toContain('er-large-laser');
 });
 
@@ -249,11 +249,20 @@ describe('a campaign from before the limits counted', () => {
 
   it('orders Advanced, Clan and later parts, on the server too', () => {
     const saved = reload({ ...old, currentDate: '3025-01-01T00:00:00.000Z' });
-    for (const id of ['clan-er-ppc', 'angel-ecm', 'mml-3'])
+    for (const id of ['clan-er-ppc', 'angel-ecm', 'mml-3', 'gac-2'])
       expect(partOrderRefusal(saved, id)).toBeUndefined();
     expect(
       savedOrderRefusal(saved, { ...saved, shoppingList: { items: [ppc] } }),
     ).toBeUndefined();
+  });
+
+  it('stays at Experimental once that was chosen', () => {
+    const chosen = reload({
+      ...old,
+      options: campaignOptionsWith(old.options, 'techLevel', 3),
+    });
+    expect(partOrderRefusal(chosen, 'gac-2')).toContain('technology level');
+    expect(partOrderRefusal(chosen, 'clan-er-ppc')).toBeUndefined();
   });
 
   it('keeps what its player picks afterwards', () => {

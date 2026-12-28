@@ -28,6 +28,9 @@ Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
 AmmoType.java:12242-12254; BVCalculator.java:570-572,629-635.
 The unchanged Padilla contract regression pins defense 647.36 and total 1155.
 
+An AMS bin can have the AMS launcher's id. A mount marked `isAmmo` under that id
+is a bin and joins the same capped pool.
+
 Represented Artillery entries are offensive weapons. They enter weapon heat,
 fire-control, rear weighting and matching ammo caps rather than flat misc BV.
 Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587: Sniper.java:52-76,
