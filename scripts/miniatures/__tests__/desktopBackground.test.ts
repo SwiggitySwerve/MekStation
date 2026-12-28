@@ -199,3 +199,42 @@ test('Pause aborts before recording intent, even while an active writer drains',
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test.each(['offline', 'failed'] as const)(
+  'cancelling a check restores retry after %s',
+  async (phaseBefore) => {
+    const root = mkdtempSync(join(tmpdir(), 'cancel-retry-'));
+    try {
+      let phase: 'checking' | 'offline' | 'failed' = phaseBefore;
+      const start = jest.fn(
+        async (signal: AbortSignal, _arrived: unknown, verify?: boolean) => {
+          if (!verify) return;
+          phase = 'checking';
+          await new Promise<void>((resolve) =>
+            signal.addEventListener('abort', () => resolve(), { once: true }),
+          );
+          phase = phaseBefore;
+        },
+      );
+      const job = await background(join(root, 'pack'), {
+        start,
+        notice: async () => '',
+        remove: async () => {},
+        status: () => ({
+          phase,
+          retryable: phase === 'failed',
+          notices: true,
+          remaining: 10,
+          total: 20,
+          installedBytes: 30,
+        }),
+      });
+      await job.command('verify');
+      await job.command('cancel-check');
+      expect(start).toHaveBeenCalledTimes(3);
+      await job.command('stop');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);

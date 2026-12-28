@@ -81,7 +81,13 @@ export async function background(
       if (action === 'cancel-check' && models.status().phase === 'checking') {
         await stop();
         // Resume only a transfer that was automatic before the check.
-        if (models.status().phase === 'paused') start();
+        const restored = models.status();
+        if (
+          restored.phase === 'paused' ||
+          restored.phase === 'offline' ||
+          restored.retryable
+        )
+          start();
       }
       if (action === 'start') {
         await removeWithRetry(marker);
