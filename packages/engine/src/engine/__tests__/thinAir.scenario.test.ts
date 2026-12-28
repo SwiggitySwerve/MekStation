@@ -329,9 +329,10 @@ describe('a breach check after a hit', () => {
   });
 });
 
-// TWGameManager.java:23680-23712: a ship's hull is checked in any air, on 2
-// more than other hits; its turret only where the air is exposed. A ship cannot
-// be fielded in trace air or vacuum.
+// TWGameManager.java:23683-23709: every location of a ship but its main turret
+// is checked in any air, and each check is on 2 more than elsewhere. The main
+// turret is checked only where the air does harm. A ship cannot be fielded in
+// trace air or vacuum.
 describe("a surface ship's breach checks", () => {
   const SHIP = 'vehicles/Mauna Kea Command Vessel (LRM)';
   const CLEAN = {};
@@ -348,9 +349,12 @@ describe("a surface ship's breach checks", () => {
     ['clean', 'Front', 20, [6, 5], 2, 0, CLEAN],
     ['clean', 'Front', 0, [1, 1], 0, 1, CLEAN],
     ['clean', 'Turret', 20, [6, 6], 0, 0, CLEAN],
+    ['clean', 'Turret 2', 20, [6, 6], 2, 1, CLEAN],
+    ['clean', 'Turret 2', 20, [6, 5], 2, 0, CLEAN],
     ['caustic', 'Front', 20, [6, 5], 2, 0, CAUSTIC],
     ['caustic', 'Front', 20, [6, 6], 2, 1, CAUSTIC],
-    ['caustic', 'Turret', 20, [5, 5], 2, 1, CAUSTIC],
+    ['caustic', 'Turret', 20, [6, 5], 2, 0, CAUSTIC],
+    ['caustic', 'Turret', 20, [6, 6], 2, 1, CAUSTIC],
   ])(
     'in %s air: %s with %i armor, %j',
     (_name, location, armor, faces, drawn, count, air) => {
