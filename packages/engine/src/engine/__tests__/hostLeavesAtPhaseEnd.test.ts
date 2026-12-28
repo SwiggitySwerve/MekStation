@@ -1,6 +1,8 @@
 /**
  * The end of a phase takes a unit off the field that kept another one from
- * having a turn in it: the battle goes on, and the freed unit acts next phase.
+ * having a turn in it: the battle goes on. Infantry clinging to a unit that
+ * flees the map leaves with it (TWGameManager.java:6365-6386); a destroyed
+ * host frees its squad, which acts next phase.
  */
 import type { IGameState } from '@/types/gameplay';
 
@@ -191,8 +193,9 @@ it.each([
     expect(session.getState().phase).not.toBe(phase);
     if (phase === GamePhase.Movement) {
       session.passActivation(session.getActiveUnitId()!);
-      expect(session.getActiveUnitId()).toBe('squad');
+      expect(session.getActiveUnitId()).toBe('foe');
     }
+    expect(units().squad.hasRetreated).toBe(true);
     expectReloads(session.getSession());
   },
 );
