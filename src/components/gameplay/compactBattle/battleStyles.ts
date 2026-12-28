@@ -1,6 +1,7 @@
 import * as battleSheets from './battleSheets';
 
 const sheets = Object.values(battleSheets);
+const joined = new Map<string, string | undefined>();
 
 /**
  * The class names of the battle screen. A sheet can name a part of another
@@ -10,9 +11,16 @@ const sheets = Object.values(battleSheets);
 export const battleStyles = new Proxy<Readonly<Record<string, string>>>(
   {},
   {
-    get: (_none, name) => {
-      const known = sheets.map((sheet) => sheet[String(name)]).filter(Boolean);
-      return known.length ? [...new Set(known)].join(' ') : undefined;
+    get: (_none, key) => {
+      const name = String(key);
+      if (!joined.has(name)) {
+        const known = sheets.map((sheet) => sheet[name]).filter(Boolean);
+        joined.set(
+          name,
+          known.length ? [...new Set(known)].join(' ') : undefined,
+        );
+      }
+      return joined.get(name);
     },
   },
 );

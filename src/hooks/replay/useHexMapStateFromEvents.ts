@@ -24,6 +24,7 @@ import type {
   ILocationDestroyedPayload,
   IMovementDeclaredPayload,
   IMovementInterruptedPayload,
+  IPhaseChangedPayload,
   ITerrainChangedPayload,
   ITransferDamagePayload,
   ITrooperKilledPayload,
@@ -43,7 +44,12 @@ import {
   vehicleTurretFacings,
 } from '@/lib/battle-session/unitStateToToken';
 import { readBattleOpening } from '@/lib/events/replay/RecordedBattleOpening';
-import { GameEventType, GameSide, TokenUnitType } from '@/types/gameplay';
+import {
+  GameEventType,
+  type GamePhase,
+  GameSide,
+  TokenUnitType,
+} from '@/types/gameplay';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -91,6 +97,8 @@ interface ReplayProjectionContext {
   /** Units of the opening that have not arrived yet. */
   readonly coming: Map<string, UnitAccumulator>;
   mapRadius: number;
+  /** Set by the first change of phase in the log. */
+  phase?: GamePhase;
 }
 
 type TerrainByHex = Map<string, IHexTerrain>;
@@ -120,6 +128,9 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   Partial<Record<GameEventType, ReplayEventHandler>>
 > = {
   [GameEventType.GameCreated]: applyGameCreatedEvent,
+  [GameEventType.PhaseChanged]: (event, context) => {
+    context.phase = (event.payload as IPhaseChangedPayload).toPhase;
+  },
   [GameEventType.MovementDeclared]: applyMovementDeclaredEvent,
   [GameEventType.MovementInterrupted]: (event, context) => {
     applyMovementInterruptedEvent(event, context);
@@ -295,6 +306,9 @@ function applyMovementDeclaredEvent(
   acc.facing = payload.facing;
   // The stance by the battle's own rule (`gameState/movementPosture.ts`).
   Object.assign(acc, declaredPosture(acc, payload));
+  // An old hosted match shows an enemy's move after the phase that ended it.
+  if (context.phase && context.phase !== event.phase)
+    Object.assign(acc, endOfMoveProne(acc));
 }
 
 /** What the end of a move, or its loss, does to the drop that was to end it. */

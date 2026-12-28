@@ -1,7 +1,7 @@
 /**
  * What a player's own mirror says a unit may do in Movement, for tests that
  * hold it against what the server accepts. It uses the shared reachability and
- * commit checks; the battle screen plans through `battleMovement/`.
+ * commit checks, on the board the battle screen plans on.
  */
 
 import type { NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementCapabilities';
@@ -16,9 +16,10 @@ import type {
   IUnitGameState,
   IUnitToken,
 } from '@/types/gameplay';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
-import { unitHeightFromUnitData } from '@/engine/adapters/CompendiumAdapter.movementHeight';
 import { mergeRunMovementRangeHexes } from '@/lib/battle-session/planning/movementPlan';
+import { buildMovementGrid } from '@/lib/battle-session/planning/movementRange';
 import { activeLocalOrderId } from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, MovementType } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
@@ -31,7 +32,6 @@ import {
   buildCommittedMovementContext,
   committedMovementPlanReservedCost,
 } from '@/utils/gameplay/movement/commitValidationContext';
-import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { ownHexOrderStaysDown } from '@/utils/gameplay/movement/proneTurn';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -80,38 +80,29 @@ export function networkedMoverContext(
   const unit = session.currentState.units[unitId];
   const raw = capabilities.get(unitId);
   if (!unit || !raw) return null;
-  const known = {
-    ...viewerKnownUnits(session.currentState.units, tokens),
-    [unitId]: unit,
+  // What the screen shows as hidden is not in the viewer's battle.
+  const shown = viewerKnownUnits(session.currentState.units, tokens);
+  const seen: IGameSession = {
+    ...session,
+    currentState: {
+      ...session.currentState,
+      units: { ...shown, [unitId]: unit },
+    },
   };
-  // The host adapts every vehicle. A viewer only has their own capabilities.
-  // Reuse the same height projection with public facts after filtering fog.
-  for (const occupant of Object.values(known)) {
-    if (
-      occupant.combatState?.kind !== 'vehicle' ||
-      occupant.unitHeight !== undefined ||
-      capabilities.has(occupant.id)
-    )
-      continue;
-    const unitHeight = unitHeightFromUnitData({
-      unitType: occupant.unitType,
-      motionType: occupant.combatState.state.motionType,
-      tonnage: occupant.tonnage,
-    });
-    if (unitHeight !== undefined)
-      known[occupant.id] = { ...occupant, unitHeight };
-  }
+  const board = createRecoveredGridFromSession(session);
+  const port: IGameplaySessionPort = {
+    getGrid: () => board,
+    getSession: () => seen,
+    getState: () => seen.currentState,
+    getMovementCapability: (id) => capabilities.get(id) ?? null,
+    isGameOver: () => false,
+    getResult: () => null,
+  };
   return {
     unitId,
     unit,
     capability: resolveRuntimeMovementCapability(unit, raw) ?? raw,
-    grid: gridWithUnitOccupants(
-      createRecoveredGridFromSession(session),
-      known,
-      unit,
-      capabilities,
-      session.currentState,
-    ),
+    grid: buildMovementGrid(port, seen, unit, viewer ?? undefined)!,
     hasJustStood: hasPendingStandaloneStandUp(session, unitId),
   };
 }

@@ -91,6 +91,20 @@ export function applyMovementDeclared(
   );
 }
 
+/** The drop that ends a move whose lock came before its declaration. */
+export function applyEndOfMove(state: IGameState, unitId: string): IGameState {
+  const unit = state.units[unitId];
+  return unit?.goingProne
+    ? {
+        ...state,
+        units: {
+          ...state.units,
+          [unitId]: { ...unit, ...endOfMoveProne(unit) },
+        },
+      }
+    : state;
+}
+
 function pathContainsBackwardStep(
   steps: readonly IMovementStep[] | undefined,
 ): boolean {

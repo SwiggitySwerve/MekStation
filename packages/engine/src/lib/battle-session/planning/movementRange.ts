@@ -1,6 +1,7 @@
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 import type { MapMovementKind } from '@/types/gameplay/MapMovementLegend';
 
+import { unitHeightFromUnitData } from '@/engine/adapters/CompendiumAdapter.movementHeight';
 import {
   GamePhase,
   type IGameSession,
@@ -8,6 +9,7 @@ import {
   type IHexGrid,
   type IMovementCapability,
   type IMovementRangeHex,
+  type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -83,6 +85,32 @@ export function resolveMovementCapability(
   );
 }
 
+/**
+ * A player has no movement data of an enemy vehicle. Its height, which decides
+ * who may pass over it, follows from what everyone sees of it.
+ */
+function withPublicHeights(
+  units: Readonly<Record<string, IUnitGameState>>,
+  capabilityOf: IGameplaySessionPort['getMovementCapability'],
+): Readonly<Record<string, IUnitGameState>> {
+  return Object.fromEntries(
+    Object.entries(units).map(([id, unit]) => {
+      if (
+        unit.combatState?.kind !== 'vehicle' ||
+        unit.unitHeight !== undefined ||
+        capabilityOf(id)
+      )
+        return [id, unit];
+      const unitHeight = unitHeightFromUnitData({
+        unitType: unit.unitType,
+        motionType: unit.combatState.state.motionType,
+        tonnage: unit.tonnage,
+      });
+      return [id, unitHeight === undefined ? unit : { ...unit, unitHeight }];
+    }),
+  );
+}
+
 export function buildMovementGrid(
   interactiveSession: IGameplaySessionPort | null,
   session: IGameSession | null,
@@ -94,7 +122,10 @@ export function buildMovementGrid(
   return session
     ? gridWithUnitOccupants(
         baseGrid,
-        viewerKnownSessionUnits(session, baseGrid, viewerSide),
+        withPublicHeights(
+          viewerKnownSessionUnits(session, baseGrid, viewerSide),
+          (id) => interactiveSession.getMovementCapability(id),
+        ),
         selectedUnitState ?? undefined,
         (id) => interactiveSession.getMovementCapability(id),
         session.currentState,

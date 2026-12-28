@@ -89,6 +89,7 @@ import {
   applyAttackLocked,
   applyAttacksRevealed,
   applyFacingChanged,
+  applyEndOfMove,
   applyMovementDeclared,
   applyMovementEnhancementActivated,
   applyMovementLocked,
@@ -243,9 +244,14 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.InitiativeOrderSet]: withPayload<IInitiativeOrderSetPayload>(
     applyInitiativeOrderSet,
   ),
-  [GameEventType.MovementDeclared]: withPayload<IMovementDeclaredPayload>(
-    applyMovementDeclared,
-  ),
+  [GameEventType.MovementDeclared]: (state, event) => {
+    const payload = event.payload as IMovementDeclaredPayload;
+    const moved = applyMovementDeclared(state, payload);
+    // An old hosted match shows an enemy's move after the phase that ended it.
+    return event.phase === state.phase
+      ? moved
+      : applyEndOfMove(moved, payload.unitId);
+  },
   [GameEventType.MovementLocked]: applyMovementLocked,
   [GameEventType.MovementInterrupted]: withPayload<IMovementInterruptedPayload>(
     applyMovementInterrupted,

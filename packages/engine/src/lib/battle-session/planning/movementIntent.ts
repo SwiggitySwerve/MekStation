@@ -669,7 +669,7 @@ export function selectRouteCheckedBudgetOptions(
 ): readonly IBudgetOption[] {
   const options = selectBudgetOptions(state, context);
   const posture = inPlacePostureDraft(state);
-  if (routeCheck && posture) {
+  if (routeCheck && posture && !context.plottingRoute) {
     return checkPostureBudgets(options, context, routeCheck.grid, posture);
   }
   if (!routeCheck || !hasGroundMovementInIntent(state)) return options;

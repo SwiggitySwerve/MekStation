@@ -1,6 +1,7 @@
 import {
   Facing,
   GameEventType,
+  GamePhase,
   IGameEvent,
   IMovementDeclaredPayload,
   IMovementInterruptedPayload,
@@ -124,6 +125,35 @@ describe('deriveHexMapStateFromEvents posture scenarios', () => {
 
       expect(tokenFor(events, 0, 'player-1')?.isProne).toBe(false);
       expect(tokenFor(events, 1, 'player-1')?.isProne).toBe(true);
+    });
+
+    it.each([
+      [GamePhase.Movement, false],
+      [GamePhase.WeaponAttack, true],
+    ])('a walk shown in %s that ends prone: prone is %s', (toPhase, prone) => {
+      const events: IGameEvent[] = [
+        makeStandardGameCreatedEvent(),
+        makeEvent({
+          sequence: 1,
+          type: GameEventType.PhaseChanged,
+          payload: { fromPhase: GamePhase.Initiative, toPhase },
+        }),
+        {
+          ...postureMovementEvent(2, {
+            unitId: 'player-1',
+            to: { q: 0, r: -1 },
+            path: [
+              { q: 0, r: 0 },
+              { q: 0, r: -1 },
+            ],
+            movementType: MovementType.Walk,
+            goProneAttempt: true,
+          }),
+          phase: GamePhase.Movement,
+        },
+      ];
+
+      expect(tokenFor(events, 2, 'player-1')?.isProne).toBe(prone);
     });
 
     it('goProne step in payload.steps renders the token prone (runner step chain)', () => {

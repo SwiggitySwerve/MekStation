@@ -91,9 +91,9 @@ export function plainTarget(
   return { raw, path, query };
 }
 
-/** Files the app serves to anyone who may open it: code, unit data and icons. */
+/** Files the app serves to anyone who may open it: code, unit data, icons and fonts. */
 const PUBLIC_FILE =
-  /^\/(_next\/static\/.+|data\/(units|equipment)\/.+\.json|icons\/[\w.-]+|manifest\.json|favicon\.ico)$/;
+  /^\/(_next\/static\/.+|data\/(units|equipment)\/.+\.json|icons\/[\w.-]+|fonts\/[\w-]+\.woff2|manifest\.json|favicon\.ico)$/;
 
 export type DoorRoute =
   /** Handed to the app. */
