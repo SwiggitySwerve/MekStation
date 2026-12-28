@@ -331,8 +331,8 @@ describe('dropping prone while swarmed', () => {
   });
 });
 
-// MovePathHandler.java:5088-5120: a move drops the 'Mech when it ends; one cut
-// short never gets there.
+// MovePathHandler.java:5088-5120: a move drops the 'Mech when it ends; one a
+// fall cuts short never gets there.
 describe('a swarmed move that ends prone', () => {
   function moved(cut: 'fall' | 'mine' | null): IGameSession {
     const log = attached(SQUAD).session.getSession();
@@ -407,20 +407,24 @@ describe('a swarmed move that ends prone', () => {
     expect(ended(after)).toMatchObject({ cause: 'host_fell' });
   });
 
-  it.each(['fall', 'mine'] as const)(
-    'rolls nothing for a move a %s cut short',
-    (cut) => {
-      const log = moved(cut);
-      expect(log.currentState.units.target.prone === true).toBe(cut === 'fall');
-      expect(
-        resolveSwarmsAfterMovement(log, {
-          d6Roller: () => {
-            throw new Error('No roll is due');
-          },
-        }),
-      ).toBe(log);
-    },
-  );
+  it('rolls nothing for a move a fall cut short', () => {
+    const log = moved('fall');
+    expect(
+      resolveSwarmsAfterMovement(log, {
+        d6Roller: () => {
+          throw new Error('No roll is due');
+        },
+      }),
+    ).toBe(log);
+  });
+
+  // A mine only breaks off the order; the route is walked to its end (:4095).
+  it('rolls for a move a mine broke off', () => {
+    const log = moved('mine');
+    expect(log.currentState.units.target.prone).toBe(true);
+    const after = resolveSwarmsAfterMovement(log, { d6Roller: () => 4 });
+    expect(ended(after)).toMatchObject({ cause: 'host_fell' });
+  });
 });
 
 // TWGameManager.java:8786-8805, MovePathHandler.java:2028-2045.

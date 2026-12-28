@@ -16,6 +16,7 @@ import type { IMidMove, IMidMoveCheckResult } from './gameSessionMidMoveChecks';
 import type { TerrainBearingMovementStep } from './movement/terrainPsrTriggers';
 import type { IPlannedMovementCheck } from './movement/vehicleControlChecks';
 
+import { resolveDropOnSwarmers } from './battlearmor/swarmAfterMove';
 import { appendMovementInterrupted } from './gameSessionMoveRoll';
 import { stopWhereMet, walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
@@ -197,7 +198,10 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
       pricing.capability,
       pricing.optionalRules,
     )
-      ? told
+      ? resolveDropOnSwarmers(told, unitId, {
+          d6Roller: move.checkRoller ?? d6Roller,
+          grid,
+        })
       : session;
   };
 

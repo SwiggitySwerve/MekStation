@@ -23,6 +23,7 @@ import {
   movementCostContextForCapability,
   pilotMovementFacts,
 } from './costContext';
+import { getHullDownEntryCost } from './hullDownExit';
 import {
   lateralShiftUnitContextForUnit,
   resolveMovementCapabilityWithUnitLegProfile,
@@ -95,8 +96,24 @@ export function losesRoadBonus(
 }
 
 /**
+ * MP of the drop or the hull down that ends a move. It comes after the whole
+ * route, so a move that stops on the way never paid it
+ * (MovePathHandler.java:5089-5128).
+ */
+function endingPostureMp(
+  declared: IMovementDeclaredPayload,
+  { unit, capability }: IMovePricing,
+): number {
+  const drop = declared.steps?.find((step) => step.kind === 'goProne');
+  if (!declared.hullDownEntryAttempt || !capability) return drop?.mpCost ?? 0;
+  const standing = { ...unit, prone: false, hullDown: false };
+  return getHullDownEntryCost(standing, capability);
+}
+
+/**
  * MP spent once the step at `stopIndex` is done: each hex left unentered is
- * priced by its terrain and each turn left unmade by what its step charged.
+ * priced by its terrain, each turn left unmade by what its step charged, and
+ * the drop or hull down the move was to end with is taken off.
  */
 export function mpSpentBy(
   declared: IMovementDeclaredPayload,
@@ -106,7 +123,7 @@ export function mpSpentBy(
   pricing: IMovePricing,
 ): number {
   const { context, mode } = pricedWith(declared.movementType, pricing);
-  let unspent = 0;
+  let unspent = endingPostureMp(declared, pricing);
   for (const step of steps) {
     if (step.index <= stopIndex) continue;
     if (step.kind === 'forward') {

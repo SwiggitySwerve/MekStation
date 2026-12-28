@@ -37,6 +37,10 @@ export const loft = (levels: readonly Level[]): Vec3[] =>
     return cutRect(x0, x1, y0, y1, k).map(([x, y]): Vec3 => [x, y, z]);
   });
 
+/** [y, x0, x1, z0, z1, corner] sections along the front axis. */
+export const tunnel = (levels: readonly Level[]): Vec3[] =>
+  loft(levels).map(([x, z, y]): Vec3 => [x, y, z]);
+
 /** Bevel the clipped shell and recess its core under narrow armour seams. */
 export function plates(points: readonly Vec3[], options: IPlating = {}): Mesh {
   return plated(points, {
@@ -110,6 +114,26 @@ export function round(
   return { dome };
 }
 
+/** Align local +Z with the limb and keep local +X outboard on either side. */
+export function limb(
+  from: Vec3,
+  to: Vec3,
+  side: Side,
+  front?: Vec3,
+  size = 1,
+): (mesh: Mesh) => Mesh {
+  const set = alongLine(from, to, front);
+  const [a, b] = set([
+    [
+      [1, 0, 0],
+      [0, 0, 0],
+      [0, 0, 1],
+    ],
+  ])[0];
+  const out = Math.sign((a[0] - b[0]) * side) || 1;
+  return (mesh) => set(place(mesh, { scale: [size * out, size, size] }));
+}
+
 /** A closed fist past `wrist` on the line from `elbow`, its thumb toward `up`
  * and its fingers curled toward the body. On a forearm that runs along `up`
  * (vertical, unless told otherwise) the thumb goes where facePart puts a top:
@@ -124,18 +148,8 @@ export function fist(
   up: Vec3 = [0, 0, 1],
 ): void {
   const end = sub(mul(wrist, 2), elbow);
-  const set = alongLine(wrist, end, up);
-  // Local +X is outboard on one side only.
-  const probe = set([
-    [
-      [1, 0, 0],
-      [0, 0, 0],
-      [0, 0, 1],
-    ],
-  ])[0];
-  const o = Math.sign((probe[0][0] - probe[1][0]) * s) || 1;
-  const put = (tag: string, mesh: Mesh): void =>
-    part(name + tag, set(place(mesh, { scale: [size * o, size, size] })));
+  const set = limb(wrist, end, s, up, size);
+  const put = (tag: string, mesh: Mesh): void => part(name + tag, set(mesh));
   put(
     'frame-wrist',
     place(drum(2.5, 3.4, 12), { at: [0, 0, -1.8], rot: [90, 0, 0] }),

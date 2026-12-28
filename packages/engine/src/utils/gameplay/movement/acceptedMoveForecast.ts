@@ -23,7 +23,6 @@ import {
   forecastMovementChecks,
   type IMovementCheckForecast,
 } from '../gameSessionMovementTerrain';
-import { getGoProneMpCost } from '../gameSessionProne';
 import { applyMovementDeclared } from '../gameState/actionLocking';
 import {
   movementBoosterChecks,
@@ -42,7 +41,7 @@ import { pendingAltitudeControlMovementCost } from './altitudeControlAccounting'
 import { pendingConversionMovementCost } from './conversionAccounting';
 import { getsUpForOrder, standUpHeatCost } from './declaredHeat';
 import { pendingRuntimeMovementOptions } from './declaredOptions';
-import { getHullDownExitCost } from './hullDownExit';
+import { getHullDownExitCost, getGoProneMpCost } from './hullDownExit';
 import { hexesMovedSinceGearChange } from './mixedMove';
 import { orderOfTheTurn } from './movingOnAfterFall';
 import { moverBeforeProne } from './postureMove';

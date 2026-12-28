@@ -9,6 +9,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { useIntentComposerMap } from '@/components/gameplay/battleMovement/useIntentComposerMap';
+import { MovementPostureCommands } from '@/components/gameplay/TacticalActionDock/commands/movementPostureCommands';
 import { MovementTraversalCommands } from '@/components/gameplay/TacticalActionDock/commands/movementTraversalCommands';
 import {
   catalogBattle,
@@ -1019,5 +1020,78 @@ describe('posture orders drafted in the movement composer', () => {
     ]);
 
     expect(evading).toEqual({ ...still, evading: true });
+  });
+
+  const availability = (
+    atlas: ReturnType<typeof movingAtlas>,
+    id: string,
+    facts: Partial<ITacticalCommandContext> = {},
+  ) =>
+    MovementPostureCommands.find((command) => command.id === id)!.availability({
+      phase: GamePhase.Movement,
+      activeUnitId: 'attacker',
+      canAct: true,
+      activeUnitProne: atlas.unit().prone,
+      activeUnitHullDown: atlas.unit().hullDown,
+      activeUnitHeat: 0,
+      activeUnitComponentDamage: atlas.unit().componentDamage,
+      movementCapability: atlas.session.getMovementCapability('attacker')!,
+      ...facts,
+    } as ITacticalCommandContext);
+
+  // MoveStep.java:2638-2664: standing on a destroyed gyro, no step costs MP.
+  it('offers a standing unit with a destroyed gyro no drop and no turn', () => {
+    const atlas = movingAtlas();
+    destroyGyro(atlas, 2);
+    const drop = draft(atlas, [['GO_PRONE', 1]]);
+
+    expect(availability(atlas, 'movement.goProne')).toEqual({
+      available: false,
+      reason: 'Destroyed gyro only permits tracked or wheeled movement.',
+    });
+    expect(lockable(atlas, drop)).toEqual([]);
+    expect(lockable(atlas, turned(atlas, draft(atlas, []), 1).intent)).toEqual(
+      [],
+    );
+  });
+
+  // The drop is 1 MP, and a run once the walk MP is used up.
+  it('offers the drop as a run after a walk over a mine', () => {
+    const start = movingAtlas().unit().position;
+    useGameplayStore.getState().reset();
+    const atlas = movingAtlas(undefined, {
+      minefields: {
+        [`${start.q},${start.r - 1}`]: {
+          type: 'conventional',
+          damagePerLeg: 6,
+          source: 'scenario',
+        },
+      },
+    });
+    atlas.battle.load(Array(12).fill(6));
+    const { position, facing } = atlas.unit();
+    atlas.session.applyMovement(
+      'attacker',
+      { q: position.q, r: position.r - 3 },
+      facing,
+      MovementType.Walk,
+    );
+    useGameplayStore.setState({ session: atlas.session.getSession() });
+    const drop = draft(atlas, [['GO_PRONE', 1]]);
+
+    expect(lockable(atlas, drop)).toEqual([MovementType.Run]);
+    lockIn(drop, MovementType.Run);
+    expect(atlas.unit()).toMatchObject({
+      prone: true,
+      movementThisTurn: MovementType.Run,
+    });
+  });
+
+  it('drops a standing unit from the Go Prone button', () => {
+    const atlas = movingAtlas();
+
+    useGameplayStore.getState().goProneActiveUnit();
+
+    expect(atlas.unit()).toMatchObject({ prone: true });
   });
 });

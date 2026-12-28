@@ -28,10 +28,10 @@ import {
   type ITacticalCommandContext,
   type PostureActionType,
 } from '@/types/gameplay';
-import { getGoProneMpCost } from '@/utils/gameplay/gameSessionProne';
 import {
   getHullDownEntryCost,
   getStandingCost,
+  getGoProneMpCost,
 } from '@/utils/gameplay/movement';
 
 import type { IPosturePaletteEntry } from './composer.types';

@@ -23,6 +23,7 @@ import type {
   IHexTerrain,
   ILocationDestroyedPayload,
   IMovementDeclaredPayload,
+  IMovementInterruptedPayload,
   ITerrainChangedPayload,
   ITransferDamagePayload,
   ITrooperKilledPayload,
@@ -42,15 +43,15 @@ import {
   vehicleTurretFacings,
 } from '@/lib/battle-session/unitStateToToken';
 import { readBattleOpening } from '@/lib/events/replay/RecordedBattleOpening';
-import {
-  GameEventType,
-  GameSide,
-  MovementType,
-  TokenUnitType,
-} from '@/types/gameplay';
+import { GameEventType, GameSide, TokenUnitType } from '@/types/gameplay';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { deriveState } from '@/utils/gameplay/gameState';
+import {
+  declaredPosture,
+  endOfMoveProne,
+  postureAfterInterruption,
+} from '@/utils/gameplay/gameState/movementPosture';
 import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
@@ -149,21 +150,6 @@ function createReplayProjectionContext(): ReplayProjectionContext {
     coming: new Map<string, UnitAccumulator>(),
     mapRadius: 0,
   };
-}
-
-function proneAfterMovementDeclared(
-  currentProne: boolean,
-  payload: IMovementDeclaredPayload,
-): boolean {
-  const wentProne =
-    payload.steps?.some((step) => step.kind === 'goProne') ?? false;
-  if (payload.hullDownEntryAttempt === true) return false;
-  if (payload.goProneAttempt === true || wentProne) return true;
-  if (payload.standUpAttempt === true) return payload.standUpSucceeded !== true;
-  if (currentProne && payload.movementType !== MovementType.Stationary) {
-    return false;
-  }
-  return currentProne;
 }
 
 function hasGameCreatedEvent(events: readonly IGameEvent[]): boolean {
@@ -307,23 +293,30 @@ function applyMovementDeclaredEvent(
 
   acc.position = payload.to;
   acc.facing = payload.facing;
-  // A move that leaves its hex drops the unit when it locks, as the battle
-  // itself does (`gameState/actionLocking.ts`).
-  const prone = proneAfterMovementDeclared(acc.prone, payload);
-  acc.goingProne = prone && !acc.prone && (payload.path?.length ?? 0) > 1;
-  acc.prone = acc.goingProne ? false : prone;
+  // The stance by the battle's own rule (`gameState/movementPosture.ts`).
+  Object.assign(acc, declaredPosture(acc, payload));
 }
 
-/** The drop that ends a move, or its loss when the unit bogs down. */
+/** What the end of a move, or its loss, does to the drop that was to end it. */
 function applyMoveEndEvent(
   event: IGameEvent,
   context: ReplayProjectionContext,
 ): void {
-  const unitId = (event.payload as { readonly unitId?: string }).unitId;
+  const { unitId, cause } = event.payload as Partial<
+    Pick<IMovementInterruptedPayload, 'unitId' | 'cause'>
+  >;
   const acc = context.accumulators.get(unitId ?? event.actorId ?? '');
-  if (!acc?.goingProne) return;
-  acc.goingProne = false;
-  if (event.type === GameEventType.MovementLocked) acc.prone = true;
+  if (!acc) return;
+  if (event.type === GameEventType.MovementInterrupted && cause) {
+    Object.assign(acc, postureAfterInterruption(acc, cause));
+  } else if (event.type === GameEventType.UnitStuck) {
+    // A move that bogs down never reaches its drop or its hull down.
+    Object.assign(acc, endOfMoveProne({ ...acc, isStuck: true }), {
+      hullDown: false,
+    });
+  } else {
+    Object.assign(acc, endOfMoveProne(acc));
+  }
 }
 
 function locationKeyForDamageTracking(location: string): string {
@@ -483,7 +476,7 @@ function applyUnitFellEvent(
 ): void {
   const payload = event.payload as IUnitFellPayload;
   const acc = context.accumulators.get(payload.unitId);
-  if (acc) acc.prone = true;
+  if (acc) Object.assign(acc, { prone: true, hullDown: false });
 }
 
 function applyUnitStoodEvent(

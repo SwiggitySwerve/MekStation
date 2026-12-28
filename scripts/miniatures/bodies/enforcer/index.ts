@@ -6,4 +6,14 @@ import list from './parts.json';
 export const enforcer = sculptedBody(
   list,
   /^ct-(belt|crotch|frame-(axle|belt|disc|tab|waist-front)|hip|rear|tab)/,
+  [],
+  {
+    restore: [
+      'll-instep',
+      'll-strap-edge-in',
+      'll-strap-edge-out',
+      'rl-strap-edge-in',
+      'rl-strap-edge-out',
+    ],
+  },
 );

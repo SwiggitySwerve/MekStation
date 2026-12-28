@@ -7,6 +7,7 @@ import {
   createMovementLockedEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { getGoProneMpCost } from './movement/hullDownExit';
 
 export function canUnitGoProne(
   unit: Pick<
@@ -23,12 +24,6 @@ export function canUnitGoProne(
   if (unit.prone === true) return false;
   if (unit.isStuck === true) return false;
   return unit.unitType === undefined || isMechUnit({ unitType: unit.unitType });
-}
-
-export function getGoProneMpCost(
-  unit: Pick<IGameSession['currentState']['units'][string], 'hullDown'>,
-): number {
-  return unit.hullDown === true ? 0 : 1;
 }
 
 export function goProne(session: IGameSession, unitId: string): IGameSession {

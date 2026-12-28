@@ -33,7 +33,6 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
-import { getGoProneMpCost } from '@/utils/gameplay/gameSessionProne';
 import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import {
@@ -51,6 +50,7 @@ import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/al
 import { automaticWigeLandingRuntimePatch } from '@/utils/gameplay/movement/automaticWigeLanding';
 import { pendingConversionMovementCost } from '@/utils/gameplay/movement/conversionAccounting';
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
+import { getGoProneMpCost } from '@/utils/gameplay/movement/hullDownExit';
 import { hexesMovedSinceGearChange } from '@/utils/gameplay/movement/mixedMove';
 import { moverBeforeProne } from '@/utils/gameplay/movement/postureMove';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
