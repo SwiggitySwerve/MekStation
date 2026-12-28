@@ -23,6 +23,7 @@ import {
 } from './clusterWeapons/missileRack';
 import { impDisabledTroopers } from './damage/improvedMagneticPulse';
 import { damageAtRange } from './damage/rangeDamage';
+import { fireResistantDamage } from './damage/targetHeat';
 import { isFragmentationBin } from './fragmentation';
 import { sameHexFire } from './infantry/closeCombat';
 import {
@@ -115,6 +116,9 @@ export function smallUnitDamageGroups(
     });
     return groups.length > 0 ? groups : [0];
   }
+
+  const resisted = fireResistantDamage(shot.weapon, target, facts);
+  if (resisted !== undefined) return [resisted];
 
   // Each mine that goes off strikes for itself; one alone always does
   // (PopUpMineLauncherHandler.java:75-104).
