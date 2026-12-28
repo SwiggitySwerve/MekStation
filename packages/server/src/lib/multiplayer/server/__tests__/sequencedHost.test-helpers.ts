@@ -330,6 +330,48 @@ export function walkOrder(
   };
 }
 
+/**
+ * The next order that takes a battle on without shooting, as the seat that
+ * owes it: the initiative winner's choice, a pass, or the end of the phase.
+ */
+export async function playOn(
+  host: ServerMatchHost,
+  matchId: string,
+  intentId: string,
+): Promise<void> {
+  const session = host.getSessionForTests();
+  const winner = pendingInitiativeWinner(session);
+  const unitId = session.currentState.sequencedTurns
+    ? getActivePhaseUnitId(session)
+    : null;
+  const playerId =
+    winner !== null
+      ? SEAT_OF[winner]
+      : unitId
+        ? SEAT_OF[session.currentState.units[unitId].side]
+        : 'pA';
+  const intent =
+    winner !== null
+      ? { kind: 'AdvancePhase', firstMover: winner }
+      : unitId
+        ? { kind: 'Pass', unitId }
+        : { kind: 'AdvancePhase' };
+  const answer = await host.handleIntent(
+    {
+      kind: 'Intent',
+      matchId,
+      ts: nowIso(),
+      playerId,
+      intentId,
+      intent,
+    } as IIntent,
+    // One connection each: a scripted burst outpaces the rate limit.
+    `conn-${intentId}`,
+    playerId,
+  );
+  expect(errorCodes(answer)).toEqual([]);
+}
+
 /** Advance until the version-4 initiative winner owes the order choice. */
 export async function driveToPendingChoice(
   host: ServerMatchHost,

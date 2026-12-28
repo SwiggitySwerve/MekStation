@@ -116,7 +116,6 @@ import {
   handleReconnectRequest,
   handleSessionJoin,
   sendReplay,
-  storedNumbersAreStale,
 } from '@/lib/multiplayer/server/ServerMatchHostReplay';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
 import { sideAssignmentsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
@@ -634,8 +633,17 @@ export class ServerMatchHost {
    * without the delivery port, or a slot load error, leaves the mapping
    * empty so SessionJoin falls back to a full replay. Missing/unreadable
    * receipts leave only that viewer's restored slots unacked.
+   *
+   * Release v2.1.3 also numbered refused moves for the enemy. They are no
+   * longer sent, so a client would wait for such a number. Every viewer of a
+   * battle from before units took turns therefore starts again: doing it only
+   * for those who were numbered one would tell them of a hidden action.
    */
   restorePersistedViewerDeliveries = async (): Promise<void> => {
+    if (!this.session.getSession().currentState.sequencedTurns) {
+      this.deliveryCursors.startAgain();
+      return;
+    }
     if (!hasViewerDeliveryStore(this.store)) return;
     try {
       const rows = await this.store.listViewerDeliveryRecords(this.matchId);
@@ -1751,12 +1759,8 @@ export class ServerMatchHost {
       await this.retryPendingPublication();
       const streamNoted = this.fogStreamChanges.last(playerId) !== undefined;
       const otherStream =
-        ((await this.fogStreamChanges.changed(playerId)) &&
-          this.deliveryCursors.issued(playerId) > 0) ||
-        (await storedNumbersAreStale(
-          buildReplayContext(this.internals()),
-          playerId,
-        ));
+        (await this.fogStreamChanges.changed(playerId)) &&
+        this.deliveryCursors.issued(playerId) > 0;
       if (otherStream) {
         this.deliveryCursors.forget(playerId);
         // Only this join noticed: tabs that got the old stream start again too.

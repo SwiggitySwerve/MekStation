@@ -28,10 +28,11 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide } from '@/types/gameplay';
+import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
+import { viewerHeadFromFrames } from '../../../../../../../e2e/helpers/gmTwoPlayerViewerHead';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { bindViewerDeliveryPersist } from '../DurableMatchStore.viewerDelivery';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
@@ -43,6 +44,7 @@ import {
   isolationGameUnit as gameUnit,
   isolationProbeSocket as makeSocket,
 } from './matchIsolationFixtures';
+import { playOn } from './sequencedHost.test-helpers';
 import { headOf } from './viewerHead.test-helpers';
 
 /** Connect seat `pB`: a seated player who is away would pause the battle. */
@@ -54,6 +56,9 @@ async function seatedDurableHost(
   matchId: string,
   store: DurableMatchStore,
   turnLimit = 5,
+  release: { sequencedTurns: boolean; journalAuthority?: boolean } = {
+    sequencedTurns: true,
+  },
 ) {
   const meta = matchMeta(matchId);
   await store.createMatch({ ...meta, config: { ...meta.config, turnLimit } });
@@ -71,6 +76,7 @@ async function seatedDurableHost(
       gameUnit('unit-foe', GameSide.Opponent),
     ],
     diceSeed: 9,
+    ...release,
   });
   await host.whenOpeningSaved();
   const sockA = makeSocket();
@@ -94,24 +100,11 @@ async function join(
   );
 }
 
-async function advance(
+const advance = (
   host: ServerMatchHost,
   matchId: string,
   n: number,
-): Promise<void> {
-  await host.handleIntent(
-    {
-      kind: 'Intent',
-      matchId,
-      ts: nowIso(),
-      playerId: 'pA',
-      intentId: `adv-${matchId}-${n}`,
-      intent: { kind: 'AdvancePhase' },
-    } as unknown as IIntent,
-    `conn-a-${n}`,
-    'pA',
-  );
-}
+): Promise<void> => playOn(host, matchId, `adv-${matchId}-${n}`);
 
 function persistThroughAssign(
   store: DurableMatchStore,
@@ -814,3 +807,170 @@ describe('a first join late in a long match', () => {
     expect(logPages()).toBe(0);
   });
 });
+
+// Release v2.1.3 kept no journal unless told to.
+describe.each([false, true])(
+  'a battle from release v2.1.3 after a restart (journal %s)',
+  (journalAuthority) => {
+    let matchId: string;
+    let store: DurableMatchStore;
+
+    beforeEach(() => {
+      resetSQLiteService();
+      const journal = getSQLiteService({ path: ':memory:' });
+      // Not open yet: nothing of the battle gets into it.
+      if (journalAuthority) journal.initialize();
+      store = new DurableMatchStore({ path: ':memory:' });
+    });
+
+    afterEach(() => {
+      store.close();
+      resetSQLiteService();
+    });
+
+    /**
+     * Two tabs of `pA` in a battle without turns. With `refusedMove`, `pB` has
+     * tried a move that was refused, and `pA`'s stored numbers count it, as
+     * v2.1.3 did.
+     */
+    async function oldBattle(refusedMove: boolean) {
+      matchId = `m-from-2-1-3-${refusedMove}`;
+      const { host, sockA } = await seatedDurableHost(matchId, store, 5, {
+        sequencedTurns: false,
+        journalAuthority,
+      });
+      await join(host, sockA);
+      for (let n = 0; n < 2; n += 1) await advance(host, matchId, n);
+      if (refusedMove)
+        await host.handleIntent(
+          {
+            kind: 'Intent',
+            matchId,
+            ts: nowIso(),
+            playerId: 'pB',
+            intentId: 'too-far',
+            intent: {
+              kind: 'Move',
+              unitId: 'unit-foe',
+              to: { q: 0, r: -6 },
+              facing: Facing.North,
+              movementType: 'walk',
+            },
+          } as IIntent,
+          'conn-b',
+          'pB',
+        );
+      await advance(host, matchId, 2);
+      const log = await store.getEvents(matchId);
+      const refused = log.filter(
+        (event) => event.type === GameEventType.MovementInvalid,
+      );
+      expect(refused).toHaveLength(refusedMove ? 1 : 0);
+      const live = deliveredEvents(sockA);
+      expect(live.map((event) => event.id)).not.toContain(refused[0]?.id);
+      const held = viewerHeadFromFrames(sockA.sent)?.streamGeneration;
+      expect(held !== undefined).toBe(journalAuthority);
+      if (refusedMove)
+        jest.spyOn(store, 'listViewerDeliveryRecords').mockResolvedValue(
+          log.map((event, deliverySequence) => ({
+            matchId,
+            playerId: 'pA',
+            deliverySequence,
+            authoritySequence: event.sequence,
+          })),
+        );
+      return { live, held };
+    }
+
+    async function restart(): Promise<ServerMatchHost> {
+      getSQLiteService().initialize();
+      const { hosts } = await recoverActiveMatches(store);
+      await connectRival(hosts.get(matchId)!);
+      return hosts.get(matchId)!;
+    }
+
+    async function openTab(
+      host: ServerMatchHost,
+      cursor?: number,
+      generation?: string,
+    ) {
+      const socket = makeSocket();
+      expect(await host.admitSocket(socket, 'pA')).not.toBeNull();
+      await host.handleSessionJoin(
+        socket,
+        'pA',
+        undefined,
+        matchId,
+        cursor,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+        generation,
+      );
+      return socket;
+    }
+
+    const numbered = (socket: { sent: unknown[] }) =>
+      deliveredEvents(socket).map((event) => [
+        event.id,
+        event.deliverySequence,
+      ]);
+
+    it('sends every tab the whole battle once, and again after the next restart', async () => {
+      const { live, held } = await oldBattle(true);
+      const whole = live.map((event, index) => [event.id, index]);
+
+      const first = await restart();
+      const tab = await openTab(first, live.length, held);
+      const other = await openTab(first, 1, held);
+      for (const socket of [tab, other]) {
+        expect(numbered(socket)).toEqual(whole);
+        expect(socket.sent).toContainEqual(
+          expect.objectContaining({
+            kind: 'ReplayStart',
+            replacesStream: true,
+          }),
+        );
+      }
+      // From then on both count alike, and a dropped tab goes on where it was.
+      await advance(first, matchId, 3);
+      const now = numbered(tab);
+      expect(now.length).toBeGreaterThan(whole.length);
+      expect(now.map(([, number]) => number)).toEqual(now.map((_, i) => i));
+      expect(numbered(other)).toEqual(now);
+      const generation = headOf(tab.sent).streamGeneration;
+      expect(
+        numbered(await openTab(first, whole.length - 1, generation)),
+      ).toEqual(now.slice(whole.length));
+
+      const second = await restart();
+      const again = await openTab(second, now.length - 1, generation);
+      expect(numbered(again)).toEqual(now);
+      expect(headOf(again.sent).streamGeneration).not.toBe(generation);
+      // The battle itself goes on too.
+      await advance(second, matchId, 4);
+      expect(numbered(again).length).toBeGreaterThan(now.length);
+    });
+
+    it('tells nobody that the enemy tried a move', async () => {
+      /** What tells one answer from another, without ids and the time. */
+      const told = async (refusedMove: boolean) => {
+        const { live, held } = await oldBattle(refusedMove);
+        const host = await restart();
+        const answers = [
+          await openTab(host),
+          await openTab(host, live.length - 1, held),
+        ].map(({ sent }) =>
+          (sent as Record<string, unknown>[]).map((frame) => ({
+            frame: Object.keys(frame).sort(),
+            kind: frame.kind,
+            replacesStream: frame.replacesStream,
+            numbers: frame.deliverySequences ?? frame.deliverySequence,
+            total: frame.totalEvents,
+          })),
+        );
+        jest.restoreAllMocks();
+        return answers;
+      };
+      expect(await told(true)).toEqual(await told(false));
+    });
+  },
+);
