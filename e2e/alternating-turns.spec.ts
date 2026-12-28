@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import {
   closeBattleRoster,
-  expandForces,
+  showForce,
   expectBattleRoster,
   expectSharedDesktopBattle,
   openBattleRoster,
@@ -100,45 +100,43 @@ async function expectDesktopBoard(page: Page, unitCount: number) {
   expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(view.height);
 
   // Both teams and morale stay in the roster, named and visible over the map.
-  for (const side of ['allied', 'opposing']) {
-    await expect(
-      rail.getByTestId('rail-force-' + side + '-list'),
-    ).toHaveAccessibleName(/ Force$/);
-  }
   await expect(rail.getByRole('meter')).toHaveCount(2);
   await expect(rail.getByTestId(/^morale-row-/)).toHaveCount(2);
 
   // Unit labels are the topmost element at their centres once scrolled into
   // the panel, so the map underneath never swallows a click on the roster.
-  const cells = rail
-    .getByTestId(/^rail-force-(allied|opposing)-list$/)
-    .getByRole('listitem');
-  await expect(cells).toHaveCount(unitCount);
-  const targets = rail.getByTestId(/^rail-unit-.*-label$/);
-  await expect(targets).toHaveCount(unitCount);
-  const covered = await targets.evaluateAll((all) =>
-    all
-      .filter((el) => {
-        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        const r = el.getBoundingClientRect();
-        if (
-          !r.width ||
-          !r.height ||
-          r.top < 0 ||
-          r.left < 0 ||
-          r.bottom > window.innerHeight ||
-          r.right > window.innerWidth
-        )
-          return true;
-        const hit = document.elementFromPoint(
-          r.left + r.width / 2,
-          r.top + r.height / 2,
-        );
-        return !hit || !(el.contains(hit) || hit.contains(el));
-      })
-      .map((el) => el.getAttribute('data-testid')),
-  );
-  expect(covered).toEqual([]);
+  let count = 0;
+  for (const side of ['allied', 'opposing']) {
+    const list = await showForce(rail, side);
+    const targets = list.getByTestId(/^rail-unit-.*-label$/);
+    const rows = await list.getByRole('listitem').count();
+    await expect(targets).toHaveCount(rows);
+    count += rows;
+    const covered = await targets.evaluateAll((all) =>
+      all
+        .filter((el) => {
+          el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          const r = el.getBoundingClientRect();
+          if (
+            !r.width ||
+            !r.height ||
+            r.top < 0 ||
+            r.left < 0 ||
+            r.bottom > window.innerHeight ||
+            r.right > window.innerWidth
+          )
+            return true;
+          const hit = document.elementFromPoint(
+            r.left + r.width / 2,
+            r.top + r.height / 2,
+          );
+          return !hit || !(el.contains(hit) || hit.contains(el));
+        })
+        .map((el) => el.getAttribute('data-testid')),
+    );
+    expect(covered).toEqual([]);
+  }
+  expect(count).toBe(unitCount);
   await closeBattleRoster(page);
 }
 
@@ -219,23 +217,28 @@ test('the winner defers, both teams alternate, and a second turn needs fresh ini
     await expect(
       rail.locator('[data-force-heading] button[aria-expanded="false"]'),
     ).not.toHaveCount(0);
-    await expandForces(rail);
-    const checks = rail.getByTestId(/rail-unit-.*-check$/);
-    await expect(checks).toHaveCount(initial.players + initial.enemies);
-    expect(
-      await checks.evaluateAll((boxes) =>
-        boxes.every((box) => {
-          const rect = box.getBoundingClientRect();
-          const glyph = box.querySelector('svg')!.getBoundingClientRect();
-          return (
-            glyph.width > 0 &&
-            glyph.height > 0 &&
-            glyph.width <= rect.width &&
-            glyph.height <= rect.height
-          );
-        }),
-      ),
-    ).toBe(true);
+    for (const [side, count] of [
+      ['allied', initial.players],
+      ['opposing', initial.enemies],
+    ] as const) {
+      await showForce(rail, side);
+      const checks = rail.getByTestId(/rail-unit-.*-check$/);
+      await expect(checks).toHaveCount(count);
+      expect(
+        await checks.evaluateAll((boxes) =>
+          boxes.every((box) => {
+            const rect = box.getBoundingClientRect();
+            const glyph = box.querySelector('svg')!.getBoundingClientRect();
+            return (
+              glyph.width > 0 &&
+              glyph.height > 0 &&
+              glyph.width <= rect.width &&
+              glyph.height <= rect.height
+            );
+          }),
+        ),
+      ).toBe(true);
+    }
     await page.screenshot({
       path: info.outputPath('quick-' + playerPhase + '.png'),
     });

@@ -201,9 +201,12 @@ it('leaves the switch in the log and keeps the live error visible', () => {
   expect(screen.getByText(DEVICE_NOTICE)).not.toBeVisible();
   expect(screen.getByRole('alert')).toHaveTextContent('wrong phase');
   fireEvent.click(
-    screen.getByRole('button', { name: /Show 2 unread messages/ }),
+    screen.getByRole('button', { name: 'Show 1 unread message' }),
   );
   expect(screen.getByText(DEVICE_NOTICE)).toBeVisible();
+  expect(
+    screen.getByRole('alert').closest('[data-battle-window]'),
+  ).toHaveAttribute('data-battle-window', 'orders');
 });
 
 it.each([false, true])(

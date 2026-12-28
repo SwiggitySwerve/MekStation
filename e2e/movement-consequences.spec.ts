@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { showForce } from './helpers/battleRail';
 import {
   beginPlayerMovement,
   completePhase,
@@ -121,7 +122,9 @@ async function startWideSkirmish(
   await page.setViewportSize(size);
   await startInteractiveQuickSkirmish(page, units, 987, beforeLaunch);
   await expectWideBattle(page);
-  await expect(page.getByTestId('compact-focus')).toContainText('Forces');
+  const forces = page.getByTestId('compact-focus');
+  await expect(forces).toHaveAccessibleName('Forces, team roster');
+  await expect(forces.locator('[data-icon-name="force"]')).toBeVisible();
   await expect(page.getByTestId('compact-unit')).toHaveCount(0);
 }
 
@@ -136,10 +139,14 @@ async function expectTurnOrder(page: Page) {
   await status.click();
   await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
   await expect(status).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('region', { name: 'Turn Order' })).toBeVisible();
-  const rail = panel.getByTestId('tactical-turn-rail');
+  const rail = panel.getByRole('region', { name: /phase activation rail/ });
+  await expect(rail).toHaveAttribute('data-testid', 'tactical-turn-rail');
   await expect(rail).toBeVisible();
+  await expect(rail.locator('button[aria-current="true"]')).toBeInViewport({
+    ratio: 1,
+  });
   for (const force of ['allied', 'opposing']) {
+    await showForce(rail, force);
     const unit = rail
       .getByTestId(`rail-force-${force}-list`)
       .getByRole('button')
@@ -147,9 +154,6 @@ async function expectTurnOrder(page: Page) {
     await expect(unit, force).toBeInViewport({ ratio: 1 });
     await unit.click({ trial: true, timeout: 2500 });
   }
-  await expect(rail.locator('button[aria-current="true"]')).toBeInViewport({
-    ratio: 1,
-  });
   expect(await map.boundingBox()).toEqual(field);
   await status.click();
   await expectPanelClosed(page);
@@ -818,6 +822,10 @@ test('keeps history, order tools and site navigation in the edge menus of a desk
   await expect(log).toBeHidden();
   await menu.click();
   await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
+  await expect(
+    panel.getByRole('button', { name: 'Objective', exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(
     panel.getByRole('button', { name: 'Help', exact: true }),
   ).toBeFocused();

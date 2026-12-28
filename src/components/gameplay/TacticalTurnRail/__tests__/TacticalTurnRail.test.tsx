@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { IPhaseQueueProjection } from '@/hooks/gameplay';
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
@@ -11,6 +11,16 @@ import { TacticalTurnRail } from '../TacticalTurnRail';
 import { state } from './railUnitState.test-helpers';
 
 const byId = (id: string): HTMLElement => screen.getByTestId(id);
+function showSide(name: string) {
+  const heading = screen.getByRole('button', {
+    name: new RegExp('^' + name + ' [0-9]+$'),
+  });
+  if (heading.getAttribute('aria-expanded') !== 'true')
+    fireEvent.click(heading);
+  expect(screen.getByRole('list', { name: name + ' Force' })).toBeVisible();
+  return heading;
+}
+
 const unit = (id: string, name: string, side: GameSide): IGameUnit =>
   ({ id, name, side, unitRef: id }) as IGameUnit;
 const GAME_UNITS = [
@@ -84,22 +94,12 @@ function renderRail({
 describe('TacticalTurnRail force framing', () => {
   it('groups viewer-relative forces with operational and terminal counts', () => {
     renderRail({ playerSide: GameSide.Opponent });
-    expect(screen.getAllByText(/^(Allied|Opposing) Force$/)).toHaveLength(2);
+    expect(showSide('Allied')).toHaveAccessibleDescription(
+      /1 operational .*1 withdrawn/,
+    );
     expect(byId('rail-force-allied-list')).toHaveTextContent('Marauder');
+    expect(showSide('Enemy')).toHaveAccessibleDescription(/1 eliminated/);
     expect(byId('rail-force-opposing-list')).toHaveTextContent('Atlas');
-    expect(byId('rail-force-allied').dataset).toMatchObject({
-      operationalCount: '1',
-      withdrawnCount: '1',
-    });
-    expect(byId('rail-force-opposing').dataset.eliminatedCount).toBe('1');
-    expect(
-      screen.getByRole('region', { name: 'Allied Force' }),
-    ).toHaveTextContent('1 operational');
-    expect(
-      screen.getByRole('region', { name: 'Allied Force' }),
-    ).toHaveTextContent('1 withdrawn');
-    expect(screen.getByRole('list', { name: 'Allied Force' })).toBeVisible();
-    expect(screen.getByRole('list', { name: 'Opposing Force' })).toBeVisible();
   });
 
   it('counts a captured unit apart from the withdrawn and operational ones', () => {
@@ -112,14 +112,14 @@ describe('TacticalTurnRail force framing', () => {
         }),
       },
     });
-    const force = screen.getByRole('region', { name: 'Opposing Force' });
-    expect(force).toHaveTextContent('1 operational');
-    expect(force).toHaveTextContent('1 captured');
-    expect(force).not.toHaveTextContent('withdrawn');
+    const force = showSide('Enemy');
+    expect(force).toHaveAccessibleDescription(/1 operational .*1 captured/);
+    expect(force).not.toHaveAccessibleDescription(/withdrawn/);
   });
 
   it('shows terminal labels without marking a terminal cursor current', () => {
     renderRail({ activeUnitId: 'allied-destroyed' });
+    showSide('Allied');
     const eliminated = byId('rail-unit-allied-destroyed');
     expect(eliminated).toHaveTextContent('Eliminated');
     expect(within(eliminated).getByText('Centurion')).toHaveClass(
@@ -128,6 +128,7 @@ describe('TacticalTurnRail force framing', () => {
     expect(within(eliminated).getByText('Eliminated')).not.toHaveClass(
       'line-through',
     );
+    showSide('Enemy');
     expect(byId('rail-unit-opposing-withdrawn')).toHaveTextContent('Withdrawn');
     expect(screen.queryByRole('button', { current: true })).toBeNull();
   });
@@ -162,13 +163,8 @@ describe('TacticalTurnRail force framing', () => {
     'uses fixed force labels in %s mode',
     (shellMode) => {
       renderRail({ shellMode, playerSide: GameSide.Opponent });
-      expect(screen.getAllByText(/^(Player|Opponent) Force$/)).toHaveLength(2);
-      expect(
-        screen.getByRole('region', { name: 'Player Force' }),
-      ).toBeVisible();
-      expect(
-        screen.getByRole('list', { name: 'Opponent Force' }),
-      ).toBeVisible();
+      showSide('Player');
+      showSide('Opponent');
     },
   );
 
@@ -216,14 +212,10 @@ describe('TacticalTurnRail force framing', () => {
       unitStates: { ...UNIT_STATES, 'unassigned-live': unitState },
     });
 
-    // The cell shows a short label; the full name is its accessible name.
+    showSide('Unassigned');
     expect(
-      within(screen.getByRole('region', { name: 'Unassigned' })).getByRole(
-        'button',
-        { name: 'Unknown Contact — Active' },
-      ),
+      screen.getByRole('button', { name: 'Unknown Contact — Active' }),
     ).toBeVisible();
-    expect(screen.getByRole('list', { name: 'Unassigned' })).toBeVisible();
     expect(byId('rail-unit-unassigned-live')).toHaveAttribute(
       'data-side',
       'unassigned',
@@ -297,10 +289,13 @@ describe('TacticalTurnRail per-unit phase progress', () => {
     const atlas = byId('rail-unit-allied-live');
     expect(atlas).toHaveAttribute('data-status', 'completed');
     expect(atlas).toHaveAccessibleName('Atlas — Moved');
+    showSide('Enemy');
     expect(byId('rail-unit-opposing-live')).toHaveAccessibleName(
       'Marauder — Moved',
     );
+    showSide('Allied');
     expect(byId('rail-unit-allied-destroyed')).toHaveTextContent('Eliminated');
+    showSide('Enemy');
     expect(byId('rail-unit-opposing-withdrawn')).toHaveTextContent('Withdrawn');
   });
 
@@ -323,6 +318,7 @@ describe('TacticalTurnRail per-unit phase progress', () => {
         unresolvedUnits: ['opposing-live'],
         unitStates: { ...UNIT_STATES, ...locked },
       });
+      showSide('Allied');
       expect(byId('rail-unit-allied-live')).toHaveAccessibleName(
         'Atlas — Done',
       );
@@ -344,26 +340,44 @@ describe('TacticalTurnRail per-unit phase progress', () => {
         },
       });
       for (const id of ['allied-live', 'opposing-live']) {
+        showSide(id === 'allied-live' ? 'Allied' : 'Enemy');
         expect(byId(`rail-unit-${id}`)).toHaveAttribute(
           'data-status',
           'standby',
         );
         expect(byId(`rail-unit-${id}`)).toHaveTextContent('Standby');
       }
+      showSide('Allied');
       expect(byId('rail-unit-allied-destroyed')).toHaveTextContent(
         'Eliminated',
       );
     },
   );
 
-  it('shows a hidden committed mover as Moved but conceals a hidden exit', () => {
+  it('keeps a hidden exit pending while the phase still needs orders', () => {
+    renderRail({
+      activeUnitId: 'allied-live',
+      unresolvedUnits: ['allied-live'],
+      unitStates: { ...UNIT_STATES, 'opposing-live': locked['opposing-live'] },
+      isHiddenFromViewer: (id) => id.startsWith('opposing-'),
+    });
+    expect(
+      screen.getByRole('list', { name: 'Units left to act' }),
+    ).toHaveTextContent('Locust');
+    expect(screen.queryByTestId('rail-unit-opposing-live')).toBeNull();
+  });
+
+  it('closes the queue without revealing an unseen exit on the enemy side', () => {
     renderRail({
       activeUnitId: null,
       unresolvedUnits: [],
       unitStates: { ...UNIT_STATES, ...locked },
-      isHiddenFromViewer: (id) =>
-        id === 'opposing-live' || id === 'opposing-withdrawn',
+      isHiddenFromViewer: (id) => id.startsWith('opposing-'),
     });
+    expect(
+      screen.queryByRole('list', { name: 'Units left to act' }),
+    ).toBeNull();
+    showSide('Enemy');
     expect(byId('rail-unit-opposing-live')).toHaveAccessibleName(
       'Marauder — Moved',
     );

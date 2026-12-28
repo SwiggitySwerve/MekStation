@@ -28,7 +28,7 @@ import { BattleControls } from './BattleControls';
 import { BattlePanelContent } from './BattlePanelContent';
 import { battleStyles as styles } from './battleStyles';
 import { BattleSurface, useBattleSurface } from './BattleSurface';
-import { BattleMessageProvider } from './BattleWindow';
+import { BattleMessageProvider, BattleRefusals } from './BattleWindow';
 import { MapMenuProvider } from './MapMenu';
 import { useBattlePanels, type IBattlePanels } from './useBattlePanels';
 import { useBattleShots } from './useBattleShots';
@@ -270,6 +270,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
               passReason={passReason}
             />
           </MapMenuProvider>
+          <BattleRefusals root={root} />
           <HotkeyHelpOverlay
             open={controls.helpOpen}
             onClose={controls.handleCloseHelp}

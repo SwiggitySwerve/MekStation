@@ -8,9 +8,11 @@
  * shared 2d6 table in `toHit/forecast`, the same one the weapon forecast uses.
  */
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 import type {
   IPhysicalAttackInput,
+  IPhysicalAttackSelfRisk,
   IPhysicalToHitResult,
   PhysicalOrderLimb,
   PhysicalHitTable,
@@ -21,8 +23,11 @@ import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage
 import { withDamageOnSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
 
-import { BattleOutlet } from './compactBattle/BattleSurface';
-import { useBattleSurface } from './compactBattle/BattleSurface';
+import {
+  BattleOutlet,
+  ForecastHeading,
+  useBattleSurface,
+} from './compactBattle/BattleSurface';
 import {
   BattleAction,
   BattleRow,
@@ -33,6 +38,7 @@ import {
   attackTypeLabel,
   physicalHitChance,
   dealsNoDamage,
+  missWarning,
   needsNoRoll,
   spikeDamageText,
 } from './PhysicalAttackPanel.helpers';
@@ -44,6 +50,7 @@ export const PHYSICAL_ATTACK_PREVIEW_ID = 'physical-attack-preview';
 export interface PhysicalAttackPreviewProps {
   /** The staged attack with the attacker's weight, skill and damage state. */
   attackInput: IPhysicalAttackInput;
+  onMiss?: IPhysicalAttackSelfRisk['onMiss'];
   /** Shown in the heading; "Target" when absent. */
   targetName?: string;
   /** What the order strikes with; both arms show a roll for each. */
@@ -186,6 +193,7 @@ function showPreview(node: HTMLElement | null): void {
 
 export function PhysicalAttackPreview({
   attackInput,
+  onMiss,
   limb,
   targetName,
   onDeclare,
@@ -196,6 +204,7 @@ export function PhysicalAttackPreview({
   onZweihanderTwoHandedChange,
 }: PhysicalAttackPreviewProps): React.ReactElement {
   const phone = useBattleSurface()?.phone;
+  const heading = React.useContext(ForecastHeading);
   const blows = blowsOfOrder(attackInput, limb).map((blow) => ({
     blow,
     toHit: calculatePhysicalToHit(blow),
@@ -206,12 +215,26 @@ export function PhysicalAttackPreview({
   // One arm that may not strike refuses the punch with both.
   const { toHit } = blows.find((blow) => !blow.toHit.allowed) ?? first;
   const { damage } = first;
+  const warning = missWarning(onMiss);
   const bothArms = blows.length > 1;
   const label = attackTypeLabel(
     attackInput.attackType,
     limb ?? attackInput.limb,
   );
 
+  const title = (
+    <BattleRow data-forecast-heading="">
+      <span className="text-balance">
+        {label} · {targetName ?? 'Target'}
+      </span>
+      <BattleAction
+        icon="close"
+        label="Close Preview"
+        onClick={onClose}
+        data-testid="physical-forecast-back-button"
+      />
+    </BattleRow>
+  );
   return (
     <BattleSection
       role="region"
@@ -228,17 +251,7 @@ export function PhysicalAttackPreview({
         onClose();
       }}
     >
-      <BattleRow>
-        <span>
-          {label} · {targetName ?? 'Target'}
-        </span>
-        <BattleAction
-          icon="close"
-          label="Close Preview"
-          onClick={onClose}
-          data-testid="physical-forecast-back-button"
-        />
-      </BattleRow>
+      {heading ? createPortal(title, heading) : title}
       {showZweihanderToggle && (
         <label className="flex min-h-11 items-center gap-2">
           <input
@@ -281,7 +294,12 @@ export function PhysicalAttackPreview({
               data-testid="physical-forecast-damage-section"
             >
               <div className="flex items-center justify-between">
-                <span className="font-normal">Expected Damage</span>
+                <span className="font-normal">Damage on hit</span>
+                {warning && (
+                  <span className="text-warning text-xs font-semibold">
+                    {warning}
+                  </span>
+                )}
                 <span
                   className="text-tactical-text-strong font-semibold"
                   data-testid="physical-forecast-damage"
@@ -309,7 +327,7 @@ export function PhysicalAttackPreview({
           {(!needsNoRoll(attackInput.attackType, toHit.finalToHit) ||
             !dealsNoDamage(attackInput.attackType)) && (
             <details>
-              <summary className="min-h-11 cursor-pointer leading-[44px]">
+              <summary className="min-h-11 cursor-pointer py-0! leading-[44px]">
                 Roll Details
               </summary>
               {!needsNoRoll(attackInput.attackType, toHit.finalToHit) && (
@@ -327,7 +345,6 @@ export function PhysicalAttackPreview({
           )}
         </>
       )}
-
       <BattleOutlet into="commit">
         <BattleAction
           icon="check"

@@ -26,6 +26,7 @@ import {
   BattleHeading,
   BattleQuestion,
   BattleAction,
+  battleWindowClass,
   BattleRow,
   BattleSection,
 } from '../compactBattle/BattleWindow';
@@ -201,6 +202,15 @@ export function GmInterventionConfirmationPanel({
         </BattleSection>
       </div>
       <BattleOutlet into="commit">
+        {unchanged && (
+          <span
+            data-map-label-inset=""
+            data-unchanged=""
+            className={battleWindowClass}
+          >
+            No change
+          </span>
+        )}
         <BattleAction
           icon="check"
           tone="primary"

@@ -6,7 +6,6 @@
  *
  * @tags @integration
  */
-
 import { test, expect, type Page } from '@playwright/test';
 
 import {
@@ -14,7 +13,7 @@ import {
   createMechUnit,
   closeTab,
 } from './fixtures/customizer';
-import { openBattleRoster } from './helpers/battleRail';
+import { showForce, openBattleRoster } from './helpers/battleRail';
 import {
   beginPlayerMovement,
   plotGroundRoute,
@@ -69,9 +68,11 @@ test.describe('Game Session Flow @integration @game', () => {
 
     // The stock Atlas faces the stock Hunchback, one unit per side.
     const { rail } = await openBattleRoster(page);
+    await showForce(rail, 'allied');
     await expect(
       rail.getByTestId('rail-force-allied-list').getByRole('button'),
     ).toHaveAccessibleName(/Atlas AS7-D/);
+    await showForce(rail, 'opposing');
     await expect(
       rail.getByTestId('rail-force-opposing-list').getByRole('button'),
     ).toHaveAccessibleName(/Hunchback HBK-4G/);

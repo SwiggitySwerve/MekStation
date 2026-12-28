@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import thunderbolt from '../public/data/units/battlemechs/1-age-of-war/standard/Thunderbolt TDR-5S.json';
 import { chooseBattleValue } from './helpers/battleChoices';
 import { BATTLE_SIZES } from './helpers/battleControls';
+import { showForce } from './helpers/battleRail';
 import {
   beginPlayerMovement,
   readBattleDraft as draft,
@@ -1352,6 +1353,7 @@ test('one map and one order survive touch, inspection and rotation @game', async
   expect(await draft(page)).toEqual(before);
   await page.getByTestId('compact-status').tap();
   await expect(page.getByTestId('tactical-turn-rail')).toBeVisible();
+  await showForce(panel(page), 'allied');
   const railMarauder = page
     .getByTestId('rail-force-allied-list')
     .getByRole('button', { name: /Marauder/i });
@@ -1734,19 +1736,59 @@ test('empty Game Master tools show battle orders and a clear continuation on sho
     await expectClearBoard(page, 'Game Master without a unit');
   }
   await page.getByTestId('unit-token-unit-player-1').click();
-  await expect(orders.getByRole('button')).toHaveCount(9);
+  await expect(orders.getByRole('button')).toHaveCount(4);
+  await expect(orders.getByTestId('command-btn-gm.set-objective')).toHaveCount(
+    0,
+  );
+  await page.getByRole('button', { name: 'Show battle orders' }).click();
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+  ]) {
+    await page.setViewportSize(viewport(width, height));
+    await expect(
+      orders.getByTestId('command-btn-gm.set-objective'),
+    ).toBeInViewport({ ratio: 1 });
+    await expectClearBoard(page, 'Game Master battle orders');
+  }
+  await page.getByRole('button', { name: 'Show unit orders' }).click();
   await page.getByTestId('command-btn-gm.set-damage').click();
   const header = page
     .getByTestId('gm-intervention-confirmation')
     .locator('[data-battle-heading]');
   await expect(header).toContainText('Atlas');
   await expect(header).toContainText('Left Arm');
+  await expect(page.getByTestId('gm-intervention-approve')).toBeDisabled();
+  await expect(page.getByTestId('order-corner')).toContainText('No change');
   for (const [width, height] of [
     [390, 844],
     [320, 568],
     [568, 320],
   ]) {
     await page.setViewportSize(viewport(width, height));
+    const hint = page.locator('[data-unchanged]');
+    await expect(hint).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() =>
+        hint.evaluate((element) => {
+          const a = element.getBoundingClientRect();
+          return [
+            ...document.querySelectorAll('[data-battle-root] button'),
+          ].some((button) => {
+            const b = button.getBoundingClientRect();
+            return (
+              b.width &&
+              b.height &&
+              b.left < a.right &&
+              b.right > a.left &&
+              b.top < a.bottom &&
+              b.bottom > a.top
+            );
+          });
+        }),
+      )
+      .toBe(false);
+    await expectClearBoard(page, 'Game Master before a correction');
     await expect
       .poll(() =>
         header
@@ -1782,14 +1824,18 @@ test('the battle menu opens the game master tools and they lead back @game', asy
 }, info) => {
   await startMobile(page);
   await openGmTools(page);
-  // Both scopes are in the same list even before a unit is selected.
   const gmOrders = page.getByTestId('command-group-gm');
-  await expect(gmOrders.getByRole('button')).toHaveCount(9);
-  for (const id of ['advance-phase', 'set-damage']) {
-    const command = page.getByTestId('command-btn-gm.' + id);
-    await command.scrollIntoViewIfNeeded();
-    await expect(command).toBeInViewport({ ratio: 1 });
-  }
+  await expect(gmOrders.getByRole('button')).toHaveCount(4);
+  await expect(page.getByTestId('command-btn-gm.set-damage')).toBeInViewport({
+    ratio: 1,
+  });
+  await page.getByRole('button', { name: 'Show battle orders' }).tap();
+  await expect(gmOrders.getByRole('button')).toHaveCount(5);
+  await expect(page.getByTestId('command-btn-gm.advance-phase')).toBeInViewport(
+    { ratio: 1 },
+  );
+  await page.getByRole('button', { name: 'Show unit orders' }).tap();
+  await expect(gmOrders.getByRole('button')).toHaveCount(4);
   await expect(page.getByTestId('movement-lock-in-btn')).toHaveCount(0);
   // The map is clear at once, also of what the unit's own orders draw.
   for (const id of ['movement-bands', 'firing-arc-overlay', 'map-paint-key'])
@@ -2370,7 +2416,7 @@ async function checkTurnOrder(page: Page) {
   // Quick Game seeds the dice separately from the size of the opposing force.
   // A small roster should fit without scrolling on a landscape tablet.
   for (const side of ['allied', 'opposing']) {
-    const group = page.getByTestId('rail-force-' + side + '-list');
+    const group = await showForce(panel(page), side);
     const buttons = group.getByRole('button');
     const count = await buttons.count();
     expect(count).toBeGreaterThan(0);
@@ -3313,6 +3359,10 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
   const location = volley.payload.location ?? 'center_torso';
   const confirm = page.getByTestId('gm-intervention-confirmation');
   const ruleShot = async (landed: boolean, picture: string) => {
+    const battleOrders = page.getByRole('button', {
+      name: 'Show battle orders',
+    });
+    if (await battleOrders.isVisible()) await battleOrders.click();
     await page.getByTestId('command-btn-gm.correct-attack').click();
     await expect(confirm).toBeFocused();
     await expect(confirm.getByLabel('Attack', { exact: true })).toBeInViewport({
@@ -4257,6 +4307,34 @@ test('empty hex taps and rotation preserve the melee target and a single confirm
   await expect(
     page.getByRole('dialog', { name: /physical attack/i }),
   ).toHaveCount(0);
+  const rolls = preview.getByText('Roll Details', { exact: true });
+  await rolls.tap();
+  for (const size of [
+    viewport(390, 844),
+    viewport(320, 568),
+    viewport(720, 320),
+  ]) {
+    await page.setViewportSize(size);
+    const table = preview.getByTestId('physical-forecast-hit-table');
+    await table.scrollIntoViewIfNeeded();
+    await expect(table).toBeInViewport({ ratio: 1 });
+    await expect(panel(page).locator('[data-forecast-heading]')).toBeInViewport(
+      {
+        ratio: 1,
+        timeout: 2500,
+      },
+    );
+    await expect(
+      panel(page).getByTestId('physical-forecast-back-button'),
+    ).toBeInViewport({ ratio: 1 });
+    if (size.width === 390) {
+      await expect(
+        preview.getByTestId('physical-forecast-tn-section'),
+      ).toBeInViewport({ ratio: 1 });
+    }
+    await expectClearBoard(page, 'Melee roll details');
+  }
+  await rolls.tap();
   const description = await preview.innerText();
   const staged = await draft(page);
   await page.getByTestId('physical-forecast-back-button').tap();

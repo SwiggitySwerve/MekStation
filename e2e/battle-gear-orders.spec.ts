@@ -228,6 +228,21 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     const punches = panel
       .getByTestId('physical-attack-preview-toggle-punch-bothArms')
       .first();
+    // Check the full best-chance row before scrolling to both arm rolls.
+    const best = panel.locator('[data-eligible=true] button').first();
+    await expect(best).toBeInViewport({ ratio: 1 });
+    const attack = best.locator('span').first();
+    await expect(attack).toHaveText(/Kick/);
+    expect(
+      await attack.evaluate((node) => {
+        const range = document.createRange();
+        const text = node.firstChild!;
+        range.setStart(text, 0);
+        range.setEnd(text, 4);
+        return range.getClientRects().length;
+      }),
+    ).toBe(1);
+    await punches.scrollIntoViewIfNeeded();
     await expect(punches).toBeInViewport({ ratio: 1, timeout: 2500 });
     // On two lines, each arm's damage belongs next to its own target roll.
     const rows = (title: string) =>
@@ -243,9 +258,6 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     await expect(
       panel.getByTestId('physical-forecast-confirm-button'),
     ).toHaveCount(0);
-    await expect(
-      panel.locator('[data-eligible=true] button').first(),
-    ).toBeInViewport({ ratio: 1 });
     await expect(target).toHaveText(/\d+ attacks/);
     const bases = page.getByTestId('tabletop-mech-base');
     await expect(bases).toHaveCount(2);
@@ -261,7 +273,7 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     // the drawer is only tall enough for the target and first attack.
     await punches.tap();
     const preview = panel.getByTestId('physical-attack-preview');
-    await expect(preview.locator('[data-battle-row]').first()).toBeInViewport({
+    await expect(panel.locator('[data-forecast-heading]')).toBeInViewport({
       ratio: 1,
       timeout: 2500,
     });
@@ -269,7 +281,7 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
     const declare = page.getByTestId('physical-forecast-confirm-button');
     await declare.scrollIntoViewIfNeeded();
     await expect(declare).toBeInViewport({ ratio: 1 });
-    const close = preview.getByRole('button', { name: 'Close Preview' });
+    const close = panel.getByRole('button', { name: 'Close Preview' });
     await expect(close).toBeInViewport({ ratio: 1 });
     await expectNoOverlap(
       [
@@ -308,7 +320,7 @@ test('a Centurion is offered its hatchet, a punch with both arms, and Dodge once
       .getByTestId('physical-forecast-confirm-button')
       .scrollIntoViewIfNeeded();
   });
-  await preview.getByTestId('physical-forecast-back-button').click();
+  await page.getByTestId('physical-forecast-back-button').click();
 
   const dodge = page.getByTestId('command-btn-facing.order.dodge');
   await expect(dodge).toHaveCount(0);

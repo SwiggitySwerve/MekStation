@@ -167,7 +167,14 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(screen.getAllByTestId('tactical-turn-rail')).toHaveLength(1);
     expect(panel()).toContainElement(roster);
     expect(roster).toBeVisible();
+    expectFocusInPanel();
     for (const side of ['allied', 'opposing']) {
+      const toggle = within(roster)
+        .getByTestId('rail-force-' + side)
+        .querySelector('button')!;
+      if (toggle.getAttribute('aria-expanded') !== 'true')
+        fireEvent.click(toggle);
+      expect(within(roster).getAllByRole('list')).toHaveLength(1);
       expect(
         within(roster).getByTestId('rail-force-' + side + '-list'),
       ).toBeVisible();

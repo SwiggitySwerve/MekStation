@@ -57,6 +57,8 @@ export interface JsonlFileLoaderProps {
   readonly uploadedFilename?: string | null;
   /** Status prefix shown before the active replay source name. */
   readonly loadedLabel?: string;
+  /** When the header already names this recording, keep only its counts. */
+  readonly nameInHeader?: boolean;
   /** Button text for clearing the active replay source. */
   readonly clearLabel?: string;
   /** Accessible label for clearing the active replay source. */
@@ -122,6 +124,7 @@ export function JsonlFileLoader({
   onClearUpload,
   uploadedFilename,
   loadedLabel = 'Loaded',
+  nameInHeader = false,
   clearLabel = 'Clear Upload',
   clearAriaLabel = 'Clear Uploaded File',
   eventCount,
@@ -219,7 +222,10 @@ export function JsonlFileLoader({
         className="flex items-center justify-between gap-1"
       >
         <div className="text-text-theme-secondary min-w-0 text-sm">
-          <div className="truncate" title={uploadedFilename}>
+          <div
+            className={nameInHeader ? 'truncate sm:hidden' : 'truncate'}
+            title={uploadedFilename}
+          >
             <span className="text-text-theme-muted">{loadedLabel}</span>{' '}
             <span className="text-text-theme-primary font-mono">
               {uploadedFilename}

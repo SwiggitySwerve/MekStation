@@ -205,7 +205,7 @@ const fire = () => by('volley-fire-button');
 const enemies = () =>
   within(by('compact-targets'))
     .queryAllByRole('button')
-    .map((button) => button.getAttribute('data-target-unit'));
+    .flatMap((button) => button.dataset.targetUnit ?? []);
 
 /** The unit and the tokens of the viewer, as the battle screen hands them on. */
 function seen(ctx: IAttackComposerContext): IAttackComposerContext {
@@ -337,6 +337,27 @@ describe('choosing the enemy', () => {
     expect(orders()).toEqual([]);
   });
 
+  it('keeps excluded enemies behind one count and lets the player inspect the reason', () => {
+    board({
+      weapons: [weapon('stub', { ranges: { short: 1, medium: 2, long: 2 } })],
+    });
+    const targets = by('compact-targets');
+    const expand = within(targets).getByRole('button', {
+      name: '1 without a shot',
+    });
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+    expect(targets).toHaveTextContent('Enemy One');
+    expect(targets).not.toHaveTextContent('Enemy Two');
+    fireEvent.click(expand);
+    expect(expand).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(within(targets).getByText('Enemy Two'));
+    expect(by('attack-focused-target')).toHaveTextContent('Enemy Two');
+    expect(by('weapon-blocked-reason-stub')).toHaveTextContent('out of range');
+    expect(orders()).toEqual([]);
+    press('attack-focused-target');
+    expect(document.activeElement).toHaveAttribute('data-target-unit', 't2');
+  });
+
   it('never lists or names an enemy that the player cannot see', () => {
     const ctx = seen(context());
     board({
@@ -344,6 +365,7 @@ describe('choosing the enemy', () => {
       viewerTokens: ctx.viewerTokens!.filter(({ unitId }) => unitId !== 't2'),
     });
     expect(enemies()).toEqual(['t1']);
+    expect(by('compact-targets')).not.toHaveTextContent('without a shot');
     choose('t2');
     expect(screen.queryByTestId('weapon-types')).toBeNull();
     expect(by('attack-intent-composer')).not.toHaveTextContent('Enemy Two');

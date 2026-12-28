@@ -285,9 +285,11 @@ interface IEntry {
   readonly id: string;
   readonly priority: Priority;
   readonly mount: (host: HTMLLIElement | null) => void;
+  readonly dismiss: () => void;
 }
 interface IFeed {
   readonly entries: readonly IEntry[];
+  readonly refusal?: IEntry;
   readonly register: (entry: IEntry) => () => void;
 }
 const Feed = React.createContext<IFeed | null>(null);
@@ -298,7 +300,16 @@ export function BattleMessageProvider({
   children,
 }: React.PropsWithChildren): React.ReactElement {
   const [entries, setEntries] = React.useState<readonly IEntry[]>([]);
+  // A temporary rejection can cover an ongoing draft error. Reveal it again
+  // when the rejection expires, but only if the draft still exists.
+  const [refusals, setRefusals] = React.useState<readonly IEntry[]>([]);
+  const refusal = refusals.at(-1);
   const register = React.useCallback((entry: IEntry) => {
+    if (entry.priority === 'refusal') {
+      setRefusals((current) => [...current, entry]);
+      return () =>
+        setRefusals((current) => current.filter((item) => item !== entry));
+    }
     setEntries((current) =>
       [...current, entry].sort(
         (a, b) => importance[a.priority] - importance[b.priority],
@@ -308,8 +319,8 @@ export function BattleMessageProvider({
       setEntries((current) => current.filter((item) => item.id !== entry.id));
   }, []);
   const feed = React.useMemo(
-    () => ({ entries, register }),
-    [entries, register],
+    () => ({ entries, register, refusal }),
+    [entries, register, refusal],
   );
   return (
     <Feed.Provider value={feed}>
@@ -319,7 +330,7 @@ export function BattleMessageProvider({
   );
 }
 
-/** News waits behind the count. Refusals and questions remain in view.
+/** News waits behind the count. Questions remain in view.
  * Keep the same list items mounted when folding, including any active vote. */
 function useBattleMessages(): readonly IEntry[] {
   const feed = React.useContext(Feed);
@@ -433,8 +444,11 @@ export function BattleMessage({
   const id = React.useId();
   const [host, mount] = React.useState<HTMLLIElement | null>(null);
   const register = React.useContext(Feed)?.register;
+  const dismiss = React.useRef(onDismiss);
+  dismiss.current = onDismiss;
   React.useLayoutEffect(
-    () => register?.({ id, priority, mount }),
+    () =>
+      register?.({ id, priority, mount, dismiss: () => dismiss.current?.() }),
     [register, id, priority],
   );
   const row = (
@@ -453,14 +467,112 @@ export function BattleMessage({
   return !register ? row : host && createPortal(row, host);
 }
 
+/**
+ * A rejected order stays by its source, even when a question owns the round
+ * bar. Remember the trigger before dispatch, including for late server replies.
+ * Draft validation without a dismiss action follows the draft itself.
+ */
+export function BattleRefusals({
+  root,
+}: {
+  readonly root: React.RefObject<HTMLElement | null>;
+}): React.ReactElement | null {
+  const refusal = React.useContext(Feed)?.refusal;
+  const trigger = React.useRef<Element | null>(null);
+  const windowRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const board = root.current;
+    if (!board) return;
+    const capture = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const action = event.target.closest(
+        'button, [role="button"], [data-hex]',
+      );
+      if (
+        !action ||
+        action.matches(':disabled, [aria-disabled="true"]') ||
+        windowRef.current?.contains(action)
+      )
+        return;
+      trigger.current = action;
+      refusal?.dismiss();
+    };
+    // Shortcuts and portalled dialogs can issue orders without a board click.
+    const reset = () => {
+      trigger.current = null;
+    };
+    const document = board.ownerDocument;
+    document.addEventListener('keydown', reset, true);
+    document.addEventListener('click', reset, true);
+    board.addEventListener('click', capture, true);
+    return () => {
+      document.removeEventListener('keydown', reset, true);
+      document.removeEventListener('click', reset, true);
+      board.removeEventListener('click', capture, true);
+    };
+  }, [root, refusal]);
+
+  React.useLayoutEffect(() => {
+    const box = windowRef.current;
+    const board = root.current;
+    if (!box || !board) return;
+    const anchor = trigger.current;
+    const place = () => {
+      const bounds = board.getBoundingClientRect();
+      const source = anchor?.getBoundingClientRect();
+      if (!source?.width || !source.height) {
+        box.style.removeProperty('left');
+        box.style.removeProperty('top');
+        return;
+      }
+      const gap = 8;
+      const left = Math.min(
+        source.right - bounds.left - box.offsetWidth,
+        bounds.width - box.offsetWidth - gap,
+      );
+      const above = source.top - bounds.top - box.offsetHeight - gap;
+      const below = source.bottom - bounds.top + gap;
+      box.style.left = Math.max(gap, left) + 'px';
+      box.style.top =
+        Math.max(
+          gap,
+          Math.min(
+            above >= gap ? above : below,
+            bounds.height - box.offsetHeight - gap,
+          ),
+        ) + 'px';
+    };
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(place);
+    observer.observe(box);
+    observer.observe(board);
+    if (anchor) observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [root, refusal]);
+  if (!refusal) return null;
+  return (
+    <BattleWindow
+      at="orders"
+      ref={windowRef}
+      className={styles.refusal}
+      data-map-label-inset=""
+    >
+      <ol aria-label="Order feedback">
+        <li key={refusal.id} ref={refusal.mount} />
+      </ol>
+    </BattleWindow>
+  );
+}
+
 function CommandFeedback(): React.ReactElement {
   const { messages, dismiss } = useCommandFeedback();
   return (
     <>
-      {messages.map(({ message }) => (
+      {messages.map(({ message, recovery }) => (
         <BattleMessage
           key={message}
-          priority="refusal"
+          priority={recovery ? 'recovery' : 'refusal'}
           onDismiss={() => dismiss(message)}
         >
           <span>{message}</span>

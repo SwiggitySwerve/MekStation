@@ -41,8 +41,7 @@
 .roundWindow[data-expanded] .roundBody {
   max-height: min(38cqh, 22rem);
 }
-/* After expanding both sides on a tablet, allow two headings and six
-   full touch rows in the available space. A folded list stays content-sized. */
+/* A longer side list can use the additional space on tablets. */
 @container battle (width >= 768px) and (height >= 720px) {
   .roundWindow[data-expanded]
     .roundBody:has([data-force-heading] button[aria-expanded='true']) {
@@ -406,5 +405,21 @@
     top: 36px;
     right: 0;
     width: 100%;
+  }
+}
+
+/* A partial row shows its name, rather than just a border. */
+@container battle (width < 360px) or ((height < 400px) and (orientation: landscape)) {
+  .roundWindow[data-expanded] .roundBody[data-battle-panel='roster'] {
+    max-height: 128px;
+  }
+}
+
+@container battle (width < 600px) {
+  .battle:not([data-finished]) .controls .roundNumber > span > span {
+    display: none;
+  }
+  .battle:not([data-finished]) .controls .roundNumber {
+    gap: 0;
   }
 }

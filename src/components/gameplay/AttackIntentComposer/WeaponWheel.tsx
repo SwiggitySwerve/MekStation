@@ -102,6 +102,10 @@ export function WeaponWheel(props: IWheelProps): React.ReactElement {
   const { menu, target, primary, numbers, names, look, onEnemy, onBack } =
     props;
   const wheel = useRef<HTMLDivElement>(null);
+  const [showExcluded, setShowExcluded] = React.useState(false);
+  const enemies = showExcluded
+    ? [...menu.enemies, ...menu.excluded]
+    : menu.enemies;
   // The pressed button goes away as the wheel turns: the keyboard moves on to
   // the enemy at the top, and back to that enemy in the list.
   const turned = useRef<string | null>(null);
@@ -215,12 +219,12 @@ export function WeaponWheel(props: IWheelProps): React.ReactElement {
           </div>
         ) : (
           <div className={styles.rows} data-testid="compact-targets">
-            {menu.enemies.map((enemy, i) => (
+            {enemies.map((enemy, i) => (
               <button
                 key={enemy.id}
                 type="button"
                 className={styles.enemy}
-                style={bend(i, menu.enemies.length)}
+                style={bend(i, enemies.length)}
                 data-wheel-part="enemy"
                 data-target-unit={enemy.id}
                 data-target-number={numbers?.get(enemy.id)}
@@ -271,8 +275,26 @@ export function WeaponWheel(props: IWheelProps): React.ReactElement {
                 />
               </button>
             ))}
+            {menu.excluded.length > 0 && (
+              <button
+                type="button"
+                className={styles.enemy}
+                data-wheel-part="enemy"
+                aria-expanded={showExcluded}
+                onClick={() => setShowExcluded(!showExcluded)}
+              >
+                {menu.excluded.length} without a shot
+                <AppIcon
+                  name={showExcluded ? 'chevron-up' : 'chevron-down'}
+                  size="inline"
+                />
+              </button>
+            )}
             {!menu.enemies.length && (
-              <span className={styles.none} role="status">
+              <span
+                className={menu.excluded.length ? 'sr-only' : styles.none}
+                role="status"
+              >
                 No Valid Targets
               </span>
             )}

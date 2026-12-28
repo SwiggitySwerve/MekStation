@@ -35,6 +35,8 @@ interface IStep {
 
 export interface IWeaponMenu {
   readonly enemies: readonly IMenuEnemy[];
+  /** Visible contacts without a legal shot or an existing order. */
+  readonly excluded: readonly IMenuEnemy[];
   readonly types: readonly IWeaponType[];
   /** One more, or one fewer, of this type at the chosen enemy. Returns the
    * mount that changed. */
@@ -150,12 +152,14 @@ export function useWeaponMenu({
   }
 
   const last = steps.at(-1);
+  const visible = shooter?.targets.map(({ unitId }) => unitId) ?? [];
+  const enemies = enemiesInReach(reach, visible, rows);
+  const listed = new Set(enemies.map(({ id }) => id));
   return {
-    enemies: enemiesInReach(
-      reach,
-      shooter?.targets.map(({ unitId }) => unitId) ?? [],
-      rows,
-    ),
+    enemies,
+    excluded: visible
+      .filter((id) => !listed.has(id))
+      .map((id) => ({ id, reach: 0, aimed: 0 })),
     types: target ? weaponTypes(rows, reach, target) : [],
     more: (type) => change(moreMount(type), true),
     less: (type) => change(lessMount(type), false),

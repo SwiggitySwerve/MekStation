@@ -15,7 +15,6 @@
  *
  * @tags @combat
  */
-
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
 import {
@@ -26,7 +25,7 @@ import {
   DEMO_STRUCTURE,
   DEMO_WEAPONS,
 } from './fixtures/game';
-import { openBattleRoster } from './helpers/battleRail';
+import { findRosterUnit, openBattleRoster } from './helpers/battleRail';
 import { waitForStoreReady } from './helpers/gameplayStore';
 import {
   beginPlayerMovement,
@@ -71,7 +70,7 @@ async function inspectUnit(
   tab?: 'Weapons' | 'Details',
 ): Promise<Locator> {
   const { rail } = await openBattleRoster(page);
-  await rail.getByTestId(`rail-unit-${unitId}`).click();
+  await (await findRosterUnit(rail, unitId)).click();
   if (unitId === DEMO_UNITS.PLAYER.id) {
     await expect(page.getByTestId('desktop-battle')).toHaveAttribute(
       'data-focus-unit',

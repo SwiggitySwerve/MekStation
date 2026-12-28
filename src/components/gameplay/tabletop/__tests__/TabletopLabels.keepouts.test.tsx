@@ -170,6 +170,51 @@ describe('tabletop tags keep off compact movement cost chips', () => {
     },
   );
 
+  it('keeps the neighbouring names readable beside an open turn list', () => {
+    const scale = 0.55;
+    const tokens = ['Thunderbolt', 'Catapult', 'Hunchback', 'Battlemaster'].map(
+      (name, index) =>
+        mech({
+          name,
+          unitId: name,
+          side: GameSide.Opponent,
+          position: { q: index - 1, r: -2 },
+        }),
+    );
+    const surface = {
+      panel: 'roster',
+      canFocus: () => false,
+    } as unknown as IBattleSurface;
+    const first = projection.screen(tokens[0].position);
+    const left = first.x * scale - 230;
+    const top = first.y * scale - 110;
+    const list = { x: left + 321, y: top + 52, width: 238, height: 128 };
+    const { container } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            tokens={tokens}
+            projection={projection}
+            scale={scale}
+            visibleRect={{
+              x: left / scale,
+              y: top / scale,
+              width: 568 / scale,
+              height: 320 / scale,
+            }}
+            overlayKeepouts={[list]}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    for (const token of tokens) {
+      expect(
+        container.querySelector('[data-unit-id="' + token.unitId + '"] text'),
+      ).toHaveTextContent(token.name);
+      expect(rectsOverlap(tagRect(container, token, scale), list)).toBe(false);
+    }
+  });
+
   it('keeps a shooting name off the mixed projection badge drawn by the cell', () => {
     const scale = 1.4;
     const actor = mech({ isSelected: true, name: 'Archer ARC-2R' });

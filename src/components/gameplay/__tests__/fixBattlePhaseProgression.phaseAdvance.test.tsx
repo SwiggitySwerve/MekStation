@@ -539,14 +539,17 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       const reason = screen.getByTestId('sp-advance-phase-button-reasons');
       expect(reason.textContent).toMatch(/\S/);
       expect(status).toHaveAccessibleDescription(reason.textContent!);
-      // The same pill opens the turn order with both forces.
+      // The opponent still owes a move. The completed ally stays under its side.
       fireEvent.click(status);
       expect(status).toHaveAttribute('aria-expanded', 'true');
       const order = screen.getByTestId('compact-panel');
       expect(order).toHaveAttribute('data-battle-panel', 'roster');
-      for (const id of ['atlas-as7-d', 'marauder-mad-3r']) {
-        expect(within(order).getByTestId('rail-unit-' + id)).toBeVisible();
-      }
+      const roster = within(order);
+      expect(roster.getByTestId('rail-unit-marauder-mad-3r')).toBeVisible();
+      expect(roster.queryByTestId('rail-unit-atlas-as7-d')).toBeNull();
+      fireEvent.click(roster.getByRole('button', { name: 'Allied 1' }));
+      expect(roster.getByTestId('rail-unit-atlas-as7-d')).toBeVisible();
+      expect(roster.queryByTestId('rail-unit-marauder-mad-3r')).toBeNull();
       fireEvent.click(status);
       expect(order).not.toHaveAttribute('data-battle-panel');
       act(() => useGameplayStore.getState().runAITurn('marauder-mad-3r'));
@@ -790,7 +793,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     expect(advanced?.currentState.firstMover).toBeDefined();
     expect(screen.getByTestId('phase-name')).toHaveTextContent('Movement');
     expect(screen.getByTestId('compact-status').title).toMatch(
-      /^Your side goes first/,
+      /^Round 1\nYour side goes first/,
     );
     expect(screen.getByTestId('rail-unit-atlas-as7-d')).toBeInTheDocument();
     expect(screen.getByTestId('rail-unit-marauder-mad-3r')).toBeInTheDocument();

@@ -58,33 +58,52 @@
     margin-inline-start: var(--tool-step);
   }
 }
-/* The full-width rail switches to a row at lg. In this panel the forces
-   and their morale always stack, with one scroller owned by the panel. */
-.roster [data-testid='tactical-turn-rail'] {
-  flex-direction: column;
-  height: auto;
-  background: transparent;
-  border: 0;
+/* The two side counts share a row above one queue. The round body owns scrolling. */
+.roster [data-battle-sides] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
   padding: 0;
   gap: 0;
+  font-size: 12px;
 }
-.roster [data-testid='rail-token-strip'],
-.roster [data-testid='rail-token-strip'] section,
-.roster [data-testid^='rail-force-'][role='list'] {
+.roster [data-force-heading] {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0;
-  padding: 0;
-  align-items: stretch;
-  overflow: visible;
-  border: 0;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
 }
-.roster [data-testid='rail-token-strip'] {
-  flex: none;
-  height: auto;
+.roster [data-force-heading] button {
+  padding: 0;
+  gap: 4px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
+}
+.roster [data-force-heading]:has([role='meter']) button {
+  padding-bottom: 16px;
+}
+.roster [data-force-heading] [data-testid='morale-indicator'] {
+  pointer-events: none;
+  position: absolute;
+  grid-template-columns: 1fr;
+  bottom: 4px;
+}
+.roster [data-force-heading] button[aria-expanded='true'] {
+  color: var(--tactical-primary);
+}
+.roster [data-force-heading] + [data-force-heading] {
+  border-inline-start: 1px solid var(--edge-box);
+}
+.roster [role='listitem'] {
+  border-top: 1px solid var(--edge-box);
 }
 .roster [data-force-tone] {
-  height: var(--force-row, 28px);
+  min-height: 44px;
   scroll-margin-block: 4px;
   padding: 0 8px;
   gap: 4px;
@@ -100,7 +119,7 @@
 /* The viewer's force comes first. Its mark and morale keep the map's
    side colour and shape, regardless of which player opened Turn Order. */
 .unitFocus strong:where([data-side='player'], [data-side='opponent'])::before,
-.roster :is([data-force-tone], [data-force-heading])::before {
+.roster :is([data-force-tone], [data-force-heading] button)::before {
   content: '';
   flex: none;
   width: 8px;
@@ -111,8 +130,8 @@
   background: var(--side-color, var(--tactical-allied));
 }
 .unitFocus strong[data-side='opponent']::before,
-.roster
-  :is([data-force-tone], [data-force-heading])[data-side='opponent']::before {
+.roster [data-force-tone][data-side='opponent']::before,
+.roster [data-force-heading][data-side='opponent'] button::before {
   background: var(--tactical-opposing);
   border-radius: 4px;
   transform: rotate(45deg);
@@ -131,53 +150,8 @@
   color: var(--tactical-text-strong);
   font-size: 14px;
 }
-.roster [data-testid='rail-token-strip'] section > div:last-child {
-  width: 100%;
-}
-.roster [data-testid='rail-token-strip'] {
-  max-height: none;
-}
-.roster [data-battle-row][data-force-heading] {
-  align-self: stretch;
-  font-weight: 600;
-  gap: 0;
-  padding-inline-start: 8px;
-}
-.roster [data-battle-row][data-force-heading]::before {
-  margin-inline: 4px 12px;
-}
-.roster [data-testid='rail-token-strip'] section + section {
-  border-top: 1px solid var(--edge-box);
-}
-.roster [data-force-heading] + div [data-force-tone]::before {
-  visibility: hidden;
-}
-.roster
-  [role='list']:has(+ [data-testid='morale-indicator'])
-  [data-force-tone] {
-  padding-inline-end: calc(32px + 16px);
-}
-.roster [data-testid='morale-indicator'] {
-  display: flex;
-  align-items: center;
-}
-.roster [role='list'] + [data-testid='morale-indicator'] {
-  pointer-events: none;
-  position: absolute;
-  top: 0;
-  right: 8px;
-  height: var(--force-row, 28px);
-}
 .roster [data-testid^='morale-row-'] > :first-child {
   display: none;
-}
-@media (any-pointer: coarse), (max-width: 767px), (max-height: 539px) {
-  .roster [role='listitem']:has(> button:enabled),
-  .roster
-    [role='list']:has(> [role='listitem']:first-child > button:enabled)
-    + [data-testid='morale-indicator'] {
-    --force-row: 44px;
-  }
 }
 [data-battle-window].panel .teamList {
   padding: 0;
@@ -238,31 +212,7 @@
   flex: none;
 }
 .roster {
-  padding-bottom: 4px;
   border-top: 1px solid var(--edge-box);
-}
-.roster [data-force-heading]:has(button) {
-  position: relative;
-  padding-inline-end: 8px;
-}
-.roster [data-force-heading] button {
-  padding: 0;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--force-row, 28px);
-  text-align: left;
-}
-.roster [data-force-heading] button::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-@media (any-pointer: coarse), (max-width: 767px), (max-height: 539px) {
-  .roster [data-force-heading] button {
-    --force-row: 44px;
-  }
 }
 /* A phone's lists end early to leave the board clear; what is below scrolls. */
 @container battle (width < 560px) and (height < 560px) {
@@ -285,18 +235,6 @@
 }
 .roster [role='meter'] > [aria-hidden] {
   display: none;
-}
-.roster
-  [role='list']:has(+ [data-testid='morale-indicator'])
-  [data-force-tone] {
-  padding-inline-end: calc(44px + 40px);
-}
-
-.roster [data-force-tone][data-status='destroyed'],
-.roster
-  [role='list']:has([data-status='destroyed'])
-  + [data-testid='morale-indicator'] {
-  --force-row: 44px;
 }
 .roster [data-testid$='-wreck'] {
   gap: 0;

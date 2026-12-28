@@ -20,11 +20,12 @@ import {
   EFFECT_WITHOUT_DAMAGE,
   PhysicalAttackEffect,
 } from './PhysicalAttackEffect';
-import { physicalHitChance } from './PhysicalAttackPanel.helpers';
 import {
   attackTypeLabel,
   dealsNoDamage,
+  missWarning,
   needsNoRoll,
+  physicalHitChance,
   REASON_COPY,
   spikeDamageText,
 } from './PhysicalAttackPanel.helpers';
@@ -186,13 +187,11 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
     option.selfRisk.damageToAttacker > 0
       ? ` · self ${option.selfRisk.damageToAttacker}`
       : '';
-  const missFall =
-    option.selfRisk.onMiss === 'AttackerFalls' ? ' · fall on miss' : '';
   const { targetDamage } = option.damage;
   const onSpikes = spikeDamageText(option.damage);
   const spikes = onSpikes === undefined ? '' : ` (${onSpikes} on spikes)`;
   const damage = targetDamage > 0 ? ` — ${targetDamage} dmg${spikes}` : '';
-  return `${optionTargetNumberLabel(option)}${damage}${selfDamage}${missFall}`;
+  return `${optionTargetNumberLabel(option)}${damage}${selfDamage}`;
 }
 
 interface OptionRowProps {
@@ -222,6 +221,7 @@ function PhysicalAttackOptionRow({
   const showRoll =
     !needsNoRoll(option.attackType, option.toHit.finalToHit) &&
     (Number.isFinite(option.toHit.finalToHit) || !reasonTooltip);
+  const warning = !previewOpen && missWarning(option.selfRisk.onMiss);
   const roll = (attack: IPhysicalAttackOption) => (
     <>
       <RollText text={optionDamageSummary(attack)} />
@@ -256,8 +256,9 @@ function PhysicalAttackOptionRow({
             ))}
           </span>
         ) : (
-          <span className="text-xs">
+          <span className="text-xs" data-roll-figures="">
             {roll(option)}
+            {warning && <span className="block">{warning}</span>}
             <PhysicalAttackEffect
               attackType={option.attackType}
               separator={' — '}
@@ -324,9 +325,19 @@ export function PhysicalAttackOptionList({
 }: OptionListProps): React.ReactElement | null {
   const [showBlocked, setShowBlocked] = React.useState(false);
   if (!hasTarget || options.length === 0) return null;
-  const eligible = options.filter(
-    (option) => !option.restrictionsFailed.length,
-  );
+  // Rank by the best roll actually shown, including the two arms of a
+  // combined punch. Equal odds retain the rules engine's order.
+  const chance = (option: IPhysicalAttackOption) =>
+    Math.max(
+      ...(option.arms ?? [option]).map(({ attackType, toHit }) =>
+        needsNoRoll(attackType, toHit.finalToHit)
+          ? 100
+          : physicalHitChance(attackType, toHit.finalToHit, pilotAbilities),
+      ),
+    );
+  const eligible = options
+    .filter((option) => !option.restrictionsFailed.length)
+    .sort((a, b) => chance(b) - chance(a));
   const blocked = options.filter((option) => option.restrictionsFailed.length);
   // The only explanation for an empty list should be visible immediately.
   const fold = blocked.length > 0 && options.length > 1;
@@ -360,8 +371,7 @@ export function PhysicalAttackOptionList({
             aria-expanded={showBlocked}
             onClick={() => setShowBlocked(!showBlocked)}
           >
-            {blocked.length} unavailable{' '}
-            {blocked.length === 1 ? 'attack' : 'attacks'}
+            {blocked.length} not possible
             <AppIcon
               name={showBlocked ? 'chevron-up' : 'chevron-down'}
               size="inline"

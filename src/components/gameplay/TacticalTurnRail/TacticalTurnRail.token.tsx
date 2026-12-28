@@ -1,15 +1,6 @@
 import React from 'react';
 
 import type { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
-/**
- * RailToken — one selectable cell in the battle header's compact unit grid.
- *
- * A cell shows the unit's short unique name and marks inspectable wrecks.
- * Filled cells can still act, hollow checked cells have acted and dashed
- * cells cannot act. The accessible name and tooltip include the status.
- * Active (inset force ring, live dot, `aria-current`), selected (amber
- * outline, `aria-pressed`) and keyboard focus (strong outline) stay distinct.
- */
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
@@ -24,12 +15,8 @@ import { RecordMark } from '../compactBattle/RecordButton';
 import { splitShortLabel } from './TacticalTurnRail.labels';
 import { railStatusLabel } from './TacticalTurnRail.status';
 import {
-  FORCE_ACTIVE_CLASS,
   FORCE_DOT_CLASS,
-  FORCE_FILL_CLASS,
-  FORCE_RULE_CLASS,
   STATUS_AVAILABILITY,
-  STATUS_CELL_CLASS,
   type ForceTone,
 } from './TacticalTurnRail.tokens';
 
@@ -156,29 +143,7 @@ export function RailToken({
       type="button"
       disabled={!isInteractive}
       onClick={() => onClick?.(unit.id)}
-      className={
-        battle
-          ? 'relative flex w-full min-w-0 items-center text-left'
-          : [
-              // Override the unlayered button styles. Animating all properties
-              // would briefly clip the focus outline while scrolling to a unit.
-              'relative flex h-6 w-full min-w-0 items-center gap-1 border border-l-2 !rounded-tag !px-1 !py-0 text-left !text-xs !leading-none transition-[background-color,border-color,color]! pointer-coarse:h-11',
-              FORCE_RULE_CLASS[tone],
-              availability === 'available'
-                ? (isActive ? FORCE_ACTIVE_CLASS : FORCE_FILL_CLASS)[tone]
-                : '',
-              STATUS_CELL_CLASS[unit.status],
-              isSelected
-                ? 'outline outline-2 outline-offset-1 outline-tactical-primary'
-                : '',
-              'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tactical-text-strong',
-              isInteractive
-                ? 'cursor-pointer hover:brightness-125'
-                : 'cursor-default',
-            ]
-              .filter(Boolean)
-              .join(' ')
-      }
+      className="relative flex w-full min-w-0 items-center text-left"
       data-testid={`rail-unit-${unit.id}`}
       data-status={unit.status}
       data-availability={availability}

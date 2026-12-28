@@ -117,10 +117,23 @@ describe('PhysicalAttackPanel inline preview', () => {
       preview,
     );
     expect(preview).toHaveTextContent('Target Atlas');
+    expect(preview).not.toHaveTextContent('Fall on miss');
     expect(
       within(preview).getByTestId('physical-forecast-tn'),
     ).toHaveTextContent(/TN \d+\+/);
     expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('shows the risk of a missed kick with the damage at confirmation', () => {
+    seed();
+    render(<PhysicalAttackPanel />);
+    pickTarget();
+    fireEvent.click(
+      screen.getByTestId('physical-attack-preview-toggle-kick-leftLeg'),
+    );
+    const damage = screen.getByTestId('physical-forecast-damage-section');
+    expect(damage).toHaveTextContent('Fall on miss');
+    expect(damage).toHaveTextContent('Damage on hit');
   });
 
   it('opens and closes a row preview without sending, and names the region it controls', () => {

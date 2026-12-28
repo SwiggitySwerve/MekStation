@@ -9,16 +9,36 @@ import type { IDemoClock, IDemoStep } from './types';
 
 import { initiativeDice } from './DemoActionSheet';
 import { DemoAttackFacts, DemoAttackPair } from './DemoAttackPair';
+import { DemoSide } from './DemoCallsign';
 import { DemoHeatTable } from './DemoHeatTable';
 import {
   demoActionHeading,
   demoAttack,
   demoReviewLabel,
+  demoUnitToken,
   demoVolleyResult,
 } from './demoInspectorModel';
 import { demoStage } from './DemoPhaseRail';
 import { demoSideName } from './scenario.script';
 import { useDemoResult } from './useDemoPlayback';
+
+/** Use the same side colour as the map and log. Keep the exact spoken
+ * sentence, including actions whose subject isn't a unit. */
+function actionCaption(step: IDemoStep, resolved: boolean) {
+  const title = demoActionHeading(step, resolved);
+  const actor = step.actorId && demoUnitToken(step, step.actorId);
+  const side = step.initiative?.winner ?? (actor ? actor.side : undefined);
+  const subject = step.initiative
+    ? demoSideName(step.initiative.winner)
+    : actor && actor.name;
+  if (!subject || !title.startsWith(subject + ' ')) return title;
+  return (
+    <>
+      <DemoSide side={side}>{subject}</DemoSide>
+      {title.slice(subject.length)}
+    </>
+  );
+}
 
 export function DemoNarration({
   step,
@@ -44,7 +64,7 @@ export function DemoNarration({
   const heading = attack ? (
     <DemoAttackPair step={step} attack={attack} showLosses={resolved} />
   ) : (
-    demoActionHeading(step, resolved)
+    actionCaption(step, resolved)
   );
 
   const details = onDetails && (

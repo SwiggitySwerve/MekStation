@@ -130,14 +130,17 @@ export function TabletopLabels({
   // The active unit's plate uses its selection colour on both layouts.
   const movingId = overviewMoverId(surface);
   const movementOverview = !!movingId;
-  const protectAll = !!surface?.finished || movementOverview;
+  // The turn list can cover a neighbour's normal name slot even when
+  // the camera has already moved the miniature clear of the list.
+  const roster = surface?.panel === 'roster';
+  const protectAll = !!surface?.finished || movementOverview || roster;
   // Closing Details can leave an off-centre pair below the usual name
   // threshold. Keep the same public names on the finished player board.
   const showPlayerNames =
     surface?.serverMode === 'hosted' &&
     (surface.finished ? !surface.spectating : surface.panel === 'details');
   const nearbyNames =
-    !focus && !shooting && (movementOverview || showPlayerNames);
+    !focus && !shooting && (movementOverview || showPlayerNames || roster);
   // In a movement overview even a teammate's plate can intercept
   // a destination. Search past the nearby rings for every visible name.
   const canFocus = focus || movementOverview ? surface?.canFocus : undefined;
@@ -235,7 +238,7 @@ export function TabletopLabels({
       scale,
       viewport,
       measureText,
-      requireClearNames: shooting || nearbyNames,
+      requireClearNames: shooting || nearbyNames || roster,
       nearbyNames,
       keepouts: overlayKeepouts?.length
         ? [...overlayKeepouts, ...(keepouts ?? [])]
@@ -257,6 +260,7 @@ export function TabletopLabels({
     protectAll,
     nearbyNames,
     showPlayerNames,
+    roster,
     shooting,
     focus,
     canFocus,

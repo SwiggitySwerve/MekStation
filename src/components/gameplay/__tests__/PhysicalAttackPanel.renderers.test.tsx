@@ -90,6 +90,22 @@ describe('Compact melee choices', () => {
     expect(select).toHaveBeenCalledWith(targets[2]);
     expect(screen.getAllByRole('radio')).toHaveLength(1);
   });
+  it('puts the best hit chance first and keeps equal chances in their original order', () => {
+    renderList([
+      makeOption({ finalToHit: 9 }),
+      makeOption({ attackType: 'kick', limb: 'rightLeg', finalToHit: 5 }),
+      makeOption({ attackType: 'kick', limb: 'leftLeg', finalToHit: 5 }),
+    ]);
+    expect(
+      screen
+        .getAllByTestId(/^physical-attack-option-\w+-\w+(Arm|Leg)$/)
+        .map((entry) => entry.dataset.testid),
+    ).toEqual([
+      'physical-attack-option-kick-rightLeg',
+      'physical-attack-option-kick-leftLeg',
+      'physical-attack-option-punch-leftArm',
+    ]);
+  });
   it('folds blocked attacks behind their count and keeps the reasons available', () => {
     renderList([
       makeOption({ finalToHit: 6 }),
@@ -104,7 +120,7 @@ describe('Compact melee choices', () => {
       screen.getByTestId('physical-attack-option-punch-leftArm'),
     ).toBeVisible();
     expect(screen.queryByText('Hip actuator destroyed')).toBeNull();
-    const more = screen.getByRole('button', { name: '1 unavailable attack' });
+    const more = screen.getByRole('button', { name: '1 not possible' });
     fireEvent.click(more);
     expect(screen.getByText('Hip actuator destroyed')).toBeVisible();
     fireEvent.click(more);

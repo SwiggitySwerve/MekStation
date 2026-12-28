@@ -31,11 +31,12 @@ export function useCommandFeedback(): {
         message,
         window.setTimeout(() => dismiss(message), duration),
       );
-      setMessages((current) =>
-        current.some((entry) => entry.message === message)
-          ? current.map((entry) => (entry.message === message ? notice : entry))
-          : [...current, notice],
-      );
+      // A replacement refusal must not uncover the previous one when it
+      // expires. The connection status has a separate lifetime.
+      setMessages((current) => [
+        ...current.filter((entry) => entry.recovery !== notice.recovery),
+        notice,
+      ]);
     });
     return () => {
       stop();

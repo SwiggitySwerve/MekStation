@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import type { IMatchEvent } from './play-box-record';
 
 import { recordedRoster } from '../scripts/e2e/play-box-sheets';
+import { findRosterUnit } from './helpers/battleRail';
 import { openBattleRoster } from './helpers/battleRail';
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
 import {
@@ -85,7 +86,7 @@ async function readRoster(page: Page, ids: string[], pointer: boolean) {
   const units: Record<string, string[]> = {};
   for (const id of ids) {
     const { rail, panel } = await openBattleRoster(page);
-    const entry = rail.getByTestId('rail-unit-' + id);
+    const entry = await findRosterUnit(rail, id);
     const destroyed = (await entry.getAttribute('data-status')) === 'destroyed';
     if (destroyed && !pointer) {
       units[id] = ['destroyed'];

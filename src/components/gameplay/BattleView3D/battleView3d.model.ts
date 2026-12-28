@@ -390,6 +390,20 @@ export function buildTokens3D(
 
 // ---------------------------------------------------------------- camera
 
+// Only use projected pieces. A last-known contact must never get a name.
+export function orbitFocus(tokens: readonly IToken3D[]): IToken3D | undefined {
+  return (
+    tokens.find((token) => token.isActive && !token.dimmed) ??
+    tokens.find((token) => token.isSelected && !token.dimmed)
+  );
+}
+
+/** Tilt toward overhead on tall displays to use more of the vertical field
+ * without zooming past the outside hexes. Dragging overrides this default. */
+export function restingPolarAngle(aspect: number): number {
+  return 0.9 - Math.min(0.35, Math.max(0, (1 - aspect) * 0.65));
+}
+
 export const HEADING_COUNT = 6;
 const HEADING_STEP_RADIANS = Math.PI / 3;
 

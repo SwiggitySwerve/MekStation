@@ -371,6 +371,7 @@ export function PhysicalAttackPanel({
   const preview = forecastInput && targetState && (
     <PhysicalAttackPreview
       attackInput={forecastInput}
+      onMiss={previewedOption?.selfRisk.onMiss}
       limb={physicalAttackPlan.limb}
       targetName={forecastTargetName(
         meleeTargets,

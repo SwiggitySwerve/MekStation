@@ -19,6 +19,8 @@ import {
   LEVEL_HEIGHT,
   lockedTargetPulse,
   nearestHeading,
+  orbitFocus,
+  restingPolarAngle,
   PULSE_PERIOD_S,
   normaliseHeading,
   shortestTurn,
@@ -202,6 +204,17 @@ describe('buildTokens3D', () => {
     expect(actor.targetMark).toBeNull();
     expect(idle.isActive).toBe(false);
     expect(wreck.isActive).toBe(false);
+    const selected = { ...idle, isSelected: true };
+    expect(orbitFocus([selected, actor])).toBe(actor);
+    expect(orbitFocus([{ ...actor, dimmed: true }, selected])).toBe(selected);
+    expect(orbitFocus([wreck, { ...selected, dimmed: true }])).toBeUndefined();
+  });
+
+  it('opens higher over a portrait board without changing landscape framing', () => {
+    expect(restingPolarAngle(390 / 844)).toBeLessThan(0.65);
+    expect(restingPolarAngle(0.8)).toBeGreaterThan(restingPolarAngle(0.5));
+    expect(restingPolarAngle(1)).toBe(0.9);
+    expect(restingPolarAngle(16 / 9)).toBe(0.9);
   });
 
   it('gives untargeted units no ring; side is carried by the body', () => {

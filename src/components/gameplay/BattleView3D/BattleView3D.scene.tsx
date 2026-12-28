@@ -40,12 +40,14 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import type { IBoard3D, IToken3D } from './battleView3d.model';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { CameraRig } from './BattleView3D.camera';
 import { useHoverDispatch } from './BattleView3D.hover';
 import {
   buildBoard3D,
   buildTokens3D,
   ORBIT_FOV,
+  orbitFocus,
   hexToWorld,
 } from './battleView3d.model';
 import { MapPinLayer3D } from './BattleView3D.pins';
@@ -76,6 +78,41 @@ function FrameSignal({
   useFrame(() => {
     frames.current += 1;
     onFrame(frames.current);
+  });
+  return null;
+}
+
+// The DOM label stays crisp at every zoom. Run after CameraRig and only on
+// rendered frames, leaving the idle board and pointer picking untouched.
+function TrackUnitName({
+  token,
+  label,
+}: {
+  readonly token: IToken3D;
+  readonly label: React.RefObject<HTMLSpanElement | null>;
+}): null {
+  const point = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, size }) => {
+    const el = label.current;
+    if (!el) return;
+    camera.updateMatrixWorld();
+    const { world, baseY, scale } = token;
+    point.set(world.x, baseY + 0.8 * scale, world.z).project(camera);
+    el.hidden =
+      Math.abs(point.x) > 1 || Math.abs(point.y) > 1 || Math.abs(point.z) > 1;
+    if (el.hidden) return;
+    const x = ((point.x + 1) * size.width) / 2;
+    const y = ((1 - point.y) * size.height) / 2;
+    const left = Math.max(
+      0,
+      Math.min(x - el.offsetWidth / 2, size.width - el.offsetWidth),
+    );
+    // Project the actual model height so zoom cannot pull it under the name.
+    point.set(world.x, baseY + 2 * scale, world.z).project(camera);
+    const above =
+      Math.min(y - 12, ((1 - point.y) * size.height) / 2 - 4) - el.offsetHeight;
+    const top = above >= 0 ? above : y + 16;
+    el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   });
   return null;
 }
@@ -224,6 +261,8 @@ export default function BattleView3DScene({
     () => buildTokens3D(tokens, board, validTargetUnitIds),
     [tokens, board, validTargetUnitIds],
   );
+  const focus = orbitFocus(tokens3d);
+  const nameRef = useRef<HTMLSpanElement>(null);
   const hover = useHoverDispatch(onHexHover);
   const onContextLostRef = useRef(onContextLost);
   onContextLostRef.current = onContextLost;
@@ -247,47 +286,61 @@ export default function BattleView3DScene({
   );
 
   return (
-    <Canvas
-      flat
-      frameloop="demand"
-      dpr={[1, 1.5]}
-      camera={{ fov: ORBIT_FOV, near: 0.5, far: 600 }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
-      onCreated={handleCreated}
-      onPointerMissed={() => hover(null)}
-      data-testid="battle-view-3d-canvas"
-    >
-      <color attach="background" args={[BACKGROUND]} />
-      <hemisphereLight args={['#ffffff', '#4b4636', HEMISPHERE_INTENSITY]} />
-      <directionalLight position={[18, 30, 12]} intensity={SUN_INTENSITY} />
-      <Terrain board={board} hover={hover} onHexClick={onHexClick} />
-      <MapPinLayer3D board={board} />
-      <ToldContactLayer3D board={board} fogView={fogView} />
-      {!!movementBands?.length && (
-        <MovementBandLayer board={board} cells={movementBands} />
-      )}
-      {!!traces?.length && (
-        <MovementRouteLayer
-          board={board}
-          traces={traces}
+    <>
+      <Canvas
+        flat
+        frameloop="demand"
+        dpr={[1, 1.5]}
+        camera={{ fov: ORBIT_FOV, near: 0.5, far: 600 }}
+        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        onCreated={handleCreated}
+        onPointerMissed={() => hover(null)}
+        data-testid="battle-view-3d-canvas"
+      >
+        <color attach="background" args={[BACKGROUND]} />
+        <hemisphereLight args={['#ffffff', '#4b4636', HEMISPHERE_INTENSITY]} />
+        <directionalLight position={[18, 30, 12]} intensity={SUN_INTENSITY} />
+        <Terrain board={board} hover={hover} onHexClick={onHexClick} />
+        <MapPinLayer3D board={board} />
+        <ToldContactLayer3D board={board} fogView={fogView} />
+        {!!movementBands?.length && (
+          <MovementBandLayer board={board} cells={movementBands} />
+        )}
+        {!!traces?.length && (
+          <MovementRouteLayer
+            board={board}
+            traces={traces}
+            reducedMotion={reducedMotion}
+          />
+        )}
+        <Units
+          tokens={tokens3d}
           reducedMotion={reducedMotion}
+          hover={hover}
+          onTokenClick={onTokenClick}
+          onTokenDoubleClick={onTokenDoubleClick}
         />
+        <CameraRig
+          headingStep={headingStep}
+          reducedMotion={reducedMotion}
+          extent={board.extent}
+          onHeadingChange={onHeadingChange}
+        />
+        {focus && <TrackUnitName token={focus} label={nameRef} />}
+        <FrameSignal onFrame={onFrame} />
+        {E2E_MODE && <E2EProbe tokens={tokens3d} board={board} />}
+      </Canvas>
+      {focus && (
+        <span
+          ref={nameRef}
+          hidden
+          data-testid="orbit-unit-name"
+          data-unit-id={focus.unitId}
+          className={`${battleWindowClass} pointer-events-none absolute top-0 left-0 max-w-[50%] truncate px-1`}
+        >
+          {focus.name}
+        </span>
       )}
-      <Units
-        tokens={tokens3d}
-        reducedMotion={reducedMotion}
-        hover={hover}
-        onTokenClick={onTokenClick}
-        onTokenDoubleClick={onTokenDoubleClick}
-      />
-      <CameraRig
-        headingStep={headingStep}
-        reducedMotion={reducedMotion}
-        extent={board.extent}
-        onHeadingChange={onHeadingChange}
-      />
-      <FrameSignal onFrame={onFrame} />
-      {E2E_MODE && <E2EProbe tokens={tokens3d} board={board} />}
-    </Canvas>
+    </>
   );
 }

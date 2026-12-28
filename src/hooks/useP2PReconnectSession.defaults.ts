@@ -32,6 +32,7 @@ export function reportReconnectFailure(error: unknown): void {
     message: `P2P reconnect failed (${detail}). Current session kept.`,
     variant: 'error',
     duration: 8000,
+    recovery: true,
   });
 }
 

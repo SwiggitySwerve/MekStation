@@ -7,6 +7,7 @@ import { formatSigned } from '../formatSigned';
 import {
   attackTypeLabel,
   dealsNoDamage,
+  missWarning,
   needsNoRoll,
 } from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
@@ -139,6 +140,7 @@ function PhysicalAttackCommandPreview({
 }: {
   readonly preview: Extract<ICommandPreview, { kind: 'physical-attack' }>;
 }): React.ReactElement {
+  const warning = missWarning(preview.onMiss);
   return (
     <div
       className={`${battleWindowClass} text-tactical-text-strong min-w-48 px-3 py-2 text-xs`}
@@ -163,13 +165,11 @@ function PhysicalAttackCommandPreview({
           {preview.selfDamage > 0 ? ` - Self ${preview.selfDamage}` : ''}
         </div>
       )}
-      {(preview.requiresPSR || preview.onMiss === 'AttackerFalls') && (
+      {(preview.requiresPSR || warning) && (
         <div className="text-text-theme-secondary">
-          {preview.requiresPSR ? 'PSR required' : ''}
-          {preview.requiresPSR && preview.onMiss === 'AttackerFalls'
-            ? ' - '
-            : ''}
-          {preview.onMiss === 'AttackerFalls' ? 'Fall on miss' : ''}
+          {[preview.requiresPSR && 'PSR required', warning]
+            .filter(Boolean)
+            .join(' - ')}
         </div>
       )}
       {!preview.attackable && preview.blockedReasons?.length ? (

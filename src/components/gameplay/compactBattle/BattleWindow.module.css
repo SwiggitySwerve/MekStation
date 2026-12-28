@@ -367,3 +367,18 @@
   width: min(22rem, calc(100% - 16px));
   max-height: min(50dvh, 28rem);
 }
+
+.refusal {
+  position: absolute;
+  z-index: 12;
+  right: var(--panel-right);
+  bottom: calc(var(--panel-bottom) + var(--tool-step) + 4px);
+  width: max-content;
+  height: max-content;
+  max-width: min(28rem, 100% - var(--panel-left) - var(--panel-right));
+  max-height: calc(100% - 16px);
+  overflow: auto;
+}
+.refusal .line {
+  font-size: 12px;
+}

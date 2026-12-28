@@ -83,7 +83,7 @@ describe('TacticalTurnRail compact battle header', () => {
     const rows = within(morale).getAllByTestId(/^morale-row-/);
     expect(rows.map((row) => row.textContent)).toEqual([
       'AlliedShaken',
-      'OpposingSteady',
+      'EnemySteady',
     ]);
     expect(
       within(morale).getByTestId('morale-level-opponent'),
@@ -102,7 +102,7 @@ describe('TacticalTurnRail compact battle header', () => {
     expect(within(rail).queryByTestId('phase-name')).toBeNull();
     expect(
       within(rail)
-        .getAllByRole('button')
+        .getAllByRole('button', { name: / — / })
         .map((button) => button.dataset.testid),
     ).toEqual(['rail-unit-p1', 'rail-unit-o1']);
   });

@@ -141,6 +141,7 @@ export function useServerMelee({
     return (
       <PhysicalAttackPreview
         attackInput={input}
+        onMiss={option.selfRisk.onMiss}
         limb={option.limb}
         targetName={forecastTargetName(targets, id)}
         onDeclare={() => {

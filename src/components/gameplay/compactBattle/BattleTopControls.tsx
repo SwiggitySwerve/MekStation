@@ -8,6 +8,7 @@ import type { IBattlePanelControls } from './useBattlePanels';
 import { ArrivalPickPrompt } from '../ArrivalOrders';
 import { isComputerBattle, viewerSideOf } from '../GameplayLayout.types';
 import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
+import { pendingUnitIds } from '../TacticalTurnRail/TacticalTurnRail.status';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import { turnStage, turnInstruction } from '../turnSequence/turnPresentation';
 import { BattleGoal } from './BattleGoal';
@@ -131,13 +132,15 @@ function PendingUnits({
 }: Pick<IBattlePanelControls, 'view'>): React.ReactElement | null {
   const { phaseQueueProjection: queue, controls } = view;
   const [shown, setShown] = React.useState<string | null>(null);
-  const { activeUnitId: active, unresolvedUnits: pending } = queue;
+  const { activeUnitId: active } = queue;
+  const pending = pendingUnitIds(
+    queue,
+    view.isHiddenFromViewer,
+    view.session.currentState.units,
+  );
   React.useEffect(() => setShown(null), [active, queue.phase, queue.round]);
   if (pending.length === 0) return null;
-  const known = [
-    ...pending.filter((id) => id === active),
-    ...pending.filter((id) => id !== active),
-  ].filter((id) => controls.locatedUnitIds.has(id));
+  const known = pending.filter((id) => controls.locatedUnitIds.has(id));
   const next = known[(known.indexOf(shown ?? '') + 1) % known.length];
   const label = `${pending.length} left to act`;
   return (
@@ -227,7 +230,12 @@ export function BattleTopControls({
               title={
                 finished
                   ? instruction
-                  : [instruction, `Goal: ${goal.label}`, goal.standing]
+                  : [
+                      `Round ${state.turn}`,
+                      instruction,
+                      `Goal: ${goal.label}`,
+                      goal.standing,
+                    ]
                       .filter(Boolean)
                       .join('\n')
               }
@@ -241,7 +249,10 @@ export function BattleTopControls({
             >
               <span className={styles.livePhase}>
                 <small data-testid="turn-number" className={styles.roundNumber}>
-                  Round <b>{state.turn}</b>
+                  <span>
+                    R<span>ound</span>
+                  </span>{' '}
+                  <b>{state.turn}</b>
                 </small>
                 {finished && (
                   <AppIcon

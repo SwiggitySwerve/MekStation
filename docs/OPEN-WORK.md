@@ -253,7 +253,7 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 
 ## Screens
 
-- **Battle map readability.** The compact battle controls still fall short of the screen score. Keep damage totals clear of nearby names and facing arrows in computer battles, make phone orbit views easier to read without losing edge units, show when more weapons or heat details are below the fold, and explain disabled Game Master approvals. Recheck both widths against [the screen score](../src/components/ui/UI-SCORE.md).
+- **Battle map readability.** The compact battle controls still fall short of the screen score. Keep damage totals clear of nearby names and facing arrows in computer battles, and show when more weapons or heat details are below the fold. Recheck both widths against [the screen score](../src/components/ui/UI-SCORE.md).
 - **Backward leg on a phone.** On a move of one hex the facing arrow covers most of the dashed leg, so only the mark beside it says backwards. _Where:_ `src/components/gameplay/turnSequence/MovementTraces.tsx`.
 - **Fields are higher than the buttons beside them.** With a mouse an ordinary field is 44 px high and a button 32, as New Force Name and Add Force show. The repair is one line in the shared field, but it changes nearly every screen, so it needs a look at all of them. _Where:_ `variantClasses` in `src/components/ui/Input.tsx`, with `CONTROL_HEIGHT` from `controlSize.ts` beside it.
 - **Manual camera position.** Automatic framing protects the units from the controls. A player who pans by hand can still put a unit beneath a fixed control. Recenter from the Map menu to recover the default framing. _Where:_ `src/components/gameplay/HexMapDisplay/useMapInteraction.fitInsets.ts`.

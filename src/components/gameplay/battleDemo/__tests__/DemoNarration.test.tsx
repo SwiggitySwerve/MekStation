@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { guidedBattleCatalog } from '@/pages-modules/gameplay/guidedBattleCatalog';
@@ -60,6 +60,20 @@ const CHARGE: IDemoStep = {
 const region = () => screen.getByRole('region', { name: 'Current Action' });
 
 describe('the guided battle narration', () => {
+  it('identifies the acting side and moving unit in their map colours without changing the announcement', () => {
+    const { steps } = createDemoScenario(1, guidedBattleCatalog());
+    const clock = testClock(0);
+    const view = render(<DemoNarration step={steps[0]} clock={clock} />);
+    expect(screen.getByRole('heading')).toHaveAccessibleName(steps[0].title);
+    expect(within(screen.getByRole('heading')).getByText('Allies')).toHaveClass(
+      'text-tactical-allied',
+    );
+    view.rerender(<DemoNarration compact step={steps[1]} clock={clock} />);
+    expect(screen.getByRole('heading')).toHaveAccessibleName(steps[1].title);
+    expect(
+      within(screen.getByRole('heading')).getByText('Bramble'),
+    ).toHaveClass('text-tactical-opposing');
+  });
   it('puts the attacker and target around a sword and labels the move once, without a third line of losses', () => {
     const step = createDemoScenario(4, guidedBattleCatalog()).steps.find(
       (item) => item.melee?.attack === 'dfa',

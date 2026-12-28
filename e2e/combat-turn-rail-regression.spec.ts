@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   closeBattleRoster,
-  expandForces,
+  showForce,
   expectReadableRoster,
   openBattleRoster,
 } from './helpers/battleRail';
@@ -46,28 +46,20 @@ async function waitForGame(page: Page): Promise<void> {
   await expect(page.getByTestId('tactical-action-dock')).toBeHidden();
 }
 
-/**
- * Force groups stack top to bottom in the turn order. A long roster is
- * clipped by the panel's scroller, so pass `clipped` to compare layout boxes
- * without requiring each group's centre to be on screen.
- */
-async function expectDistinctStackedRows(
+async function expectDistinctSideCounts(
   groups: readonly Locator[],
-  clipped = false,
 ): Promise<void> {
-  const boxes = await Promise.all(groups.map((group) => group.boundingBox()));
-  for (const box of boxes) {
-    expect(box).not.toBeNull();
-  }
-  if (!clipped) await Promise.all(groups.map(expectCenterUnoccluded));
-  for (let index = 1; index < boxes.length; index += 1) {
-    const previous = boxes[index - 1];
-    const current = boxes[index];
-    if (!previous || !current) {
-      throw new Error('Expected every force group to have a layout box');
+  const boxes = await Promise.all(groups.map((g) => g.boundingBox()));
+  for (const [index, box] of boxes.entries()) {
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    for (const other of boxes.slice(0, index)) {
+      expect(
+        box!.x >= other!.x + other!.width || box!.y >= other!.y + other!.height,
+      ).toBe(true);
     }
-    expect(current.y).toBeGreaterThanOrEqual(previous.y + previous.height);
-    expect(Math.abs(current.x - previous.x)).toBeLessThanOrEqual(1);
+    await groups[index].getByRole('button').scrollIntoViewIfNeeded();
+    await expectCenterUnoccluded(groups[index].getByRole('button'));
   }
 }
 
@@ -448,7 +440,7 @@ async function expectRosterScrollsAsOne(page: Page): Promise<void> {
   await expect(panel).toBeInViewport({ ratio: 1 });
   const rail = page.getByTestId('tactical-turn-rail');
   for (const side of ['allied', 'opposing']) {
-    const list = page.getByTestId(`rail-force-${side}-list`);
+    const list = await showForce(rail, side);
     await expect(list).toHaveAccessibleName(/ Force$/);
     const sideways = await list.evaluate(
       (element) => element.scrollWidth - element.clientWidth,
@@ -461,9 +453,10 @@ async function expectRosterScrollsAsOne(page: Page): Promise<void> {
   await expect(rail.locator('[data-under-cue="true"]')).toHaveCount(0);
   await expect(page.getByText(/Swipe/)).toHaveCount(0);
 
+  await showForce(rail, 'allied');
   const marks = await railMarks(page);
   const first = railCells(page, 'allied').first();
-  const last = railCells(page, 'opposing').last();
+  const last = railCells(page, 'allied').last();
   await first.scrollIntoViewIfNeeded();
   await expect(first).toBeInViewport({ ratio: 1 });
   // The roster is taller than its panel, so the far end starts out clipped.
@@ -608,7 +601,7 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await expectMobileCommandFraming(page);
   });
 
-  test('stacks two or three force rows in the turn order above a reachable phase command', async ({
+  test('offers two or three side counts in the turn order above a reachable phase command', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -617,13 +610,15 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await waitForGame(page);
     await expectMobileCommandFraming(page);
 
-    // The duel lists one unit per side, each force on its own row.
+    // The duel has one unit behind each side count.
     await openBattleRoster(page);
-    await expectDistinctStackedRows([
+    await expectDistinctSideCounts([
       page.getByTestId('rail-force-allied'),
       page.getByTestId('rail-force-opposing'),
     ]);
+    await showForce(battlePanel(page), 'allied');
     await expect(railCells(page, 'allied')).toHaveCount(1);
+    await showForce(battlePanel(page), 'opposing');
     await expect(railCells(page, 'opposing')).toHaveCount(1);
     await expect(page.getByTestId('rail-force-unassigned')).toHaveCount(0);
     await expect(page.getByText(/Swipe/)).toHaveCount(0);
@@ -637,13 +632,11 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
 
     await seedForceLists(page);
     const { rail } = await openBattleRoster(page);
-    await expect(
-      rail.locator('[data-force-heading] button[aria-expanded="false"]'),
-    ).toHaveCount(2);
-    await expect(railCells(page, 'allied')).toHaveCount(0);
-    await expandForces(rail);
-    await expect(railCells(page, 'allied')).toHaveCount(12);
-    await expect(railCells(page, 'opposing')).toHaveCount(12);
+    await expect(rail.locator('[data-force-heading] button')).toHaveCount(2);
+    for (const side of ['allied', 'opposing']) {
+      await showForce(rail, side);
+      await expect(railCells(page, side)).toHaveCount(12);
+    }
     await expectRosterScrollsAsOne(page);
     await closeBattleRoster(page);
     await expectMobileCommandFraming(page);
@@ -651,7 +644,9 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await removeOpponentSideMetadata(page);
 
     await openBattleRoster(page);
-    await expandForces(rail);
+    await showForce(rail, 'opposing');
+    await expect(railCells(page, 'opposing')).toHaveCount(11);
+    await showForce(rail, 'unassigned');
     const unassigned = page.getByTestId('rail-force-unassigned');
     await expect(unassigned).toHaveCount(1);
     await expect(
@@ -664,15 +659,11 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
       `rail-unit-${DEMO_OPPONENT_UNIT}`,
     );
     await expect(stray).toHaveAttribute('data-force-tone', 'unassigned');
-    await expect(railCells(page, 'opposing')).toHaveCount(11);
-    await expectDistinctStackedRows(
-      [
-        page.getByTestId('rail-force-allied'),
-        page.getByTestId('rail-force-opposing'),
-        unassigned,
-      ],
-      true,
-    );
+    await expectDistinctSideCounts([
+      page.getByTestId('rail-force-allied'),
+      page.getByTestId('rail-force-opposing'),
+      unassigned,
+    ]);
     await stray.scrollIntoViewIfNeeded();
     await expect(stray).toBeInViewport({ ratio: 1 });
     await expectCenterUnoccluded(stray);
@@ -758,12 +749,12 @@ test('turn order and wordmark stay on screen at every width @game', async ({
     await expectCenterUnoccluded(battleAdvance(page));
 
     const { panel, rail } = await openBattleRoster(page);
-    await expandForces(rail);
+    await showForce(rail, 'opposing');
     await expect(panel).toBeInViewport({ ratio: 1 });
     await expect(
       page.getByTestId('morale-level-opponent'),
     ).toHaveAccessibleName(/Overwhelming/);
-    // Morale closes the list, one scroll below a roster this long.
+    // Each side keeps its morale with the side count.
     await page.getByTestId('morale-level-opponent').scrollIntoViewIfNeeded();
     await expect(page.getByTestId('morale-level-opponent')).toBeInViewport({
       ratio: 1,
@@ -868,11 +859,11 @@ test.describe('touch battle header', () => {
     const panel = battlePanel(page);
     await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
     await expect(panel).toBeInViewport({ ratio: 1 });
-    await expandForces(panel);
+    await showForce(panel, 'allied');
     await page.screenshot({ path: info.outputPath('tablet-turn-order.png') });
     await expectReadableRoster(page);
     for (const side of ['allied', 'opposing']) {
-      const list = page.getByTestId('rail-force-' + side + '-list');
+      const list = await showForce(panel, side);
       const cells = list.getByRole('button');
       await expect(cells).toHaveCount(3);
       expect
@@ -905,7 +896,7 @@ test.describe('touch battle header', () => {
       'data-battle-panel',
       'roster',
     );
-    await expandForces(battlePanel(page));
+    await showForce(battlePanel(page), 'allied');
     for (const [index, ordinal] of [
       [0, '1'],
       [2, '2'],
@@ -944,7 +935,7 @@ test.describe('touch battle header', () => {
     const root = page.getByTestId('compact-battle');
     await expect(root).not.toHaveAttribute('data-focus-unit', /.+/);
     await battlePhase(page).tap();
-    await expandForces(battlePanel(page));
+    await showForce(battlePanel(page), 'allied');
     await expectRosterScrollsAsOne(page);
 
     // The far end of the allied list is still a full, tappable target.

@@ -44,6 +44,7 @@ function view(phoneLayout = false, hosted = false): IGameplayLayoutViewProps {
       config: { turnLimit: 15 },
       currentState: {
         turn: 2,
+        units: {},
         phase: GamePhase.Movement,
         crippleVictory: { threshold: 50, crippledAtStart: [] },
       },
@@ -54,6 +55,8 @@ function view(phoneLayout = false, hosted = false): IGameplayLayoutViewProps {
       })),
     },
     phaseQueueProjection: {
+      initiativeOrder: ['a', 'e', 'b'],
+      phase: GamePhase.Movement,
       activeUnitId: 'a',
       activeSide: GameSide.Player,
       unresolvedUnits: ['a'],
@@ -137,7 +140,7 @@ it.each([false])(
     expect(status).not.toHaveTextContent('Cripple');
     expect(screen.queryByTestId('battle-goal')).toBeNull();
     expect(status.title).toMatch(
-      /^Move your unit\nGoal: Cripple 50%\s·\s15\sTurns$/,
+      /^Round 2\nMove your unit\nGoal: Cripple 50%\s·\s15\sTurns$/,
     );
     for (const id of [
       'compact-menu',
@@ -228,6 +231,19 @@ describe('the count of units left to act', () => {
     ]);
   });
 
+  it('keeps an unseen exit in the same count as the turn list', () => {
+    within(
+      true,
+      top({
+        ...pendingView(['a'], 'a'),
+        isHiddenFromViewer: (id) => id === 'e',
+      }),
+    );
+    expect(screen.getByTestId('compact-pending')).toHaveAccessibleName(
+      '2 left to act. Show Atlas AS7-D',
+    );
+  });
+
   it('does not name a contact the viewer only remembers', () => {
     within(
       true,
@@ -279,6 +295,7 @@ it('adds how the mission stands to the title, and no goal once the battle is ove
   const { rerender } = render(bar(mission));
   const status = () => screen.getByTestId('compact-status');
   expect(status().title.split('\n')).toEqual([
+    'Round 2',
     'Move your unit',
     expect.stringMatching(/^Goal: Take the Base/),
     'You Hold It 1/2',

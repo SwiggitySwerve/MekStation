@@ -13,8 +13,13 @@ import {
 } from '../turnSequence/turnPresentation';
 import { BattleMenuPanel } from './BattleMenu';
 import { battleStyles as styles } from './battleStyles';
-import { COMPACT_MAP_GROUPS, PANEL_TITLES } from './BattleSurface';
-import { BattleHeading, BattleWindow } from './BattleWindow';
+import {
+  COMPACT_MAP_GROUPS,
+  ForecastHeading,
+  GmOrderScope,
+  PANEL_TITLES,
+} from './BattleSurface';
+import { BattleAction, BattleHeading, BattleWindow } from './BattleWindow';
 import mapStyles from './MapTools.module.css';
 import { RecordButton } from './RecordButton';
 import { SheetHosts } from './SheetNavigation';
@@ -36,6 +41,8 @@ export function BattlePanelContent({
   const [sheetHeading, setSheetHeading] = React.useState<HTMLDivElement | null>(
     null,
   );
+  const [forecastHeading, setForecastHeading] =
+    React.useState<HTMLDivElement | null>(null);
   const { controls, session } = view;
   const minimapLabel = controls.minimapVisible
     ? 'Hide minimap'
@@ -57,6 +64,13 @@ export function BattlePanelContent({
   const hasOrders = panel === 'orders';
   const gmTools = view.shellMode === 'gm';
   const named = gmTools ? (view.selectedUnitId ?? active) : active;
+  const [battleFor, setBattleFor] = React.useState<string | null>(null);
+  const gmScope =
+    gmTools && named ? (named === battleFor ? 'battle' : 'unit') : null;
+  React.useEffect(() => {
+    if (!hasOrders || battleFor !== named) setBattleFor(null);
+  }, [hasOrders, named, battleFor]);
+  const gmUnit = gmScope === 'unit' ? named : undefined;
   const tools = panel === 'map' || panel === 'menu';
   const phoneMenu =
     surface.phone && (tools || panel === 'equipment' || panel === 'volley');
@@ -121,12 +135,33 @@ export function BattlePanelContent({
           {hasOrders && gmTools ? (
             <BattleHeading
               icon="edit"
-              label={named ? 'GM' : 'Game Master Tools'}
+              label={
+                gmScope === 'battle'
+                  ? 'Battle'
+                  : named
+                    ? 'GM'
+                    : 'Game Master Tools'
+              }
               title="Game Master Tools"
-              unit={named ? battleUnitNames(session)(named) : undefined}
-              fullUnit={named ? view.eventActorLookup[named] : undefined}
-              side={named ? currentState.units[named]?.side : undefined}
-            />
+              unit={gmUnit ? battleUnitNames(session)(gmUnit) : undefined}
+              fullUnit={gmUnit ? view.eventActorLookup[gmUnit] : undefined}
+              side={gmUnit ? currentState.units[gmUnit]?.side : undefined}
+            >
+              {gmScope && (
+                <BattleAction
+                  icon={gmScope === 'unit' ? 'swords' : 'force'}
+                  label={
+                    gmScope === 'unit'
+                      ? 'Show battle orders'
+                      : 'Show unit orders'
+                  }
+                  onClick={() => {
+                    setBattleFor(gmScope === 'unit' ? named : null);
+                    if (scrollBody.current) scrollBody.current.scrollTop = 0;
+                  }}
+                />
+              )}
+            </BattleHeading>
           ) : (
             <>
               {panel === 'unit' ? (
@@ -156,6 +191,9 @@ export function BattlePanelContent({
             <AppIcon name="close" className="size-5" />
           </button>
         </header>
+      )}
+      {surface.phone && hasOrders && !gmTools && (
+        <div ref={setForecastHeading} className={styles.forecastHeading} />
       )}
       <div
         data-battle-scroll
@@ -200,8 +238,12 @@ export function BattlePanelContent({
           {hasOrders && passReason && (
             <p className={styles.pass}>{passReason}</p>
           )}
-          {!moving && view.planningPanel}
-          {!moving && dock}
+          <ForecastHeading.Provider value={forecastHeading}>
+            {!moving && view.planningPanel}
+          </ForecastHeading.Provider>
+          <GmOrderScope.Provider value={gmScope}>
+            {!moving && dock}
+          </GmOrderScope.Provider>
         </div>
         <div hidden={panel !== 'unit'}>
           {panel === 'unit' && (

@@ -170,6 +170,35 @@ describe('the board of a battle with hidden information', () => {
     },
   );
 
+  it('clears the count when the phase closes with contacts out of sight', () => {
+    const side = GameSide.Player;
+    const done = firstWhen(
+      side,
+      ({ currentState: state }) =>
+        state.phase === GamePhase.WeaponAttack &&
+        state.fogView?.activeSide === null &&
+        Object.values(state.fogView.contacts).some((contact) => !contact.seen),
+    );
+    // The same contacts and locks can precede the last unseen order.
+    // Only the side named by the host distinguishes these views.
+    const waiting: IGameSession = {
+      ...done,
+      currentState: {
+        ...done.currentState,
+        fogView: {
+          ...done.currentState.fogView!,
+          activeSide: GameSide.Opponent,
+        },
+      },
+    };
+    expect(canAdvancePhase(waiting)).toBe(false);
+    const { rerender } = show(waiting, side);
+    expect(screen.getByTestId('compact-pending')).toBeVisible();
+    expect(canAdvancePhase(done)).toBe(true);
+    rerender(board(done, side));
+    expect(screen.queryByTestId('compact-pending')).toBeNull();
+  });
+
   it('names the one player across from the seat list, also while unseen', () => {
     const side = GameSide.Player;
     const waiting = firstWhen(

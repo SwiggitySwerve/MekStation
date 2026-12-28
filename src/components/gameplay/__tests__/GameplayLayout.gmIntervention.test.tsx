@@ -88,6 +88,7 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       },
     });
 
+    fireEvent.click(screen.getByRole('button', { name: 'Show battle orders' }));
     fireEvent.click(screen.getByTestId('command-btn-gm.advance-phase'));
 
     expect(preview).toHaveBeenCalledWith(
@@ -244,6 +245,15 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       expect(
         within(unit).getByTestId('command-btn-gm.set-damage'),
       ).toBeVisible();
+      expect(screen.queryByTestId('command-btn-gm.set-initiative')).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Show battle orders' }),
+      );
+      expect(screen.queryByTestId('command-btn-gm.set-damage')).toBeNull();
+      expect(screen.getByTestId('command-btn-gm.set-initiative')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Show unit orders' }));
+      expect(screen.getByTestId('command-btn-gm.set-damage')).toBeVisible();
+      expect(screen.queryByTestId('command-btn-gm.set-initiative')).toBeNull();
     });
 
     it('leaves the minimap off until it is asked for, as it would cover the map', () => {

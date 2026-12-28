@@ -411,6 +411,10 @@ describe('Phone movement draft: direct Lock In', () => {
     const refusal = () => screen.getByTestId('movement-lock-in-feedback');
     expect(ordersOpen()).toBe(false);
     expect(refusal()).toHaveTextContent(/Move declined/);
+    expect(refusal().closest('[data-battle-window]')).toHaveAttribute(
+      'data-battle-window',
+      'orders',
+    );
     expect(refusal()).toBeVisible();
     expect(refusal()).toHaveAttribute('role', 'status');
     expect(useGameplayStore.getState().movementIntent.items).toBe(draft);

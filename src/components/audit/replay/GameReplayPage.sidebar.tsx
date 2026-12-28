@@ -146,6 +146,7 @@ function ReplayDetails({
               onEventsLoaded={onEventsLoaded}
               onClearUpload={onClearUpload}
               uploadedFilename={uploadedFilename}
+              nameInHeader={source === 'demo'}
               loadedLabel={
                 source === 'match' ? 'Loaded from match log' : 'Loaded'
               }

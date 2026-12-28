@@ -396,6 +396,10 @@ test.describe('Demo Replay @game', () => {
       'Demo battle',
       { timeout: 30_000 },
     );
+    // The source already appears in the header above the open details.
+    await expect(
+      page.getByText('Demo battle', { exact: true }).filter({ visible: true }),
+    ).toHaveCount(1);
     const total = await replay.read.getEventTotal();
     expect(total).toBeGreaterThan(20);
     const { controls, read } = replay;

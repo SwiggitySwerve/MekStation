@@ -14,6 +14,7 @@ import {
   fitCameraDistance,
   headingToAzimuth,
   nearestHeading,
+  restingPolarAngle,
   shortestTurn,
 } from './battleView3d.model';
 import { attachOrbitPointer } from './BattleView3D.orbitPointer';
@@ -38,13 +39,14 @@ export function CameraRig({
   const invalidate = useThree((state) => state.invalidate);
   const azimuth = useRef(headingToAzimuth(headingStep));
   const targetAzimuth = useRef(azimuth.current);
-  const polar = useRef(0.9);
+  const manualTilt = useRef<number | null>(null);
   // Perspective uses the vertical field of view. On a narrow board fit
   // the shorter axis, retaining the player's relative zoom on rotation.
   const aspect = useThree(({ size }) =>
     size.width > 0 && size.height > 0 ? size.width / size.height : 1,
   );
   const fit = fitCameraDistance(extent, aspect);
+  const defaultTilt = restingPolarAngle(aspect);
   const zoom = useRef(1);
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
@@ -52,11 +54,12 @@ export function CameraRig({
   onHeadingChangeRef.current = onHeadingChange;
 
   const apply = (): void => {
-    const s = Math.sin(polar.current);
+    const tilt = manualTilt.current ?? defaultTilt;
+    const s = Math.sin(tilt);
     const radius = fit * zoom.current;
     camera.position.set(
       radius * s * Math.sin(azimuth.current),
-      radius * Math.cos(polar.current),
+      radius * Math.cos(tilt),
       radius * s * Math.cos(azimuth.current),
     );
     camera.lookAt(0, 0, 0);
@@ -67,7 +70,7 @@ export function CameraRig({
   useLayoutEffect(() => {
     applyRef.current();
     invalidate();
-  }, [fit, invalidate]);
+  }, [fit, defaultTilt, invalidate]);
 
   useEffect(() => {
     targetAzimuth.current =
@@ -83,10 +86,14 @@ export function CameraRig({
       onDrag: (dx, dy) => {
         azimuth.current -= dx * 0.006;
         targetAzimuth.current = azimuth.current;
-        polar.current = Math.min(
-          MAX_POLAR,
-          Math.max(MIN_POLAR, polar.current - dy * 0.005),
-        );
+        if (dy !== 0)
+          manualTilt.current = Math.min(
+            MAX_POLAR,
+            Math.max(
+              MIN_POLAR,
+              (manualTilt.current ?? defaultTilt) - dy * 0.005,
+            ),
+          );
         invalidate();
       },
       onRelease: (dragged) => {
@@ -117,7 +124,7 @@ export function CameraRig({
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('contextmenu', contextMenu);
     };
-  }, [aspect, fit, gl, invalidate]);
+  }, [aspect, defaultTilt, fit, gl, invalidate]);
 
   useFrame((_, delta) => {
     const remaining = targetAzimuth.current - azimuth.current;

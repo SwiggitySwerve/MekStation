@@ -354,8 +354,23 @@
 
 .approval {
   grid-area: main;
+  position: relative;
+}
+.approval > [data-unchanged] {
+  position: absolute;
+  right: calc(100% + 4px);
+  bottom: 8px;
+  white-space: nowrap;
+  padding: 4px 8px;
+  font-size: 12px;
 }
 .approval:empty,
 .approval:not(:empty) ~ .opener {
   display: none;
+}
+@container battle (width < 360px) {
+  .approval > [data-unchanged] {
+    right: 0;
+    bottom: calc(100% + 4px);
+  }
 }

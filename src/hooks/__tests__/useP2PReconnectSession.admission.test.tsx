@@ -91,6 +91,7 @@ function expectKept(harness: ReturnType<typeof setup>, name: string) {
     message: expect.stringContaining(`P2P reconnect failed (${name}:`),
     variant: 'error',
     duration: 8000,
+    recovery: true,
   });
   expect(useGameplayStore.getState().interactiveSession).toBe(harness.original);
   expect(harness.original.getSession()).toBe(harness.held);

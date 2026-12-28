@@ -7,7 +7,11 @@ import {
   type TestInfo,
 } from '@playwright/test';
 
-import { expectBattleRoster, expectReadableRoster } from './helpers/battleRail';
+import {
+  showForce,
+  expectBattleRoster,
+  expectReadableRoster,
+} from './helpers/battleRail';
 import {
   completePhase,
   deleteIdentities,
@@ -168,11 +172,12 @@ async function checkRoster(
   const side = await ally.getAttribute('data-side');
   const morale = panel.getByTestId('morale-row-' + side);
   const meter = await morale.boundingBox();
-  const row = await ally.boundingBox();
-  expect(meter!.x).toBeGreaterThan(row!.x + row!.width / 2);
+  const row = await panel.getByTestId('rail-force-allied').boundingBox();
+  expect(meter!.x).toBeGreaterThanOrEqual(row!.x);
   expect(meter!.x + meter!.width).toBeLessThanOrEqual(row!.x + row!.width);
   await expect(ally.locator('[data-icon-name="notebook"]')).toBeVisible();
-  expect(meter!.y + meter!.height / 2).toBeCloseTo(row!.y + row!.height / 2, 0);
+  expect(meter!.y).toBeGreaterThan(row!.y + row!.height / 2);
+  expect(meter!.y + meter!.height).toBeLessThanOrEqual(row!.y + row!.height);
   const glyph = page
     .locator(`[data-testid="tabletop-label"][data-unit-id="${unitId}"]`)
     .getByTestId(/^tabletop-label-side-/);
@@ -467,6 +472,8 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
   );
   for (const keyboard of [false, true]) {
     const { panel } = await expectBattleRoster(page);
+    const side = friendly ? 'allied' : 'opposing';
+    await showForce(panel, side);
     const unit = panel.getByRole('button', { name: /Marauder.*Eliminated/ });
     await expect(unit).toHaveAttribute('data-status', 'destroyed');
     await expect(unit).toBeEnabled();
@@ -480,6 +487,7 @@ async function checkLoss(page: Page, friendly: boolean, info: TestInfo) {
     );
     await expect(unit.locator('[data-icon-name="notebook"]')).toBeVisible();
     await expectClearRoster(page, panel);
+    await showForce(panel, side);
     if (width >= 450 && page.viewportSize()!.height < 400) {
       await panel.evaluate((node) => node.scrollTo(0, 0));
       await result

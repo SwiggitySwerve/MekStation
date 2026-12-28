@@ -1,6 +1,7 @@
 import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
 import {
   physicalAttackTypeLabel,
+  type IPhysicalAttackSelfRisk,
   type IPhysicalDamageResult,
   type PhysicalAttackInvalidReason,
   type PhysicalOrderLimb,
@@ -11,6 +12,12 @@ import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import type { PhysicalAttackIntentVariant } from './overlays/PhysicalAttackIntentArrow';
 
 export { DEFAULT_COMPONENT_DAMAGE as EMPTY_DAMAGE } from '@/utils/gameplay/componentDamage';
+
+export function missWarning(
+  onMiss?: IPhysicalAttackSelfRisk['onMiss'],
+): string {
+  return onMiss === 'AttackerFalls' ? 'Fall on miss' : '';
+}
 
 /**
  * Human-readable copy for every validator rejection reason, consumed by

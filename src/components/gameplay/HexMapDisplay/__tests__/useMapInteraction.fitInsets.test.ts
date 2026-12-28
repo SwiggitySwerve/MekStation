@@ -420,3 +420,22 @@ it('keeps the reviewed hit and its roll clear of the finished shot summary', () 
   delete battle.dataset.finished;
   expect(measureFitFrame(root, viewport).refitDetails).toBe(false);
 });
+
+it('keeps units clear of an open phone turn list without reserving it while folded', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.dataset.phoneBattle = 'true';
+  battle.innerHTML =
+    '<div id="map"><section data-battle-panel="roster"></section></div>';
+  const map = battle.querySelector('#map')!;
+  const panel = battle.querySelector('section')!;
+  const viewport = { left: 0, top: 0, width: 568, height: 320 };
+  panel.getBoundingClientRect = () => new DOMRect(321, 52, 239, 128);
+  expect(measureFitInsets(map, viewport)).toEqual([]);
+  battle.dataset.panel = 'roster';
+  expect(measureFitInsets(map, viewport)).toEqual([
+    { x: 321, y: 52, width: 239, height: 128 },
+  ]);
+  battle.dataset.finished = 'true';
+  expect(measureFitInsets(map, viewport)).toEqual([]);
+});

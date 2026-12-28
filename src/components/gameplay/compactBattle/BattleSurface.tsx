@@ -88,6 +88,13 @@ export interface IBattleSurface extends IBattleShots {
   readonly canFocus: (id: string) => boolean;
   readonly focusUnit: (id: string) => void;
 }
+// The tools heading switches between the selected unit and the battle.
+// With no selection the command deck supplies its single selection hint.
+export const GmOrderScope = React.createContext<'unit' | 'battle' | null>(null);
+
+// The phone keeps the staged attack above the orders scroll area.
+export const ForecastHeading = createContext<HTMLElement | null>(null);
+
 export const BattleSurface = createContext<IBattleSurface | null>(null);
 export const useBattleSurface = (): IBattleSurface | null =>
   useContext(BattleSurface);

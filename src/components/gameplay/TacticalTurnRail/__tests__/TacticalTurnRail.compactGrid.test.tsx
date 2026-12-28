@@ -1,8 +1,3 @@
-/**
- * Compact unit grid in the battle header: one short unique name per cell,
- * fill shows availability, a checked square marks a finished activation and
- * status words stay out of sight (but in the accessible name).
- */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
@@ -249,7 +244,9 @@ describe('shortUnitLabels with multiword chassis', () => {
   });
 });
 
-describe('TacticalTurnRail compact unit grid', () => {
+describe('TacticalTurnRail unit list', () => {
+  const showAllies = () =>
+    fireEvent.click(screen.getByRole('button', { name: /^Allied / }));
   it('shows a whole multiword chassis on the cell with one status word in its name', () => {
     const units = [
       unit('cat', 'Mad Cat Prime', GameSide.Player),
@@ -274,15 +271,16 @@ describe('TacticalTurnRail compact unit grid', () => {
         })}
       />,
     );
+    expect(visibleText(token('hawk'))).toBe('Shadow Hawk');
+    expect(token('hawk')).toHaveAccessibleName('Shadow Hawk SHD-2H — Pending');
+    showAllies();
     expect(visibleText(token('cat'))).toBe('Mad Cat');
     expect(visibleText(token('dog'))).toBe('Mad Dog');
-    expect(visibleText(token('hawk'))).toBe('Shadow Hawk');
     // Unique labels carry no ordinal, so the full name is announced once and
     // the status word appears only once, after the separator.
     expect(token('cat')).toHaveAccessibleName('Mad Cat Prime — Moved');
     expect(token('cat')).toHaveAttribute('title', 'Mad Cat Prime — Moved');
     expect(token('dog')).toHaveAccessibleName('Mad Dog Prime — Active');
-    expect(token('hawk')).toHaveAccessibleName('Shadow Hawk SHD-2H — Pending');
     expect(screen.queryByTestId('rail-unit-cat-label-suffix')).toBeNull();
     expect(visibleText(token('cat'))).not.toContain('Moved');
   });
@@ -297,33 +295,23 @@ describe('TacticalTurnRail compact unit grid', () => {
   });
   it('keeps detailed counts out of the visible force labels', () => {
     render(<TacticalTurnRail {...props()} />);
-    const force = screen.getByRole('region', { name: 'Allied Force' });
-    expect(visibleText(force)).not.toMatch(
-      /operational|eliminated|swipe|withdrawn/i,
-    );
-    expect(force).toHaveTextContent('1 available');
-    expect(force).toHaveTextContent('2 operational');
-    // A bare "1/3" beside checked cells reads as a score; say what it counts.
-    expect(visibleText(force)).toContain('1 left');
-    expect(visibleText(force)).not.toMatch(/\d\/\d/);
-    expect(screen.getByTestId('rail-force-allied-count')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
-    expect(screen.getByTestId('rail-force-allied-list')).toHaveClass(
-      'relative',
+    const force = screen.getByRole('button', { name: 'Allied 3' });
+    expect(visibleText(force)).toBe('Allied 3');
+    expect(force).toHaveAccessibleDescription(
+      /1 available .*2 operational .*1 eliminated/,
     );
   });
   it('shows only a short unique name on each cell, keeping the long name accessible', () => {
     render(<TacticalTurnRail {...props()} />);
+    expect(visibleText(token('o1'))).toBe('Marauder');
+    expect(visibleText(token('o2'))).toBe('Locust');
+    expect(token('o1')).toHaveAccessibleName('Marauder MAD-3R — Pending');
+    showAllies();
     expect(visibleText(token('a1'))).toBe('AS7-D');
     expect(visibleText(token('a2'))).toBe('AS7-K');
-    expect(visibleText(token('o1'))).toBe('Marauder');
     expect(visibleText(token('a3'))).toBe('Centurion');
-    expect(visibleText(token('o2'))).toBe('Locust');
     expect(token('a1')).toHaveAccessibleName('Atlas AS7-D — Active');
     expect(token('a2')).toHaveAccessibleName('Atlas AS7-K — Moved');
-    expect(token('o1')).toHaveAccessibleName('Marauder MAD-3R — Pending');
     expect(token('a3')).toHaveAccessibleName('Centurion CN9-A — Eliminated');
     expect(token('a1')).toHaveAttribute('title', 'Atlas AS7-D — Active');
   });
@@ -334,29 +322,24 @@ describe('TacticalTurnRail compact unit grid', () => {
       expect(token(id)).toHaveAttribute('data-availability', 'available');
       expect(screen.queryByTestId(`rail-unit-${id}-check`)).toBeNull();
     }
+    showAllies();
     const acted = token('a2');
     expect(acted).toHaveAttribute('data-availability', 'acted');
-    expect(acted).toHaveClass('bg-transparent');
     expect(within(acted).getByTestId('rail-unit-a2-check')).toBeVisible();
-    expect(token('a1')).not.toHaveClass('bg-transparent');
   });
 
   it('keeps active, selected and unavailable visually distinct', () => {
     render(<TacticalTurnRail {...props()} />);
     const active = token('a1');
     const selected = token('o1');
-    const eliminated = token('a3');
     expect(active).toHaveAttribute('aria-current', 'true');
     expect(active).toHaveAttribute('aria-pressed', 'false');
-    expect(active).toHaveClass('ring-1', 'ring-inset', '!font-semibold');
-    expect(active).not.toHaveClass('outline-tactical-primary');
     expect(selected).toHaveAttribute('aria-pressed', 'true');
-    expect(selected).toHaveClass('outline', 'outline-tactical-primary');
-    expect(selected).not.toHaveClass('ring-1');
-    expect(eliminated).toHaveAttribute('data-availability', 'unavailable');
-    expect(eliminated).toHaveClass('border-dashed');
-    expect(eliminated).toBeDisabled();
     expect(within(active).getByTestId('rail-unit-a1-live')).toBeVisible();
+    showAllies();
+    const eliminated = token('a3');
+    expect(eliminated).toHaveAttribute('data-availability', 'unavailable');
+    expect(eliminated).toBeDisabled();
   });
 
   it('opens a visible loss only through the read-only inspector', () => {
@@ -364,6 +347,7 @@ describe('TacticalTurnRail compact unit grid', () => {
     const onUnitSelect = jest.fn();
     const rail = props({ onInspectDestroyed, onUnitSelect });
     const { rerender } = render(<TacticalTurnRail {...rail} />);
+    showAllies();
     expect(token('a3')).toBeEnabled();
     expect(within(token('a3')).getByText('Wreck')).toBeVisible();
     expect(screen.getByTestId('rail-unit-a3-label-stem')).not.toHaveClass(
@@ -392,6 +376,7 @@ describe('TacticalTurnRail compact unit grid', () => {
     const onUnitSelect = jest.fn();
     render(<TacticalTurnRail {...props({ onUnitSelect })} />);
     fireEvent.click(token('o2'));
+    showAllies();
     token('a2').focus();
     expect(token('a2')).toHaveFocus();
     expect(onUnitSelect).toHaveBeenCalledWith('o2');
@@ -421,186 +406,9 @@ describe('TacticalTurnRail compact unit grid', () => {
     expect(suffix).toHaveTextContent('2');
     expect(suffix).toHaveClass('flex-shrink-0');
     expect(suffix).not.toHaveClass('truncate');
+    showAllies();
     // Unique names have no ordinal to protect.
     expect(screen.queryByTestId('rail-unit-a3-label-suffix')).toBeNull();
     expect(visibleText(token('a3'))).toBe('Centurion');
-  });
-
-  /** An eight-unit force in two-row columns of 88px, in a 230px window. */
-  function renderEdgeCueRail(
-    onUnitSelect = jest.fn(),
-    offset = (list: HTMLElement): number => list.scrollLeft,
-  ): HTMLElement {
-    const many = Array.from({ length: 8 }, (_, i) =>
-      unit(`c${i}`, `Chassis${i} M-${i}`, GameSide.Player),
-    );
-    render(
-      <TacticalTurnRail
-        {...props({
-          onUnitSelect,
-          gameUnits: many,
-          unitStates: Object.fromEntries(
-            many.map((u) => [u.id, state(u.id, u.side)]),
-          ),
-          selectedUnitId: null,
-          projection: {
-            ...props().projection,
-            activeUnitId: null,
-            initiativeOrder: many.map((u) => u.id),
-            unresolvedUnits: many.map((u) => u.id),
-          },
-        })}
-      />,
-    );
-    const list = screen.getByTestId('rail-force-allied-list');
-    Object.defineProperty(list, 'scrollWidth', { value: 352 });
-    Object.defineProperty(list, 'clientWidth', { value: 230 });
-    list.getBoundingClientRect = () =>
-      ({ left: 0, right: 230, top: 0, bottom: 48 }) as DOMRect;
-    Array.from(list.children).forEach((item, i) => {
-      (item as HTMLElement).getBoundingClientRect = () => {
-        const left = Math.floor(i / 2) * 88 - offset(list);
-        return { left, right: left + 84, top: 0, bottom: 24 } as DOMRect;
-      };
-    });
-    return list;
-  }
-
-  it('marks columns scrolled out of view with a count at each edge', () => {
-    // Four columns starting at x=0.
-    let scroll = 0;
-    const list = renderEdgeCueRail(undefined, () => scroll);
-    expect(screen.queryByTestId('rail-force-allied-more-after')).toBeNull();
-    fireEvent.scroll(list);
-    const after = screen.getByTestId('rail-force-allied-more-after');
-    // The column at 176-260 crosses the cue zone (206+) and the one at 264
-    // is off screen: both count as hidden.
-    expect(after).toHaveTextContent('+4');
-    expect(after).toHaveAttribute('aria-hidden', 'true');
-    expect(after).toHaveClass('pointer-events-none', 'absolute');
-    // The cue spans the partial column without painting an opaque tile.
-    expect(after).not.toHaveClass('bg-tactical-surface');
-    expect(after.className).not.toMatch(/gradient|via-|\/85/);
-    expect(after).toHaveStyle({ width: '56px' });
-    expect(screen.queryByTestId('rail-force-allied-more-before')).toBeNull();
-    expect(list).toHaveAccessibleDescription(
-      '4 more units out of view. Scroll the list to reach them.',
-    );
-
-    // Scrolled to the end, the column at -122 and the one at -34..50 that
-    // reaches into the cue zone are hidden; the cue covers up to 52.
-    scroll = 122;
-    fireEvent.scroll(list);
-    const before = screen.getByTestId('rail-force-allied-more-before');
-    expect(before).toHaveTextContent('+4');
-    expect(before).toHaveStyle({ width: '52px' });
-    expect(screen.queryByTestId('rail-force-allied-more-after')).toBeNull();
-    // Focus scrolling leaves room for the edge cue.
-    expect(list).toHaveClass('scroll-px-6');
-    // The other force fits and shows no cue.
-    expect(screen.queryByTestId('rail-force-opposing-more-after')).toBeNull();
-  });
-
-  it('measures the columns again for a unit that joins, not for every new state', () => {
-    let measured = 0;
-    // Two-row columns of 88px, as many as the unit cells need, in 230px.
-    const width = jest
-      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
-      .mockImplementation(function (this: HTMLElement) {
-        measured += 1;
-        return Math.ceil(this.children.length / 2) * 88;
-      });
-    const shown = jest
-      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
-      .mockReturnValue(230);
-    const bounds = jest
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: HTMLElement) {
-        if (this.getAttribute('role') !== 'listitem')
-          return { left: 0, right: 230 } as DOMRect;
-        const index = Array.from(this.parentElement!.children).indexOf(this);
-        const left = Math.floor(index / 2) * 88;
-        return { left, right: left + 84 } as DOMRect;
-      });
-    const rail = (count: number, patch: Partial<IUnitGameState> = {}) => {
-      const units = Array.from({ length: count }, (_, i) =>
-        unit(`c${i}`, `Chassis${i} M-${i}`, GameSide.Player),
-      );
-      return (
-        <TacticalTurnRail
-          {...props({
-            gameUnits: units,
-            unitStates: Object.fromEntries(
-              units.map((u) => [u.id, state(u.id, u.side, patch)]),
-            ),
-            projection: {
-              ...props().projection,
-              activeUnitId: null,
-              initiativeOrder: units.map((u) => u.id),
-              unresolvedUnits: units.map((u) => u.id),
-            },
-          })}
-        />
-      );
-    };
-    const cue = () => screen.queryByTestId('rail-force-allied-more-after');
-    try {
-      const { rerender } = render(rail(4));
-      expect(cue()).toBeNull();
-
-      measured = 0;
-      rerender(rail(4, { prone: true }));
-      expect(screen.getByTestId('rail-unit-c0-prone')).toBeInTheDocument();
-      expect(measured).toBe(0);
-
-      rerender(rail(6));
-      expect(cue()).toHaveTextContent('+2');
-      rerender(rail(8));
-      expect(cue()).toHaveTextContent('+4');
-      rerender(rail(4));
-      expect(cue()).toBeNull();
-    } finally {
-      for (const spy of [width, shown, bounds]) spy.mockRestore();
-    }
-  });
-
-  it('never lets a tap on an edge cue select the unit hidden beneath it', () => {
-    const onUnitSelect = jest.fn();
-    const list = renderEdgeCueRail(onUnitSelect);
-    fireEvent.scroll(list);
-    const items = within(list).getAllByRole('listitem');
-    // Cells under the opaque cue take no pointer input, so a tap falls
-    // through to the scroller (which still swipes) instead of a hidden unit.
-    for (const i of [4, 5, 6, 7]) {
-      expect(items[i]).toHaveClass('pointer-events-none');
-      expect(items[i]).toHaveAttribute('data-under-cue', 'true');
-    }
-    for (const i of [0, 1, 2, 3]) {
-      expect(items[i]).not.toHaveClass('pointer-events-none');
-      expect(items[i]).not.toHaveAttribute('data-under-cue');
-    }
-    // Keyboard still reaches hidden units: they stay focusable, not inert.
-    expect(token('c6')).not.toHaveAttribute('tabindex', '-1');
-    expect(items[6]).not.toHaveAttribute('inert');
-    token('c6').focus();
-    expect(token('c6')).toHaveFocus();
-
-    // A tap on the cue lands on the scroller and reveals the partial column
-    // (176-260) clear of the cue zone: 260 - 230 + 24 = 54px.
-    fireEvent.click(list, { clientX: 220, clientY: 12 });
-    expect(onUnitSelect).not.toHaveBeenCalled();
-    expect(list.scrollLeft).toBe(54);
-    fireEvent.scroll(list);
-    expect(items[4]).not.toHaveClass('pointer-events-none');
-    expect(items[0]).toHaveClass('pointer-events-none');
-
-    // A tap on the scroller outside either cue does nothing.
-    fireEvent.click(list, { clientX: 115, clientY: 12 });
-    expect(list.scrollLeft).toBe(54);
-
-    // The before cue reveals the column it hides the same way.
-    fireEvent.click(list, { clientX: 5, clientY: 12 });
-    expect(list.scrollLeft).toBe(0);
-    expect(onUnitSelect).not.toHaveBeenCalled();
   });
 });

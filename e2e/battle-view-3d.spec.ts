@@ -455,6 +455,22 @@ async function checkOrbitRoute(page: Page, unitId: string) {
     const coversMover = await total.evaluate((element, mover) => {
       const point = window.__MEKSTATION_BATTLE_VIEW_3D__?.projectUnit(mover);
       if (!point) throw new Error('Orbit lost the active mover');
+      const name = document
+        .querySelector('[data-testid="orbit-unit-name"]')
+        ?.getBoundingClientRect();
+      if (
+        !name ||
+        name.width === 0 ||
+        name.left < 0 ||
+        name.right > innerWidth ||
+        name.top < 0 ||
+        name.bottom > innerHeight ||
+        name.left > point.x ||
+        name.right < point.x ||
+        (name.bottom > point.y && name.top < point.y)
+      ) {
+        throw new Error('Orbit name must follow the mover without hiding it');
+      }
       const box = element.getBoundingClientRect();
       return (
         point.x >= box.left &&
@@ -959,6 +975,11 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       'data-move-step',
       'plot-or-stay',
     );
+
+    const nameplate = page.getByTestId('orbit-unit-name');
+    await expect(nameplate).toHaveAttribute('data-unit-id', unitId);
+    await expect(nameplate).toHaveCSS('pointer-events', 'none');
+    await expect(nameplate).toHaveText(/\S/);
 
     // One click on the clearest reachable hex the scene's pick resolves to
     // itself: that exact hex must become the composed waypoint.

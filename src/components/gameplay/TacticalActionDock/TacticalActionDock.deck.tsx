@@ -19,7 +19,11 @@ import type {
   IDockCommandPlan,
 } from './TacticalActionDock.model';
 
-import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import {
+  BattleOutlet,
+  GmOrderScope,
+  useBattleSurface,
+} from '../compactBattle/BattleSurface';
 import { BattleSection, BattleRow } from '../compactBattle/BattleWindow';
 import { commandMenuItems, MapMenuOrders } from '../compactBattle/MapMenu';
 import { AmmoDumpShelf } from './AmmoDumpShelf';
@@ -80,6 +84,7 @@ export function CommandDeck({
   readonly onDispatch: TacticalCommandDispatcher;
 }): React.ReactElement {
   const surface = useBattleSurface();
+  const gmScope = React.useContext(GmOrderScope);
   const onBoard = surface !== null;
   const moving = !!surface?.movementActor;
   const dumps = onBoard
@@ -167,6 +172,7 @@ export function CommandDeck({
           className="w-full"
         >
           {(['unit', 'battle'] as const).map((scope) => {
+            if (gmScope && scope !== gmScope) return null;
             const entries = gmOrders.filter(
               ({ command }) =>
                 isGmTacticalCommandId(command.id) &&
@@ -180,6 +186,7 @@ export function CommandDeck({
             // A missing unit locks its commands in the registry. A shared
             // gate refusal leaves selected-unit commands in their places.
             const needsUnit =
+              !gmScope &&
               scope === 'unit' &&
               reasons.size === 1 &&
               entries.every((entry) => plan.locked.includes(entry));

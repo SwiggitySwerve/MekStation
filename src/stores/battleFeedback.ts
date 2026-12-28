@@ -4,6 +4,8 @@ export interface IBattleFeedback {
   readonly message: string;
   readonly variant: 'error' | 'info';
   readonly duration: number;
+  /** Keep connection failures with network status when an order is refused. */
+  readonly recovery?: true;
 }
 
 type Receiver = (notice: IBattleFeedback) => void;
