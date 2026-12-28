@@ -179,13 +179,17 @@ describe('TacticalActionDock GM intervention surface', () => {
       );
   };
 
-  it('steps and types the same value, with bounds and the original count in view', () => {
+  it('shows the original count only on the changed row until it is restored', () => {
     openGmCommand('gm.set-damage');
     const field = screen.getByLabelText('Armor');
     const initial = (field as HTMLInputElement).value;
+    expect(screen.queryByTestId('gm-before-armor')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Increase Armor' }));
     expect(field).toHaveValue(Number(initial) + 1);
     expect(screen.getByTestId('gm-before-armor')).toHaveTextContent(initial);
+    expect(screen.queryByTestId('gm-before-structure')).toBeNull();
+    choose('armor', '0' + initial);
+    expect(screen.queryByTestId('gm-before-armor')).toBeNull();
     choose('armor', '0');
     expect(
       screen.getByRole('button', { name: 'Decrease Armor' }),
@@ -201,6 +205,7 @@ describe('TacticalActionDock GM intervention surface', () => {
     expect(screen.getByLabelText('Armor')).toHaveValue(6);
     expect(screen.getByLabelText('Structure')).toHaveValue(16);
     choose('armor', '2');
+    expect(screen.getByTestId('gm-before-armor')).toHaveTextContent('6');
     expect(previewFor).toHaveBeenLastCalledWith(
       expect.objectContaining({
         correction: {
@@ -211,6 +216,8 @@ describe('TacticalActionDock GM intervention surface', () => {
         },
       }),
     );
+    choose('location', 'head');
+    expect(screen.queryByTestId('gm-before-armor')).toBeNull();
   });
 
   it('lists the ammunition bins and asks for the rounds of one', () => {
@@ -222,7 +229,10 @@ describe('TacticalActionDock GM intervention surface', () => {
     ).toEqual(['AC/20 · Left Torso', 'AC/20 · Left Torso (2)']);
     choose('bin', 'left_torso-1-ac-20-ammo');
     expect(screen.getByLabelText('Rounds')).toHaveValue(5);
+    expect(screen.queryByTestId('gm-before-rounds')).toBeNull();
     choose('rounds', '2');
+    expect(screen.getByTestId('gm-before-rounds')).toHaveTextContent('5');
+    expect(screen.queryByTestId('gm-before-heat')).toBeNull();
     expect(previewFor).toHaveBeenLastCalledWith(
       expect.objectContaining({
         correction: {

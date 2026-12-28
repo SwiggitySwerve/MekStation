@@ -98,6 +98,8 @@ export function NumberField({
   readonly max?: number;
   readonly before?: string;
 }): React.ReactElement {
+  const changed =
+    before !== undefined && before !== '' && whole(before) !== whole(value);
   const step = (direction: number) =>
     onEdit(
       String(
@@ -110,7 +112,7 @@ export function NumberField({
   return (
     <BattleRow className={styles.number}>
       {!hideLabel && <span>{label}</span>}
-      {before !== undefined && (
+      {changed && (
         <output
           data-testid={'gm-before-' + name}
           aria-label={label + ' before'}
