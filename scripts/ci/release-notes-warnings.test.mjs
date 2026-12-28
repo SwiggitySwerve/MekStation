@@ -69,19 +69,22 @@ test('fails when the file for the tag marks no text or leaves a mark open', (t) 
   }
 });
 
-test('the v2.2.0 notes warn about one machine and the port, without internal text', () => {
+test('the v2.2.0 notes cover home access, background downloads and the port, without internal text', () => {
   const result = run('.', 'v2.2.0');
   assert.equal(result.status, 0, result.stderr);
   for (const warning of [
     'Hosted matches may stop before the battle ends.',
-    'supported on **one machine**',
+    'same trusted network',
+    'Settings → Appearance',
+    'The desktop builds are unsigned.',
+    'The desktop app starts downloading previews',
     'Do not expose the port through a reverse proxy or tunnel.',
     'copy your multiplayer matches before you replace MekStation',
   ])
     assert.ok(result.stdout.includes(warning), warning);
   assert.doesNotMatch(
     result.stdout,
-    /Release-note text for|acceptance playtest|Release publication|git tag/,
+    /Release-note text for|acceptance playtest|Release publication|git tag|Fog of war is unavailable|server enforces loopback binding/,
   );
 });
 
