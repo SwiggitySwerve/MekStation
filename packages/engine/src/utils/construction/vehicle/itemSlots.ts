@@ -239,14 +239,7 @@ export function combatVehicleItemSlots(tonnage: number): number {
   return 5 + Math.floor(tonnage / 5);
 }
 
-/**
- * `sideUnknown`: the unit carries neither clan_engine nor armor_tech_level
- * (IVTOL), so both take the Clan side, the smaller cost.
- */
-export function combatVehicleSlotErrors(
-  source: VehicleSlotUnit,
-  sideUnknown = false,
-): string[] {
+export function combatVehicleSlotErrors(source: VehicleSlotUnit): string[] {
   const mounts = resolve(source);
   if (!mounts) return [];
   let used = 0,
@@ -263,8 +256,8 @@ export function combatVehicleSlotErrors(
   used += source.movement.jumpMP > 0 ? 1 : 0;
   used += mounts.items.some(({ record }) => FUEL.has(record.id)) ? 1 : 0;
   // Mixed may be a Clan chassis (Java isClan): the Clan side is the lower cost.
-  const clan = sideUnknown || /clan|mixed/i.test(String(source.techBase));
-  used += engineSlots(source, sideUnknown || source.clanEngine === true);
+  const clan = /clan|mixed/i.test(String(source.techBase));
+  used += engineSlots(source, source.clanEngine === true);
   used += ammoSlots(mounts.ammo) + transportSlots(source.transporters);
   used += armorSlots(source, clan) + (source.extraCrewSeats ?? 0);
   return overrun(used, combatVehicleItemSlots(source.tonnage));

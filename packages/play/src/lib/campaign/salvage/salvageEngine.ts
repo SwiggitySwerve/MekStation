@@ -38,6 +38,10 @@ import {
   REPAIR_COST_PER_TON_BY_DAMAGE,
 } from '@/types/campaign/Salvage';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
+import {
+  structureForConstruction,
+  sumLocationValues,
+} from '@/types/gameplay/CombatLocationHelpers';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { trooperIndexOf } from '@/utils/gameplay/infantry/smallUnitLocations';
 
@@ -86,10 +90,7 @@ function isSalvageablePart(componentName: string): boolean {
   const lower = componentName.toLowerCase();
   return !NON_SALVAGEABLE_KEYWORDS.some((kw) => lower.includes(kw));
 }
-export function classifyDamageLevel(
-  delta: IUnitCombatDelta,
-  initialStructurePerLocation: Readonly<Record<string, number>> | null = null,
-): DamageLevel {
+export function classifyDamageLevel(delta: IUnitCombatDelta): DamageLevel {
   if (delta.destroyed || delta.finalStatus === UnitFinalStatus.Destroyed) {
     return DamageLevel.Destroyed;
   }
@@ -100,22 +101,23 @@ export function classifyDamageLevel(
   ) {
     return DamageLevel.Destroyed;
   }
+  const opening = delta.openingStructure;
   // A limb that was blown off keeps its points, but it is off the unit.
-  const standing = Object.entries(delta.internalsRemaining).map(
-    ([place, left]) => (delta.destroyedLocations.includes(place) ? 0 : left),
+  const standing = Object.entries(
+    structureForConstruction(delta.internalsRemaining, opening),
+  ).map(([place, left]) =>
+    delta.destroyedLocations.includes(place) ? 0 : left,
   );
   let structureLostPct = 0;
-  if (initialStructurePerLocation) {
-    const baselineTotal = Object.values(initialStructurePerLocation).reduce(
-      (sum, v) => sum + v,
-      0,
-    );
+  if (opening) {
+    const baselineTotal = sumLocationValues(opening);
     if (baselineTotal > 0) {
       const remainingTotal = standing.reduce((sum, v) => sum + v, 0);
       structureLostPct =
         Math.max(0, baselineTotal - remainingTotal) / baselineTotal;
     }
   } else {
+    // No recorded opening: nothing was lost, or the outcome predates it.
     const zeroLocs = standing.filter((v) => v <= 0).length;
     structureLostPct = Math.min(1.0, zeroLocs * 0.14);
   }

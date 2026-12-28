@@ -17,13 +17,16 @@ export interface IUpdateAvailableInfo {
   readonly version: string;
 }
 
+// A Node timer set past 2147483647 ms runs every millisecond instead.
+const MAX_INTERVAL_MINUTES = Math.floor(2_147_483_647 / 60_000);
+
 export function createDesktopAppConfig(): IDesktopAppConfig {
   const envIntervalMinutes = Number.parseInt(
     process.env.MEKSTATION_UPDATE_INTERVAL_MINUTES ?? '',
     10,
   );
   const isValidInterval =
-    Number.isFinite(envIntervalMinutes) && envIntervalMinutes > 0;
+    envIntervalMinutes > 0 && envIntervalMinutes <= MAX_INTERVAL_MINUTES;
 
   return {
     enableAutoUpdater: !process.env.NODE_ENV?.includes('dev'),

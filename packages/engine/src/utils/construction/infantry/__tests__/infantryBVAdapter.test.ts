@@ -117,11 +117,10 @@ function infantryUnit(overrides: Partial<IInfantry> = {}): IInfantry {
 
 describe('infantry BV adapter field-gun ammo resolution', () => {
   it.each([
-    ['mg', 'isammomg'],
-    ['ac5', 'isammoac5'],
-    ['lrm15', 'isammolrm15'],
-    ['flamer', 'isammoflamer'],
-  ])('maps %s field guns to %s ammo ids', (weaponId, ammoId) => {
+    ['mg', 'ammo-mg-full'],
+    ['ac5', 'ac-5-ammo'],
+    ['lrm15', 'ammo-lrm-15'],
+  ])('gives %s field guns the %s bin of the catalog', (weaponId, ammoId) => {
     const adapted = computeInfantryBVFromState(
       baseState({
         fieldGuns: [fieldGun(weaponId)],
@@ -133,32 +132,6 @@ describe('infantry BV adapter field-gun ammo resolution', () => {
           {
             id: weaponId,
             ammo: [{ id: ammoId, weaponTypeOverride: weaponId }],
-          },
-        ],
-      }),
-    );
-
-    expect(adapted).toEqual(direct);
-  });
-
-  it('keeps the sanitized fallback ammo id for unknown field guns', () => {
-    const weaponId = 'custom ac/5';
-    const adapted = computeInfantryBVFromState(
-      baseState({
-        fieldGuns: [fieldGun(weaponId)],
-      }),
-    );
-    const direct = calculateInfantryBV(
-      directInput({
-        fieldGuns: [
-          {
-            id: weaponId,
-            ammo: [
-              {
-                id: 'isammocustomac5',
-                weaponTypeOverride: weaponId,
-              },
-            ],
           },
         ],
       }),

@@ -39,11 +39,12 @@ import {
 } from '@/utils/construction/infantry/carryingWeight';
 import {
   buildFieldGun,
-  FIELD_GUN_CATALOG,
+  findFieldGunById,
+  offeredFieldGuns,
 } from '@/utils/construction/infantry/fieldGuns';
 
 function requiredFieldGun(id: string) {
-  const entry = FIELD_GUN_CATALOG.find((g) => g.id === id);
+  const entry = findFieldGunById(id);
   if (!entry) throw new Error(`Missing field gun catalog entry: ${id}`);
   return buildFieldGun(entry);
 }
@@ -272,8 +273,8 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
       expect(fgRes.weightDesign).toBe(14.5);
     }
 
-    // All 13 approved editor field guns resolve cleanly without fallback.
-    for (const entry of FIELD_GUN_CATALOG) {
+    // Every offered field gun resolves cleanly without fallback.
+    for (const entry of offeredFieldGuns()) {
       const res = computeInfantryCarryingWeightFromState({
         ...base,
         fieldGuns: [buildFieldGun(entry)],

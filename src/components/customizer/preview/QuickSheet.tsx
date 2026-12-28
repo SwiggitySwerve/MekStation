@@ -134,7 +134,7 @@ function Inventory({
       platoonComposition,
       primaryWeapon,
       secondaryWeapons,
-      fieldGun,
+      fieldGuns,
       armorKit,
     } = data;
     return (
@@ -161,14 +161,9 @@ function Inventory({
                   .join(' · '),
               ],
             ),
-            ...(fieldGun
-              ? [
-                  [
-                    'Field Guns',
-                    `${fieldGun.count} × ${fieldGun.name}`,
-                  ] as const,
-                ]
-              : []),
+            ...fieldGuns.map(
+              (gun): SheetFact => ['Field Guns', `${gun.count} × ${gun.name}`],
+            ),
           ]}
         />
       </section>

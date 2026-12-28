@@ -72,6 +72,19 @@ describe('Location Restrictions', () => {
       )('%s in %s is allowed: %s', (jetId, location, allowed) => {
         expect(isValidLocationForEquipment(jetId, location)).toBe(allowed);
       });
+
+      // TestMek.java:1768-1769, `mek.locationIsLeg`: quad and tripod legs too.
+      it.each([
+        MechLocation.CENTER_LEG,
+        MechLocation.FRONT_LEFT_LEG,
+        MechLocation.FRONT_RIGHT_LEG,
+        MechLocation.REAR_LEFT_LEG,
+        MechLocation.REAR_RIGHT_LEG,
+      ])('a jump jet may be mounted in %s', (location) => {
+        expect(isValidLocationForEquipment('jump-jet-medium', location)).toBe(
+          true,
+        );
+      });
     });
   });
 });

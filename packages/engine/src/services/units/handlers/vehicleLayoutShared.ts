@@ -16,6 +16,7 @@ export const COMBAT_MOTION_TYPES: Record<string, GroundMotionType> = {
   hydrofoil: GroundMotionType.HYDROFOIL,
   submarine: GroundMotionType.SUBMARINE,
   wige: GroundMotionType.WIGE,
+  glider: GroundMotionType.WIGE, // EntityMovementMode.parseFromString alias
   rail: GroundMotionType.RAIL,
   maglev: GroundMotionType.MAGLEV,
 };

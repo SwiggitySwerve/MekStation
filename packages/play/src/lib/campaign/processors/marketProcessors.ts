@@ -215,7 +215,8 @@ export const createContractMarketProcessor = (
       undefined,
       undefined,
       createDailyRandom(campaign, date, 'contract-market'),
-      undefined,
+      // The id seeds the signed contract's later rolls.
+      (index) => `contract-${campaign.id}-${campaignDay(date)}-${index}`,
       stores && crewOf(stores),
     );
     const events: IDayEvent[] = [

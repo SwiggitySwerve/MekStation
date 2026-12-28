@@ -40,6 +40,11 @@ const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [new RegExp(`^${TUBE_ROUND}longtom`), 'LONG_TOM:25'],
   [new RegExp(`^${TUBE_ROUND}sniper`), 'SNIPER:20'],
   [new RegExp(`^${TUBE_ROUND}thumper`), 'THUMPER:15'],
+  // The two prototype pieces take rounds of their own
+  // (ISLongTomPrimitive.java:67, PrototypeArrowIV.java:64). Each group's own
+  // name is listed too, ahead of the plain gun it starts like.
+  [/^(?:primitive(?:prototype)?longtom|longtomprim)/, 'LONG_TOM_PRIM:25'],
+  [/^(?:proto(?:type)?arrowiv|arrowivproto)/, 'ARROWIV_PROTO:20'],
   [/^longtomcannon/, 'LONG_TOM_CANNON:20'],
   [/^longtom/, 'LONG_TOM:25'],
   [/^snipercannon/, 'SNIPER_CANNON:10'],
@@ -56,7 +61,8 @@ const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/^lightgauss/, 'GAUSS_LIGHT:0'],
   [/^improvedheavygauss/, 'IGAUSS_HEAVY:0'],
   [/^heavygauss/, 'GAUSS_HEAVY:0'],
-  [/^gauss/, 'GAUSS:0'],
+  // A Prototype Gauss Rifle takes Gauss rounds (ISGaussRiflePrototype.java:75).
+  [/^(?:prototype)?gauss/, 'GAUSS:0'],
   [/^(?:silverbulletgauss|sbgauss|sbgr)/, 'SBGAUSS:15'],
   [/^large(?:chem|chemical)laser/, 'CHEMICAL_LASER:1'],
   [/^medium(?:chem|chemical)laser/, 'CHEMICAL_LASER:5'],

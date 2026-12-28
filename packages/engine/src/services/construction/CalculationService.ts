@@ -11,6 +11,7 @@ import {
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
+import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { calculateJumpHeat } from '@/utils/construction/battleValueHeatTracking';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { logger } from '@/utils/logger';
@@ -93,6 +94,8 @@ export class CalculationService implements ICalculationService {
     let weaponHeat = 0;
 
     for (const slot of mech.equipment) {
+      // A bin can share its id with the weapon it feeds.
+      if (slot.category === EquipmentCategory.AMMUNITION) continue;
       const result = registry.lookup(slot.equipmentId);
       if (result.found && result.equipment && 'heat' in result.equipment) {
         const heat = (result.equipment as { heat: number }).heat;

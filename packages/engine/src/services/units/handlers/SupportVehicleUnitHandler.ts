@@ -87,7 +87,6 @@ import {
  */
 const MOTION_TYPE_MAP: Record<string, GroundMotionType> = {
   ...COMBAT_MOTION_TYPES,
-  glider: GroundMotionType.WIGE, // EntityMovementMode.parseFromString alias
   airship: GroundMotionType.HOVER, // Airships use hover movement
   fixed: GroundMotionType.TRACKED, // Fixed-wing uses tracked as placeholder
 };

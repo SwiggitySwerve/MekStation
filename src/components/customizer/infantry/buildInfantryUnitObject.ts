@@ -16,6 +16,10 @@ import {
 } from '@/unit-editor/infantryState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { resolveEffectiveInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
+import {
+  infantryEditedEquipment,
+  isInfantrySourceAmmo,
+} from '@/utils/construction/infantry/infantrySourceMounts';
 import { platoonMovement } from '@/utils/construction/infantry/libraryMapping';
 import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
 import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
@@ -65,6 +69,11 @@ export function buildInfantryUnitObject(
     secondaryWeaponId: source.secondaryWeaponId,
     secondaryWeaponCount: source.secondaryWeaponCount,
     fieldGuns: [...source.fieldGuns],
+    fieldGunBins: infantryEditedEquipment(source, source.fieldGuns)
+      .filter(
+        (row) => row.location === 'FIELD_GUNS' && isInfantrySourceAmmo(row),
+      )
+      .map((row) => row.name ?? row.id),
     specialization: String(source.specialization),
     hasAntiMechTraining: source.hasAntiMechTraining,
   };

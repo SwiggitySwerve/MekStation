@@ -51,11 +51,10 @@ const FIRE_CONTROL = new Set(['basic-fire-control', 'advanced-fire-control']);
 /** Combat vehicles and VTOLs: body locations, item slots, motive compatibility. */
 export function validateCombatVehicleEquipment(
   unit: VehicleSlotUnit & { readonly motionType: GroundMotionType },
-  sideUnknown = false,
 ): string[] {
   return [
     ...validateVehicleCaseLocations(unit.equipment),
-    ...combatVehicleSlotErrors(unit, sideUnknown),
+    ...combatVehicleSlotErrors(unit),
     ...validateVehicleFireControlLocations(unit.equipment),
     ...vehicleMotiveErrors(unit.equipment, unit.motionType, false),
   ];

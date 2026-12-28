@@ -11,7 +11,6 @@ import type {
   resolveInfantryProtection,
 } from './infantryBVAdapter';
 
-import { getNativeAmmoBVGroup } from '../battleValueAmmo';
 import {
   getAmmunitionEntry,
   getEquipmentEntry,
@@ -21,6 +20,7 @@ import {
   fieldGunAmmoLines,
   resolveFieldGunAssignmentIdentity,
   resolveFieldGunIdentity,
+  ammoGroup,
 } from './fieldGuns';
 import { buildProtectionAndOffenseTags } from './infantrySourceTags';
 import { resolveInfantryOffenseSource } from './platoonComposition';
@@ -130,9 +130,6 @@ export const isInfantrySourceAmmo = (
 ): boolean =>
   getEquipmentEntry((mount.name ?? mount.id).replace(/:Shots\d+#/i, ''))
     ?.shotsPerTon !== undefined;
-
-const ammoGroup = (mount: Pick<InfantryEquipmentRow, 'id' | 'name'>) =>
-  getNativeAmmoBVGroup(mount.name ?? mount.id);
 
 interface InternalMountRow {
   readonly assignmentId?: string;
@@ -364,24 +361,37 @@ export function removeMountedInstallationRow(
   );
 }
 
+/**
+ * The field gun lines that name nothing in the catalog. What such a gun is
+ * worth is unknown, so no total may be given without it.
+ */
+export const unknownFieldGunLines = (names: readonly string[]): string[] =>
+  names.filter((name) => !getEquipmentEntry(name.replace(/:Shots\d+#/i, '')));
+
 // BLKInfantryFile.java:229-230; BLKFile.java:252-365 (48fcb2f64).
 // Bins belong to the platoon: the shared ammo owner matches and caps them.
 export function infantrySourceFieldGuns(
   names: readonly string[],
 ): InfantryFieldGunMount[] {
   const guns: InfantryFieldGunMount[] = [];
-  const ammo: NonNullable<InfantryFieldGunMount['ammo']> = [];
+  const bins: { id: string; name: string }[] = [];
   for (const name of names) {
     const id = name.replace(/:Shots\d+#/i, '');
     const entry = getEquipmentEntry(id);
     // Generic lookup preserves weapon precedence for colliding catalog IDs.
     if (entry?.shotsPerTon !== undefined) {
       const bin = getAmmunitionEntry(id);
-      if (bin) ammo.push({ id: bin.id });
+      if (bin) bins.push({ id: bin.id, name: id });
     } else if (entry) guns.push({ id: entry.id });
     else resolveEquipmentBV(id); // Preserve the resolver's unresolved diagnostic.
   }
-  if (guns[0]) guns[0].ammo = ammo;
+  if (guns[0])
+    guns[0].ammo = bins.map((bin) => ({
+      id: bin.id,
+      weaponTypeOverride: guns.find(
+        (gun) => ammoGroup(gun) === ammoGroup({ id: bin.name, name: bin.name }),
+      )?.id,
+    }));
   return guns;
 }
 

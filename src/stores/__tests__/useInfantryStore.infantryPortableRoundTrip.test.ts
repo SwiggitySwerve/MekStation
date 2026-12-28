@@ -3,6 +3,10 @@
  * unedited round trips are in the engine's `infantryPortableRoundTrip.test.ts`.
  */
 
+import {
+  addGun,
+  removeGuns,
+} from '@/stores/__tests__/fieldGunEdits.test-helpers';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
@@ -365,18 +369,18 @@ describe('infantry stock edits are not masked by source passthrough on portable 
 });
 
 describe('infantry duplicate mounts, exact assignment identity, and negative cases', () => {
-  it('supports removeFieldGunAssignment and addFieldGun with explicit sourceRow: null', () => {
+  it('supports removing one assignment and adding a gun with explicit sourceRow: null', () => {
     const ac2Doc = loadCatalogDoc('field-gun-century-mhaf-wheeled-ac2.json');
     const store = createInfantryStore({
       ...openFromContract(ac2Doc),
       librarySource: undefined,
     });
     const firstId = store.getState().fieldGuns[0].assignmentId!;
-    store.getState().removeFieldGunAssignment(firstId);
+    removeGuns(store, (gun) => gun.assignmentId === firstId);
     expect(store.getState().fieldGuns).toHaveLength(2);
 
     const ac5 = findFieldGunById('ac5')!;
-    store.getState().addFieldGun(buildFieldGun(ac5, 0));
+    addGun(store, buildFieldGun(ac5, 0));
     expect(store.getState().fieldGuns[2].sourceRow).toBeNull();
     const portable = saveAndStripWrappers(store.getState());
     const fieldGunNames = (portable.equipment ?? [])

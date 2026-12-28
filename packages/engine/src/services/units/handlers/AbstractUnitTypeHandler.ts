@@ -29,6 +29,7 @@ import {
   unitOverweightErrors,
 } from '@/utils/validation/unitWeight';
 
+import { BlkProjectionError } from '../importBLKDefinition.helpers';
 import {
   blkFailedEquipmentErrors,
   withNativeBlkFailedEquipment,
@@ -133,8 +134,17 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     errors.push(...commonFields.errors);
     warnings.push(...commonFields.warnings);
 
-    // Parse type-specific fields
-    const typeSpecificFields = this.parseTypeSpecificFields(document);
+    // Parse type-specific fields. A damaged block is a fault of the file.
+    let typeSpecificFields: ReturnType<typeof this.parseTypeSpecificFields>;
+    try {
+      typeSpecificFields = this.parseTypeSpecificFields(document);
+    } catch (error) {
+      if (!(error instanceof BlkProjectionError)) throw error;
+      return {
+        success: false,
+        error: { errors: [...errors, error.message], warnings },
+      };
+    }
     errors.push(...typeSpecificFields.errors);
     warnings.push(...typeSpecificFields.warnings);
 

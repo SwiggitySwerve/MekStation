@@ -2,10 +2,10 @@
 
 import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
-import { ReplaySource } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
 import {
+  hasRecognizedReplaySource,
   lacksForces,
   lacksTurns,
   readStoredIndex,
@@ -19,19 +19,6 @@ export interface IReadReplayIndexOptions {
   readonly cwd?: string;
   /** Library listing opts in; persistence dedup reads must remain read-only. */
   readonly repairStored?: boolean;
-}
-
-const RECOGNIZED_REPLAY_SOURCES: ReadonlySet<string> = new Set(
-  Object.values(ReplaySource),
-);
-
-/** Whether this build knows the entry's source. */
-function hasRecognizedReplaySource(
-  candidate: unknown,
-): candidate is IReplayManifestEntry {
-  if (typeof candidate !== 'object' || candidate === null) return false;
-  const source = (candidate as { replaySource?: unknown }).replaySource;
-  return typeof source === 'string' && RECOGNIZED_REPLAY_SOURCES.has(source);
 }
 
 /**

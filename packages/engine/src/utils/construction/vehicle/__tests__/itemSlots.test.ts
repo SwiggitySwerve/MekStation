@@ -14,6 +14,7 @@ import {
   supportVehicleSlotErrors,
   type VehicleSlotUnit,
 } from '../itemSlots';
+import { validateVehicleSourceRules } from '../sourceRules';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -58,10 +59,7 @@ function loadCanonicalVehicleSlots(
   if (projected.unitType === UnitType.SUPPORT_VEHICLE) {
     return supportVehicleSlotErrors(projected);
   }
-  return combatVehicleSlotErrors(
-    projected,
-    projected.unitType === UnitType.VTOL,
-  );
+  return combatVehicleSlotErrors(projected);
 }
 
 // Bandit (C) Hovercraft G (mm-data 3058Uu): pinned Java reports
@@ -344,6 +342,37 @@ describe('vehicle item slots (Tank.getFreeSlots, TestSupportVehicle)', () => {
       expect(loadCanonicalVehicleSlots(file, 'all')).toEqual([]);
     },
   );
+
+  // VTOL extends Tank (VTOL.java:75), so Tank.getFreeSlots charges an Inner
+  // Sphere XL engine two slots and a Clan one a single slot.
+  it.each([
+    [false, ['Not enough item slots available! Using 1 slot(s) too many.']],
+    [true, []],
+  ])('charges a VTOL engine by its side (Clan: %s)', (clanEngine, expected) => {
+    const state = mapToVehicleState(
+      JSON.parse(
+        readFileSync(
+          join(
+            process.cwd(),
+            'public/data/units/vehicles/Aeron Strike VTOL (BAP).json',
+          ),
+          'utf8',
+        ),
+      ),
+    );
+    const unit = projectEditorVehicleSourceRuleInput(state);
+    const laser = { equipmentId: 'medium-laser', location: 'Front' };
+
+    const { errors } = validateVehicleSourceRules({
+      ...unit,
+      clanEngine,
+      equipment: [...unit.equipment, laser, laser],
+    });
+
+    expect(errors.filter((error) => error.includes('item slots'))).toEqual(
+      expected,
+    );
+  });
 
   describe('Java ammoType:rackSize grouping and bin distinctions (Tank.java:2650-2662, TestSupportVehicle.java:1618-1641)', () => {
     // 10 t combat vehicle: 5 + floor(10/5) = 7 available slots.

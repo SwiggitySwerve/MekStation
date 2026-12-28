@@ -160,14 +160,6 @@ export class RecentFilesService extends EventEmitter implements IService {
    */
   async add(params: IAddRecentFileParams): Promise<ResultType<void, string>> {
     try {
-      // Remove existing entry with same ID (will be re-added at top)
-      const existingIndex = this.recentFiles.findIndex(
-        (f) => f.id === params.id,
-      );
-      if (existingIndex !== -1) {
-        this.recentFiles.splice(existingIndex, 1);
-      }
-
       // Create new entry
       const newEntry: IRecentFile = {
         id: params.id,
@@ -179,21 +171,12 @@ export class RecentFilesService extends EventEmitter implements IService {
         variant: params.variant,
       };
 
-      // Add to beginning (most recent)
-      this.recentFiles.unshift(newEntry);
-
-      // Enforce max limit (LRU eviction)
-      if (this.recentFiles.length > this.maxRecentFiles) {
-        this.recentFiles = this.recentFiles.slice(0, this.maxRecentFiles);
-      }
-
-      // Persist changes
-      await this.persistRecentFiles();
-
-      // Emit update event
-      this.emitUpdate('add', this.recentFiles);
-
-      return Result.success(undefined);
+      // Most recent first; the oldest beyond the limit drop off.
+      const others = this.recentFiles.filter((f) => f.id !== params.id);
+      return await this.save(
+        'add',
+        [newEntry, ...others].slice(0, this.maxRecentFiles),
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return Result.error(`Failed to add recent file: ${message}`);
@@ -205,18 +188,15 @@ export class RecentFilesService extends EventEmitter implements IService {
    */
   async remove(id: string): Promise<ResultType<boolean, string>> {
     try {
-      const index = this.recentFiles.findIndex((f) => f.id === id);
-
-      if (index === -1) {
+      if (!this.has(id)) {
         return Result.success(false);
       }
 
-      this.recentFiles.splice(index, 1);
-      await this.persistRecentFiles();
-
-      this.emitUpdate('remove', this.recentFiles);
-
-      return Result.success(true);
+      const saved = await this.save(
+        'remove',
+        this.recentFiles.filter((f) => f.id !== id),
+      );
+      return saved.success ? Result.success(true) : saved;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return Result.error(`Failed to remove recent file: ${message}`);
@@ -228,12 +208,7 @@ export class RecentFilesService extends EventEmitter implements IService {
    */
   async clear(): Promise<ResultType<void, string>> {
     try {
-      this.recentFiles = [];
-      await this.persistRecentFiles();
-
-      this.emitUpdate('clear', []);
-
-      return Result.success(undefined);
+      return await this.save('clear', []);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return Result.error(`Failed to clear recent files: ${message}`);
@@ -309,6 +284,22 @@ export class RecentFilesService extends EventEmitter implements IService {
    */
   private async persistRecentFiles(): Promise<ResultType<void, string>> {
     return this.localStorage.set(RECENT_FILES_STORAGE_KEY, this.recentFiles);
+  }
+
+  /**
+   * Saves a changed list, then announces it. A list that cannot be saved is
+   * dropped again, so that what is shown is what a restart shows.
+   */
+  private async save(
+    action: 'add' | 'remove' | 'clear',
+    files: IRecentFile[],
+  ): Promise<ResultType<void, string>> {
+    const previous = this.recentFiles;
+    this.recentFiles = files;
+    const saved = await this.persistRecentFiles();
+    if (saved.success) this.emitUpdate(action, files);
+    else this.recentFiles = previous;
+    return saved;
   }
 
   /**

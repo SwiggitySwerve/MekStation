@@ -608,7 +608,10 @@ describe('durable mission launch reconnect', () => {
       readParticipantDeliveryCursor(getSQLiteService().getDatabase(), grant),
     ).toMatchObject({ ackedSequence });
     first.socket.close();
-    const resumed = await join(null);
+    const resumed = await join({
+      deliveryEpochId: epoch,
+      afterSequence: ackedSequence,
+    });
     expect(resumed.items).toEqual([]);
     resumed.socket.close();
     const zero = await join({ deliveryEpochId: epoch, afterSequence: 0 });

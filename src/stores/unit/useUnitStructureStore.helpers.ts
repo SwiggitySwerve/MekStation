@@ -20,6 +20,7 @@ import { getArmorDefinition } from '@/types/construction/ArmorType';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBaseComponent } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { releaseSourceJumpJets } from '@/unit-editor/sourceJumpJets';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
 import {
   getEquipmentDisplacedByEngineChange,
@@ -327,7 +328,8 @@ const ratedWalk = (chassis: JumpChassis): number =>
 export function refitJump(
   before: UnitState,
   after: JumpChassis,
-): Pick<UnitState, 'equipment' | 'jumpMP' | 'jumpJetType'> {
+): Pick<UnitState, 'equipment' | 'jumpMP' | 'jumpJetType'> &
+  Partial<Pick<UnitState, 'bvContext'>> {
   const { jumpMP: count, jumpJetType: type = JumpJetType.STANDARD } =
     resolveEditorInstallationBreakdown(
       before.tonnage,
@@ -338,9 +340,11 @@ export function refitJump(
   const limit =
     walk < ratedWalk(before) ? getMaxJumpMP(walk, type) : Number.MAX_VALUE;
   if (count > limit) {
+    const released = releaseSourceJumpJets({ ...before, ...after });
     return {
+      ...released,
       equipment: resizeJumpJetEquipment(
-        after.equipment,
+        released.equipment,
         after.tonnage,
         limit,
         type,

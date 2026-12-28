@@ -227,7 +227,7 @@ function vtolRules(
 ) {
   const errors = issues(
     VehicleSourceField.EQUIPMENT,
-    validateCombatVehicleEquipment(unit, true),
+    validateCombatVehicleEquipment(unit),
   );
   const warnings: string[] = [];
 

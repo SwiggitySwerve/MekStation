@@ -72,15 +72,6 @@ export function secondaryWeaponCount(
 }
 
 /**
- * Motives that allow field guns (Foot and Motorized).
- * Jump and all Mechanized subtypes may NOT crew field guns per TW rules.
- */
-export const FIELD_GUN_ALLOWED_MOTIVES = new Set<InfantryMotive>([
-  InfantryMotive.FOOT,
-  InfantryMotive.MOTORIZED,
-]);
-
-/**
  * Motives that allow heavy primary weapons.
  * Mechanized and Motorized platoons can operate support-weight weapons.
  */

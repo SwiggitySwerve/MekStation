@@ -180,6 +180,19 @@ export async function repairQuickManifestMetadata(
   });
 }
 
+const RECOGNIZED_REPLAY_SOURCES: ReadonlySet<string> = new Set(
+  Object.values(ReplaySource),
+);
+
+/** Whether this build knows the entry's source. */
+export function hasRecognizedReplaySource(
+  candidate: unknown,
+): candidate is IReplayManifestEntry {
+  if (typeof candidate !== 'object' || candidate === null) return false;
+  const source = (candidate as { replaySource?: unknown }).replaySource;
+  return typeof source === 'string' && RECOGNIZED_REPLAY_SOURCES.has(source);
+}
+
 /** Campaign battles were listed with 0 turns until December 2026. */
 export function lacksTurns(entry: IReplayManifestEntry | undefined): boolean {
   return entry?.replaySource === ReplaySource.Encounter && entry.turns === 0;
@@ -225,7 +238,12 @@ export async function repairStoredManifest(
         entry = { ...entry, ...recordedForceSummaries(opening, entry) };
         changed = true;
       }
-      if (entry?.bvTotal !== 0 || entry.bvTotalRecorded === true) {
+      // An entry of a newer version is written back as it was read.
+      if (
+        !hasRecognizedReplaySource(entry) ||
+        entry.bvTotal !== 0 ||
+        entry.bvTotalRecorded === true
+      ) {
         repaired.push(entry);
         continue;
       }

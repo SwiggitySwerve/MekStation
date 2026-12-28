@@ -656,3 +656,32 @@ describe('derived crew on load (4a-1)', () => {
     expect(mapToVehicleState(saved).crewSize).toBeNull();
   });
 });
+
+// The stock records state these only as installed equipment.
+describe('special features of installed modifications', () => {
+  it.each([
+    'Plainsman Medium Hovertank (Sealed).json',
+    'Prowler Multi-Terrain Vehicle (Sealed).json',
+    'Bishop Transport VTOL.json',
+  ])('loads %s with Environmental Sealing checked', (file) => {
+    expect(
+      mapToVehicleState(readCanonicalVehicle(file)).hasEnvironmentalSealing,
+    ).toBe(true);
+  });
+
+  // SupportTank.java:422-424: a support vehicle is a trailer by its mount.
+  it('loads a support vehicle with the trailer modification as a trailer', () => {
+    expect(
+      mapToVehicleState(readCanonicalVehicle('Prairie Schooner Module.json'))
+        .isTrailer,
+    ).toBe(true);
+  });
+
+  it('checks neither on a vehicle without them', () => {
+    const state = mapToVehicleState(
+      readCanonicalVehicle('Scorpion Light Tank.json'),
+    );
+    expect(state.hasEnvironmentalSealing).toBe(false);
+    expect(state.isTrailer).toBe(false);
+  });
+});

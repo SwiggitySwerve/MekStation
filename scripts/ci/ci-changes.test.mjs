@@ -120,11 +120,12 @@ test('flow-keyed selection reads the diff and both revisions of the map', () => 
         ],
       });
     git('init', '-q');
+    // A non-ASCII name: without -z Git quotes it and no rule matches.
     write(
       'config/playwright/shared-flows.json',
       map(['e2e/a.spec.ts', 'e2e/b.spec.ts']),
     );
-    write('src/a/x.ts', 'export const x = 1;\n');
+    write('src/a/Büffel.ts', 'export const x = 1;\n');
     write('server.js', '\n');
     git('add', '-A');
     git('commit', '-qm', 'base');
@@ -134,11 +135,11 @@ test('flow-keyed selection reads the diff and both revisions of the map', () => 
     const nightlyOnly = flowSpecsForDiff(dir, base, 'HEAD');
     assert.deepEqual(nightlyOnly.specs, []);
     assert.deepEqual(nightlyOnly.nightly, [{ id: 'mp', file: 'server.js' }]);
-    write('src/a/x.ts', 'export const x = 2;\n');
+    write('src/a/Büffel.ts', 'export const x = 2;\n');
     write('config/playwright/shared-flows.json', map(['e2e/a.spec.ts']));
     git('commit', '-qam', 'head');
     assert.deepEqual(flowSpecsForDiff(dir, base, 'HEAD'), {
-      flows: [{ id: 'a', file: 'src/a/x.ts' }],
+      flows: [{ id: 'a', file: 'src/a/Büffel.ts' }],
       specs: ['e2e/a.spec.ts'],
       dropped: ['e2e/b.spec.ts'],
       nightly: [{ id: 'mp', file: 'server.js' }],

@@ -31,7 +31,7 @@ import {
 } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { loadCatalogInfantry } from '@/utils/construction/infantry/__tests__/carryingWeight.test-helpers';
-import { FIELD_GUN_CATALOG } from '@/utils/construction/infantry/fieldGuns';
+import { offeredFieldGuns } from '@/utils/construction/infantry/fieldGuns';
 import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { formatTons } from '@/utils/formatting';
@@ -102,10 +102,10 @@ function getFieldGunRemoveButtons() {
   return panel.queryAllByRole('button', { name: 'Remove' });
 }
 
-function getAddFieldGunSelect(): HTMLSelectElement {
+function getFieldGunTypeSelect(): HTMLSelectElement {
   const panel = getFieldGunsPanel();
   const select = panel.querySelector('select');
-  if (!select) throw new Error('Missing Add Field Gun select');
+  if (!select) throw new Error('Missing Field Gun Type select');
   return select;
 }
 
@@ -168,11 +168,8 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
       `Field gun crew: ${crew} of ${squadSize * numberOfSquads} troopers`,
     );
 
-    const select = getAddFieldGunSelect();
-    const ac5Option = select.querySelector(
-      'option[value="ac5"]',
-    ) as HTMLOptionElement;
-    expect(ac5Option.disabled).toBe(true);
+    const select = getFieldGunTypeSelect();
+    expect(select.value).toBe('ac5');
 
     // Remove the MIDDLE AC/5 (inf-mount-3): only that row disappears; siblings and ammo stay.
     fireEvent.click(getFieldGunRemoveButtons()[1]);
@@ -207,7 +204,7 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
     expect(calculateUnitBV(saveUnit(store.getState()))).toBe(
       store.getState().bvBreakdown!.final,
     );
-    expect(ac5Option.disabled).toBe(true);
+    expect(select.value).toBe('ac5');
 
     // Remove the first remaining AC/5 (inf-mount-1): one sibling and all ammo still retained.
     fireEvent.click(getFieldGunRemoveButtons()[0]);
@@ -227,7 +224,7 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
       3,
     );
 
-    // Remove the final AC/5 (inf-mount-5): orphaned ammo is pruned, dropdown re-enables ac5.
+    // Remove the final AC/5 (inf-mount-5): orphaned ammo is pruned, no type is left.
     fireEvent.click(getFieldGunRemoveButtons()[0]);
 
     expect(getFieldGunRemoveButtons()).toHaveLength(0);
@@ -244,11 +241,11 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
     expect(calculateUnitBV(savedZero)).toBe(
       store.getState().bvBreakdown!.final,
     );
-    expect(ac5Option.disabled).toBe(false);
+    expect(select.value).toBe('');
   });
 
   // Pinned MegaMek 48fcb2f64: ConvInfantry.java:2059-2068; TestInfantry.java:276-299,361-363,657-658.
-  it('renders duplicate native CLLBXAC10 rows without duplicate keys, preserves allowed-motive add restriction, removes one row while retaining sibling and ammo, then clears ammo on final removal', () => {
+  it('renders duplicate native CLLBXAC10 rows without duplicate keys, removes one row while retaining sibling and ammo, then clears ammo on final removal', () => {
     const store = createInfantryStore(
       loadCatalogState('clan-field-gun-point-tracked-clbx10-advanced'),
     );
@@ -270,11 +267,7 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
       '[data-assignment-id="inf-mount-3"]',
     );
     expect(siblingRowNode).not.toBeNull();
-    // Preserves existing allowed-motive constraint (Tracked is not Foot/Motorized).
-    expect(
-      within(panel).getByText('Field guns require Foot or Motorized motive.'),
-    ).toBeInTheDocument();
-    expect(getAddFieldGunSelect()).toBeDisabled();
+    expect(getFieldGunTypeSelect()).toBeEnabled();
 
     // Remove ONLY the first CLLBXAC10 (inf-mount-1): sibling (inf-mount-3) + cluster ammo stay.
     fireEvent.click(getFieldGunRemoveButtons()[0]);
@@ -344,9 +337,8 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
 
     expect(duplicateKeyErrors(consoleErrorSpy)).toEqual([]);
     expect(
-      within(getFieldGunsPanel()).getByText(/ISThumper/),
-    ).toBeInTheDocument();
-    expect(getAddFieldGunSelect()).toBeDisabled();
+      getFieldGunsPanel().querySelector('[data-assignment-id]'),
+    ).toHaveTextContent('Thumper');
 
     fireEvent.click(getFieldGunRemoveButtons()[0]);
 
@@ -361,10 +353,10 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
     const store = createInfantryStore(createDefaultInfantryState());
     const { rerender } = renderFieldGunView(store);
 
-    const select = getAddFieldGunSelect();
-    // 1 placeholder + 13 approved catalog entries
+    const select = getFieldGunTypeSelect();
+    // 1 placeholder + the offered guns
     expect(select.querySelectorAll('option')).toHaveLength(
-      FIELD_GUN_CATALOG.length + 1,
+      offeredFieldGuns().length + 1,
     );
 
     fireEvent.change(select, { target: { value: 'ac2' } });
@@ -372,14 +364,13 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
     expect(store.getState().fieldGuns[0]).toEqual(
       expect.objectContaining({
         equipmentId: 'ac2',
-        assignmentId: undefined,
         sourceRow: null,
       }),
     );
     expect(getFieldGunRemoveButtons()).toHaveLength(1);
     expect(duplicateKeyErrors(consoleErrorSpy)).toEqual([]);
 
-    // readOnly hides Remove and Add select
+    // readOnly hides Remove and the type and count controls
     rerender(
       <InfantryStoreContext.Provider value={store}>
         <InfantryFieldGunsTab readOnly />

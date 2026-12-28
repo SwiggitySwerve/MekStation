@@ -273,7 +273,10 @@ it('needs no work once the game master has given it back', () => {
 });
 
 it('counts as lost when salvage grades the wreck', () => {
-  expect(
-    classifyDamageLevel(armOff(STRUCTURE), limits.maxStructurePerLocation),
-  ).toBe(classifyDamageLevel(armOff(0), limits.maxStructurePerLocation));
+  const grade = (structure: number) =>
+    classifyDamageLevel({
+      ...armOff(structure),
+      openingStructure: limits.maxStructurePerLocation,
+    });
+  expect(grade(STRUCTURE)).toBe(grade(0));
 });

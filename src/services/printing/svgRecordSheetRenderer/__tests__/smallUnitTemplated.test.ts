@@ -60,6 +60,7 @@ function buildInfantryTemplate(soldierSlots: number): string {
   <text id="movement_mode_2" visibility="hidden">N/A</text>
   <g><rect id="notes" x="${NOTES_BOX.x}" y="${NOTES_BOX.y}" width="${NOTES_BOX.width}" height="${NOTES_BOX.height}"/></g>
   ${damage.join('\n')}
+  <g id="field_gun_columns" visibility="hidden"><text id="field_gun_type" x="20"></text><text id="field_gun_dmg" x="87"></text></g>
   <g id="platoon">${slots.join('\n')}</g>
 </svg>`;
 }
@@ -120,6 +121,7 @@ function infantryFixture(platoonSize = 28): IInfantryRecordSheetData {
       longRange: 3,
     },
     secondaryWeapons: [],
+    fieldGuns: [],
     antiMechTraining: false,
     gunnery: 4,
     antiMech: 5,
@@ -180,6 +182,25 @@ it.each(['Jump', 'Leg'])(
     }
     expect(doc.getElementById('mp_1')?.textContent).toBe(jumping ? '2' : '1');
     if (jumping) expect(doc.getElementById('mp_2')?.textContent).toBe('1');
+  },
+);
+
+it.each([
+  [[], 'hidden', ''],
+  [[{ name: 'Machine Gun', count: 2, damage: 2 }], 'visible', 'Machine Gun'],
+])(
+  'shows the field gun row only when the platoon has guns',
+  async (fieldGuns, visibility, type) => {
+    mockTemplateOk(buildInfantryTemplate(30));
+    const svg = await renderInfantryTemplated({
+      ...infantryFixture(),
+      fieldGuns,
+    });
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    expect(
+      doc.getElementById('field_gun_columns')?.getAttribute('visibility'),
+    ).toBe(visibility);
+    expect(doc.getElementById('field_gun_type')?.textContent).toBe(type);
   },
 );
 
@@ -276,6 +297,27 @@ describe('renderTemplated dispatch (Wave-2 unit types)', () => {
 
 // Notes text metrics for the canvas the notes fitter measures with: Times-like
 // and a little wide (advance 0.5 em, ascent 0.9 em, descent 0.22 em).
+it('condenses a long field gun name to end before the damage column', async () => {
+  // jsdom measures no text.
+  Object.defineProperty(SVGElement.prototype, 'getComputedTextLength', {
+    configurable: true,
+    value: () => 120,
+  });
+  mockTemplateOk(buildInfantryTemplate(30));
+  const name = 'Primitive Prototype Autocannon/10';
+  const svg = await renderInfantryTemplated({
+    ...infantryFixture(),
+    fieldGuns: [{ name, count: 1, damage: 10 }],
+  });
+  delete (SVGElement.prototype as { getComputedTextLength?: unknown })
+    .getComputedTextLength;
+
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  expect(doc.getElementById('field_gun_type')?.getAttribute('textLength')).toBe(
+    '65',
+  );
+});
+
 const ASCENT = 0.9;
 const DESCENT = 0.22;
 const metricWidth = (text: string, size: number) => text.length * size * 0.5;

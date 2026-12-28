@@ -295,11 +295,8 @@ describe('infantry field gun ranges the editor does not carry', () => {
         },
       }),
     );
-    expect(data.fieldGun).toMatchObject({
-      minimumRange: 0,
-      shortRange: 6,
-      mediumRange: 12,
-      longRange: 18,
-    });
+    expect(data.fieldGuns).toMatchObject([
+      { minimumRange: 0, shortRange: 6, mediumRange: 12, longRange: 18 },
+    ]);
   });
 });

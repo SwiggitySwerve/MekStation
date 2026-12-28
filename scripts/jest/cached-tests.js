@@ -64,7 +64,9 @@
  * pass-through option that can change a result or pull in extra files, such as
  * --testTimeout or --setupFilesAfterEnv) runs everything and neither reads nor
  * writes the cache. Passes are recorded from a jest run that exited 0, and from
- * a failed one whose report fully explains the failure (failureIsExplained).
+ * a failed one whose report fully explains the failure (failureIsExplained). A
+ * file reported as failed loses its recorded pass, and a run whose report has no
+ * line for a file it was given fails.
  *
  *   node scripts/jest/cached-tests.js [--project unit]... [--shard 2/6]
  *     [--verify-hits 3] [--cache-dir .jest-result-cache] [--uncached]
@@ -1328,7 +1330,7 @@ function verifyOrder(files, seed) {
 }
 
 /**
- * @param execute async (files) => ({ exitCode, results: Map<repoPath, 'passed'|'failed'>,
+ * @param execute async (files) => ({ exitCode, results: Map<repoPath, Jest's file status>,
  *   explained?: failureIsExplained of a run that exited non-zero })
  * @param mode 'use' skips hits; 'record' runs everything but still records passes
  */
@@ -1343,6 +1345,7 @@ async function runCached({
   log = () => {},
 }) {
   const keyed = files.map((file) => {
+    if (mode === 'off') return { file };
     try {
       return { file, ...keyer.keyFor(file) };
     } catch (error) {
@@ -1372,22 +1375,32 @@ async function runCached({
   if (misses.length > 0) {
     const run = await execute(misses.map((k) => k.file));
     report.exitCode = run.exitCode;
+    // A file without a result line did not run, whatever the exit code says.
+    // 'off' allows options that run none, such as --listTests.
+    if (mode !== 'off') {
+      for (const k of misses.filter((x) => !run.results.has(x.file))) {
+        log(`no result for ${k.file}`);
+        report.exitCode ||= 1;
+      }
+    }
     // Jest can report a suite as passed and still exit 1 (obsolete snapshot under
     // --ci, coverage threshold, open handles), and a pass from such a run must never
     // be reused. A run that failed only because other tests failed keeps its passes:
     // without them the push with the fix ran the whole job again.
-    if ((run.exitCode === 0 || run.explained) && mode !== 'off') {
-      for (const k of misses) {
-        if (k.key && run.results.get(k.file) === 'passed') {
-          store.put(k.key, {
-            file: k.file,
-            passedAt: new Date().toISOString(),
-          });
-          passed.add(k);
-        }
+    for (const k of misses) {
+      if (!k.key) continue;
+      const result = run.results.get(k.file);
+      // Else the pass an earlier run recorded for these inputs would hide this.
+      if (result === 'failed') store.remove(k.key);
+      else if (result === 'passed' && (run.exitCode === 0 || run.explained)) {
+        store.put(k.key, {
+          file: k.file,
+          passedAt: new Date().toISOString(),
+        });
+        passed.add(k);
       }
     }
-    if (run.exitCode !== 0) return report; // a real failure: do not spend time verifying
+    if (report.exitCode !== 0) return report; // a real failure: do not spend time verifying
   }
 
   const sample = verifyOrder(
@@ -1555,10 +1568,7 @@ function createJestExecutor({
             args: withoutShard,
           });
           for (const test of report.testResults) {
-            results.set(
-              toPosix(path.relative(root, test.name)),
-              test.status === 'passed' ? 'passed' : 'failed',
-            );
+            results.set(toPosix(path.relative(root, test.name)), test.status);
           }
           // Advisory timing collection cannot change test/cache results.
           try {
@@ -1647,7 +1657,6 @@ async function main(argv) {
   const files = listTests({ root, baseArgs }).filter(
     (file) => (!filter || filter.test(file)) && !isDeferred(file),
   );
-  const store = createStore(path.resolve(root, values['cache-dir']));
   const started = Date.now();
   const timingFiles = {};
   // This CommonJS CLI consumes G2's ESM extractor only at runtime; no cycle.
@@ -1663,24 +1672,31 @@ async function main(argv) {
     );
   }
   let report;
+  let store;
   let analyses;
   try {
-    const cacheRel =
-      toPosix(path.relative(root, path.resolve(root, values['cache-dir']))) +
-      '/';
-    const index = buildFileIndex(root, cacheRel);
-    if (mode !== 'off')
-      analyses = createAnalysisStore(
-        path.resolve(root, values['cache-dir']),
-        index,
-        { fresh: mode === 'record' },
+    let keyer;
+    // 'off' has no cache to set up: no store, keys or saved analyses.
+    if (mode !== 'off') {
+      const cacheDir = path.resolve(root, values['cache-dir']);
+      store = createStore(cacheDir);
+      const index = buildFileIndex(
+        root,
+        `${toPosix(path.relative(root, cacheDir))}/`,
       );
-    const keyer = createKeyer({
-      root,
-      index,
-      execOptions: cacheExecOptions({ projects: values.project, passthrough }),
-      analyses,
-    });
+      analyses = createAnalysisStore(cacheDir, index, {
+        fresh: mode === 'record',
+      });
+      keyer = createKeyer({
+        root,
+        index,
+        execOptions: cacheExecOptions({
+          projects: values.project,
+          passthrough,
+        }),
+        analyses,
+      });
+    }
     report = await runCached({
       files,
       keyer,
@@ -1700,7 +1716,7 @@ async function main(argv) {
     return run.exitCode;
   }
   analyses?.save();
-  store.prune(Number(values['prune-days']));
+  store?.prune(Number(values['prune-days']));
   report.elapsedMs = Date.now() - started;
   report.testFiles = files;
   report.timingFiles = timingFiles;

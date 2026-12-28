@@ -374,6 +374,29 @@ describe('market offers stored on campaign state (D-7)', () => {
     expect(next.contractMarket?.declinedOfferIds).toEqual([]);
   });
 
+  it('draws the same offers, ids included, from the same campaign again', () => {
+    const campaign = createTestCampaign({
+      currentDate: new Date('3025-01-01T00:00:00Z'),
+      options: {
+        ...createDefaultCampaignOptions(),
+        contractMarketMethod: 'atb_monthly',
+      },
+    });
+    const ids = (from: ICampaign, day: string) => {
+      const next = contractMarketProcessor.process(
+        from,
+        new Date(`${day}T00:00:00Z`),
+      ).campaign as ICampaignWithCommand;
+      return (next.contractMarket?.offers ?? []).map(({ id }) => id);
+    };
+
+    const first = ids(campaign, '3025-01-01');
+    expect(ids(campaign, '3025-01-01')).toEqual(first);
+    // The id seeds the contract's later rolls, so no month may repeat one.
+    const all = [...first, ...ids(campaign, '3025-02-01')];
+    expect(new Set(all).size).toBe(all.length);
+  });
+
   it('keeps offers drawn on the first of the month until the next one', () => {
     const campaign = createTestCampaign({
       currentDate: new Date('3025-01-01T00:00:00Z'),

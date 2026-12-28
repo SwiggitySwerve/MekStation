@@ -128,15 +128,17 @@ function createRoundTripDiff() {
     const available = after.map((item, index) => ({ item, index }));
     const lost = [];
     const changed = [];
-    for (const item of before) {
-      let at = available.findIndex(
+    // Unchanged mounts are paired first, all of them: else a lost mount can take
+    // the match of an identical one later in the list, which then reads as lost.
+    const unmatched = before.filter((item) => {
+      const at = available.findIndex(
         (v) => json(mountView(v.item)) === json(mountView(item)),
       );
-      if (at >= 0) {
-        available.splice(at, 1);
-        continue;
-      }
-      at = available.findIndex(
+      if (at >= 0) available.splice(at, 1);
+      return at < 0;
+    });
+    for (const item of unmatched) {
+      const at = available.findIndex(
         (v) =>
           v.item.equipmentId === item.equipmentId &&
           v.item.category === item.category &&

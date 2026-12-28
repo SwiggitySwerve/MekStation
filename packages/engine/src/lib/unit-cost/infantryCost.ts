@@ -6,7 +6,10 @@ import {
   INFANTRY_BEAST_SIZE_SPECS,
   parseInfantryMount,
 } from '@/utils/construction/infantry/infantryMounts';
-import { hasTroopersAntiMekGear } from '@/utils/construction/infantry/infantrySourceMounts';
+import {
+  hasTroopersAntiMekGear,
+  unknownFieldGunLines,
+} from '@/utils/construction/infantry/infantrySourceMounts';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
 import type { IUnitCost } from './mechCost';
@@ -191,6 +194,13 @@ export function calculateInfantryCost(
   const fieldGuns = (unit.fieldGuns ?? [])
     .filter(({ name }) => !AMMUNITION.test(name.toLowerCase()))
     .reduce((sum, { name }) => sum + price(name), 0);
+  // A file may list a gun among its equipment rows alone.
+  for (const name of unknownFieldGunLines(
+    (unit.equipment ?? [])
+      .filter(({ location }) => location === 'FIELD_GUNS')
+      .map((row) => row.name),
+  ))
+    unpriced.add(name);
   const augmentations = (unit.augmentations ?? []).reduce((sum, id) => {
     if (!AUGMENTATION_COST[id]) unpriced.add(`augmentation ${id}`);
     return sum + (AUGMENTATION_COST[id] ?? 0);

@@ -41,9 +41,8 @@ export function createCampaignGrantChannelDepsFromSqlite(
   return {
     nowMs: () => Date.parse(args.clock()),
     nowIso: args.clock,
-    // The cursor store writes to the SAME borrowed handle, so a resume
-    // reads exactly what the delivery path wrote - no second connection
-    // with its own view of an in-flight transaction.
+    // Acknowledgements write to the SAME borrowed handle as delivery - no
+    // second connection with its own view of an in-flight transaction.
     database: () => db,
     projectDeps: {
       grantStore,

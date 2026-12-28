@@ -5,6 +5,7 @@
  */
 
 import { MechLocation } from '../construction/CriticalSlotAllocation';
+import { isLegLocation } from '../construction/mechConfigHelpers';
 
 /**
  * Location restriction types
@@ -13,7 +14,7 @@ export enum LocationRestriction {
   NONE = 'None', // Can be placed anywhere
   TORSO_ONLY = 'Torso Only', // CT, LT, RT only
   NOT_HEAD = 'Not Head', // Anywhere except head
-  TORSO_OR_LEG = 'Torso or Leg', // CT, LT, RT, LL, RL (for jump jets)
+  TORSO_OR_LEG = 'Torso or Leg', // Any torso or leg (for jump jets)
 }
 
 /**
@@ -50,16 +51,8 @@ const TORSO_LOCATION_VALUES = [
   MechLocation.LEFT_TORSO,
   MechLocation.RIGHT_TORSO,
 ] as const;
-const LEG_LOCATION_VALUES = [
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-] as const;
 
 const TORSO_LOCATIONS = new Set<MechLocation>(TORSO_LOCATION_VALUES);
-const TORSO_OR_LEG_LOCATIONS = new Set<MechLocation>([
-  ...TORSO_LOCATION_VALUES,
-  ...LEG_LOCATION_VALUES,
-]);
 
 type LocationRestrictionCheck = (location: MechLocation) => boolean;
 
@@ -70,7 +63,7 @@ const LOCATION_RESTRICTION_CHECKS: Readonly<
   [LocationRestriction.TORSO_ONLY]: (location) => TORSO_LOCATIONS.has(location),
   [LocationRestriction.NOT_HEAD]: (location) => location !== MechLocation.HEAD,
   [LocationRestriction.TORSO_OR_LEG]: (location) =>
-    TORSO_OR_LEG_LOCATIONS.has(location),
+    TORSO_LOCATIONS.has(location) || isLegLocation(location),
 };
 
 /**

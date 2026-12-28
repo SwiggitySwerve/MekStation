@@ -241,15 +241,11 @@ export class CampaignReplicaSyncClient {
   }
 
   /**
-   * Reports the applied high-water mark so the source can resume this
-   * participant from it. Sent only AFTER a successful ingest - an
-   * acknowledgement for something not yet durable here would let a
-   * later resume skip it.
+   * Reports the applied high-water mark to the source. Sent only AFTER a
+   * successful ingest - the source reads it as "this is on that device".
    *
-   * Fire-and-forget by design: the durable cursor is an optimisation,
-   * and a failed acknowledgement costs a fuller backfill next time,
-   * which the replica applies idempotently. Making the sync connection
-   * depend on it would trade a real guarantee for a convenience.
+   * Fire-and-forget by design: a failed send is made up by the next
+   * acknowledgement, and the sync connection does not depend on it.
    */
   private acknowledge(deliveryEpochId: string, ackedSequence: number): void {
     if (this.connection.status === 'disconnected') return;

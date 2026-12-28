@@ -151,6 +151,7 @@ const OPEN_CASES: OpenCase[] = [
       'Platoon',
       'Primary Weapon',
       'Secondary Weapons',
+      'Field Guns',
       'Specialization',
       'Preview',
       'Fluff',
