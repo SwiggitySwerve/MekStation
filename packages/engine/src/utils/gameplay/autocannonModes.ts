@@ -27,7 +27,7 @@ const BURST_SHOTS: Partial<Record<WeaponFireMode, number>> = {
 };
 
 const AUTOCANNON =
-  /auto[\s-]?cannon|\b(?:u|r|l|hv)?ac(?:\b|\d)|\blb[\s-]?\d*[\s-]?x/i;
+  /auto[\s-]?cannon|\b(?:u|r|l|g|hv)?ac(?:\b|\d)|\blb[\s-]?\d*[\s-]?x/i;
 const ULTRA = /\bultra[\s-]?(?:ac|autocannon)|(?:^|-)uac-?\d/i;
 const ROTARY = /\brotary[\s-]?(?:ac|autocannon)|(?:^|-)rac-?\d/i;
 const LBX = /\blb[\s-]?(\d+)-?x\b|\blb-?x[\s-]?ac[\s-]?(\d+)/i;
@@ -63,7 +63,8 @@ export function lbxRack(id: string, name?: string): number | undefined {
 
 /**
  * The ammunition an LB-X shot takes: a slug is never fired from a bin of
- * cluster rounds, nor the other way round. Undefined for another weapon.
+ * cluster rounds, nor the other way round. A (THB) gun takes (THB) rounds only
+ * (AmmoType.java, AC_LBX_THB). Undefined for another weapon.
  */
 export function lbxAmmunition(
   id: string,
@@ -71,9 +72,9 @@ export function lbxAmmunition(
   mode: WeaponFireMode | undefined,
 ): string | undefined {
   const rack = lbxRack(id, name);
-  return rack === undefined
-    ? undefined
-    : lbxRoundType(rack, mode === 'Cluster' ? 'cluster' : 'slug');
+  if (rack === undefined) return undefined;
+  const round = lbxRoundType(rack, mode === 'Cluster' ? 'cluster' : 'slug');
+  return /thb/i.test(weaponTypeText(id, name)) ? `${round}-thb` : round;
 }
 
 /**

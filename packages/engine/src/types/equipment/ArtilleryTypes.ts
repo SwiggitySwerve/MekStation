@@ -15,7 +15,6 @@ enum ArtilleryWeaponType {
   THUMPER = 'Thumper',
   SNIPER = 'Sniper',
   LONG_TOM = 'Long Tom',
-  ARROW_IV = 'Arrow IV',
   MORTAR = 'Mortar',
 }
 
@@ -94,48 +93,6 @@ export const STANDARD_ARTILLERY: readonly IWeapon[] = [
 ] as const;
 
 /**
- * Arrow IV Missile Artillery
- */
-const ARROW_IV_SYSTEMS: readonly IWeapon[] = [
-  {
-    id: 'arrow-iv',
-    name: 'Arrow IV',
-    category: WeaponCategory.ARTILLERY,
-    subType: ArtilleryWeaponType.ARROW_IV,
-    techBase: TechBase.INNER_SPHERE,
-    rulesLevel: RulesLevel.STANDARD,
-    damage: 20,
-    heat: 10,
-    ranges: { minimum: 0, short: 0, medium: 0, long: 8 },
-    weight: 15,
-    criticalSlots: 15,
-    ammoPerTon: 5,
-    costCBills: 450000,
-    battleValue: 171,
-    introductionYear: 2593,
-    special: ['Artillery', 'Homing capable'],
-  },
-  {
-    id: 'clan-arrow-iv',
-    name: 'Arrow IV (Clan)',
-    category: WeaponCategory.ARTILLERY,
-    subType: ArtilleryWeaponType.ARROW_IV,
-    techBase: TechBase.CLAN,
-    rulesLevel: RulesLevel.STANDARD,
-    damage: 20,
-    heat: 10,
-    ranges: { minimum: 0, short: 0, medium: 0, long: 8 },
-    weight: 12,
-    criticalSlots: 12,
-    ammoPerTon: 5,
-    costCBills: 450000,
-    battleValue: 171,
-    introductionYear: 2850,
-    special: ['Artillery', 'Homing capable'],
-  },
-] as const;
-
-/**
  * Mortars
  */
 const MORTARS: readonly IWeapon[] = [
@@ -178,11 +135,11 @@ const MORTARS: readonly IWeapon[] = [
 ] as const;
 
 /**
- * All artillery weapons combined
+ * The artillery and mortars listed here; `equipmentAggregation` adds the
+ * Arrow IV launchers from the catalog.
  */
 export const ARTILLERY_WEAPONS: readonly IWeapon[] = [
   ...STANDARD_ARTILLERY,
-  ...ARROW_IV_SYSTEMS,
   ...MORTARS,
 ] as const;
 

@@ -185,6 +185,268 @@ const INTENDED_SHIFTS = [
       ['Prototype Rocket Launcher 20', 'rl2', PROTOTYPE_20, PRINTING],
     ],
   },
+  {
+    reason:
+      'The catalog has the Clan Rotary AC/10 and AC/20 bins now; a Clan bin name finds them, not the Inner Sphere bin (CLRotaryAC10 Ammo, CLRotaryAC20 Ammo in AmmoType.java).',
+    rows: [
+      [
+        'CL Rotary AC/10 Ammo',
+        'rotaryac10',
+        'clan-rotaryac10',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'CL Rotary AC/20 Ammo',
+        'rotaryac20',
+        'clan-rotaryac20',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'CLRotaryAC10',
+        'rotaryac10',
+        'clan-rotaryac10',
+        ['ammunition', 'physicalAmmo'],
+      ],
+      [
+        'CLRotaryAC10 Ammo',
+        'rotaryac10',
+        'clan-rotaryac10',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'CLRotaryAC20',
+        'rotaryac20',
+        'clan-rotaryac20',
+        ['ammunition', 'physicalAmmo'],
+      ],
+      [
+        'CLRotaryAC20 Ammo',
+        'rotaryac20',
+        'clan-rotaryac20',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'clammorotaryac10',
+        'rotaryac10',
+        'clan-rotaryac10',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'clammorotaryac20',
+        'rotaryac20',
+        'clan-rotaryac20',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'clanammorotaryac10',
+        'rotaryac10',
+        'clan-rotaryac10',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'clanammorotaryac20',
+        'rotaryac20',
+        'clan-rotaryac20',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'clanrotaryac10ammo',
+        'rotaryac10',
+        'clan-rotaryac10',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'clanrotaryac20ammo',
+        'rotaryac20',
+        'clan-rotaryac20',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'clrotaryac10ammo',
+        'rotaryac10',
+        'clan-rotaryac10',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'clrotaryac20ammo',
+        'rotaryac20',
+        'clan-rotaryac20',
+        [
+          'unitLoaderIS',
+          'unitLoaderClan',
+          'unitLoaderMixed',
+          'unitLoaderAmmoIS',
+          'unitLoaderAmmoClan',
+          'physicalAmmo',
+          'registry',
+        ],
+      ],
+      [
+        'rotaryac10',
+        'rotaryac10',
+        'clan-rotaryac10',
+        ['unitLoaderClan', 'unitLoaderAmmoClan'],
+      ],
+      [
+        'rotaryac20',
+        'rotaryac20',
+        'clan-rotaryac20',
+        ['unitLoaderClan', 'unitLoaderAmmoClan'],
+      ],
+    ],
+  },
+  {
+    reason:
+      'The catalog has these guns now; printing matched part of the name and took a standard autocannon or LB-X (UACWeapon.java, LBXACWeapon.java, GACWeapon.java and ISAC10i.java under weapons/).',
+    rows: [
+      ['AC/10i', 'ac-10', 'ac-10i', ['printingWeapon', 'printingWeaponId']],
+      ['GAC/2', 'ac-2', 'gac-2', ['printingWeapon', 'printingWeaponId']],
+      [
+        'LB 2-X AC (THB)',
+        'lb-2-x-ac',
+        'lb-2-x-ac-thb',
+        ['printingWeapon', 'printingWeaponId'],
+      ],
+      [
+        'LB 20-X AC (THB)',
+        'lb-20-x-ac',
+        'lb-20-x-ac-thb',
+        ['printingWeapon', 'printingWeaponId'],
+      ],
+      [
+        'LB 5-X AC (THB)',
+        'lb-5-x-ac',
+        'lb-5-x-ac-thb',
+        ['printingWeapon', 'printingWeaponId'],
+      ],
+      [
+        'Ultra AC/10 (THB)',
+        'ac-10',
+        'ultra-ac-10-thb',
+        ['printingWeapon', 'printingWeaponId'],
+      ],
+      [
+        'Ultra AC/2 (THB)',
+        'ac-2',
+        'ultra-ac-2-thb',
+        ['printingWeapon', 'printingWeaponId'],
+      ],
+      [
+        'Ultra AC/20 (THB)',
+        'ac-2',
+        'ultra-ac-20-thb',
+        ['printingWeapon', 'printingWeaponId'],
+      ],
+    ],
+  },
+  {
+    reason:
+      'AC/2 precision rounds come 27 to the ton, 45 over five thirds, not 22 (PRECISION_MUNITION_MUTATOR, AmmoType.java:1108-1118).',
+    rows: ['AC/2 Precision Ammo', 'ac-2-precision-ammo'].map((name) => [
+      name,
+      '#22',
+      '#27',
+      ['printingAmmoShots'],
+    ]),
+  },
+  {
+    reason:
+      'Armor-piercing rounds come 36 to the ton for the AC/2 and 16 for the AC/5, the standard shots over five quarters (ARMOR_PIERCING_MUNITION_MUTATOR, AmmoType.java:1054-1066), not 22 and 10.',
+    rows: [
+      ['AC/2 Armor-Piercing Ammo', 'ac-2-ap-ammo', '#22', '#36'],
+      ['AC/5 Armor-Piercing Ammo', 'ac-5-ap-ammo', '#10', '#16'],
+    ].flatMap(([name, id, old, now]) =>
+      [name, id].map((key) => [key, old, now, ['printingAmmoShots']]),
+    ),
+  },
 ];
 
 async function capture(root, inputs) {
@@ -844,9 +1106,13 @@ if (process.argv.includes('--record')) {
     for (const n of [1, 2, 3, 4, 5])
       for (const api of ['unitLoaderAmmoIS', 'unitLoaderAmmoClan'])
         assert.equal(targetOf(after, api, `MRM-${n}`), undefined, `MRM-${n}`);
-    // A weapon name cannot take an AmmoType bin as its equipment entry.
-    for (const name of ['CLRotaryAC10', 'CLRotaryAC20'])
-      assert.equal(targetOf(after, 'equipment', name), undefined, name);
+    // A weapon name cannot take an AmmoType bin as its equipment entry: it is
+    // the gun of that name (CLRAC10.java, CLRAC20.java).
+    for (const [name, gun] of [
+      ['CLRotaryAC10', 'clan-rac-10'],
+      ['CLRotaryAC20', 'clan-rac-20'],
+    ])
+      assert.equal(targetOf(after, 'equipment', name), gun, name);
     for (const name of [
       'IS LB 2-X AC Ammo',
       'IS LB 5-X AC Ammo',

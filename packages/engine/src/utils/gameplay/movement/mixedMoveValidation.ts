@@ -63,6 +63,8 @@ export function validateMixedMovement(
   }
   const postureRefusal = postureMoveRefusal({
     standUpMode: input.unit.prone ? context.standUpMode : undefined,
+    goProneAttempt: input.goProneAttempt,
+    hullDownEntryAttempt: input.hullDownEntryAttempt,
     leavesHex: true,
   });
   if (postureRefusal) return refused('InvalidDestination', postureRefusal);

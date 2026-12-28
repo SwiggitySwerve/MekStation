@@ -235,6 +235,8 @@ export function struckInGroupsEvents(
     readonly from?: IHexCoordinate;
     readonly table: PhysicalHitTable;
     readonly areaEffect?: INativeAttackHit['areaEffect'];
+    /** What the blow is to armor, where it is no impact or area effect. */
+    readonly hitKind?: NonNullable<INativeAttackHit['hitKind']>;
     readonly sparesMotive?: boolean;
   },
   options: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
@@ -261,6 +263,7 @@ export function struckInGroupsEvents(
         hitArc: arc,
         fromFront: blow.fromFront,
         areaEffect: blow.areaEffect,
+        hitKind: blow.hitKind,
         sparesMotive: blow.sparesMotive,
         d6Roller,
         grid,
@@ -288,7 +291,7 @@ export function struckInGroupsEvents(
         location,
         damage,
         d6Roller,
-        blow.areaEffect ? 'area-effect' : 'physical',
+        blow.hitKind ?? (blow.areaEffect ? 'area-effect' : 'physical'),
         blow.from,
       ),
     });

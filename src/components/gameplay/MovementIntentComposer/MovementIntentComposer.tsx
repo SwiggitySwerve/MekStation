@@ -30,6 +30,7 @@ import {
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
+  staysDown,
   turnsWhileProne,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
@@ -296,19 +297,18 @@ export function MovementIntentComposer({
       cargoMode,
       unit.position,
       unit.facing,
+      unit,
     )?.destination;
 
   // Say which order stands in the way of the draft.
-  const postureRefusal = draftRefusal(movementIntent);
-  const hasRoute = movementIntent.items.some(
-    (item) => item.kind === 'locomotion' && item.legs.length > 0,
-  );
+  const postureRefusal = draftRefusal(movementIntent, unit ?? undefined);
+  // Every refusal is of an order together with a route.
   const blockedOrderHint = postureRefusal
-    ? `${postureRefusal}. ${hasRoute ? 'Remove the route or the order.' : 'Remove an order to continue.'}`
+    ? `${postureRefusal}. Remove the route or the order.`
     : null;
 
   const stayingProne = turnsWhileProne(movementIntent);
-  const implicitStandingRow = stayingProne
+  const implicitStandingRow = staysDown(movementIntent, unit ?? undefined)
     ? USED_BEFORE_FALL_ROW
     : unit?.hullDown && !unit.prone
       ? IMPLICIT_HULL_DOWN_EXIT_ROW

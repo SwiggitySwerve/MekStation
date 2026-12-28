@@ -19,6 +19,7 @@ import {
 } from './altitudeControlAccounting';
 import { withPowerReverse } from './backwardMove';
 import { withBattleMovement } from './conditionsMovement';
+import { hasHipCrit } from './hipCrit';
 import { withJamClearingLimits } from './jamClearingMove';
 import { withPoorPerformance } from './poorPerformance';
 import { hasQuadVeeWheels, spendsVehicleMP, withQuadVeeDrive } from './quadVee';
@@ -258,11 +259,24 @@ export function runtimeMovementProjectionBlockedReason(
   const airborneVtolOrWigeReason =
     airborneVtolOrWigeGroundMovementBlockedReason(movementMode, unit);
   if (airborneVtolOrWigeReason) return airborneVtolOrWigeReason;
+  return destroyedGyroBlockedReason(
+    unit,
+    movementMode,
+    ruleOptions.optionalRules,
+  );
+}
+
+/** Why a standing unit's destroyed gyro holds it where it is, if it does. */
+export function destroyedGyroBlockedReason(
+  unit: Pick<IUnitGameState, 'prone' | 'componentDamage' | 'gyroType'>,
+  movementMode: MovementTravelMode,
+  optionalRules: readonly string[] | undefined,
+): string | undefined {
   if (
     !unit.prone &&
     unit.componentDamage &&
     isGyroDestroyedForType(unit.componentDamage, unit.gyroType, {
-      optionalRules: ruleOptions.optionalRules,
+      optionalRules,
     }) &&
     movementMode !== 'tracked' &&
     movementMode !== 'wheeled'
@@ -373,6 +387,20 @@ function withTaxiLimit(
   };
 }
 
+export const HIP_CRIT_CANNOT_EVADE_REASON =
+  'A unit with a hip critical cannot evade';
+
+/** A 'Mech with a hip critical may not evade (MoveStep.java:2249-2255). */
+function withHipCritEvadeBar(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+): IMovementCapability {
+  if (capability.evadeBarred || !hasHipCrit(unit, capability)) {
+    return capability;
+  }
+  return { ...capability, evadeBarred: HIP_CRIT_CANNOT_EVADE_REASON };
+}
+
 function infantryMountHeight(
   unit: IUnitGameState,
   profile: MovementUnitHeightProfile | undefined,
@@ -467,7 +495,10 @@ export function resolveRuntimeMovementCapability(
         unit,
         withPoorPerformance(
           unit,
-          withAmmoDumpLimits(unit, withTaxiLimit(unit, after)),
+          withAmmoDumpLimits(
+            unit,
+            withHipCritEvadeBar(unit, withTaxiLimit(unit, after)),
+          ),
         ),
       ),
     );

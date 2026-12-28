@@ -42,7 +42,10 @@ import {
   sharedPhysicalTargetRestriction,
   standardInfantryUnitType,
 } from './restrictionValidationShared';
-import { canThrash } from './thrashEligibility';
+import {
+  canThrash,
+  thrashBlockingTerrainsForFeatures,
+} from './thrashEligibility';
 import { canTrip } from './tripEligibility';
 
 export function canBrushOffPhysical(
@@ -254,7 +257,11 @@ export function canThrashPhysical(
       input.elevationDifference === undefined
         ? undefined
         : input.elevationDifference === 0,
-    blockingTerrains: input.thrashBlockingTerrains,
+    blockingTerrains:
+      input.thrashBlockingTerrains ??
+      thrashBlockingTerrainsForFeatures(
+        input.terrainContext?.attackerTerrainFeatures ?? [],
+      ),
     targetIsBuildingFuelTankOrHex:
       input.targetObjectType !== undefined &&
       input.targetObjectType !== 'entity',

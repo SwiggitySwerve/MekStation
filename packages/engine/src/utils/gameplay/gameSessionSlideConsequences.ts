@@ -205,7 +205,13 @@ function appendPushedOff(session: IGameSession, unitId: string): IGameSession {
   );
   return unit.destroyed || !edge
     ? session
-    : appendUnitRetreat(session, unitId, edge, GamePhase.Movement);
+    : appendUnitRetreat(
+        session,
+        unitId,
+        edge,
+        GamePhase.Movement,
+        'pushed_off',
+      );
 }
 
 function appendSlideFall(

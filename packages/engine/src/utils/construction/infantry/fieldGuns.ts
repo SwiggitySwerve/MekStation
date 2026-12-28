@@ -5,11 +5,17 @@
  * construction tonnage, and its crew fires no personal weapons.
  */
 
+import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
 import type {
   IFieldGunCatalogEntry,
   IInfantryFieldGun,
 } from '@/types/unit/InfantryInterfaces';
 
+import { TechBase } from '@/types/enums/TechBase';
+import {
+  type IEquipmentTechSide,
+  sharedTechFlag,
+} from '@/utils/equipment/equipmentTechSide';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 
 import { getNativeAmmoBVGroup } from '../battleValueAmmo';
@@ -63,6 +69,21 @@ const OFFERED: readonly GunRow[] = [
   ['uac-20', 'IS Ultra AC/20 Ammo'],
   ['rac-2', 'ISRotaryAC2 Ammo'],
   ['rac-5', 'ISRotaryAC5 Ammo'],
+  ['ultra-ac-2-thb', 'IS Ultra AC/2 Ammo (THB)'],
+  ['ultra-ac-10-thb', 'IS Ultra AC/10 Ammo (THB)'],
+  ['ultra-ac-20-thb', 'IS Ultra AC/20 Ammo (THB)'],
+  ['lb-2-x-ac-thb', 'IS LB 2-X Cluster Ammo (THB)'],
+  ['lb-5-x-ac-thb', 'IS LB 5-X Cluster Ammo (THB)'],
+  ['lb-20-x-ac-thb', 'IS LB 20-X Cluster Ammo (THB)'],
+  ['lac-10', 'IS Ammo LAC/10'],
+  ['lac-20', 'IS Ammo LAC/20'],
+  ['ac-10i', 'IS Ammo AC/10i'],
+  ['ac-15', 'IS Ammo AC/15'],
+  ['gac-2', 'IS Ammo GAC/2'],
+  ['gac-4', 'IS Ammo GAC/4'],
+  ['gac-6', 'IS Ammo GAC/6'],
+  ['gac-8', 'IS Ammo GAC/8'],
+  ['rail-gun', 'ISRailGun Ammo'],
   ['lb-2-x-ac', 'IS LB 2-X Cluster Ammo'],
   ['lb-5-x-ac', 'IS LB 5-X Cluster Ammo'],
   ['lb-10-x-ac', 'IS LB 10-X Cluster Ammo'],
@@ -95,6 +116,8 @@ const OFFERED: readonly GunRow[] = [
   ['clan-uac-20', 'Clan Ultra AC/20 Ammo'],
   ['clan-rac-2', 'CLRotaryAC2 Ammo'],
   ['clan-rac-5', 'CLRotaryAC5 Ammo'],
+  ['clan-rac-10', 'CLRotaryAC10 Ammo'],
+  ['clan-rac-20', 'CLRotaryAC20 Ammo'],
   ['clan-lb-2-x-ac', 'Clan LB 2-X Cluster Ammo'],
   ['clan-lb-5-x-ac', 'Clan LB 5-X Cluster Ammo'],
   ['clan-lb-10-x-ac', 'Clan LB 10-X Cluster Ammo'],
@@ -190,6 +213,25 @@ let known: readonly IFieldGunCatalogEntry[] | undefined;
 export function offeredFieldGuns(): readonly IFieldGunCatalogEntry[] {
   offered ??= OFFERED.map(catalogGun);
   return offered;
+}
+
+/** When and for whom a listed gun is made, read as an equipment list item. */
+export function fieldGunAvailability(
+  gun: IFieldGunCatalogEntry,
+): IEquipmentTechSide &
+  Pick<
+    ITemporalEntity,
+    'introductionYear' | 'extinctionYear' | 'reintroductionYear'
+  > {
+  const record = getEquipmentEntry(gun.name)!;
+  const rawTechBase = String(record.techBase);
+  return {
+    introductionYear: record.introductionYear!,
+    extinctionYear: record.extinctionYear,
+    reintroductionYear: record.reintroductionYear,
+    techBase: rawTechBase === 'CLAN' ? TechBase.CLAN : TechBase.INNER_SPHERE,
+    ...sharedTechFlag(rawTechBase),
+  };
 }
 
 const knownFieldGuns = (): readonly IFieldGunCatalogEntry[] =>

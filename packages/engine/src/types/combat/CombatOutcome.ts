@@ -114,8 +114,9 @@ export interface IUnitCombatDelta {
   readonly destroyed: boolean;
   /**
    * How the unit left the battle without being destroyed, when it did:
-   * `'ejected'` (MegaMek leaves the abandoned unit as a salvageable wreck)
-   * or `'retreated'` (off a map edge). Omitted for a unit that stayed, so
+   * `'ejected'` (MegaMek leaves the abandoned unit as a salvageable wreck),
+   * `'retreated'` (off a map edge) or `'captured'` (a squad carried off by the
+   * unit it swarmed). Omitted for a unit that stayed, so
    * outcomes without exits keep their bytes. Outcomes persisted before
    * this field existed lack it; read it through `readDeltaExitReason`,
    * which falls back to the outcome's `report.log`.

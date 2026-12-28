@@ -85,6 +85,7 @@ import {
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
+import { canUnitGoProne } from '@/utils/gameplay/gameSessionProne';
 import { withGhostTargetRolls } from '@/utils/gameplay/ghostTargetOrders';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -95,6 +96,7 @@ import {
   checkedMovementStatePatch,
   type AltitudeDirection,
 } from '@/utils/gameplay/movement/altitudeOrder';
+import { inPlaceOrderType } from '@/utils/gameplay/movement/postureInPlace';
 import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
 import { type VictoryWinner } from '@/utils/gameplay/objectives/customVictory';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -135,7 +137,6 @@ import {
   completeInteractiveSessionPhysicalAttackCommand,
   declareInteractiveSessionWithdrawal,
   ejectInteractiveSessionUnit,
-  goInteractiveSessionProne,
   requestInteractiveSessionSpot,
   pivotInteractiveSessionTurret,
   twistInteractiveSessionTorso,
@@ -854,9 +855,17 @@ export class InteractiveSession
     attemptInteractiveSessionStandUp(this.runtimeContext, unitId, mode);
   };
 
+  /** The Go Prone button: the move order that only drops where the unit is. */
   goProne = (unitId: string): void => {
     assertActiveUnit(this.session, unitId);
-    goInteractiveSessionProne(this.runtimeContext, unitId);
+    const { phase, units } = this.session.currentState;
+    const unit = units[unitId];
+    if (!unit || phase !== GamePhase.Movement || !canUnitGoProne(unit)) return;
+    const { position, facing } = unit;
+    const gait = inPlaceOrderType(unit, 'goProne');
+    this.applyMovement(unitId, position, facing, gait, [position], undefined, {
+      goProneAttempt: true,
+    });
   };
 
   activateMovementEnhancement = (

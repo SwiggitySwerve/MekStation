@@ -14,7 +14,6 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { getWeightClass, MECH_WEIGHT_CLASSES } from '@/types/enums/WeightClass';
 import { GameEventType } from '@/types/gameplay';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
@@ -176,13 +175,6 @@ export function rollChainWhipHold(
   );
 }
 
-/** A 'Mech's weight class by number, light 1 to assault 4. */
-function weightClass(tonnage: number | undefined): number | undefined {
-  return tonnage === undefined
-    ? undefined
-    : MECH_WEIGHT_CLASSES.indexOf(getWeightClass(tonnage));
-}
-
 function grappleRoll(
   attack: IPhysicalAttackInput,
   grip: {
@@ -196,8 +188,6 @@ function grappleRoll(
     ...attack,
     attackType: 'grapple',
     grappleSide: grip.attackerArm,
-    attackerWeightClass: weightClass(attack.attackerTonnage),
-    targetWeightClass: weightClass(attack.targetTonnage),
   });
   const roll = d6Roller() + d6Roller();
   return {

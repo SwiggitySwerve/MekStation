@@ -5,6 +5,7 @@
  */
 
 import type {
+  IRecordSheetEquipment,
   IBattleArmorRecordSheetData,
   IBattleArmorTrooper,
   IRecordSheetSPAEntry,
@@ -17,6 +18,24 @@ import {
   type ISimpleEquipmentInput,
   mapSimpleRecordSheetEquipment,
 } from './simpleEquipmentMapper';
+
+/**
+ * A range prints only if it is longer than the one before
+ * (StandardInventoryEntry.java:216-221, MegaMekLab 62bf19360382).
+ */
+function dashRepeatedRanges(
+  item: IRecordSheetEquipment,
+): IRecordSheetEquipment {
+  const past = (range: number | string, before: number | string) =>
+    typeof range === 'number' && typeof before === 'number' && range <= before
+      ? '-'
+      : range;
+  return {
+    ...item,
+    medium: past(item.medium, item.short),
+    long: past(item.long, item.medium),
+  };
+}
 
 /** BattleArmor-specific unit config fields. */
 export interface IBattleArmorUnitConfig extends IBaseRecordSheetUnitConfig {
@@ -82,7 +101,9 @@ export function extractBattleArmorData(
     troopers,
     armorType: unit.armorType,
     capabilities: unit.capabilities,
-    equipment: mapSimpleRecordSheetEquipment(unit.equipment, 'small-unit'),
+    equipment: mapSimpleRecordSheetEquipment(unit.equipment, 'small-unit').map(
+      dashRepeatedRanges,
+    ),
     manipulators: unit.manipulators ?? { left: 'None', right: 'None' },
     walkMP: unit.walkMP ?? 0,
     jumpMP: unit.jumpMP ?? 0,

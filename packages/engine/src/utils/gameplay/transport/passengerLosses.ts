@@ -103,7 +103,7 @@ function cargoHit(
       damage,
       hitArc: FiringArc.Front,
       fromFront: true,
-      aboard: true,
+      indoors: true,
       d6Roller,
     }) ?? [];
   return events.reduce(appendEvent, session);

@@ -129,7 +129,6 @@ export function resolvePhysicalAttackDeclaration(options: {
       payload.twoHandedZweihander ?? context.twoHandedZweihander,
     hitTableOverride: payload.hitTable,
     grid,
-    deriveThrashBlockingTerrains: true,
   });
   // A target that an earlier blow of this phase dropped is struck as it was
   // declared: MegaMek takes every to-hit before any blow lands

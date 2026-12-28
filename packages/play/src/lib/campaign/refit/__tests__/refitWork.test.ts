@@ -352,6 +352,19 @@ describe('the part limits', () => {
     expect(refusal(after, { useAcquisitionSystem: false })).toBeUndefined();
   });
 
+  // MegaMek calls the Dual cockpit unofficial, in every year.
+  it.each([false, true])(
+    'refuses a Dual cockpit below Unofficial (level by year: %s)',
+    (variableTechLevel) => {
+      const after = { cockpitType: CockpitType.DUAL };
+      const options = { variableTechLevel, limitByYear: false };
+      expect(refusal(after, options, 3075)).toMatch(/technology level/);
+      expect(
+        refusal(after, { ...options, techLevel: 4 }, 3075),
+      ).toBeUndefined();
+    },
+  );
+
   it('refuses a Clan engine where Clan equipment is closed', () => {
     const after = { engineType: EngineType.XL_CLAN };
     expect(refusal(after, { allowClanEquipment: false })).toMatch(/Clan part/);

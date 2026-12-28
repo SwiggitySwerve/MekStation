@@ -13,6 +13,7 @@ import { MovementType } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
 import { hexEquals } from '../hexMath';
+import { isCarefulStand } from '../standUpRules';
 import {
   BACKWARD_LEVEL_BLOCKED,
   backwardCapability,
@@ -31,13 +32,18 @@ import {
   validateSuppliedMovementPath,
   type ISuppliedMovementPathValidation,
 } from './commitValidationPath';
+import { pendingConversionMovementCost } from './conversionAccounting';
 import {
   movementCostContextForCapability,
   pilotMovementFacts,
 } from './costContext';
 import { buildMovementEventPath } from './eventPath';
 import { groundTurnRulesForUnit } from './groundTurnRules';
-import { getHullDownEntryCost } from './hullDownExit';
+import {
+  getHullDownEntryCost,
+  hullDownSupportDestroyedReason,
+  getGoProneMpCost,
+} from './hullDownExit';
 import { clearingJamMoveRefusal } from './jamClearingMove';
 import {
   lateralShiftUnitContextForUnit,
@@ -45,11 +51,19 @@ import {
 } from './lateralShift';
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
-import { mpSpentBeforeFall } from './movingOnAfterFall';
-import { postureMoveRefusal } from './postureMove';
+import { movementModeForPath } from './mode';
+import { calculateMovementHeat } from './modifiers';
+import {
+  goProneRefusal,
+  moverBeforeProne,
+  postureMoveRefusal,
+} from './postureMove';
 import { validateProneTurn } from './proneTurn';
 import { projectMovementRangeHexForDestination } from './reachableDestination';
-import { resolveRuntimeMovementCapability } from './runtimeCapability';
+import {
+  destroyedGyroBlockedReason,
+  resolveRuntimeMovementCapability,
+} from './runtimeCapability';
 import { sprintBlockedReason } from './sprint';
 import { jumpPostureBlockedReason } from './standaloneStandUp';
 import { planMovement, type IPlannedMovement } from './validation';
@@ -115,12 +129,185 @@ export type CommittedMovementValidationResult =
 export function validateCommittedMovement(
   input: ICommittedMovementValidationInput,
 ): CommittedMovementValidationResult {
-  const move = validateMove(input);
-  const staysPut =
-    hexEquals(input.unit.position, input.to) &&
-    input.facing === input.unit.facing;
-  if (!input.hullDownEntryAttempt || staysPut || !move.valid) return move;
+  return onDestroyedGyro(input, validatePostureMove(input));
+}
+
+/**
+ * On a destroyed gyro a standing 'Mech without tracks takes no step that costs
+ * MP, a turn or a drop in its hex included (MoveStep.java:2638-2664). A turn in
+ * a jump costs none (TurnStep.java:77).
+ */
+function onDestroyedGyro(
+  input: ICommittedMovementValidationInput,
+  move: CommittedMovementValidationResult,
+): CommittedMovementValidationResult {
+  const { unit } = input;
+  const turnsInJump =
+    input.movementType === MovementType.Jump &&
+    hexEquals(unit.position, input.to);
+  if (!move.valid || turnsInJump) return move;
+  // A conversion is its own step, which a QuadVee may still take.
+  if (move.mpCost <= pendingConversionMovementCost(unit).mpCost) return move;
+  const capability = buildCommittedMovementContext(input)?.movementCapability;
+  const details = destroyedGyroBlockedReason(
+    unit,
+    movementModeForPath(input.movementType, capability),
+    input.optionalRules,
+  );
+  if (!details) return move;
+  const hullDownInPlace =
+    input.hullDownEntryAttempt === true &&
+    input.facing === unit.facing &&
+    hexEquals(unit.position, input.to);
+  return {
+    valid: false,
+    reason: 'InvalidDestination',
+    details: hullDownInPlace
+      ? 'Cannot enter hull-down with a destroyed gyro'
+      : details,
+    mpCost: move.mpCost,
+    heatGenerated: 0,
+  };
+}
+
+/** The move with the drop or hull down that ends it, and its heat. */
+function validatePostureMove(
+  input: ICommittedMovementValidationInput,
+): CommittedMovementValidationResult {
+  const inHex = hexEquals(input.unit.position, input.to);
+  const staysPut = inHex && input.facing === input.unit.facing;
+  if (input.hullDownEntryAttempt && staysPut && pricedAlone(input)) {
+    return validateHullDownInPlace(input);
+  }
+  const move = validateMove({
+    ...input,
+    unit: moverBeforeProne(input.unit, input.goProneAttempt && inHex),
+  });
+  if (input.goProneAttempt && move.valid) {
+    return withGoProneAfterMove(input, move);
+  }
+  if (!input.hullDownEntryAttempt || staysPut || !move.valid) {
+    return atCarefulStandHeat(input, move);
+  }
   return withHullDownAfterMove(input, move);
+}
+
+/**
+ * After a careful stand the whole move counts as one, so it takes a walk's heat
+ * even when it also evades (MoveStep.java:3188-3189, HeatResolver.java:91-94).
+ */
+function atCarefulStandHeat(
+  input: ICommittedMovementValidationInput,
+  move: CommittedMovementValidationResult,
+): CommittedMovementValidationResult {
+  if (!move.valid || input.stayProne) return move;
+  if (!(input.unit.prone || input.unit.hullDown)) return move;
+  const capability = buildCommittedMovementContext(input)?.movementCapability;
+  if (!capability || !isCarefulStand(capability, input.standUpMode ?? 'normal'))
+    return move;
+  return {
+    ...move,
+    heatGenerated: calculateMovementHeat(MovementType.Walk, 0, capability),
+  };
+}
+
+/**
+ * Whether a hull down ordered where the unit is adds its own MP here: a prone
+ * 'Mech's always, a standing one's when it walks, runs or evades.
+ */
+function pricedAlone({
+  unit,
+  movementType,
+}: ICommittedMovementValidationInput): boolean {
+  if (unit.hullDown) return false;
+  return (
+    unit.prone === true ||
+    movementType === MovementType.Walk ||
+    movementType === MovementType.Run ||
+    movementType === MovementType.Evade
+  );
+}
+
+/**
+ * A 'Mech that goes hull down where it is pays for it on top of the MP the turn
+ * used. A prone one does not stand first (HullDownStep.java:62-92).
+ */
+function validateHullDownInPlace(
+  input: ICommittedMovementValidationInput,
+): CommittedMovementValidationResult {
+  const move = validateMove({
+    ...input,
+    stayProne: undefined,
+    unit: { ...input.unit, prone: false },
+  });
+  const context = move.valid ? buildCommittedMovementContext(input) : null;
+  if (!move.valid || !context) return move;
+  const mpCost =
+    move.mpCost + getHullDownEntryCost(input.unit, context.movementCapability);
+  const lost = hullDownSupportDestroyedReason(
+    input.unit,
+    context.movementCapability,
+  );
+  if (lost) {
+    return {
+      valid: false,
+      reason: 'InvalidDestination',
+      details: lost,
+      mpCost,
+      heatGenerated: 0,
+    };
+  }
+  // The move's cost already holds the MP used before a fall or a mine.
+  if (mpCost > context.maxCost) {
+    return {
+      valid: false,
+      reason: 'InsufficientMP',
+      details: `Going hull down costs ${mpCost} MP`,
+      mpCost,
+      heatGenerated: move.heatGenerated,
+    };
+  }
+  return { ...move, mpCost };
+}
+
+/**
+ * A move that ends prone: from its feet the drop costs 1 MP of the move's
+ * gait (GoProneStep.java:55-59).
+ */
+function withGoProneAfterMove(
+  input: ICommittedMovementValidationInput,
+  move: CommittedMovementValidationResult & { readonly valid: true },
+): CommittedMovementValidationResult {
+  const context = buildCommittedMovementContext(input);
+  const details = context
+    ? goProneRefusal({
+        unit: input.unit,
+        capability: context.movementCapability,
+        movementType: input.movementType,
+        turns: input.facing !== input.unit.facing,
+      })
+    : 'No movement capability';
+  if (!context || details !== null) {
+    return {
+      valid: false,
+      reason: 'InvalidDestination',
+      details: details ?? 'No movement capability',
+      mpCost: 0,
+      heatGenerated: 0,
+    };
+  }
+  const mpCost = move.mpCost + getGoProneMpCost(input.unit);
+  // The move's cost already holds the MP used before a fall or a mine.
+  if (mpCost > context.maxCost) {
+    return {
+      valid: false,
+      reason: 'InsufficientMP',
+      details: `Moving and going prone costs ${mpCost} MP`,
+      mpCost,
+      heatGenerated: move.heatGenerated,
+    };
+  }
+  return { ...move, mpCost };
 }
 
 /**
@@ -146,7 +333,8 @@ function withHullDownAfterMove(
       { ...input.unit, prone: false, hullDown: false },
       context.movementCapability,
     );
-  if (mpCost + mpSpentBeforeFall(input.unit) > context.maxCost) {
+  // The move's cost already holds the MP used before a fall or a mine.
+  if (mpCost > context.maxCost) {
     return {
       valid: false,
       reason: 'InsufficientMP',
@@ -206,9 +394,8 @@ function validateMove(
     standUpMode: input.unit.prone ? context.standUpMode : undefined,
     goProneAttempt: input.goProneAttempt,
     hullDownEntryAttempt: input.hullDownEntryAttempt,
-    evades: input.movementType === MovementType.Evade,
     leavesHex,
-    turns: !leavesHex && input.facing !== input.unit.facing,
+    hullDown: input.unit.hullDown,
   });
   if (postureRefusal) {
     return {

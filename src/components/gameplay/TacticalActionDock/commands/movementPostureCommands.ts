@@ -3,10 +3,10 @@ import { runtimeStateUnavailableReason } from '@/lib/battle-session/planning/run
 import {
   GamePhase,
   MovementType,
+  type CommandAvailability,
   type ITacticalCommand,
 } from '@/types/gameplay';
 import {
-  getHullDownEntryCost,
   getMaxMP,
   getStandingCost,
   hullDownSupportDestroyedReason,
@@ -125,6 +125,16 @@ const MovementCarefulStandCommand: ITacticalCommand = {
   commit: commitStaticAction('stand-careful', { mode: 'careful' }),
 };
 
+/**
+ * What the battle says of an order where the unit is (`postureInPlace.ts`): its
+ * MP, a stand-up's and heat's included, and a destroyed gyro are its rules.
+ */
+function battleAnswer(refusal: string | undefined): CommandAvailability {
+  return refusal
+    ? { available: false, reason: `${refusal}.` }
+    : { available: true };
+}
+
 const MovementHullDownCommand: ITacticalCommand = {
   id: 'movement.hullDown',
   category: 'movement',
@@ -160,26 +170,7 @@ const MovementHullDownCommand: ITacticalCommand = {
     if (destroyedSupportReason) {
       return { available: false, reason: `${destroyedSupportReason}.` };
     }
-    const hullDownEntryCost = getHullDownEntryCost(
-      entryUnit,
-      ctx.movementCapability,
-    );
-    const heatPenalty = getHeatMovementPenalty(ctx.activeUnitHeat ?? 0);
-    const effectiveWalkMP = getMaxMP(
-      ctx.movementCapability,
-      MovementType.Walk,
-      heatPenalty,
-    );
-    if (effectiveWalkMP < hullDownEntryCost) {
-      return {
-        available: false,
-        reason:
-          heatPenalty > 0
-            ? `Needs ${hullDownEntryCost} MP to enter hull-down after heat penalty.`
-            : `Needs ${hullDownEntryCost} MP to enter hull-down.`,
-      };
-    }
-    return { available: true };
+    return battleAnswer(ctx.activeUnitPostureRefusals?.hullDown);
   },
   commit: commitStaticAction('hull-down'),
 };
@@ -197,20 +188,16 @@ const MovementGoProneCommand: ITacticalCommand = {
     if (ctx.activeUnitProne === true) {
       return { available: false, reason: 'Unit is already prone.' };
     }
-    if (ctx.activeUnitHullDown !== true) {
-      return { available: false, reason: 'Unit must be hull-down.' };
-    }
     if (!ctx.movementCapability) {
       return { available: false, reason: 'No movement capability.' };
     }
     if (!isMekStyleHullDownExitCapability(ctx.movementCapability)) {
       return {
         available: false,
-        reason:
-          'Hull-down go-prone action is only available for Mek-style movement.',
+        reason: 'Go Prone is only available for Mek-style movement.',
       };
     }
-    return { available: true };
+    return battleAnswer(ctx.activeUnitPostureRefusals?.goProne);
   },
   commit: commitStaticAction('go-prone'),
 };

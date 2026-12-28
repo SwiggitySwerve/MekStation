@@ -13,7 +13,7 @@ import { calculateEnhancementWeight } from '@/utils/equipment/enhancementEquipme
 import { JUMP_JET_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
 
 import { placedJetWeight } from './frankenMek';
-import { getPartialWingJumpWeightClassBonus } from './mechMovement';
+import { jumpCountsWing } from './mechMovement';
 import { calculateJumpJetWeight, JumpJetType } from './movementCalculations';
 import {
   getRetainedSystemWeightBreakdown,
@@ -212,7 +212,11 @@ function installedJumpJets(
   if (
     !jumpMP ||
     jumpJetType !== JumpJetType.STANDARD ||
-    (input.sourceMovement && jumpMP !== input.sourceMovement.jump) ||
+    // A changed jump keeps its own count. The jets beside a wing that the
+    // file counted in are no change.
+    (input.sourceMovement &&
+      jumpMP !== input.sourceMovement.jump &&
+      !jumpCountsWing(jumpMP, input.sourceMovement.jump ?? 0, input.tonnage)) ||
     input.equipment.some((item) =>
       JUMP_JET_EQUIPMENT_IDS.includes(item.equipmentId),
     )
@@ -227,9 +231,7 @@ function installedJumpJets(
   const wing = names.has('clpartialwing') || names.has('ispartialwing');
   if (
     count > 0 &&
-    (count === jumpMP ||
-      (wing &&
-        count + getPartialWingJumpWeightClassBonus(input.tonnage) === jumpMP))
+    (count === jumpMP || (wing && jumpCountsWing(count, jumpMP, input.tonnage)))
   ) {
     return {
       count,

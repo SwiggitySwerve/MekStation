@@ -84,6 +84,7 @@ export function useServerOrders(
           mode,
           mover.position,
           mover.facing,
+          mover,
         );
         const move = order ? moveWithOrder(composed, mover, mode) : composed;
         if (!move) return;

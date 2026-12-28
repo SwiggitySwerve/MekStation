@@ -41,6 +41,7 @@ type DefensiveKind = 'equipment' | 'ams' | 'amsAmmo' | 'screen' | 'screenAmmo';
 /** Represented Java defensive identities; unresolved equipment stays unresolved. */
 export function getDefensiveEquipmentKind(
   id: string,
+  isAmmo = false,
 ): DefensiveKind | undefined {
   const entry = getEquipmentEntry(id);
   if (!entry) return undefined;
@@ -50,8 +51,9 @@ export function getDefensiveEquipmentKind(
   // MegaMek 48fcb2f64: AmmoType.java:12242-12254; BVCalculator.java:570-572.
   if (['ams-ammo', 'clan-ams-ammo', 'isapds-ammo-registry'].includes(entry.id))
     return 'amsAmmo';
+  // A bin of AMS rounds can have the launcher's id; `isAmmo` tells them apart.
   if (entry.id === 'ams' || entry.id === 'clan-ams' || entry.id === 'risc-apds')
-    return 'ams';
+    return isAmmo ? 'amsAmmo' : 'ams';
   if (
     DEFENSIVE_SENSOR_CATEGORIES.has(entry.category) ||
     entry.subType === 'Anti-Missile System' ||
@@ -64,7 +66,12 @@ export function getDefensiveEquipmentKind(
 
 /** Already-partitioned mounts: BVCalculator.java:549-646; cap AMS/APDS bins. */
 export function calculateMountedDefensiveEquipmentBV(
-  equipment: readonly { id: string; location?: string; bvOverride?: number }[],
+  equipment: readonly {
+    id: string;
+    location?: string;
+    bvOverride?: number;
+    isAmmo?: boolean;
+  }[],
   rotorMast = false,
   largeAerospace = false,
 ): number {
@@ -74,7 +81,7 @@ export function calculateMountedDefensiveEquipmentBV(
   let screenBV = 0;
   let screenAmmoBV = 0;
   for (const item of equipment) {
-    const kind = getDefensiveEquipmentKind(item.id);
+    const kind = getDefensiveEquipmentKind(item.id, item.isAmmo);
     if (kind === 'amsAmmo' || kind === 'screenAmmo') {
       const bin = largeAerospace ? resolveNativeAmmoBin(item.id) : undefined;
       const multiplier = bin

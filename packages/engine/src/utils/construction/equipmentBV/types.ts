@@ -30,6 +30,9 @@ export interface EquipmentCatalogEntry {
   criticalSlots?: number;
   /** Java getIntroductionDate: prototype date, minus 5 when flagged approximate (TechAdvancement.java:731). */
   introductionYear?: number;
+  /** When production stops and, if it does, starts again. */
+  extinctionYear?: number;
+  reintroductionYear?: number;
   /** The Clan side's date, where it differs; null when they have none. */
   clanIntroductionYear?: number | null;
   special?: readonly string[];

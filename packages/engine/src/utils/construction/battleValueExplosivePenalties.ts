@@ -17,7 +17,8 @@ export function isNonExplosiveAmmo(name: string): boolean {
     lo.includes('rivet') ||
     lo.includes('c3') ||
     lo.includes('sensor') ||
-    lo.includes('rail gun')
+    // `ISRailGun Ammo`, `rail-gun-ammo` and `Rail Gun Ammo` are one bin.
+    /rail[ -]?gun/.test(lo)
   );
 }
 

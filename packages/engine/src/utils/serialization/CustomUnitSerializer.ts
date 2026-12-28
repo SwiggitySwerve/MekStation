@@ -73,9 +73,12 @@ import {
   isFwsFuelPointCount,
 } from '@/utils/construction/aerospace/fixedWingSupportInputs';
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
-import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
+import {
+  isAmmunitionEquipmentId,
+  isSavedAmmoBin,
+} from '@/utils/construction/equipmentBV/catalogLoader';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
-import { mechJumpMP } from '@/utils/construction/frankenJump';
+import { writtenJumpMP } from '@/utils/construction/frankenJump';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
@@ -469,7 +472,7 @@ export function serializeCustomUnitState(
       walk,
       // A fingerprint keeps what the editor holds, so a stored draft still
       // matches its receipt.
-      jump: purpose === 'document' ? mechJumpMP(state) : state.jumpMP,
+      jump: purpose === 'document' ? writtenJumpMP(state) : state.jumpMP,
       jumpJetType: JUMP_JET_TYPE[state.jumpJetType],
       enhancements: state.enhancement ? [state.enhancement] : [],
     },
@@ -722,6 +725,11 @@ export function serializeCustomAerospaceState(
     equipment: state.equipment.map((mount) => ({
       id: mount.equipmentId,
       name: mount.name,
+      // Marked, as for other units, only where the id does not say it is a bin.
+      ...(!isAmmunitionEquipmentId(mount.equipmentId) &&
+      isSavedAmmoBin(mount.equipmentId, mount.name)
+        ? { isAmmo: true }
+        : {}),
       location: arc(mount.location),
       isRearMounted: mount.isRearMounted,
     })),

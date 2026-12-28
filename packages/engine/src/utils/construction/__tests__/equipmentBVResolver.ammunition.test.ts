@@ -87,13 +87,15 @@ it('resolves every ammunition record including IDs shared with weapons', () => {
   // 30 semi-guided LRM, MML, Thunderbolt and anti-armor SRM records are
   // hand-written, and so are the eleven loads of bomb points, 21 special
   // artillery and mortar rounds, 42 LRM and SRM rounds of one launcher size
-  // and 2 Clan light machine gun bins.
+  // and 2 Clan light machine gun bins. So are three precision rounds and the
+  // bins of the AC/10i, the Rail Gun and the Clan Rotary AC/10 and /20.
   expect(entries).toHaveLength(
     289 +
       30 +
       11 +
       21 +
       44 +
+      7 +
       javaCatalogAdditions.filter((row) => row.kind === 'ammunition').length,
   );
   for (const entry of entries) {

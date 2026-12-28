@@ -23,7 +23,15 @@ All citations use MegaMek commit `48fcb2f64`.
 - [TWGameManager flee handling, lines 6411–6445](https://github.com/MegaMek/megamek/blob/48fcb2f64/megamek/src/megamek/server/totalWarfare/TWGameManager.java#L6411)
   clears the host/swarmer relationship, removes its swarmer as captured and
   removes the fleeing entity with `REMOVE_IN_RETREAT`. It has no explicit
-  grapple-release block. Capturing the swarmer is not modelled.
+  grapple-release block. `appendUnitRetreat` in `unitRetreat.ts` takes the
+  swarmer off the map with its host and names the host in the exit's
+  `capturedBy`. It is then off the field like any retreated unit, but not
+  through an edge of its own; the campaign gives it back only to a side that
+  holds the field. A concession is no flight: the swarmer stays and is freed.
+- [TWGameManager.processSkid, lines 4749–4775](https://github.com/MegaMek/megamek/blob/48fcb2f64/megamek/src/megamek/server/totalWarfare/TWGameManager.java#L4749)
+  removes a unit that skids or sideslips off the board, what it carries and its
+  swarmer with `REMOVE_PUSHED`. Nobody is captured: `appendUnitRetreat` names no
+  captor for a unit pushed off.
 - [Mek.isEligibleForMovement, lines 6250–6259](https://github.com/MegaMek/megamek/blob/48fcb2f64/megamek/src/megamek/common/units/Mek.java#L6250)
   forbids movement in a grapple, to both units (`ProtoMek` likewise). A
   chain-whip attacker may move to break its grapple. `isHeldInGrapple` in

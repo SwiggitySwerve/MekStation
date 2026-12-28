@@ -12,6 +12,7 @@ import type {
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { GameEventType, MovementType } from '@/types/gameplay';
 
+import { isCarefulStand } from '../standUpRules';
 import {
   hasPendingConversionMovementCost,
   pendingConversionMovementCost,
@@ -185,29 +186,56 @@ export function planInteractiveMovement(
       pendingConversionMpCost: declared.conversionMpCost,
     }),
   );
-  const runningDamage = planRunningWithDamagePSR({
-    unitId: declared.unitId,
-    unit: effectiveMover,
-    movementType: declared.movementType,
-    steps,
-    movementMode: effectiveCapability?.movementMode,
-    unitHeightProfile: effectiveCapability?.unitHeightProfile,
-    mekLegProfile: effectiveCapability?.mekLegProfile,
-    standUpLegProfile:
-      effectiveCapability?.standUpCapability?.standUpLegProfile,
-    ...(declaredConvertingNow ? { convertingNow: true } : {}),
-  });
+  // An Evade, or a hull down the MP makes a run, that leaves no hex and turns
+  // nowhere has no step, and is running all the same (MoveStep.java:2256).
+  const runsInPlace =
+    declared.movementType === MovementType.Evade ||
+    (declared.movementType === MovementType.Run &&
+      declared.hullDownEntryAttempt === true);
+  const endStep: IMovementStep | undefined =
+    steps[steps.length - 1] ??
+    (runsInPlace
+      ? {
+          kind: 'turn',
+          index: 0,
+          at: declared.from,
+          fromFacing,
+          toFacing: fromFacing,
+          mpCost: 0,
+        }
+      : undefined);
+  // A move that ends prone cannot fall afterwards
+  // (MovePathHandler.java:1282-1286), and one after a careful stand is no run
+  // (MoveStep.java:3188-3189).
+  const runningDamage =
+    !declared.goProneAttempt &&
+    !(
+      effectiveCapability &&
+      isCarefulStand(effectiveCapability, declared.standUpMode ?? 'normal')
+    ) &&
+    planRunningWithDamagePSR({
+      unitId: declared.unitId,
+      unit: effectiveMover,
+      movementType: declared.movementType,
+      steps: endStep ? [endStep] : [],
+      movementMode: effectiveCapability?.movementMode,
+      unitHeightProfile: effectiveCapability?.unitHeightProfile,
+      mekLegProfile: effectiveCapability?.mekLegProfile,
+      standUpLegProfile:
+        effectiveCapability?.standUpCapability?.standUpLegProfile,
+      ...(declaredConvertingNow ? { convertingNow: true } : {}),
+    });
   const lastStep = steps[steps.length - 1];
   const gravity = planDeclaredExtremeGravity(session, input);
   const endChecks: readonly IPlannedMovementCheck[] = [
     ...(gravity && lastStep
       ? [{ effect: { kind: 'psr' as const, psr: gravity.psr }, step: lastStep }]
       : []),
-    ...(runningDamage && lastStep
+    ...(runningDamage && endStep
       ? [
           {
             effect: { kind: 'psr' as const, psr: runningDamage },
-            step: lastStep,
+            step: endStep,
           },
         ]
       : []),

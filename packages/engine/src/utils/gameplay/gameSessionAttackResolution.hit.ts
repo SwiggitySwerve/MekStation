@@ -702,7 +702,13 @@ function applyHitGroup(
     d6Roller,
     {
       rollCriticalHits: false,
-      hitKind: weaponHitKind(input.weaponId, input.weaponName, roundBin),
+      hitKind: weaponHitKind(
+        input.weaponId,
+        input.weaponName,
+        roundBin,
+        currentSession.currentState.units[input.attackerId]
+          ?.smallUnitWeaponsById?.[input.weaponId],
+      ),
       shields: true,
     },
   );
@@ -726,6 +732,7 @@ function applyHitGroup(
     d6Roller,
     buildTargetCriticalEdgeOptions,
     roundBin,
+    glancingModifier: glancing.criticalHitModifier,
     mineModifier: popUpMineCriticalModifier(
       input.weaponId,
       input.weaponName,

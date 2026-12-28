@@ -40,6 +40,7 @@ const RecordSheetMovementSchema = z.object({
   walkMP: z.number(),
   runMP: z.number(),
   jumpMP: z.number(),
+  jumpJets: z.number().optional(),
   jumpJetType: z.string().optional(),
   hasMASC: z.boolean(),
   hasTSM: z.boolean(),

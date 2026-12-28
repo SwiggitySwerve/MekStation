@@ -232,6 +232,7 @@ const UNIT_END_KINDS: Readonly<Record<string, LogKind>> = {
   ejected: 'ejected',
   retreated: 'withdrawal',
   withdrawn: 'withdrawal',
+  captured: 'captured',
   shutdown: 'shutdown',
   operational: 'intact',
 };

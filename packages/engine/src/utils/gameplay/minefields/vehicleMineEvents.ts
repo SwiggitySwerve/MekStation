@@ -58,6 +58,8 @@ export function mineBlow(
       targetState: unit,
       damage,
       hitArc: FiringArc.Front,
+      // A mine is no impact (TWGameManager.java:8155-8163 sets no damage type).
+      hitKind: null,
     }) ?? []
   );
 }

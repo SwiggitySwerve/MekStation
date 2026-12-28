@@ -173,6 +173,19 @@ describe('mine dispensers', () => {
     expect(state(battle).minefields?.[HERE]?.density).toBe(10);
   });
 
+  // MovePathHandler.java:3079,3317: the steps of a path are taken in turn.
+  it('lays mines before an order that ends the move, such as a shutdown', () => {
+    const battle = battleOf(TANK);
+    order(battle, 'lay-mines-after-move');
+    order(battle, 'shut-down');
+    expect(state(battle).minefields?.[HERE]?.density).toBe(10);
+    expect(unitOf(battle)).toMatchObject({
+      shutdown: true,
+      minelaying: 'laid',
+    });
+    expectReloads(battle.session.getSession());
+  });
+
   // Minefield.java:78: a hex holds 30.
   it('adds to the field in the hex until that is full', () => {
     const battle = battleOf(TANK);

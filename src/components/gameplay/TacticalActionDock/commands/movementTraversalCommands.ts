@@ -20,6 +20,7 @@ import {
   type ITacticalCommandContext,
 } from '@/types/gameplay';
 import { getMaxMP } from '@/utils/gameplay/movement';
+import { proneTurnRefusal } from '@/utils/gameplay/movement/proneTurn';
 
 import { postureShortcutFor } from '../../help/tacticalShortcuts';
 
@@ -37,6 +38,22 @@ const MovementEvadeCommand: ITacticalCommand = {
 
     const modeUnavailable = evadeCapabilityUnavailableReason(ctx);
     if (modeUnavailable) return { available: false, reason: modeUnavailable };
+
+    if (ctx.activeUnitProne === true && ctx.movementCapability) {
+      const refusal = proneTurnRefusal(
+        {
+          prone: true,
+          unitType: undefined,
+          componentDamage: ctx.activeUnitComponentDamage,
+          gyroType: ctx.activeUnitGyroType,
+        },
+        ctx.movementCapability,
+        ctx.optionalRules,
+        0,
+        true,
+      );
+      if (refusal) return { available: false, reason: `${refusal}.` };
+    }
 
     return { available: true };
   },

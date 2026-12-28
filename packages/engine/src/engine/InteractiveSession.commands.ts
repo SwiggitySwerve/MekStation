@@ -23,7 +23,6 @@ import { ejectionEvents } from '@/utils/gameplay/ejection';
 import {
   activateMovementEnhancement as activateMovementEnhancementAction,
   declarePhysicalAttack,
-  goProne as goProneAction,
   requestSpot as requestSpotAction,
   pivotVehicleTurret,
   torsoTwist as torsoTwistAction,
@@ -182,14 +181,6 @@ export function attemptInteractiveSessionStandUp(
       context.grid,
     ),
   );
-  tryFinalizeAndPublishInteractiveSession(context);
-}
-
-export function goInteractiveSessionProne(
-  context: IInteractiveSessionRuntimeContext,
-  unitId: string,
-): void {
-  context.setSession(goProneAction(context.getSession(), unitId));
   tryFinalizeAndPublishInteractiveSession(context);
 }
 

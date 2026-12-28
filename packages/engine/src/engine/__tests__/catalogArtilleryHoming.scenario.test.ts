@@ -17,6 +17,8 @@ import { createMinimalGrid } from '../GameEngine.helpers';
 import {
   adapted,
   catalogBattle,
+  readCatalogUnit,
+  type CatalogUnitFile,
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
@@ -160,6 +162,32 @@ describe('homing Arrow IV', () => {
     expect(hits.map((hit) => [hit.unitId, hit.damage])).toEqual([
       ['target', 20],
     ]);
+  });
+
+  // The gun's own hit is ballistic (AmmoWeaponHandler.java:70), no blast.
+  it.each([
+    ['BALLISTIC_REINFORCED', 10],
+    ['REACTIVE', 20],
+    ['REFLECTIVE', 20],
+  ])('takes %s armor: %i points with a direct hit', (type, lost) => {
+    const atlas = readCatalogUnit(ATLAS);
+    const battle = catalogBattle(
+      ATLAS_C3,
+      10,
+      {
+        ...atlas,
+        armor: { ...(atlas.armor as object), type },
+      } as unknown as CatalogUnitFile,
+      [],
+      { friend: TAGGER },
+    );
+    const { armor, position } = unit(battle);
+    order(battle, position, true);
+    const [hit] = of<IDamageAppliedPayload>(
+      tagAndResolve(battle, [6, 6, 2, 2, 3, 4]),
+      GameEventType.DamageApplied,
+    );
+    expect(armor[hit.location] - hit.armorRemaining).toBe(lost);
   });
 
   it('does nothing without a mark, or with one nine hexes away', () => {

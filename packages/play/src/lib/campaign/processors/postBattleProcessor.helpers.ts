@@ -36,6 +36,7 @@ import { logger } from '@/utils/logger';
 
 import { settleBattle } from '../contracts/contractBattles';
 import { recordContractResult } from '../contracts/contractCompletion';
+import { enemyKeepsField } from '../contracts/interception';
 import { fatigueAfterBattle, fatigueOptions } from '../fatigue/fatigue';
 import { medicalBattleDamage } from '../medical/battleDamage';
 import {
@@ -478,27 +479,45 @@ export function applyUnitDelta(
 }
 
 /**
- * A destroyed player unit, or one whose pilot ejected, is a wreck on the
- * field. MekHQ recovers it only when the player controls the field
- * (`assignFoundEntity(wreck, !control)`, ResolveScenarioTracker.java:637);
- * the post-battle winner stands in for control here. A unit that retreated
- * is never lost (ResolveScenarioTracker.java:595).
+ * A destroyed player unit, one whose pilot ejected, or a squad the enemy
+ * carried off (MekHQ counts a captured unit among the wrecks,
+ * GameVictoryEvent.getGraveyardEntities) is left to whoever holds the field.
+ * MekHQ recovers it only when the player controls the field
+ * (`assignFoundEntity(wreck, !control)`, ResolveScenarioTracker.java:637;
+ * see `playerHoldsField`). A unit that retreated is never lost
+ * (ResolveScenarioTracker.java:595).
  */
 export function isLostOnField(
   outcome: ICombatOutcome,
   delta: IUnitCombatDelta,
-  wonByPlayer: boolean,
+  holdsField: boolean,
 ): boolean {
+  const exit = readDeltaExitReason(outcome, delta);
   return (
     delta.side === GameSide.Player &&
-    !wonByPlayer &&
+    !holdsField &&
     (delta.destroyed ||
       delta.finalStatus === UnitFinalStatus.Destroyed ||
-      readDeltaExitReason(outcome, delta) === 'ejected')
+      exit === 'ejected' ||
+      exit === 'captured')
   );
 }
 
 // Contract Application
+
+/**
+ * Whether the player holds the field of this battle, and so recovers wrecks and
+ * takes prisoners: they won, and it was not a battle they were intercepted in.
+ */
+export function playerHoldsField(
+  missions: ReadonlyMap<string, IMission>,
+  outcome: ICombatOutcome,
+): boolean {
+  const mission = outcome.contractId
+    ? missions.get(outcome.contractId)
+    : undefined;
+  return playerWon(outcome) && !enemyKeepsField(mission, outcome);
+}
 
 /** Whether the recorded result is a victory for the player. */
 export function playerWon(outcome: ICombatOutcome): boolean {

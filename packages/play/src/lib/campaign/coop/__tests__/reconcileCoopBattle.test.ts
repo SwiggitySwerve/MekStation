@@ -188,7 +188,7 @@ describe('deriveCoopBattleConsequences — from a combat outcome', () => {
     const consequences = deriveCoopBattleConsequences({
       outcome: outcomeWith(),
       campaign: { id: CAMPAIGN_ID },
-      playerSide: GameSide.Player,
+      missions: new Map(),
       missionPayout: 400_000,
       designations: { 'player-damaged': 'Atlas AS7-D' },
     });
@@ -221,7 +221,7 @@ describe('deriveCoopBattleConsequences — from a combat outcome', () => {
         credited: deriveCoopBattleConsequences({
           outcome: squad,
           campaign,
-          playerSide: GameSide.Player,
+          missions: new Map(),
           missionPayout: 0,
           designations: {},
         }).salvageValue,
@@ -240,7 +240,7 @@ describe('deriveCoopBattleConsequences — from a combat outcome', () => {
     const consequences = deriveCoopBattleConsequences({
       outcome: outcomeWith(),
       campaign: { id: CAMPAIGN_ID },
-      playerSide: GameSide.Player,
+      missions: new Map(),
       missionPayout: 400_000,
       designations: {},
     });

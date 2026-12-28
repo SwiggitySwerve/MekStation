@@ -133,8 +133,10 @@ const RULES: ReadonlyArray<readonly [RegExp, InfantryDamageClass]> = [
 
   // Everything below keeps the default, WeaponType.java:819. It is spelled out
   // so a weapon no rule knows can be told apart from a direct fire weapon.
+  // The unofficial GACs and Rail Gun name no class (GACWeapon.java:44,
+  // ISRailGun.java:52).
   [
-    /\blaser\b|blazer|ppc\b|\b(ac|uac|rac|lac|hvac)\b|autocannon|auto cannon|gauss|magshot|^rifle cannon/,
+    /\blaser\b|blazer|ppc\b|\b(ac|uac|rac|lac|hvac|gac)\b|autocannon|auto cannon|gauss|magshot|^(rifle cannon|rail gun$)/,
     InfantryDamageClass.DirectFire,
   ],
   [

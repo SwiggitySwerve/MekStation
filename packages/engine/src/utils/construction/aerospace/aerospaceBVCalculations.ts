@@ -22,7 +22,10 @@ import {
   getEquipmentEntry,
   resolveEquipmentBV,
 } from '../equipmentBVResolver';
-import { getAerospaceDefensiveEquipmentKind } from './aerospaceBVEquipment';
+import {
+  getAerospaceDefensiveEquipmentKind,
+  isAerospaceAmmo,
+} from './aerospaceBVEquipment';
 
 export function sumWeaponBV(items: readonly IAerospaceBVEquipment[]): number {
   let total = 0;
@@ -210,10 +213,7 @@ export function calculateAerospaceFinalBV(
   };
 }
 
-/** Explicit ammunition facts and physical source-bin identity are additive. */
-export function isAerospaceAmmo(item: IAerospaceBVEquipment): boolean {
-  return item.isAmmo === true || isAmmunitionEquipmentId(item.id);
-}
+export { isAerospaceAmmo };
 
 /** BVCalculator.java:990-1038: positive offensive misc stays outside arcs. */
 export function isAerospaceOffensiveMisc(item: IAerospaceBVEquipment): boolean {

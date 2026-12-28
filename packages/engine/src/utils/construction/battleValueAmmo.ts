@@ -1,7 +1,7 @@
 import { entryAt } from '@/utils/indexed';
 
 import {
-  isAmmunitionEquipmentId,
+  isSavedAmmoBin,
   getCapitalEquipmentBVFacts,
   memoizeEquipmentLookup,
 } from './equipmentBV/catalogLoader';
@@ -41,7 +41,7 @@ export function resolveNativeAmmoBin(
   name?: string,
   isAmmo = false,
 ): { ammoId: string; shots: number } | undefined {
-  if (!isAmmo && !isAmmunitionEquipmentId(id)) return undefined;
+  if (!isAmmo && !isSavedAmmoBin(id, name)) return undefined;
   // BLKFile.java:279-291,361-365 (48fcb2f64): retain shots before identity lookup.
   const nativeCount = id.match(/:shots(\d+)#/i);
   const token = id.replace(/:omni$/i, '');

@@ -301,6 +301,11 @@ once per launcher; its two built-in shots add no separate ammo term
 
 ## Main Gun and arm placement
 
+An ammunition bin takes no slot and counts toward no location's weight limit
+(`TestProtoMek.java:572-585`), and weighs what its ammunition record says
+(492-502). A bin that has its launcher's id is told apart by its name
+(`isSavedAmmoBin`, `equipmentBV/catalogLoader.ts`).
+
 `mainGun.ts` owns the slot and weight limits of the Main Gun and the arms, the
 slot classification of a mount and the weapon-legality test, from
 `TestProtoMek.java`: `maxSlotsByLocation` (606-629),

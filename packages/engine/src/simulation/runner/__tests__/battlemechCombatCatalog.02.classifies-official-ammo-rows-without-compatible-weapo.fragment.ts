@@ -82,7 +82,9 @@ it('classifies official ammo rows without compatible weapon refs as explicit gap
   );
 
   expect(officialRotaryACWeaponIds).toEqual([
+    'clan-rac-10',
     'clan-rac-2',
+    'clan-rac-20',
     'clan-rac-5',
     'rac-2',
     'rac-5',
@@ -90,7 +92,11 @@ it('classifies official ammo rows without compatible weapon refs as explicit gap
   expect(officialRotaryACWeaponIds).not.toEqual(
     expect.arrayContaining(['rac-10', 'rac-20']),
   );
-  expect(officialRotaryAC10Or20WeaponIds).toEqual([]);
+  // Only the Clan has a Rotary AC/10 and /20, so the two older bins stay empty.
+  expect(officialRotaryAC10Or20WeaponIds).toEqual([
+    'clan-rac-10',
+    'clan-rac-20',
+  ]);
   expect(
     unsupportedRotaryAmmo.map((ammo) => ({
       id: ammo.id,

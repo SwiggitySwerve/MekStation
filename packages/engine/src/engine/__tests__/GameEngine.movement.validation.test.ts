@@ -243,9 +243,9 @@ describe('GameEngine movement phase validation', () => {
       unitId: 'unit-player',
       from,
       to: from,
-      movementType: MovementType.Stationary,
+      movementType: MovementType.Walk,
       mpUsed: 1,
-      heatGenerated: 0,
+      heatGenerated: 1,
       hexesMoved: 0,
       steps: [
         expect.objectContaining({

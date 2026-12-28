@@ -276,7 +276,7 @@ describe('VAL-INF-FIELD-GUN: Field gun crew accounting', () => {
   });
 
   it('rejects a field gun the catalog does not have', () => {
-    const customGun = makeFieldGun('gac-2', 'GAC/2', 8);
+    const customGun = makeFieldGun('gac-30', 'GAC/30', 8);
     const errors = validateFieldGuns(20, [customGun]);
     expect(errors).toEqual([
       expect.stringContaining('is not a weapon in the catalog'),

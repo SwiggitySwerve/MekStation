@@ -594,6 +594,51 @@
         "WarShip",
         "Space Station"
       ]
+    },
+    {
+      "id": "rail-gun",
+      "name": "Rail Gun",
+      "category": "Ballistic",
+      "subType": "Gauss Rifle",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "UNOFFICIAL",
+      "damage": 22,
+      "heat": 1,
+      "ranges": {
+        "minimum": 1,
+        "short": 6,
+        "medium": 13,
+        "long": 19,
+        "extreme": 26
+      },
+      "weight": 18,
+      "criticalSlots": 9,
+      "vehicleSlots": {
+        "tank": 1,
+        "supportVehicle": 9
+      },
+      "ammoPerTon": 5,
+      "costCBills": 300000,
+      "battleValue": 411,
+      "introductionYear": 3046,
+      "isExplosive": true,
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     }
   ],
   "$schema": "../_schema/weapon-schema.json"

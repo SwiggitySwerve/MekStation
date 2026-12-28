@@ -45,6 +45,7 @@ export {
 } from './groundTurnRules';
 export type { IGroundTurnOptions, IGroundTurnRules } from './groundTurnRules';
 export {
+  getGoProneMpCost,
   getHullDownEntryCost,
   getHullDownExitCost,
   getProneHullDownEntryCost,

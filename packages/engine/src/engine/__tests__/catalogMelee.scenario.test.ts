@@ -10,11 +10,13 @@ import type {
   IPhysicalAttackResolvedPayload,
 } from '@/types/gameplay';
 
+import { physicalOptionsByTarget } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { GameEventType, MovementType, TerrainType } from '@/types/gameplay';
 import {
   createMovementDeclaredEvent,
   createUnitStuckEvent,
 } from '@/utils/gameplay/gameEvents';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
@@ -167,21 +169,29 @@ describe('what both units did this turn', () => {
   });
 });
 
-// ThrashAttackAction.java:138-147: only a clear or pavement hex.
+// ThrashAttackAction.java:142-151: only a clear or pavement hex.
 it.each([
-  ['open ground', [], { hit: true }],
+  ['open ground', []],
   [
     'heavy woods stored with a level',
     [{ type: TerrainType.HeavyWoods, level: 2 }],
-    { hit: false, location: 'TerrainNotClearOrPavement' },
   ],
-])('thrashes at a platoon in %s', (_name, features, expected) => {
+  ['light woods', [{ type: TerrainType.LightWoods, level: 1 }]],
+  ['rough', [{ type: TerrainType.Rough, level: 1 }]],
+  ['rubble', [{ type: TerrainType.Rubble, level: 1 }]],
+  [
+    'a building',
+    [{ type: TerrainType.Building, level: 1, constructionFactor: 40 }],
+  ],
+])('offers and takes a thrash at a platoon in %s', (name, features) => {
+  const clear = name === 'open ground';
   const platoon = 'infantry/clan-foot-point-anti-mech-rifle';
   const own = closeQuarters(ATLAS, platoon).session.getSession().currentState
     .units.attacker.position;
-  const { session, load } = closeQuarters(ATLAS, platoon, {
+  const battle = closeQuarters(ATLAS, platoon, {
     terrain: features.length ? [{ ...own, features }] : [],
   });
+  const { session, load } = battle;
   // The platoon has walked into the prone 'Mech's hex.
   hasMoved(session, 'attacker', MovementType.Stationary, 0);
   recordEvent(session, (game, sequence) => {
@@ -201,8 +211,22 @@ it.each([
   });
   hasFallen(session, 'attacker');
   session.completePhysicalAttack('target');
+
+  const live = session.getSession();
+  const offered = physicalOptionsByTarget(
+    live,
+    new Map(
+      ['attacker', 'target'].map((id) => [id, session.getUnitTonnage(id)!]),
+    ),
+    'attacker',
+    createRecoveredGridFromSession(live),
+  ).target?.find(({ attackType }) => attackType === 'thrash');
+  expect(offered?.toHit.allowed).toBe(clear);
+
   const from = session.getSession().events.length;
   session.applyPhysicalAttack('attacker', 'target', 'thrash');
+  const ordered = session.getSession().events.slice(from);
+  expect(declaredNumber(ordered) !== undefined).toBe(clear);
   load([3, 3, 3, 3]);
   session.advancePhase();
 
@@ -211,7 +235,11 @@ it.each([
     .events.slice(from)
     .find(({ type }) => type === GameEventType.PhysicalAttackResolved);
   // A refused blow records why where a hit would name its location.
-  expect(resolved?.payload).toMatchObject(expected);
+  expect(resolved?.payload).toMatchObject(
+    clear
+      ? { hit: true }
+      : { hit: false, location: 'TerrainNotClearOrPavement' },
+  );
 });
 
 it('kicks with its real weight in a simulated battle', () => {

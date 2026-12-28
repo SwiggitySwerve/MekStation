@@ -4,6 +4,7 @@ import type { ITerrainFeature } from '@/types/gameplay';
 import { GameEventType, TerrainType } from '@/types/gameplay';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { computeStructureDamageTerrainChange } from '@/utils/gameplay/damageableCover';
+import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { createTerrainChangedEvent } from '@/utils/gameplay/gameEvents/status';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -148,6 +149,47 @@ it('drops infantry: a die for each man on foot, each trooper of a squad', () => 
   // Two from the bridge on one trooper, then one on each of five.
   expect(damageTo(blow(on(SQUAD, [bridge(2, 10)])))).toBe(2 + 5);
   expect(blow(on(SQUAD, [WATER, bridge(1, 10)])).unit.destroyed).toBe(true);
+});
+
+// TWDamageManager.java:2444-2475: a collapse hit is not spared the air.
+it('lets the air into the hit on infantry under a fallen building', () => {
+  const XCT = 'infantry/foot-platoon-laser-xct';
+  const losses = (taintKind?: 'poison') => {
+    const battle = catalogBattle(XCT, 10, undefined, [], {
+      ...(taintKind && {
+        conditions: createEnvironmentalConditions({
+          taint: 'tainted',
+          taintKind,
+        }),
+      }),
+    });
+    const { position, combatState } =
+      battle.session.getSession().currentState.units.attacker;
+    if (combatState?.kind !== 'platoon') throw new Error('no platoon');
+    const grid = battle.session.getGrid();
+    const key = coordToKey(position);
+    grid.hexes.set(key, {
+      ...grid.hexes.get(key)!,
+      terrain: terrainStringFromFeatures([
+        {
+          type: TerrainType.Building,
+          level: 1,
+          buildingId: 'hall',
+          constructionFactor: 40,
+        },
+      ]),
+    });
+    return {
+      lost: damageTo(blow(battle)),
+      // Three times the collapse's 4, over what the kit divides damage by.
+      clean: Math.ceil(12 / combatState.state.damageDivisor),
+      doubled: Math.ceil(24 / combatState.state.damageDivisor),
+    };
+  };
+  const clean = losses();
+  expect(clean.lost).toBe(clean.clean);
+  const poison = losses('poison');
+  expect(poison.lost).toBe(poison.doubled);
 });
 
 it('falls on a ship below, which does not fall', () => {

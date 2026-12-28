@@ -20,6 +20,7 @@ import {
   hasWorkingMASC,
   hasWorkingSupercharger,
 } from '@/utils/gameplay/movement/movementBoosterState';
+import { postureRefusalsInPlace } from '@/utils/gameplay/movement/postureInPlace';
 import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
@@ -104,6 +105,16 @@ export function buildTacticalActionContext({
     activeUnitHullDown: selectedUnit?.hullDown ?? false,
     activeUnitHeat: selectedUnit?.heat ?? 0,
     activeUnitMpSpentBeforeFall: selectedUnit?.movingOnAfterFall?.mpSpent,
+    ...(selectedUnit && grid && selectedMovementCapability
+      ? {
+          activeUnitPostureRefusals: postureRefusalsInPlace({
+            session,
+            grid,
+            unitId: selectedUnit.id,
+            capability: selectedMovementCapability,
+          }),
+        }
+      : {}),
     activeUnitHasPlannedMovement: hasPlannedMovement(
       plannedMovement,
       selectedUnit,

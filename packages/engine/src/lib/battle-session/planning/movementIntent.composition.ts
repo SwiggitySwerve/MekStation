@@ -22,6 +22,7 @@ import { STANDING_HULL_DOWN_ENTRY_MP_COST } from '@/utils/gameplay/movement/hull
 import { jumpLegMpCost } from '@/utils/gameplay/movement/intentRouting';
 import { moveGears } from '@/utils/gameplay/movement/mixedMove';
 import { postureMoveRefusal } from '@/utils/gameplay/movement/postureMove';
+import { orderStaysDown } from '@/utils/gameplay/movement/proneTurn';
 import { itemAt } from '@/utils/indexed';
 
 export type LocomotionItem = Extract<IIntentItem, { kind: 'locomotion' }>;
@@ -40,6 +41,31 @@ export function isSameHexTurnItem(item: IIntentItem): item is LocomotionItem {
  */
 export function turnsWhileProne(state: IMovementIntentState): boolean {
   return state.items.some(isProneTurnItem);
+}
+
+/**
+ * Whether the draft leaves a unit that is down where it lies: it turns while
+ * prone, or has no route and no order for how the unit ends up, and only
+ * Evades or (hull down) turns (MoveStep.java:2437-2445). `turning` asks about
+ * a draft that is about to turn in its hex.
+ */
+export function staysDown(
+  state: IMovementIntentState,
+  unit: Parameters<typeof orderStaysDown>[0] | undefined,
+  turning = selectSameHexTurn(state) !== undefined,
+): boolean {
+  if (turnsWhileProne(state)) return true;
+  if (!unit) return false;
+  const leavesItDown = state.items.every((item) =>
+    item.kind === 'posture' ? item.action === 'EVADE' : item.legs.length === 0,
+  );
+  return (
+    leavesItDown &&
+    orderStaysDown(unit, {
+      evades: draftsPosture(state, 'EVADE'),
+      turns: turning,
+    })
+  );
 }
 
 export function isProneTurnItem(item: IIntentItem): boolean {
@@ -171,7 +197,7 @@ export interface IComposedMovementDeclaration {
   readonly backward?: true;
   /** Path indexes walked backwards when the legs mix the two directions. */
   readonly backwardHexes?: readonly number[];
-  /** A prone unit turns in its hex and does not get up. */
+  /** A prone or hull-down unit turns or Evades in its hex and stays down. */
   readonly stayProne?: true;
   readonly standUpMode?: 'careful';
   readonly hullDownEntryAttempt?: true;
@@ -189,9 +215,12 @@ export function draftsPosture(
 }
 
 /** What the drafted posture orders add to the declaration. */
-function postureOrders(state: IMovementIntentState) {
+function postureOrders(
+  state: IMovementIntentState,
+  unit?: Parameters<typeof orderStaysDown>[0],
+) {
   return {
-    ...(turnsWhileProne(state) ? { stayProne: true as const } : {}),
+    ...(staysDown(state, unit) ? { stayProne: true as const } : {}),
     ...(draftsPosture(state, 'CAREFUL_STAND')
       ? { standUpMode: 'careful' as const }
       : {}),
@@ -204,31 +233,20 @@ function postureOrders(state: IMovementIntentState) {
   };
 }
 
-/**
- * Why no movement mode can declare the drafted orders together, or null.
- * `plottingRoute` asks for the next waypoint, which leaves the hex and so may
- * lift a refusal.
- */
+/** Why no movement mode can declare the drafted orders together, or null. */
 export function draftRefusal(
   state: IMovementIntentState,
-  plottingRoute = false,
+  unit: Pick<IUnitGameState, 'hullDown'> | undefined,
 ): string | null {
   const move = state.items.find(
     (item): item is LocomotionItem => item.kind === 'locomotion',
   );
   const leavesHex = (move?.legs.length ?? 0) > 0;
-  const order = {
+  return postureMoveRefusal({
     ...postureOrders(state),
-    evades: draftsPosture(state, 'EVADE'),
-  };
-  const refusal = postureMoveRefusal({
-    ...order,
     leavesHex,
-    turns: move !== undefined && !leavesHex,
+    hullDown: unit?.hullDown,
   });
-  return plottingRoute && !postureMoveRefusal({ ...order, leavesHex: true })
-    ? null
-    : refusal;
 }
 
 /**
@@ -296,12 +314,14 @@ export function intentToMovementDeclaration(
   lockedMode: MovementType,
   startHex: IHexCoordinate,
   startFacing: Facing,
+  unit?: Parameters<typeof orderStaysDown>[0],
 ): IComposedMovementDeclaration | null {
   const planned = plannedMovementDeclaration(
     state,
     lockedMode,
     startHex,
     draftFacing(state, startFacing),
+    unit,
   );
   if (!planned) return null;
   const gears = moveGears(planned.path, draftBackwardHexes(state));
@@ -356,12 +376,13 @@ export function plannedMovementDeclaration(
   lockedMode: MovementType,
   startHex: IHexCoordinate,
   startFacing: Facing,
+  unit?: Parameters<typeof orderStaysDown>[0],
 ): IComposedMovementDeclaration | null {
   const locomotion = state.items.find(
     (item): item is LocomotionItem => item.kind === 'locomotion',
   );
   const hasPosture = state.items.some((item) => item.kind === 'posture');
-  const orders = postureOrders(state);
+  const orders = postureOrders(state, unit);
   // Evading is a kind of movement, so it decides the declared type.
   const movementType = draftsPosture(state, 'EVADE')
     ? MovementType.Evade

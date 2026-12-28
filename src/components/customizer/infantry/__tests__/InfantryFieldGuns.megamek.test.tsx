@@ -19,6 +19,7 @@ import {
   InfantryStoreContext,
 } from '@/stores/useInfantryStore';
 import { UnitContract } from '@/types/contracts';
+import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
@@ -30,6 +31,7 @@ import {
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   buildFieldGun,
+  fieldGunAvailability,
   findFieldGunById,
   offeredFieldGuns,
 } from '@/utils/construction/infantry/fieldGuns';
@@ -104,16 +106,23 @@ function sheetGun(state: InfantryState) {
   return data.fieldGuns![0]!;
 }
 
-/** A platoon with one of the offered guns, chosen in the view. */
+/**
+ * A platoon with one of the offered guns, chosen in the view in the gun's own
+ * year and side, then back at the default ones.
+ */
 function platoonWith(id: string): InfantryState {
   const store = newStore();
+  const { year, techBase } = store.getState();
+  const made = fieldGunAvailability(findFieldGunById(id)!);
+  store.setState({ year: made.introductionYear, techBase: made.techBase });
   view(store);
   choose(id);
   cleanup();
+  store.setState({ year, techBase });
   return store.getState();
 }
 
-/** MegaMekLab's list, as far as the catalog has it. */
+/** MegaMekLab's list, as far as the catalog has it, unofficial guns included. */
 const OFFERED = [
   'ac2 ac5 ac10 ac20 lac-2 lac-5 uac-2 uac-5 uac-10 uac-20 rac-2 rac-5',
   'lb-2-x-ac lb-5-x-ac lb-10-x-ac lb-20-x-ac',
@@ -134,7 +143,9 @@ const OFFERED = [
   'improved-gauss-rifle islongtom-registry isprimitivelongtom-registry',
   'issniper-registry isthumper-registry arrow-iv-launcher',
   'clan-arrow-iv-launcher prototypearrowiv-registry long-tom sniper-cannon',
-  'thumper-cannon',
+  'thumper-cannon ultra-ac-2-thb ultra-ac-10-thb ultra-ac-20-thb',
+  'lb-2-x-ac-thb lb-5-x-ac-thb lb-20-x-ac-thb lac-10 lac-20',
+  'clan-rac-10 clan-rac-20 ac-10i ac-15 gac-2 gac-4 gac-6 gac-8 rail-gun',
 ]
   .join(' ')
   .split(' ');
@@ -207,8 +218,8 @@ it('accepts any catalog weapon and refuses what the catalog does not have', () =
     name: weaponId,
   });
   expect(validateFieldGuns(28, [gun('medium-laser')])).toEqual([]);
-  expect(validateFieldGuns(28, [gun('gac-2')])).toEqual([
-    expect.stringContaining('gac-2 is not a weapon in the catalog'),
+  expect(validateFieldGuns(28, [gun('gac-30')])).toEqual([
+    expect.stringContaining('gac-30 is not a weapon in the catalog'),
   ]);
 });
 
@@ -235,8 +246,8 @@ it('a platoon keeps a gun the list does not offer', () => {
 it.each([
   ['islongtom-registry', '25 [AE,S,F]', 1, 2, 30],
   ['thumper-cannon', '5 [DB,AE]', 4, 9, 14],
-  ['arrow-iv-launcher', '20 [AE,S,F]', undefined, undefined, undefined],
-  ['clan-arrow-iv-launcher', '20 [AE,S,F]', undefined, undefined, undefined],
+  ['arrow-iv-launcher', '20 [AE,S,F]', 1, 2, 8],
+  ['clan-arrow-iv-launcher', '20 [AE,S,F]', 1, 2, 9],
 ])(
   'prints %s as artillery',
   (id, damage, shortRange, mediumRange, longRange) => {
@@ -257,7 +268,7 @@ it('leaves Battle Value and cost unavailable for a gun the catalog does not have
       readFileSync(
         'public/data/units/infantry/clan-field-gunners-gauss.json',
         'utf8',
-      ).replace(/CLGaussRifle|clgaussrifle/g, 'CLRotaryAC10'),
+      ).replace(/CLGaussRifle|clgaussrifle/g, 'CLRotaryAC30'),
     ),
   );
   const mapped = mapInfantryDefinition(imported);
@@ -268,7 +279,7 @@ it('leaves Battle Value and cost unavailable for a gun the catalog does not have
   const state = store.getState();
 
   expect(state.bvBreakdown).toBeUndefined();
-  expect(state.bvUnavailableReason).toContain('CLRotaryAC10');
+  expect(state.bvUnavailableReason).toContain('CLRotaryAC30');
 
   render(
     <CustomizerConfirmationProvider
@@ -278,7 +289,7 @@ it('leaves Battle Value and cost unavailable for a gun the catalog does not have
     </CustomizerConfirmationProvider>,
   );
   expect(
-    screen.getAllByTitle(/CLRotaryAC10/).map((item) => item.textContent),
+    screen.getAllByTitle(/CLRotaryAC30/).map((item) => item.textContent),
   ).toEqual(['Transport WtUnavailable', 'BVUnavailable']);
   expect(screen.queryByTestId('infantry-bv-status-item')).toBeNull();
 
@@ -289,11 +300,45 @@ it('leaves Battle Value and cost unavailable for a gun the catalog does not have
 
   const { saved, reopened } = saveAndReopen(state);
   expect(reopened.bvBreakdown).toBeUndefined();
-  expect(() => calculateUnitBV(saved)).toThrow('CLRotaryAC10');
+  expect(() => calculateUnitBV(saved)).toThrow('CLRotaryAC30');
   // A file may list the gun among its equipment rows alone.
   for (const unit of [imported, saved, { ...imported, fieldGuns: undefined }]) {
     expect(calculateUnitCost(unit, catalogPrice)!.unpriced).toContain(
-      'CLRotaryAC10',
+      'CLRotaryAC30',
     );
   }
+});
+
+const listed = (): string[] =>
+  Array.from(
+    screen.getByLabelText('Field Gun Type').querySelectorAll('optgroup option'),
+    (option) => (option as HTMLOptionElement).value,
+  );
+
+it.each([
+  [3025, TechBase.INNER_SPHERE, ['ac5', 'ac-15'], ['gac-2', 'clan-uac-5']],
+  // Extinct from 2915 until 3035.
+  [2950, TechBase.INNER_SPHERE, ['ac5'], ['uac-5']],
+  [3070, TechBase.INNER_SPHERE, ['ac5', 'gac-2'], ['clan-uac-5']],
+  [3070, TechBase.CLAN, ['clan-uac-5', 'ac-15'], ['gac-2', 'lac-2']],
+] as const)(
+  'lists the guns made by %i for a %s platoon',
+  (year, techBase, shown, hidden) => {
+    const store = newStore();
+    store.setState({ year, techBase });
+    view(store);
+
+    const options = listed();
+    expect(options).toEqual(expect.arrayContaining([...shown]));
+    expect(options.filter((id) => hidden.includes(id as never))).toEqual([]);
+  },
+);
+
+it('keeps the gun a platoon has when its year or side no longer offers it', () => {
+  const store = newStore();
+  addGun(store, buildFieldGun(findFieldGunById('gac-2')!));
+  store.setState({ year: 3025 });
+  view(store);
+
+  expect(screen.getByLabelText('Field Gun Type')).toHaveValue('gac-2');
 });

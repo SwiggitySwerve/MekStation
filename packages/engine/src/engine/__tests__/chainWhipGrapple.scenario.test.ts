@@ -6,6 +6,7 @@
  */
 import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
 
+import { physicalOptionsByTarget } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { COMBAT_PHYSICAL_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatPhysicalBaselineSchemaPack';
 import {
   GameEventType,
@@ -28,6 +29,7 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import { applyMovementDeclared } from '@/utils/gameplay/gameState/actionLocking';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
@@ -41,7 +43,12 @@ import {
   evaluateWeaponMountArc,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
-import { duel as adjacentDuel, strike, type MeleeBattle } from './meleeBattle';
+import {
+  declared,
+  duel as adjacentDuel,
+  strike,
+  type MeleeBattle,
+} from './meleeBattle';
 import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 
 /** 40 tons, lance left, chain whip right, Triple Strength Myomer. */
@@ -84,6 +91,65 @@ it.each([
   expect(strike(battle, 'grapple', [6, 6]).resolved).toMatchObject({
     attackType: 'grapple',
     hit: true,
+  });
+});
+
+// GrappleAttackAction.getWeaponMod, BreakGrappleAttackAction: classes apart.
+describe('a grapple between a 40-ton and a 100-ton Mech', () => {
+  const shownFor = (
+    battle: MeleeBattle,
+    id: string,
+    at: string,
+    type: string,
+  ) => {
+    const live = battle.session.getSession();
+    const tonnages = new Map(
+      ['attacker', 'target'].map((unit) => [
+        unit,
+        battle.session.getUnitTonnage(unit)!,
+      ]),
+    );
+    return physicalOptionsByTarget(
+      live,
+      tonnages,
+      id,
+      createRecoveredGridFromSession(live),
+    )[at]?.find(({ attackType }) => attackType === type)?.toHit;
+  };
+
+  const weightClass = (value: number) =>
+    expect.arrayContaining([
+      expect.objectContaining({ name: 'Weight class difference', value }),
+    ]);
+
+  it('adds two classes to the lighter one, shown and rolled, and takes two from the heavier one breaking free', () => {
+    const battle = adjacentDuel(NIGHT_STALKER, undefined, undefined, [
+      'tacops_grappling',
+    ]);
+    const shown = shownFor(battle, 'attacker', 'target', 'grapple');
+    expect(shown?.modifiers).toEqual(weightClass(2));
+
+    const grapple = strike(battle, 'grapple', [6, 6]);
+    expect(grapple.declared?.toHitNumber).toBe(shown?.finalToHit);
+    expect(grapple.resolved).toMatchObject({
+      hit: true,
+      toHitNumber: shown?.finalToHit,
+    });
+
+    const { session } = battle;
+    while (
+      session.getSession().currentState.phase !== GamePhase.PhysicalAttack
+    ) {
+      session.advancePhase();
+    }
+    session.completePhysicalAttack('attacker');
+    const free = shownFor(battle, 'target', 'attacker', 'break-grapple');
+    expect(free?.modifiers).toEqual(weightClass(-2));
+    const from = session.getSession().events.length;
+    session.applyPhysicalAttack('target', 'attacker', 'break-grapple');
+    expect(declared(session.getSession().events.slice(from))[0]).toMatchObject({
+      toHitNumber: free?.finalToHit,
+    });
   });
 });
 

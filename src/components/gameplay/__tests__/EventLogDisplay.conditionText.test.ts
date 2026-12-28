@@ -432,6 +432,11 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     'Left the battlefield by the north edge',
   ],
   [
+    GameEventType.UnitRetreated,
+    { unitId: 'a', retreatEdge: 'north', turn: 3, capturedBy: 'b' },
+    'Captured: carried off by Raven over the north edge',
+  ],
+  [
     GameEventType.SpottingDeclared,
     { unitId: 'a', targetId: 'b', turn: 3 },
     'Spotting Raven for indirect fire',

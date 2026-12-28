@@ -185,6 +185,7 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 - **Beast-mounted infantry has no Mount or Dismount.** 24 December 2026.
 - **Piloting checks are rolled after every phase, as in MegaMek.** 25 December 2026. Finished replays stay as they were.
 - **Laying charges and detonating stay hidden from the other side until they happen.** 24 December 2026.
+- **A carried-off squad is captured.** 27 December 2026, "Captured, as MegaMek". A squad swarming a unit that flees leaves the map with it, captured (`TWGameManager.java:6411-6432`). In a campaign the owner of a captured squad has it back only by holding the field, and the side that captured it gets what captured units already give (MekHQ `ResolveScenarioTracker.java:610-680`). A squad on a unit that a skid or sideslip pushes off the map leaves with it too, but is not captured (`:4765-4775`): its owner always has it back, field or no field. Built.
 - **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes". The later answer on [a player who steps away](#joining-and-returning) also applies.
 - **Replays and online matches draw mechs at their real size.** 22 December 2026, "yes".
 
@@ -207,6 +208,13 @@ Answers of 23 December 2026.
 - **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
 - **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". Replaced on 25 December 2026: with [nobody free to lead](#leading-and-going-back), the app referees. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
 - **Node 26.** "switch to 26", for the project and, next to Node 24, on the development machine.
+
+Answers of 27 December 2026.
+
+- **Seventeen unofficial field guns are added to the catalog,** with the ammunition they lacked and MegaMek's values: "Add all 17". No other records.
+- **Precision rounds for AC/5, AC/10 and AC/20 are added:** "Add all three".
+- **A 'Mech with a Partial Wing shows its jets and its total jump:** "Show jets and total". The printed sheet follows MegaMekLab; atmosphere and damage stay out of the editor.
+- **Armor-piercing autocannon rounds come as many to the ton as in MegaMek:** 36 for the AC/2 and 16 for the AC/5, not 22 and 10. Their Battle Value is MegaMek's too, 5 and 9 a ton.
 
 ## Building MekStation
 

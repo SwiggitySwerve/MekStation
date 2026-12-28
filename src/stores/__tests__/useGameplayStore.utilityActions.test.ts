@@ -406,9 +406,9 @@ describe('useGameplayStore utility actions', () => {
       from: start,
       to: start,
       facing: Facing.North,
-      movementType: MovementType.Stationary,
+      movementType: MovementType.Walk,
       mpUsed: 1,
-      heatGenerated: 0,
+      heatGenerated: 1,
       hexesMoved: 0,
       steps: [{ kind: 'goProne', index: 0, at: start, mpCost: 1 }],
     });

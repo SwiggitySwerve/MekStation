@@ -7,6 +7,7 @@ import type { UnitExitReason } from '@/utils/gameplay/unitOperability';
 import {
   GameEventType,
   type GameSide,
+  type IUnitRetreatedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isSmallUnitRecord } from '@/utils/gameplay/infantry/smallUnitLocations';
 
@@ -34,7 +35,9 @@ export function readDeltaExitReason(
       case GameEventType.UnitEjected:
         return 'ejected';
       case GameEventType.UnitRetreated:
-        return 'retreated';
+        return (event.payload as IUnitRetreatedPayload).capturedBy === undefined
+          ? 'retreated'
+          : 'captured';
       default:
         break;
     }

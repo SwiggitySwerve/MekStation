@@ -1,4 +1,5 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { getWeightClass, MECH_WEIGHT_CLASSES } from '@/types/enums/WeightClass';
 
 import { getBreakGrappleAttackToHitModifiers } from './breakGrappleEligibility';
 import { getBrushOffAttackToHitModifiers } from './brushOffEligibility';
@@ -39,6 +40,18 @@ import {
   type IPhysicalModifier,
   type IPhysicalToHitResult,
 } from './types';
+
+/** The two weight classes a grapple or a break compares, light 1 to assault 4. */
+function grappleWeightClasses(input: IPhysicalAttackInput) {
+  const of = (tonnage: number | undefined): number | undefined =>
+    tonnage === undefined
+      ? undefined
+      : MECH_WEIGHT_CLASSES.indexOf(getWeightClass(tonnage));
+  return {
+    attackerWeightClass: input.attackerWeightClass ?? of(input.attackerTonnage),
+    targetWeightClass: input.targetWeightClass ?? of(input.targetTonnage),
+  };
+}
 
 export function calculateBrushOffToHit(
   input: IPhysicalAttackInput,
@@ -128,8 +141,7 @@ export function grappleToHitNumber(
     attackerHasActiveTsm: attackerHasActiveTsm(input),
     attackerUnitKind: grappleUnitKind(input.attackerUnitType),
     targetUnitKind: grappleUnitKind(input.targetUnitType),
-    attackerWeightClass: input.attackerWeightClass,
-    targetWeightClass: input.targetWeightClass,
+    ...grappleWeightClasses(input),
   });
 
   const modifiers: IPhysicalModifier[] = grappleModifiers.modifiers.map(
@@ -192,8 +204,7 @@ export function calculateBreakGrappleToHit(
       input.rightArmAesFunctional === true,
     attackerUnitKind: grappleUnitKind(input.attackerUnitType),
     targetUnitKind: grappleUnitKind(input.targetUnitType),
-    attackerWeightClass: input.attackerWeightClass,
-    targetWeightClass: input.targetWeightClass,
+    ...grappleWeightClasses(input),
   });
 
   if (breakGrappleModifiers.automaticSuccess) {

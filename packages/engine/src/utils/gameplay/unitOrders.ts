@@ -65,7 +65,7 @@ import {
   mayOrderMineLaying,
   mineLayingStatus,
 } from './minefields/mineDispensers';
-import { layMinesByOrder } from './minefields/mineLaying';
+import { layMinesAfterMove, layMinesByOrder } from './minefields/mineLaying';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
@@ -372,7 +372,13 @@ export function giveUnitOrder(
     order === 'detonate-charges' ||
     order === 'lay-mines-after-move'
       ? session
-      : passPhaseActivation(session, unitId);
+      : // Mines ordered for the end of the move go down before a shutdown
+        // takes effect (MovePathHandler.java:3079,3317).
+        layMinesAfterMove(
+          passPhaseActivation(session, unitId),
+          unitId,
+          dice?.grid,
+        );
   // The activation passed above; the order keeps the phase it was given in.
   const ordered = appendEvent(
     acted,

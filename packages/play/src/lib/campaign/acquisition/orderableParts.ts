@@ -28,7 +28,10 @@ import {
   priceGroup,
   type PriceTech,
 } from '@/types/campaign/options/priceGroups';
-import { RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
+import {
+  RULES_LEVEL_ORDER,
+  UNOFFICIAL_LEVEL_ORDER,
+} from '@/types/enums/RulesLevel';
 import { isNativeMegaMekWeaponMount } from '@/utils/construction/catalogWeight';
 import {
   getEquipmentDependencyRevision,
@@ -205,14 +208,16 @@ export function systemPartRefusal(
 ): string | undefined {
   const { partId, ratedAs = partId, name, rulesLevel } = part;
   const year = levelYear(campaign);
+  const tabled = partRulesLevel(ratedAs, year);
+  // A level that does not follow the year is the system's own, except that an
+  // unofficial one, the Dual cockpit, is so in every year.
+  const byTable = year !== undefined || tabled === UNOFFICIAL_LEVEL_ORDER;
   return limitRefusal(
     campaign,
     {
       id: partId,
       name,
-      level:
-        (year === undefined ? undefined : partRulesLevel(ratedAs, year)) ??
-        RULES_LEVEL_ORDER[rulesLevel],
+      level: (byTable ? tabled : undefined) ?? RULES_LEVEL_ORDER[rulesLevel],
       introduced:
         factionIntroductionYear(campaign, ratedAs) ?? part.introductionYear,
     },

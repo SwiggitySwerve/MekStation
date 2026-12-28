@@ -1,6 +1,7 @@
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-
-import { terrainFeaturesFromString } from '../terrainEncoding';
+import {
+  type ITerrainFeature,
+  TerrainType,
+} from '@/types/gameplay/TerrainTypes';
 
 export type ThrashAttackInvalidReason =
   | 'FriendlyTarget'
@@ -34,15 +35,14 @@ const BLOCKING_TERRAIN: Partial<
   [TerrainType.Building]: 'building',
 };
 
-export function thrashBlockingTerrainsForHexTerrain(
-  terrain: string | undefined,
+/** What of a hex's terrain stops a thrash (ThrashAttackAction.java:142-151). */
+export function thrashBlockingTerrainsForFeatures(
+  features: readonly ITerrainFeature[],
 ): readonly ThrashAttackBlockingTerrain[] {
-  return terrainFeaturesFromString(terrain ?? '').flatMap(
-    ({ type, fuelTankElevation }) => {
-      if (fuelTankElevation !== undefined) return ['fuel-tank'];
-      return BLOCKING_TERRAIN[type] ?? [];
-    },
-  );
+  return features.flatMap(({ type, fuelTankElevation }) => {
+    if (fuelTankElevation !== undefined) return ['fuel-tank'];
+    return BLOCKING_TERRAIN[type] ?? [];
+  });
 }
 
 interface IThrashAttackEligibilityInput {

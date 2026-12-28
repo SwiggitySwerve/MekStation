@@ -51,6 +51,7 @@ const AMMO_EXCLUSIONS = byId([
     ammo-thunderbolt-5-semi-guided enhancedlrm10-semi-guided
     enhancedlrm15-semi-guided enhancedlrm20-semi-guided
     enhancedlrm5-semi-guided ac-2-ap-ammo ac-2-precision-ammo ac-5-ap-ammo
+    ac-5-precision-ammo ac-10-precision-ammo ac-20-precision-ammo
     lb-2-x-ammo lb-5-x-ammo
     ammo-lrm-5-fragmentation ammo-lrm-10-fragmentation ammo-lrm-15-fragmentation
     ammo-lrm-20-fragmentation clan-ammo-lrm-5-fragmentation

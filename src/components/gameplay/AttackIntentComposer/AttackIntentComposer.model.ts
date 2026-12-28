@@ -53,7 +53,10 @@ import {
 } from '@/types/gameplay/CombatLocationTypes';
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
-import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import {
+  artilleryWeapon,
+  mapSheetRangeText,
+} from '@/utils/gameplay/artillery/artilleryWeapons';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import { coolantPodUse } from '@/utils/gameplay/coolantPods';
@@ -158,16 +161,19 @@ function listedWeaponStats(weapon: IWeaponStatus): IListedWeaponStats | null {
     : typeof weapon.damage === 'string' && weapon.damage.trim() !== ''
       ? weapon.damage.trim()
       : null;
+  const sheets = mapSheetRangeText(weapon.id, weapon.name);
   const { short, medium, long } = weapon.ranges ?? {};
   const ranges =
+    !sheets &&
     isListedNumber(short) &&
     isListedNumber(medium) &&
     isListedNumber(long) &&
     long > 0
       ? { short, medium, long }
       : null;
-  if (heat === null && damage === null && ranges === null) return null;
-  return { heat, damage, ranges };
+  if (heat === null && damage === null && ranges === null && !sheets)
+    return null;
+  return { heat, damage, ranges, ...(sheets && { sheets }) };
 }
 
 interface IWeaponPaletteRowBuildContext {

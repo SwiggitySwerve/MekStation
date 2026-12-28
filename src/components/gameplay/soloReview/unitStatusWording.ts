@@ -1,9 +1,9 @@
 /**
  * The status ladder for a unit's recorded end state, shared by the solo
  * review and the victory screen's unit table: destroyed first, then an
- * exit (ejected before retreated), then a crippled platoon or squad, then
- * shutdown. Pure wording; callers
- * decide what to show for a unit with no recorded state.
+ * exit (ejected, then retreated or captured), then a crippled platoon or
+ * squad, then shutdown. Pure wording; callers decide what to show for a unit
+ * with no recorded state.
  */
 import type { IUnitGameState } from '@/types/gameplay';
 
@@ -15,6 +15,7 @@ export type UnitStatusKind =
   | 'destroyed'
   | 'ejected'
   | 'retreated'
+  | 'captured'
   | 'crippled'
   | 'shutdown'
   | 'operational';
@@ -22,7 +23,12 @@ export type UnitStatusKind =
 export function unitStatusKind(
   state: Pick<
     IUnitGameState,
-    'destroyed' | 'hasEjected' | 'hasRetreated' | 'shutdown' | 'combatState'
+    | 'destroyed'
+    | 'hasEjected'
+    | 'hasRetreated'
+    | 'capturedBy'
+    | 'shutdown'
+    | 'combatState'
   >,
 ): UnitStatusKind {
   if (state.destroyed) return 'destroyed';
@@ -41,6 +47,7 @@ export const UNIT_STATUS_LABEL: Record<UnitStatusKind, string> = {
   destroyed: 'Destroyed',
   ejected: 'Ejected',
   retreated: 'Retreated',
+  captured: 'Captured',
   crippled: 'Crippled',
   shutdown: 'Shutdown',
   operational: 'Operational',
