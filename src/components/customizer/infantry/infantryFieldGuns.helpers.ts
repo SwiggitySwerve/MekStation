@@ -6,11 +6,13 @@ import type {
   InfantryState,
 } from '@/unit-editor/infantryState';
 
+import { isAvailableToUnit } from '@/stores/useEquipmentStore.filters';
 import { useInfantryStore } from '@/stores/useInfantryStore';
 import { calculatePlatoonStrength } from '@/unit-editor/infantryState';
 import {
   buildFieldGun,
   fieldGunRuleFacts,
+  fieldGunAvailability,
   findFieldGunById,
   maxFieldGuns,
   offeredFieldGuns,
@@ -81,6 +83,16 @@ export function useInfantryFieldGunControls(
   const troopers = useInfantryStore(calculatePlatoonStrength);
   const removed = useInfantryStore((s) => s.removedFieldGuns);
   const installations = useInfantryStore((s) => s.mountedInstallations);
+  const year = useInfantryStore((s) => s.year);
+  const techBase = useInfantryStore((s) => s.techBase);
+  // The equipment list's year and technology filter, as it starts out.
+  const catalog = useMemo(
+    () =>
+      offeredFieldGuns().filter((gun) =>
+        isAvailableToUnit(fieldGunAvailability(gun), year, techBase),
+      ),
+    [year, techBase],
+  );
 
   const facts = useMemo(() => fieldGuns.map(fieldGunRuleFacts), [fieldGuns]);
   // With no gun left, the last ones taken away still say what there was.
@@ -166,7 +178,7 @@ export function useInfantryFieldGunControls(
 
   return {
     fieldGuns,
-    catalog: offeredFieldGuns(),
+    catalog,
     troopers,
     crews: facts.map((gun) => gun.crew),
     selectedType,

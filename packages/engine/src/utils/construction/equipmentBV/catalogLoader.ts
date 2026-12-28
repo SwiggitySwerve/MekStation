@@ -170,6 +170,12 @@ function toCatalogEntry(
     ...(typeof item.introductionYear === 'number'
       ? { introductionYear: item.introductionYear }
       : {}),
+    ...(typeof item.extinctionYear === 'number'
+      ? { extinctionYear: item.extinctionYear }
+      : {}),
+    ...(typeof item.reintroductionYear === 'number'
+      ? { reintroductionYear: item.reintroductionYear }
+      : {}),
     ...(typeof item.clanIntroductionYear === 'number' ||
     item.clanIntroductionYear === null
       ? { clanIntroductionYear: item.clanIntroductionYear }

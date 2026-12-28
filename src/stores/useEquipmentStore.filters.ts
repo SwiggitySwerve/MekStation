@@ -9,6 +9,7 @@ import {
 } from '@/utils/equipment/ammunitionCompatibility';
 import {
   equipmentTechLabel,
+  type IEquipmentTechSide,
   isOfTechBase,
 } from '@/utils/equipment/equipmentTechSide';
 import { roundTonnage } from '@/utils/physical/tonnage';
@@ -176,16 +177,21 @@ function matchesAvailability(
   filters: EquipmentFilters,
   unitContext: UnitContext,
 ): boolean {
-  if (!filters.hideUnavailable) return true;
-  if (
-    unitContext.unitYear !== null &&
-    !isAvailableInYear(item, unitContext.unitYear)
-  ) {
-    return false;
-  }
   return (
-    unitContext.unitTechBase === null ||
-    isOfTechBase(item, unitContext.unitTechBase)
+    !filters.hideUnavailable ||
+    isAvailableToUnit(item, unitContext.unitYear, unitContext.unitTechBase)
+  );
+}
+
+/** Made in the unit's year and for its technology; an unknown one passes. */
+export function isAvailableToUnit(
+  item: IEquipmentTechSide & Parameters<typeof isAvailableInYear>[0],
+  year: number | null,
+  techBase: TechBase | null,
+): boolean {
+  return (
+    (year === null || isAvailableInYear(item, year)) &&
+    (techBase === null || isOfTechBase(item, techBase))
   );
 }
 

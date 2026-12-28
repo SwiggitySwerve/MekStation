@@ -19,6 +19,7 @@ import {
   InfantryStoreContext,
 } from '@/stores/useInfantryStore';
 import { UnitContract } from '@/types/contracts';
+import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
@@ -30,6 +31,7 @@ import {
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   buildFieldGun,
+  fieldGunAvailability,
   findFieldGunById,
   offeredFieldGuns,
 } from '@/utils/construction/infantry/fieldGuns';
@@ -104,12 +106,19 @@ function sheetGun(state: InfantryState) {
   return data.fieldGuns![0]!;
 }
 
-/** A platoon with one of the offered guns, chosen in the view. */
+/**
+ * A platoon with one of the offered guns, chosen in the view in the gun's own
+ * year and side, then back at the default ones.
+ */
 function platoonWith(id: string): InfantryState {
   const store = newStore();
+  const { year, techBase } = store.getState();
+  const made = fieldGunAvailability(findFieldGunById(id)!);
+  store.setState({ year: made.introductionYear, techBase: made.techBase });
   view(store);
   choose(id);
   cleanup();
+  store.setState({ year, techBase });
   return store.getState();
 }
 
@@ -298,4 +307,38 @@ it('leaves Battle Value and cost unavailable for a gun the catalog does not have
       'CLRotaryAC30',
     );
   }
+});
+
+const listed = (): string[] =>
+  Array.from(
+    screen.getByLabelText('Field Gun Type').querySelectorAll('optgroup option'),
+    (option) => (option as HTMLOptionElement).value,
+  );
+
+it.each([
+  [3025, TechBase.INNER_SPHERE, ['ac5', 'ac-15'], ['gac-2', 'clan-uac-5']],
+  // Extinct from 2915 until 3035.
+  [2950, TechBase.INNER_SPHERE, ['ac5'], ['uac-5']],
+  [3070, TechBase.INNER_SPHERE, ['ac5', 'gac-2'], ['clan-uac-5']],
+  [3070, TechBase.CLAN, ['clan-uac-5', 'ac-15'], ['gac-2', 'lac-2']],
+] as const)(
+  'lists the guns made by %i for a %s platoon',
+  (year, techBase, shown, hidden) => {
+    const store = newStore();
+    store.setState({ year, techBase });
+    view(store);
+
+    const options = listed();
+    expect(options).toEqual(expect.arrayContaining([...shown]));
+    expect(options.filter((id) => hidden.includes(id as never))).toEqual([]);
+  },
+);
+
+it('keeps the gun a platoon has when its year or side no longer offers it', () => {
+  const store = newStore();
+  addGun(store, buildFieldGun(findFieldGunById('gac-2')!));
+  store.setState({ year: 3025 });
+  view(store);
+
+  expect(screen.getByLabelText('Field Gun Type')).toHaveValue('gac-2');
 });

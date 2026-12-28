@@ -10,6 +10,8 @@ import type {
   IInfantryFieldGun,
 } from '@/types/unit/InfantryInterfaces';
 
+import { TechBase } from '@/types/enums/TechBase';
+import { sharedTechFlag } from '@/utils/equipment/equipmentTechSide';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 
 import { getNativeAmmoBVGroup } from '../battleValueAmmo';
@@ -207,6 +209,19 @@ let known: readonly IFieldGunCatalogEntry[] | undefined;
 export function offeredFieldGuns(): readonly IFieldGunCatalogEntry[] {
   offered ??= OFFERED.map(catalogGun);
   return offered;
+}
+
+/** When and for whom a listed gun is made, read as an equipment list item. */
+export function fieldGunAvailability(gun: IFieldGunCatalogEntry) {
+  const record = getEquipmentEntry(gun.name)!;
+  const rawTechBase = String(record.techBase);
+  return {
+    introductionYear: record.introductionYear!,
+    extinctionYear: record.extinctionYear,
+    reintroductionYear: record.reintroductionYear,
+    techBase: rawTechBase === 'CLAN' ? TechBase.CLAN : TechBase.INNER_SPHERE,
+    ...sharedTechFlag(rawTechBase),
+  };
 }
 
 const knownFieldGuns = (): readonly IFieldGunCatalogEntry[] =>
