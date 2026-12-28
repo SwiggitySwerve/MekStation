@@ -9,6 +9,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { useIntentComposerMap } from '@/components/gameplay/battleMovement/useIntentComposerMap';
+import { MovementTraversalCommands } from '@/components/gameplay/TacticalActionDock/commands/movementTraversalCommands';
 import {
   catalogBattle,
   type ICatalogBattleSetting,
@@ -30,10 +31,14 @@ import {
   MovementType,
   type IMovementDeclaredPayload,
   type IMovementIntentState,
+  type ITacticalCommandContext,
   type PostureActionType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { createUnitFellEvent } from '@/utils/gameplay/gameEvents';
+import {
+  createHeatGeneratedEvent,
+  createUnitFellEvent,
+} from '@/utils/gameplay/gameEvents';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { calculateTargetEvasionModifier } from '@/utils/gameplay/toHit/movementModifiers';
 
@@ -847,5 +852,172 @@ describe('posture orders drafted in the movement composer', () => {
         goProneAttempt: true,
       }),
     ).toMatchObject({ valid: false, details: 'A jump cannot end prone' });
+  });
+
+  const destroyGyro = (atlas: ReturnType<typeof movingAtlas>, hits: number) => {
+    for (let hit = 0; hit < hits; hit++) {
+      destroySlot(atlas.battle, 'Gyro', 'center_torso');
+    }
+  };
+
+  const order = (
+    atlas: ReturnType<typeof movingAtlas>,
+    movementType: MovementType,
+    turn: number,
+    options?: { stayProne?: true; hullDownEntryAttempt?: true },
+  ) => {
+    const { position, facing } = atlas.unit();
+    atlas.session.applyMovement(
+      'attacker',
+      position,
+      (facing + turn) % 6,
+      movementType,
+      [position],
+      undefined,
+      options,
+    );
+  };
+
+  // MoveStep.java:2626-2638: prone with a destroyed gyro a 'Mech may only turn
+  // one hexside, so it cannot evade.
+  it('does not let a prone unit with a destroyed gyro evade', () => {
+    const atlas = movingAtlas('prone');
+    destroyGyro(atlas, 2);
+
+    const button = MovementTraversalCommands.find(
+      (command) => command.id === 'movement.evade',
+    )!;
+    expect(
+      button.availability({
+        phase: GamePhase.Movement,
+        activeUnitId: 'attacker',
+        canAct: true,
+        activeUnitProne: true,
+        activeUnitHeat: 0,
+        activeUnitComponentDamage: atlas.unit().componentDamage,
+        movementCapability: atlas.session.getMovementCapability('attacker')!,
+      } as ITacticalCommandContext),
+    ).toEqual({
+      available: false,
+      reason: 'With a destroyed gyro a prone unit cannot evade.',
+    });
+    const evade = draft(atlas, [['EVADE', 0]]);
+    expect(lockable(atlas, evade)).toEqual([]);
+    expect(lockable(atlas, turned(atlas, evade, 1).intent)).toEqual([]);
+    for (const turn of [0, 1]) {
+      order(atlas, MovementType.Evade, turn, { stayProne: true });
+    }
+    expect(declared(atlas)).toBeUndefined();
+  });
+
+  // MoveStep.java:2638-2664: any other 'Mech without tracks spends no MP.
+  it('does not turn a hull-down unit with a destroyed gyro', () => {
+    const atlas = movingAtlas('hullDown');
+    destroyGyro(atlas, 2);
+    const { facing } = atlas.unit();
+
+    expect(lockable(atlas, turned(atlas, draft(atlas, []), 1).intent)).toEqual(
+      [],
+    );
+    order(atlas, MovementType.Walk, 1, { stayProne: true });
+
+    expect(atlas.unit().facing).toBe(facing);
+  });
+
+  // MoveStep.java:2256, MovePathHandler.java:1282-1286: a 'Mech that evades is
+  // running, in its hex too, and one that is not prone can fall.
+  it.each([
+    ['standing', undefined, undefined, true],
+    ['going hull down', undefined, { hullDownEntryAttempt: true }, true],
+    ['hull-down', 'hullDown', { stayProne: true }, true],
+    ['prone', 'prone', { stayProne: true }, false],
+  ] as const)(
+    'rolls for a damaged gyro when a %s unit evades in its hex',
+    (_name, posture, options, rolls) => {
+      const atlas = movingAtlas(posture);
+      destroyGyro(atlas, 1);
+
+      order(atlas, MovementType.Evade, 0, options);
+
+      expect(declared(atlas)).toMatchObject({
+        movementType: MovementType.Evade,
+      });
+      expect(
+        newEvents(atlas).some(
+          (event) => event.type === GameEventType.PSRTriggered,
+        ),
+      ).toBe(rolls);
+      // The dice roll 3 and 3, so the check fails and it goes down.
+      if (rolls) {
+        atlas.session.advancePhase();
+        expect(atlas.unit()).toMatchObject({ prone: true });
+        expect(atlas.unit().hullDown).not.toBe(true);
+      }
+    },
+  );
+
+  // HullDownStep.java:62-92: from prone, hull down costs 1 MP and no stand.
+  it('goes hull down from prone on 1 Walk MP', () => {
+    const atlas = movingAtlas('prone');
+    recordEvent(atlas.session, (game, sequence) =>
+      createHeatGeneratedEvent({
+        gameId: game.id,
+        sequence,
+        turn: game.currentState.turn,
+        phase: game.currentState.phase,
+        unitId: 'attacker',
+        amount: 10,
+        source: 'weapons',
+        newTotal: 10,
+      }),
+    );
+    const intent = draft(atlas, [['HULL_DOWN', 1]]);
+
+    expect(lockable(atlas, intent)).toContain(MovementType.Walk);
+    lockIn(intent, MovementType.Walk);
+
+    expect(declared(atlas)).toMatchObject({ mpUsed: 1 });
+    expect(atlas.unit()).toMatchObject({ hullDown: true, prone: false });
+  });
+
+  // MoveStep.java:3188-3189, HeatResolver.java:91-94: after a careful stand the
+  // move counts as one whatever follows, so evading costs a walk's heat and is
+  // no running for a damaged gyro.
+  it("takes a walk's heat to evade after a careful stand", () => {
+    const stand = (postures: Parameters<typeof draft>[1]) => {
+      useGameplayStore.getState().reset();
+      const atlas = movingAtlas('prone');
+      destroyGyro(atlas, 1);
+      const intent = draft(atlas, postures);
+      const [mode] = lockable(atlas, intent);
+      const budget = selectRouteCheckedBudgetOptions(
+        intent,
+        {
+          capability: atlas.session.getMovementCapability('attacker')!,
+          currentHeat: 0,
+          unit: atlas.unit(),
+          unitId: 'attacker',
+          session: atlas.session.getSession(),
+        },
+        { grid: atlas.session.getGrid() },
+      ).find((option) => option.mode === mode)!;
+      lockIn(intent, mode);
+      return {
+        shown: budget.heatGenerated,
+        declared: declared(atlas)!.heatGenerated,
+        rolls: newEvents(atlas).filter(
+          (event) => event.type === GameEventType.PSRTriggered,
+        ).length,
+        evading: atlas.unit().isEvading === true,
+      };
+    };
+
+    const still = stand([['CAREFUL_STAND', 3]]);
+    const evading = stand([
+      ['CAREFUL_STAND', 3],
+      ['EVADE', 0],
+    ]);
+
+    expect(evading).toEqual({ ...still, evading: true });
   });
 });

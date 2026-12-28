@@ -33,10 +33,9 @@ import {
 } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
-import { hexEquals } from '@/utils/gameplay/hexMath';
 import { validateCommitReadiness } from '@/utils/gameplay/movement/commitValidationContext';
 import {
-  orderStaysDown,
+  ownHexOrderStaysDown,
   validateProneTurn,
 } from '@/utils/gameplay/movement/proneTurn';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
@@ -273,10 +272,10 @@ function GroundMoveOrder({
                 movementType,
                 ...(backward ? { backward } : {}),
                 // In its own hex a turn or an Evade does not get it up.
-                ...(hexEquals(selectedHex, unit.position) &&
-                orderStaysDown(unit, {
-                  evades: movementType === MovementType.Evade,
-                  turns: facing !== unit.facing,
+                ...(ownHexOrderStaysDown(unit, {
+                  to: selectedHex,
+                  facing,
+                  movementType,
                 })
                   ? { stayProne: true }
                   : {}),

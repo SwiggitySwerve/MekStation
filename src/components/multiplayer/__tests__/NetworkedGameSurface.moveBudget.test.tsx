@@ -501,6 +501,30 @@ describe('hosted move commit follows the drafted mode budget', () => {
     });
   });
 
+  // TurnStep.java:76-99: the preview prices the turn as the order it sends, with
+  // no hull-down exit to pay for.
+  it('previews a turn that stays hull down at 1 MP a hexside', () => {
+    // Heat 10 leaves this walk-3 'Mech 1 Walk MP.
+    const session = withMover(mirror(), { hullDown: true, heat: 10 });
+    const context = networkedMoverContext(
+      session,
+      [],
+      GameSide.Player,
+      CAPABILITIES,
+    )!;
+    const { position, facing } = session.currentState.units['player-1'];
+
+    const turn = accepted(
+      previewNetworkedMove(session, context, {
+        to: position,
+        facing: ((facing + 1) % 6) as Facing,
+        movementType: MovementType.Walk,
+      }),
+    );
+
+    expect(turn).toMatchObject({ mpCost: 1, reservedMp: 0 });
+  });
+
   it('leaves the server to decide when no capability was supplied', () => {
     const { mirrorSession, send } = renderSurface(undefined);
     const to = freeNeighbour(mirrorSession);

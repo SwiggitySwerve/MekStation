@@ -14,6 +14,7 @@ import { itemAt } from '@/utils/indexed';
 
 import { getGoProneMpCost } from '../gameSessionProne';
 import { hexEquals } from '../hexMath';
+import { isCarefulStand } from '../standUpRules';
 import {
   BACKWARD_LEVEL_BLOCKED,
   backwardCapability,
@@ -38,7 +39,10 @@ import {
 } from './costContext';
 import { buildMovementEventPath } from './eventPath';
 import { groundTurnRulesForUnit } from './groundTurnRules';
-import { getHullDownEntryCost } from './hullDownExit';
+import {
+  getHullDownEntryCost,
+  hullDownSupportDestroyedReason,
+} from './hullDownExit';
 import { clearingJamMoveRefusal } from './jamClearingMove';
 import {
   lateralShiftUnitContextForUnit,
@@ -46,6 +50,7 @@ import {
 } from './lateralShift';
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
+import { calculateMovementHeat } from './modifiers';
 import { mpSpentBeforeFall } from './movingOnAfterFall';
 import {
   goProneRefusal,
@@ -121,6 +126,10 @@ export function validateCommittedMovement(
   input: ICommittedMovementValidationInput,
 ): CommittedMovementValidationResult {
   const inHex = hexEquals(input.unit.position, input.to);
+  const staysPut = inHex && input.facing === input.unit.facing;
+  if (input.hullDownEntryAttempt && staysPut && input.unit.prone) {
+    return validateProneHullDownInPlace(input);
+  }
   const move = validateMove({
     ...input,
     unit: moverBeforeProne(input.unit, input.goProneAttempt && inHex),
@@ -128,9 +137,69 @@ export function validateCommittedMovement(
   if (input.goProneAttempt && move.valid) {
     return withGoProneAfterMove(input, move);
   }
-  const staysPut = inHex && input.facing === input.unit.facing;
-  if (!input.hullDownEntryAttempt || staysPut || !move.valid) return move;
+  if (!input.hullDownEntryAttempt || staysPut || !move.valid) {
+    return atCarefulStandHeat(input, move);
+  }
   return withHullDownAfterMove(input, move);
+}
+
+/**
+ * After a careful stand the whole move counts as one, so it takes a walk's heat
+ * even when it also evades (MoveStep.java:3188-3189, HeatResolver.java:91-94).
+ */
+function atCarefulStandHeat(
+  input: ICommittedMovementValidationInput,
+  move: CommittedMovementValidationResult,
+): CommittedMovementValidationResult {
+  if (!move.valid || !(input.unit.prone || input.unit.hullDown)) return move;
+  const capability = buildCommittedMovementContext(input)?.movementCapability;
+  if (!capability || !isCarefulStand(capability, input.standUpMode ?? 'normal'))
+    return move;
+  return {
+    ...move,
+    heatGenerated: calculateMovementHeat(MovementType.Walk, 0, capability),
+  };
+}
+
+/**
+ * A prone 'Mech that goes hull down where it lies pays for the hull down alone
+ * and does not stand first (HullDownStep.java:62-92).
+ */
+function validateProneHullDownInPlace(
+  input: ICommittedMovementValidationInput,
+): CommittedMovementValidationResult {
+  const move = validateMove({
+    ...input,
+    stayProne: undefined,
+    unit: { ...input.unit, prone: false },
+  });
+  const context = move.valid ? buildCommittedMovementContext(input) : null;
+  if (!move.valid || !context) return move;
+  const mpCost =
+    move.mpCost + getHullDownEntryCost(input.unit, context.movementCapability);
+  const lost = hullDownSupportDestroyedReason(
+    input.unit,
+    context.movementCapability,
+  );
+  if (lost) {
+    return {
+      valid: false,
+      reason: 'InvalidDestination',
+      details: lost,
+      mpCost,
+      heatGenerated: 0,
+    };
+  }
+  if (mpCost + mpSpentBeforeFall(input.unit) > context.maxCost) {
+    return {
+      valid: false,
+      reason: 'InsufficientMP',
+      details: `Going hull down costs ${mpCost} MP`,
+      mpCost,
+      heatGenerated: move.heatGenerated,
+    };
+  }
+  return { ...move, mpCost };
 }
 
 /**

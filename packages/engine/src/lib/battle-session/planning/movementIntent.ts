@@ -68,6 +68,7 @@ import {
   mpSpentBeforeFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { moverBeforeProne } from '@/utils/gameplay/movement/postureMove';
+import { proneTurnRefusal } from '@/utils/gameplay/movement/proneTurn';
 import { sprintBlockedReason } from '@/utils/gameplay/movement/sprint';
 import {
   hasPendingStandaloneStandUp,
@@ -75,6 +76,7 @@ import {
   resolveStandingPostureAccounting,
 } from '@/utils/gameplay/movement/standaloneStandUp';
 import { getEnvironmentalMaxMP } from '@/utils/gameplay/movement/validation';
+import { isCarefulStand } from '@/utils/gameplay/standUpRules';
 
 export {
   draftRefusal,
@@ -425,6 +427,8 @@ function buildBudgetOption(input: {
   readonly budgetMp: number;
   readonly ledgerMp: number;
   readonly jumpHexes: number;
+  /** The gait the move's heat is charged at. */
+  readonly heatMode: MovementType;
   /** Heat of the try to get up this option starts with. */
   readonly standingHeat: number;
   readonly movementHeatProfile: MovementHeatProfile | undefined;
@@ -438,11 +442,15 @@ function buildBudgetOption(input: {
     ledgerMp,
     affordable: ledgerMp <= budgetMp,
     heatGenerated:
-      calculateMovementHeat(mode, mode === MovementType.Jump ? jumpHexes : 0, {
-        movementHeatProfile,
-        partialWingJumpBonus: input.partialWingJumpBonus,
-        atmosphere: input.atmosphere,
-      }) + input.standingHeat,
+      calculateMovementHeat(
+        input.heatMode,
+        mode === MovementType.Jump ? jumpHexes : 0,
+        {
+          movementHeatProfile,
+          partialWingJumpBonus: input.partialWingJumpBonus,
+          atmosphere: input.atmosphere,
+        },
+      ) + input.standingHeat,
     attackerToHitModifier: calculateAttackerMovementModifier(mode),
   };
 }
@@ -477,6 +485,10 @@ export function selectBudgetOptions(
     : context.capability;
 
   const { capability } = context;
+  // Evading after a careful stand is still one (MoveStep.java:3188-3189).
+  const carefulStand =
+    draftsPosture(state, 'CAREFUL_STAND') &&
+    isCarefulStand(effectiveCapability, 'careful');
   const hasBackwardLeg = state.items.some(
     (item) =>
       item.kind === 'locomotion' && item.legs.some((leg) => leg.backward),
@@ -510,7 +522,18 @@ export function selectBudgetOptions(
       continue;
     }
     if (resolvedUnit && movingOnRefusal(resolvedUnit, mode)) continue;
-    if (mode === MovementType.Evade && effectiveCapability.evadeBarred) {
+    if (
+      mode === MovementType.Evade &&
+      (effectiveCapability.evadeBarred ||
+        (resolvedUnit?.prone &&
+          proneTurnRefusal(
+            resolvedUnit,
+            effectiveCapability,
+            context.session?.config.optionalRules,
+            0,
+            true,
+          )))
+    ) {
       continue;
     }
     const budgetMp = getEnvironmentalMaxMP(
@@ -553,6 +576,7 @@ export function selectBudgetOptions(
           implicitStandingCost +
           (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0),
         jumpHexes,
+        heatMode: carefulStand ? MovementType.Walk : mode,
         standingHeat:
           !stays &&
           orderUnit &&

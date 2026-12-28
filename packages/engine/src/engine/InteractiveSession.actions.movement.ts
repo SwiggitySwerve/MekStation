@@ -336,6 +336,17 @@ export function applyInteractiveSessionMovement(
         [from],
         { hullDownEntryAttempt: true },
       );
+      // Evading is running, and a hull-down 'Mech can fall.
+      if (evades) {
+        session = appendInteractiveMovementTerrainEffects(session, {
+          grid: input.grid,
+          unitId: input.unitId,
+          fromFacing: unit.facing,
+          capability: movementCapability,
+          d6Roller: d6RollerFromDice(input.diceRoller ?? roll2d6),
+          checkRoller: createD6Roller(input.diceRoller ?? roll2d6),
+        });
+      }
       session = lockMovement(session, input.unitId);
       return session;
     }

@@ -40,13 +40,33 @@ describe('movementCommands', () => {
       hullDown.availability(
         makeCtx({
           activeUnitProne: false,
-          movementCapability: { walkMP: 1, runMP: 2, jumpMP: 0 },
+          movementCapability: {
+            walkMP: 1,
+            runMP: 2,
+            jumpMP: 0,
+            evadeBarred: 'A unit with a hip critical cannot evade',
+          },
         }),
       ),
     ).toEqual({
       available: false,
       reason: 'Needs 2 MP to enter hull-down.',
     });
+  });
+
+  // An evading 'Mech is running (MoveStep.java:2256), so hull down may take its
+  // running MP.
+  it('offers hull down on 1 Walk MP to a unit that can evade', () => {
+    const hullDown = commands.find((c) => c.id === 'movement.hullDown')!;
+
+    expect(
+      hullDown.availability(
+        makeCtx({
+          activeUnitProne: false,
+          movementCapability: { walkMP: 1, runMP: 2, jumpMP: 0 },
+        }),
+      ),
+    ).toEqual({ available: true });
   });
 
   it('go prone commits a 0 MP hull-down posture action for Mek-style units', () => {

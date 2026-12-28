@@ -1,13 +1,16 @@
 /**
  * Orders that leave a unit down. A prone or hull-down 'Mech may turn and Evade
  * in its hex without getting up, at 1 MP a hexside, up to the MP of its gait
- * (MegaMek 48fcb2f64 MoveStep.java:2428-2446, TurnStep.java:76-99). Prone with
- * a destroyed gyro, the turn must leave at most 1 MP used
- * (MoveStep.java:2626-2638).
+ * (MegaMek 48fcb2f64 MoveStep.java:2428-2446, TurnStep.java:76-99). With a
+ * destroyed gyro a prone 'Mech may only turn, leaving at most 1 MP used
+ * (MoveStep.java:2626-2638), and a hull-down one spends no MP
+ * (MoveStep.java:2638-2664).
  */
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   MovementType,
+  type Facing,
+  type IHexCoordinate,
   type IMovementCapability,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -52,8 +55,33 @@ export function orderStaysDown(
 }
 
 /**
+ * Whether an order to end in the unit's own hex leaves it down
+ * (`orderStaysDown`), so the preview and the order sent agree. Only a walk, a
+ * run or an Evade does.
+ */
+export function ownHexOrderStaysDown(
+  unit: Parameters<typeof orderStaysDown>[0] &
+    Pick<IUnitGameState, 'position' | 'facing'>,
+  order: {
+    readonly to: IHexCoordinate;
+    readonly facing: Facing;
+    readonly movementType: MovementType;
+  },
+): boolean {
+  const { movementType } = order;
+  const evades = movementType === MovementType.Evade;
+  return (
+    (evades ||
+      movementType === MovementType.Walk ||
+      movementType === MovementType.Run) &&
+    hexEquals(order.to, unit.position) &&
+    orderStaysDown(unit, { evades, turns: order.facing !== unit.facing })
+  );
+}
+
+/**
  * Why this unit may not turn `turnMp` worth of hexsides where it lies, apart
- * from the MP of its gait; null when it may.
+ * from the MP of its gait, or Evade there; null when it may.
  */
 export function proneTurnRefusal(
   unit: Pick<
@@ -68,6 +96,7 @@ export function proneTurnRefusal(
   capability: IMovementCapability,
   optionalRules: readonly string[] | undefined,
   turnMp = 1,
+  evades = false,
 ): string | null {
   if (!unit.prone && !unit.hullDown) {
     return 'Only a prone unit may turn while prone';
@@ -78,13 +107,19 @@ export function proneTurnRefusal(
   ) {
     return "Only a 'Mech may turn while prone";
   }
-  return unit.prone &&
-    turnMp > 0 &&
-    unit.componentDamage &&
+  const gyroDestroyed =
+    unit.componentDamage !== undefined &&
     isGyroDestroyedForType(unit.componentDamage, unit.gyroType, {
       optionalRules,
-    }) &&
-    mpSpentBeforeFall(unit) + turnMp > 1
+    });
+  if (!gyroDestroyed) return null;
+  if (!unit.prone) {
+    return turnMp > 0
+      ? 'With a destroyed gyro a hull-down unit cannot turn'
+      : null;
+  }
+  if (evades) return 'With a destroyed gyro a prone unit cannot evade';
+  return turnMp > 0 && mpSpentBeforeFall(unit) + turnMp > 1
     ? 'With a destroyed gyro a prone unit turns one hexside only, before using other MP'
     : null;
 }
@@ -145,6 +180,7 @@ export function validateProneTurn(
     capability,
     input.optionalRules,
     turnMp,
+    evades,
   );
   if (refusal) return refuse(refusal);
 

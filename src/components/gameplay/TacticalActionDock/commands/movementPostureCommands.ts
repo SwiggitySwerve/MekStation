@@ -170,7 +170,11 @@ const MovementHullDownCommand: ITacticalCommand = {
       MovementType.Walk,
       heatPenalty,
     );
-    if (effectiveWalkMP < hullDownEntryCost) {
+    // An evading 'Mech is running (MoveStep.java:2256), so it has that MP.
+    const evadeMP = ctx.movementCapability.evadeBarred
+      ? 0
+      : getMaxMP(ctx.movementCapability, MovementType.Evade, heatPenalty);
+    if (Math.max(effectiveWalkMP, evadeMP) < hullDownEntryCost) {
       return {
         available: false,
         reason:

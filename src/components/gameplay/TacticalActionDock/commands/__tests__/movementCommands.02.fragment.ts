@@ -168,7 +168,12 @@ describe('movementCommands', () => {
               left_leg: { [ActuatorType.HIP]: true },
             },
           }),
-          movementCapability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+          movementCapability: {
+            walkMP: 2,
+            runMP: 3,
+            jumpMP: 0,
+            evadeBarred: 'A unit with a hip critical cannot evade',
+          },
         }),
       ),
     ).toEqual({
