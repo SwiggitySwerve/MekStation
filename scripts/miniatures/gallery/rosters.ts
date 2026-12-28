@@ -12,6 +12,7 @@ import { describeMountStyle } from '@/components/gameplay/miniatureWorkshop/load
 import { isValidLocationForConfig } from '@/types/construction/mechConfigHelpers';
 import { isWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
 import { JUMP_JET_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
+import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
 
 import { stockMounts } from '../mounts/checks';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
@@ -81,7 +82,13 @@ export function rosterStatus(
   ).length;
   const missing = roster.unresolved.length + unsupported;
   const physical = weapons.length + toolCount(roster);
-  const disagreement = missing === 0 && listedEmpty !== (physical === 0);
+  // The manifest lists a version when the game's roster is empty, and the game
+  // counts a TAG there although no module is drawn for it.
+  const designators = roster.warnings.filter((w) =>
+    w.startsWith('designator:'),
+  ).length;
+  const disagreement =
+    missing === 0 && listedEmpty !== (physical + designators === 0);
   const issues = missing + estimated + Number(disagreement);
   return {
     weapons,
@@ -143,6 +150,9 @@ export async function readGalleryRoster(
         style.family === 'melee' ||
         (mount.category && isWeaponCategory(mount.category));
       warnings.push((weapon ? 'missing-style:' : 'fitting:') + instanceId);
+      const { equipmentId, name } = mount;
+      if (isTagDesignatorWeapon({ id: equipmentId, name }))
+        warnings.push('designator:' + instanceId);
     }
     loadout.push(mount);
   }

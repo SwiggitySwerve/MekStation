@@ -320,3 +320,12 @@ describe('the Automatic appearance with weapon mounts', () => {
     expect(document.querySelector('img')?.src).not.toContain(mount.id);
   });
 });
+
+it('names the original designer beside the adapter of a print in the picker', () => {
+  render(<AppearanceSelect designId="cicada-cda-2a" />);
+  expect(
+    screen.getByRole('option', {
+      name: /· adapted from JediMaveriC, after olve3dtlac$/,
+    }),
+  ).toBeInTheDocument();
+});

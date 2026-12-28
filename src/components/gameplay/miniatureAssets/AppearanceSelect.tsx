@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
 
+import type { IMiniatureCredit } from './pack';
+
 import { availableModels, stockModel, modelCredit } from './catalog';
 import { liveStockBody } from './liveBody';
 import { ModelThumbnail } from './ModelThumbnail';
@@ -12,6 +14,18 @@ import {
 } from './preferences';
 
 const NO_CHOICES: ReadonlyMap<string, string> = new Map();
+
+/** A print in the list: its name, who made it and, for a print after another
+ * person's design, whose design. */
+function optionName(
+  name: string,
+  { author, originalAuthor, licenseCovers }: IMiniatureCredit,
+): string {
+  const by = (licenseCovers === 'changes' ? 'adapted from ' : '') + author;
+  return (
+    name + ' · ' + by + (originalAuthor ? ', after ' + originalAuthor : '')
+  );
+}
 
 export function AppearanceSelect({
   designId,
@@ -69,11 +83,7 @@ export function AppearanceSelect({
             <option key={m.id} value={m.id}>
               {m.mountTrial
                 ? 'Weapon mount · ' + m.name
-                : m.name +
-                  (modelCredit(m).licenseCovers === 'changes'
-                    ? ' · adapted from '
-                    : ' · ') +
-                  modelCredit(m).author}
+                : optionName(m.name, modelCredit(m))}
             </option>
           ))}
         </select>

@@ -278,6 +278,18 @@ describe('a partial build', () => {
   const set = (target: object, field: string, value: unknown) =>
     Object.assign(target, { [field]: value });
 
+  it('refuses kept files which carry another adaptation sentence', async () => {
+    const save = jest.fn();
+    await expect(
+      keeping(
+        (pack) => set(pack, 'changes', 'Changed another way.'),
+        nothing,
+        save,
+      ),
+    ).rejects.toThrow(/Name it in --models/);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('refuses an installed entry which was not built from its recipe', async () => {
     await expect(
       keeping((pack) =>

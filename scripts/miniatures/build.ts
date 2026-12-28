@@ -60,14 +60,16 @@ function sourceIndex(
   );
 }
 
-/** The credit written into a model's files. */
+/** The credit written into a model's files. `sentence` is the one about
+ * adaptations at the time of that build. */
 function fileCredit(
   source: IMiniatureCredit,
   originals: readonly string[],
+  sentence = changes,
 ): string {
   const { title, author, originalAuthor, listing, license } = source;
   // MekStation's own work is no adaptation: its note says whose it is.
-  const last = author === 'MekStation' ? source.note : changes;
+  const last = author === 'MekStation' ? source.note : sentence;
   if (!last) throw Error('MekStation’s own work needs a note: ' + title);
   return [
     title,
@@ -115,7 +117,7 @@ function keptModel(
     asset.name !== entry.name ||
     asset.designId !== entry.designId ||
     asset.unarmed !== entry.bare ||
-    fileCredit(credit, originalsOf(asset)) !==
+    fileCredit(credit, originalsOf(asset), pack.changes) !==
       fileCredit(row.source, originalsOf(entry))
   )
     throw Error(
