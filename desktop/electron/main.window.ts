@@ -10,6 +10,7 @@ import { SettingsService } from '../services/local/SettingsService';
 import { IDesktopAppConfig } from './main.config';
 import { pendingPageDataFile, restartApp, undoImport } from './main.import';
 import { MATCHES_DIR, prepareMatchStorage } from './main.matchStorage';
+import { miniatureDirectory } from './main.miniatures';
 import { adoptOlderReplays } from './main.replayStorage';
 import {
   getEmbeddedServer,
@@ -190,6 +191,10 @@ function buildAppWindow(
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.js'),
       sandbox: true,
+      additionalArguments:
+        app.isPackaged && !config.developmentMode
+          ? ['--desktop-miniatures']
+          : [],
       webSecurity: !config.developmentMode,
     },
     icon: getAppIcon(),
@@ -381,6 +386,9 @@ function packagedServer(
             path.join(serverCwd, 'data'),
           ),
           REPLAY_LIBRARY_ROOT: userDataPath,
+          MEKSTATION_MODEL_DIR: app.isPackaged
+            ? miniatureDirectory(userDataPath)
+            : undefined,
         },
         serverPath: path.join(serverCwd, 'server.js'),
       });

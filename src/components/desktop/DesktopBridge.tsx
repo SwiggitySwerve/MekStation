@@ -40,6 +40,29 @@ export function DesktopBridge({
 }: {
   readonly api: IElectronAPI;
 }): React.ReactElement | null {
+  // The desktop is interactive before any pack work starts, including disk checks.
+  useEffect(() => {
+    if (!api.miniatures) return;
+    const idle = window.requestIdleCallback(() => {
+      void api.miniatures?.('status').catch(() => undefined);
+    });
+    const stop = api.onMiniaturesArrived?.((previews) =>
+      window.dispatchEvent(
+        new Event(
+          previews
+            ? 'mekstation:previews-ready'
+            : 'mekstation:miniatures-ready',
+        ),
+      ),
+    );
+    const wake = () => void api.miniatures?.('wake').catch(() => undefined);
+    window.addEventListener('online', wake);
+    return () => {
+      window.cancelIdleCallback(idle);
+      stop?.();
+      window.removeEventListener('online', wake);
+    };
+  }, [api]);
   const router = useRouter();
   const { showToast } = useToast();
   const [importFiles, setImportFiles] = useState<readonly File[] | null>(null);

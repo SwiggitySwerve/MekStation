@@ -17,6 +17,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/desktop-update-windows.yml'
+      - 'desktop/electron/main.miniatures.ts'
+      - 'scripts/miniatures/fetch/disk.ts'
       - 'desktop/electron/main.matchStorage.ts'
       - 'desktop/electron/main.replayStorage.ts'
       - 'desktop/electron/main.window.ts'
@@ -63,7 +65,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: desktop-update-passed
-          key: desktop-update-windows-${{ hashFiles('.github/workflows/desktop-update-windows.yml', 'desktop/electron/main.matchStorage.ts', 'desktop/electron/main.replayStorage.ts', 'desktop/electron/main.window.ts', 'desktop/installer/**', 'desktop/package-lock.json', 'electron-builder.yml', 'scripts/desktop-update/**') }}
+          key: desktop-update-windows-${{ hashFiles('.github/workflows/desktop-update-windows.yml', 'desktop/electron/main.miniatures.ts', 'scripts/miniatures/fetch/disk.ts', 'desktop/electron/main.matchStorage.ts', 'desktop/electron/main.replayStorage.ts', 'desktop/electron/main.window.ts', 'desktop/installer/**', 'desktop/package-lock.json', 'electron-builder.yml', 'scripts/desktop-update/**') }}
           lookup-only: true
 
   build:
@@ -82,6 +84,9 @@ jobs:
         uses: ./.github/actions/setup-node-and-install
         with:
           fetch-assets: 'true'
+
+      - name: Replace a miniature after Windows releases its file lock
+        run: node --import tsx scripts/desktop-update/locked-model.mts
 
       - name: Build Next.js application
         run: npm run build
@@ -137,7 +142,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      # All cases at once would hold 14 of the account's 20 runners.
+      # All cases at once would hold 15 of the account's 20 runners.
       max-parallel: 4
       matrix:
         case:
@@ -155,6 +160,7 @@ jobs:
           - both-installs
           - both-installs-update
           - no-old-matches
+          - miniature-uninstall
     steps:
       - name: Checkout code
         uses: actions/checkout@v6

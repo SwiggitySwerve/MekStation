@@ -5,6 +5,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { DesktopMiniatures } from '@/components/settings/DesktopMiniatures';
+import { useElectron } from '@/components/settings/useElectron';
 import { PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { multiplayerPreviewLabel } from '@/lib/multiplayer/modeAvailability';
@@ -62,6 +64,7 @@ function compendiumDescription(counts: ICatalogCounts | null): React.ReactNode {
 export default function HomePage(): React.ReactElement {
   const multiplayerLabel = multiplayerPreviewLabel();
   const counts = useCatalogCounts();
+  const api = useElectron();
 
   const cards: NavigationCard[] = [
     {
@@ -114,6 +117,7 @@ export default function HomePage(): React.ReactElement {
       subtitle="Build BattleMechs by TechManual rules, then play them."
       maxWidth="narrow"
     >
+      <DesktopMiniatures api={api} summary />
       <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
           <li key={card.href}>

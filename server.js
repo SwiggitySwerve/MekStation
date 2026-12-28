@@ -174,8 +174,40 @@ function loadSameHostGuard() {
   return require('./packages/server/src/lib/api/sameHostGuard.ts');
 }
 
-/** Answer a request the shared server did not: dev's manifest, then Next. */
+// Only desktop sets this folder. The reader accepts current manifest entries
+// and checks the bytes before serving them, even across a pack upgrade.
+let modelReader;
+async function serveDesktopModel(req, res, pathname) {
+  const folder = process.env.MEKSTATION_MODEL_DIR;
+  if (
+    !folder ||
+    !isStandaloneRuntime ||
+    !/^\/miniature(s|-mounts)\//.test(pathname) ||
+    !['GET', 'HEAD'].includes(req.method)
+  )
+    return false;
+  modelReader ??= require(path.join(appDir, 'desktop-models.cjs')).modelReader(
+    path.join(appDir, 'public'),
+    folder,
+  );
+  const data = await (await modelReader)(pathname);
+  if (!data) return false;
+  res.writeHead(200, {
+    'Content-Type': pathname.endsWith('.webp')
+      ? 'image/webp'
+      : pathname.endsWith('.glb')
+        ? 'model/gltf-binary'
+        : 'application/octet-stream',
+    'Content-Length': data.length,
+    'Cache-Control': 'no-store',
+  });
+  res.end(req.method === 'HEAD' ? undefined : data);
+  return true;
+}
+
+/** Answer a request the shared server did not: desktop assets, dev's manifest, then Next. */
 async function handleRequest(req, res, parsedUrl) {
+  if (await serveDesktopModel(req, res, parsedUrl.pathname)) return;
   if (
     serveDevClientMiddlewareManifest({
       dev,
