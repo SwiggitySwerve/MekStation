@@ -214,6 +214,7 @@ Answers of 27 December 2026.
 - **Seventeen unofficial field guns are added to the catalog,** with the ammunition they lacked and MegaMek's values: "Add all 17". No other records.
 - **Precision rounds for AC/5, AC/10 and AC/20 are added:** "Add all three".
 - **A 'Mech with a Partial Wing shows its jets and its total jump:** "Show jets and total". The printed sheet follows MegaMekLab; atmosphere and damage stay out of the editor.
+- **Armor-piercing autocannon rounds come as many to the ton as in MegaMek:** 36 for the AC/2 and 16 for the AC/5, not 22 and 10. Their Battle Value is MegaMek's too, 5 and 9 a ton.
 
 ## Building MekStation
 

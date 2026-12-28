@@ -437,6 +437,16 @@ const INTENDED_SHIFTS = [
       ['printingAmmoShots'],
     ]),
   },
+  {
+    reason:
+      'Armor-piercing rounds come 36 to the ton for the AC/2 and 16 for the AC/5, the standard shots over five quarters (ARMOR_PIERCING_MUNITION_MUTATOR, AmmoType.java:1054-1066), not 22 and 10.',
+    rows: [
+      ['AC/2 Armor-Piercing Ammo', 'ac-2-ap-ammo', '#22', '#36'],
+      ['AC/5 Armor-Piercing Ammo', 'ac-5-ap-ammo', '#10', '#16'],
+    ].flatMap(([name, id, old, now]) =>
+      [name, id].map((key) => [key, old, now, ['printingAmmoShots']]),
+    ),
+  },
 ];
 
 async function capture(root, inputs) {

@@ -4,6 +4,8 @@
  * 48fcb2f64a1b TWRulesAmmo.java:50-88, ACAPHandler.java:176,
  * TWDamageManager.java:714-721,3163-3186). Hardened and Ferro-Lamellor armor
  * do not reduce their damage (TWDamageManager.java:3485-3490,3615-3619).
+ * A ton holds four fifths of the standard rounds and is worth as much
+ * Battle Value (AmmoType.java:1054-1066,16643-16644).
  */
 import {
   GameEventType,
@@ -13,6 +15,7 @@ import {
   type IAttackDeclaredPayload,
   type ILocationDamage,
 } from '@/types/gameplay';
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
 import { absorbWithArmor } from '@/utils/gameplay/damage/specialArmor';
 
@@ -38,6 +41,50 @@ function withRounds(slotName: string): CatalogUnitFile {
 }
 
 const ARMOR_PIERCING = withRounds('AC/5 Armor-Piercing Ammo');
+
+/** An Atlas with this autocannon and two tons of these rounds. */
+function atlasWith(size: number, slots: number, rounds: string) {
+  const base = readCatalogUnit(
+    'battlemechs/2-star-league/standard/Atlas AS7-D',
+  );
+  return {
+    ...base,
+    equipment: [
+      ...(base.equipment as { id: string }[]).filter(
+        ({ id }) => id !== 'ac-20',
+      ),
+      { id: `ac-${size}`, location: 'RIGHT_TORSO' },
+    ],
+    criticalSlots: {
+      ...base.criticalSlots,
+      RIGHT_TORSO: [
+        ...Array<string>(slots).fill(`Autocannon/${size}`),
+        rounds,
+        rounds,
+      ],
+    },
+  };
+}
+
+// Size, slots, shots per ton, MegaMek 0.51.01.17's BV for the 'Mech.
+describe.each([
+  [2, 1, 36, 1734],
+  [5, 4, 16, 1775],
+])('AC/%i armor-piercing rounds', (size, slots, shots, bv) => {
+  const unit = atlasWith(size, slots, `IS Armor-Piercing Ammo AC/${size}`);
+
+  it(`come ${shots} to the ton`, () => {
+    const { ammoState } = adapted(unit, GameSide.Player, 'a');
+    const bins = Object.values(ammoState ?? {}).filter(
+      (bin) => bin.weaponType === `ac-${size}`,
+    );
+    expect(bins.map((bin) => bin.maxRounds)).toEqual([shots, shots]);
+  });
+
+  it("are worth the standard rounds' Battle Value", () => {
+    expect(calculateUnitBV(unit)).toBe(bv);
+  });
+});
 
 /**
  * Fire the AC/5: attack 6+6, a hit on the Atlas's center torso (3+4), then the
@@ -68,7 +115,7 @@ describe('armor-piercing AC/5 rounds', () => {
     expect(bins.length).toBeGreaterThan(0);
     for (const bin of bins) {
       expect(bin).toMatchObject({
-        maxRounds: 10,
+        maxRounds: 16,
         munition: 'armor-piercing',
       });
     }
