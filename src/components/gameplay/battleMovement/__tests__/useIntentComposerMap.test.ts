@@ -627,18 +627,17 @@ describe('useIntentComposerMap steps', () => {
     board: IHexGrid = grid,
     mover = capability,
     session?: IGameSession,
-    { orders = unit, optionalRules = [] as readonly string[] } = {},
   ) =>
     renderHook(() =>
       useIntentComposerMap({
         active: true,
         unitId: unit.id,
-        unit: orders,
+        unit: session?.currentState.units[unit.id] ?? unit,
         session,
         capability: mover,
         grid: board,
         environmentalConditions: undefined,
-        optionalRules,
+        optionalRules: session?.config.optionalRules ?? [],
       }),
     ).result;
   const total = () =>
@@ -739,7 +738,6 @@ describe('useIntentComposerMap steps', () => {
       grid,
       { walkMP: 3, runMP: 5, jumpMP: 0, unitHeight: 1 },
       buildSessionForHook({ unitState: prone }),
-      { orders: prone },
     );
     // 1 MP where it lies. On the way: up 2, a hex 1, hull down 2.
     act(() => useGameplayStore.getState().addPostureAction('HULL_DOWN', 1));
@@ -765,7 +763,6 @@ describe('useIntentComposerMap steps', () => {
         movementHeatProfile: 'mek',
       },
       { ...session, config: { ...session.config, optionalRules } },
-      { optionalRules },
     );
     act(() => useGameplayStore.getState().addPostureAction('GO_PRONE', 1));
     // A run of 3 pays for two hexes and the drop; a sprint of 4 for three.

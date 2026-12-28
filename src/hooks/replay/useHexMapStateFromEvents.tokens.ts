@@ -53,7 +53,7 @@ export interface UnitAccumulator {
   hullDown?: boolean;
   /** A move that ends by going prone is under way. */
   goingProne?: boolean;
-  /** Bogged down; a jump may free it (`movement/stuckState.ts`). */
+  /** Bogged down; a jump or a roll may free it (`movement/stuckState.ts`). */
   isStuck?: boolean;
   canUnstickByJumping?: boolean;
   damagedLocations: ReadonlySet<string>;

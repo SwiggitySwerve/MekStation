@@ -28,8 +28,10 @@ export function matchViewerHead(
    */
   stream?: FogAccess,
 ): MatchViewerHead | undefined {
-  if (!journalEnabled && servedBranchId === null) return undefined;
   const numbering = cursors.numberingMark(playerId);
+  // Without a journal a stream needs a name only once it was numbered again.
+  if (!journalEnabled && servedBranchId === null && numbering === undefined)
+    return undefined;
   const streamGeneration = createHash('sha256')
     .update(
       JSON.stringify([

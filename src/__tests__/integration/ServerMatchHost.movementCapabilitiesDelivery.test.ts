@@ -32,7 +32,7 @@
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { Facing, IGameSession, IUnitToken } from '@/types/gameplay';
+import type { Facing, IGameSession } from '@/types/gameplay';
 
 import {
   networkedGroundRange,
@@ -80,7 +80,6 @@ const SEAT_OF = {
 } as Record<GameSide, string>;
 const ATLAS = 'player-1-atlas-as7-d';
 const MARAUDER = 'opponent-1-marauder-mad-3r';
-/** The viewer's tokens are not needed: the mover is always an occupant. */
 
 function matchMeta(): IMatchMeta {
   const now = '2026-12-17T00:00:00.000Z';

@@ -25,6 +25,7 @@ import type {
   IMovementDeclaredPayload,
   IMovementInterruptedPayload,
   IPhaseChangedPayload,
+  IPSRResolvedPayload,
   ITerrainChangedPayload,
   ITransferDamagePayload,
   ITrooperKilledPayload,
@@ -61,7 +62,10 @@ import {
 } from '@/utils/gameplay/gameState/movementPosture';
 import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
+import {
+  applyJumpUnstick,
+  applyUnstickRoll,
+} from '@/utils/gameplay/movement/stuckState';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { logger } from '@/utils/logger';
 
@@ -140,6 +144,11 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   },
   [GameEventType.MovementLocked]: applyMoveEndEvent,
   [GameEventType.UnitStuck]: applyMoveEndEvent,
+  [GameEventType.PSRResolved]: (event, context) => {
+    const payload = event.payload as IPSRResolvedPayload;
+    const acc = context.accumulators.get(payload.unitId);
+    if (acc) Object.assign(acc, applyUnstickRoll(acc, payload));
+  },
   [GameEventType.DamageApplied]: applyDamageAppliedEvent,
   [GameEventType.LocationDestroyed]: applyLocationDestroyedEvent,
   [GameEventType.TransferDamage]: applyTransferDamageEvent,
