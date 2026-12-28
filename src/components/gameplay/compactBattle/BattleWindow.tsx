@@ -7,6 +7,9 @@ import { GameSide } from '@/types/gameplay';
 import { sideColor } from '../sideLook';
 import styles from './BattleWindow.module.css';
 
+// For native elements and map controls that keep their own tag and ref.
+export const battleWindowClass = styles.window;
+
 type Place = 'round' | 'orders' | 'unit' | 'hex' | 'tools' | 'playback';
 
 interface IWindowProps extends React.ComponentPropsWithRef<'div'> {
@@ -81,7 +84,7 @@ export function BattleHeading({
         aria-label={title}
         title={fullUnit ? title + ' · ' + fullUnit : title}
       >
-        {label}
+        <span data-heading-action="">{label}</span>
         {unit && side && (
           <>
             {' '}
@@ -165,6 +168,18 @@ export function BattleDialog({
       aria-describedby={describedBy}
       aria-modal="true"
       className={styles.dialog}
+      onClick={(event) => {
+        // Native dialog backdrops dispatch their click on the dialog itself.
+        if (event.target !== event.currentTarget) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < box.left ||
+          event.clientX >= box.right ||
+          event.clientY < box.top ||
+          event.clientY >= box.bottom
+        )
+          onCancel();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         onCancel();
@@ -345,7 +360,6 @@ export function BattleMessages({
     <div
       className={styles.messages}
       hidden={folded}
-      data-map-fit-inset={!folded || undefined}
       data-map-label-inset={!folded || undefined}
     >
       <ol aria-label="Battle messages">

@@ -14,10 +14,11 @@ import type { IAutomaticSteps } from './useAutomaticSteps';
 
 import { BattleLogRow } from '../battleLog/BattleLogRow';
 import { type IReplayLogRow, replayLog } from '../battleLog/replayLogRows';
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 
 const BUTTON =
-  'text-tactical-text hover:bg-tactical-surface-hover focus-visible:outline-tactical-primary min-h-11 min-w-11 rounded-control px-3 text-xs font-semibold focus-visible:outline-2';
+  'text-tactical-text hover:bg-tactical-text/10 focus-visible:outline-tactical-primary min-h-11 min-w-11 rounded-control px-3 text-xs font-semibold focus-visible:outline-2';
 
 /** One stop reason, "name: what", with the icon of a standard "what". The name
  * is never read for words. */
@@ -107,7 +108,7 @@ export function AutomaticStepsStrip({
       // and the map frames the units clear of it.
       data-folded={folded || undefined}
       data-map-fit-inset={open ? undefined : ''}
-      className="bg-tactical-surface/95 border-tactical-border-strong text-tactical-text rounded-control pointer-events-auto flex max-h-full min-h-0 max-w-full flex-col border text-sm shadow-lg"
+      className={`${battleWindowClass} text-tactical-text-strong pointer-events-auto flex max-h-full min-h-0 max-w-full flex-col text-sm`}
     >
       <div role="status">
         {stoppedBy.length > 0 ? (

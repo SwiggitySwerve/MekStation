@@ -177,6 +177,10 @@ export function CommandDeck({
                 availability.available ? [] : [availability.reason],
               ),
             );
+            const needsUnit =
+              scope === 'unit' &&
+              reasons.size === 1 &&
+              entries.every((entry) => !entry.availability.available);
             return (
               <BattleSection
                 key={scope}
@@ -184,17 +188,19 @@ export function CommandDeck({
                 role="group"
                 aria-label={scope === 'unit' ? 'Unit orders' : 'Battle orders'}
               >
-                <div className="grid grid-cols-2">
-                  {entries.map(({ command, availability }) => (
-                    <CommandButton
-                      key={command.id}
-                      command={command}
-                      availability={availability}
-                      showReason={!availability.available && reasons.size > 1}
-                      onActivate={(trigger) => onDispatch(command, trigger)}
-                    />
-                  ))}
-                </div>
+                {!needsUnit && (
+                  <div className="grid grid-cols-2">
+                    {entries.map(({ command, availability }) => (
+                      <CommandButton
+                        key={command.id}
+                        command={command}
+                        availability={availability}
+                        showReason={!availability.available && reasons.size > 1}
+                        onActivate={(trigger) => onDispatch(command, trigger)}
+                      />
+                    ))}
+                  </div>
+                )}
                 {reasons.size === 1 && (
                   <BattleRow data-refusal>{[...reasons][0]}</BattleRow>
                 )}

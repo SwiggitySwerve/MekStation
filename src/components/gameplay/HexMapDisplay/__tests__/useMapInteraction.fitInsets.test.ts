@@ -383,3 +383,18 @@ it('fits floating desktop Match Details for both players, leaving spectator fram
   role.dataset.viewerRole = 'spectator';
   expect(measureFitInsets(map, viewport)).toEqual([]);
 });
+
+it('leaves the two result rows clear even before opening the roster on a short phone', () => {
+  const root = document.createElement('div');
+  root.innerHTML = '<div data-map-fit-inset data-battle-result></div>';
+  const result = root.firstElementChild!;
+  result.getBoundingClientRect = () =>
+    ({ left: 320, top: 52, width: 240, height: 45 }) as DOMRect;
+  const frame = measureFitFrame(root, {
+    left: 0,
+    top: 0,
+    width: 568,
+    height: 320,
+  });
+  expect(frame.insets).toEqual([{ x: 320, y: 52, width: 240, height: 135 }]);
+});

@@ -13,7 +13,7 @@ import type { UnitRailStatus } from './TacticalTurnRail.types';
 /** `side` is a third side or later: its colour comes from `--side-color`. */
 export type ForceTone = 'allied' | 'opposing' | 'unassigned' | 'side';
 
-export const RAIL_SURFACE_CLASS = 'bg-tactical-surface text-tactical-text';
+export const RAIL_SURFACE_CLASS = 'bg-transparent text-tactical-text';
 
 export const RAIL_HAIRLINE_CLASS = 'border-tactical-border';
 

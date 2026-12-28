@@ -94,7 +94,7 @@ export function AppearanceSelect({
         aria-label={'Battle miniature' + (unit ? ' for ' + unit : '')}
         aria-describedby={note}
         className={
-          'bg-surface-base focus-visible:ring-tactical-primary border-border-theme text-text-theme-primary min-h-11 w-full min-w-0 truncate rounded-lg border pr-9 pl-2 text-sm focus-visible:ring-2 max-[359px]:text-xs ' +
+          'bg-surface-base focus-visible:ring-tactical-primary border-edge-box text-text-theme-primary rounded-control min-h-11 w-full min-w-0 truncate border pr-8 pl-2 text-sm focus-visible:ring-2 max-[359px]:text-xs ' +
           place(
             'col-span-2 row-start-3 mt-1 sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:mt-0',
           )

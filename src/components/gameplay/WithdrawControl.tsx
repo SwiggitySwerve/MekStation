@@ -1,3 +1,4 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
 /**
  * Withdraw Control
  *
@@ -13,9 +14,9 @@
  * badge instead of the picker (the player cannot cancel it).
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
-
 import { AppIcon } from '@/components/ui/AppIcon';
+
+import { battleWindowClass } from './compactBattle/BattleWindow';
 
 /** The four map edges a unit can withdraw toward. */
 export type WithdrawEdge = 'north' | 'south' | 'east' | 'west';
@@ -104,7 +105,7 @@ export function WithdrawControl({
             className={`focus-visible:ring-tactical-primary/70 rounded-control min-h-11 flex-1 border px-2 text-xs font-normal capitalize transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${
               selectedEdge === edge
                 ? 'border-tactical-primary/70 bg-tactical-primary/15 text-tactical-primary'
-                : 'border-tactical-border bg-tactical-surface-raised text-tactical-text-secondary hover:border-tactical-border-strong'
+                : `${battleWindowClass} text-tactical-text-strong hover:border-tactical-border-strong`
             }`}
           >
             {edge}
@@ -195,7 +196,7 @@ export function WithdrawDisclosure({
         aria-label="Declare withdrawal"
         data-testid="withdraw-disclosure"
         hidden={!open}
-        className="border-tactical-border bg-tactical-surface rounded-control absolute right-0 bottom-full z-30 mb-2 w-[min(18rem,calc(100vw-2rem))] border p-3 shadow-xl shadow-black/50"
+        className={`${battleWindowClass} absolute right-0 bottom-full z-30 mb-2 w-[min(18rem,calc(100vw-2rem))] p-3`}
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return;
           event.stopPropagation();

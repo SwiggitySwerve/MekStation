@@ -8,6 +8,7 @@ import React, { useId, useLayoutEffect, useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { mapKeyEntries, type IMapKeyEntry } from './mapPaintEntries';
 import { hexPath } from './renderHelpers';
 import { useMapFillStrengths } from './useMapFillStrengths';
@@ -168,7 +169,7 @@ export function MapPaintKey({
           ? ''
           : inMovementLegend
             ? 'basis-full'
-            : 'bg-surface-base/85 rounded-tag absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 shadow lg:bottom-2'
+            : `${battleWindowClass} absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 lg:bottom-2`
       }`}
     >
       <button

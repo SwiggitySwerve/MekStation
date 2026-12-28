@@ -73,7 +73,7 @@ export function PilotStatus({
         key={i}
         className={`h-3 w-3 rounded-full border ${
           i < wounds
-            ? 'border-[#ff7a66] bg-[#ff7a66]'
+            ? 'bg-tactical-danger border-[#ff7a66]'
             : 'border-white/25 bg-transparent'
         }`}
         data-testid={`pilot-wound-${i}`}
@@ -93,7 +93,7 @@ export function PilotStatus({
       */}
       {!conscious && (
         <div
-          className="rounded-tag mb-2 flex items-center gap-2 border border-[#ff7a66]/60 bg-[#ff7a66]/15 px-2 py-1 text-xs font-semibold tracking-wide text-[#ffc2b7] uppercase"
+          className="rounded-tag bg-tactical-danger/15 mb-2 flex items-center gap-2 border border-[#ff7a66]/60 px-2 py-1 text-xs font-semibold tracking-wide text-[#ffc2b7] uppercase"
           data-testid="pilot-unconscious-banner"
           role="alert"
         >
@@ -167,7 +167,7 @@ export function PilotStatus({
           aria-label={`Wounds: ${wounds} of ${PILOT_WOUND_TRACK}`}
           className={`rounded-tag relative -mx-1 mt-2 flex flex-wrap items-center gap-2 px-1 py-0.5 transition-shadow duration-500 ${
             isPulsing
-              ? 'bg-[#f6bc54]/10 shadow-[0_0_0_2px_rgba(246,188,84,0.7)]'
+              ? 'bg-tactical-primary/10 outline-tactical-primary outline-2'
               : ''
           }`}
           data-testid="pilot-wounds"

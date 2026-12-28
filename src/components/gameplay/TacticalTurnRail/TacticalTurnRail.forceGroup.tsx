@@ -133,7 +133,7 @@ function EdgeCue({
   // swipes still scroll and a tap reveals rather than selects.
   return (
     <span
-      className={`text-tactical-text-secondary bg-tactical-surface pointer-events-none absolute inset-y-0 flex items-center text-xs leading-none font-semibold tabular-nums ${
+      className={`text-tactical-text-secondary pointer-events-none absolute inset-y-0 flex items-center bg-transparent text-xs leading-none font-semibold tabular-nums ${
         after ? 'right-0 justify-start pl-0.5' : 'left-0 justify-end pr-0.5'
       }`}
       style={{ width }}

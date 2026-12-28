@@ -13,6 +13,7 @@ import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 
 import type { IsometricTerrainOccluderInfo } from './projection';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import {
   formatElevationLabel,
   formatTerrainFeaturesLabel,
@@ -205,7 +206,7 @@ export function TerrainHoverTooltip({
 
   return (
     <div
-      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[300px] -translate-x-1/2 px-3 py-2 text-xs shadow"
+      className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute top-2 left-1/2 max-w-[300px] -translate-x-1/2 px-3 py-2 text-xs`}
       data-testid="hex-terrain-tooltip"
       role="tooltip"
     >

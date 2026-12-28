@@ -77,7 +77,7 @@ export function SimpleHeatDisplay({
                   <span
                     key={tick.value}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 w-px bg-[#10191f]/80"
+                    className="pointer-events-none absolute inset-y-0 w-px bg-current opacity-80"
                     style={{ left: `${left}%` }}
                     data-testid={`heat-tick-${tick.value}`}
                   />

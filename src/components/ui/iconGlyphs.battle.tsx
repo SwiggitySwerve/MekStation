@@ -165,7 +165,13 @@ export const battleGlyphs = {
   ),
   elevation: <path d="M4 19.5h5V15h5v-4.5h6M8 12.5v-8M5 7.5l3-3 3 3" />,
   'firing-arc': <path d="M12 21 4.5 8a15 15 0 0 1 15 0L12 21Z" />,
-  objective: <path d="M5 21V3M5 4h13l-3.5 4.5L18 13H5" />,
+  objective: (
+    <>
+      <circle cx="11" cy="13" r="9" />
+      <circle cx="11" cy="13" r="5" />
+      <path d="m11 13 9-9m-4 4V4l4-3v3h3l-3 4z" />
+    </>
+  ),
   sensors: (
     <>
       <circle cx="12" cy="12" r="2" />

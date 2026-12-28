@@ -7,6 +7,7 @@ import type {
 
 import { HEX_COLORS } from '@/constants/hexMap';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { GAIT_CHEVRONS } from '../turnSequence/movementTraceModel';
 import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
 import {
@@ -184,7 +185,7 @@ function MapMovementKey({
       className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 ${
         inMapKey
           ? ''
-          : 'bg-surface-base/80 text-text-theme-secondary rounded-tag pointer-events-none absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 text-xs leading-tight shadow lg:bottom-2 lg:max-w-none'
+          : `${battleWindowClass} text-tactical-text-strong pointer-events-none absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 text-xs leading-tight lg:bottom-2 lg:max-w-none`
       }`}
       data-testid="mp-legend"
       data-legend-presentation="key"
@@ -280,7 +281,7 @@ export function MapMovementPointLegend({
 
   return (
     <div
-      className="bg-surface-base/90 rounded-tag pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1 p-2 text-xs shadow"
+      className={`${battleWindowClass} pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1 p-2 text-xs`}
       data-testid="mp-legend"
       data-non-color-encodings={NON_COLOR_ENCODINGS}
       data-movement-mode={movementMode}
@@ -290,7 +291,7 @@ export function MapMovementPointLegend({
     >
       {movementModeLabel && (
         <div
-          className="bg-surface-base text-text-theme-primary rounded-tag pointer-events-auto px-1 py-0.5 font-semibold"
+          className="text-tactical-text-strong pointer-events-auto px-1 py-0.5 font-semibold"
           data-testid="mp-legend-motive"
           data-movement-mode={movementMode}
           aria-label={`Movement motive ${movementModeLabel}`}

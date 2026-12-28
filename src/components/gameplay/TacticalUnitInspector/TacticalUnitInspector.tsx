@@ -133,7 +133,7 @@ export function TacticalUnitInspector({
 
   return (
     <div
-      className={`bg-surface-base h-full overflow-y-auto ${className}`}
+      className={`h-full overflow-y-auto bg-transparent ${className}`}
       data-testid="tactical-unit-inspector"
     >
       {projection.kind === 'friendly' && (

@@ -92,7 +92,7 @@ export function EventLogSearchBar({
         }}
         placeholder={large ? 'Search battle history' : 'Search Events'}
         aria-describedby={countId}
-        className={`border-edge-box bg-surface-raised text-text-theme-primary rounded-tag min-w-0 flex-1 border ${large ? 'min-h-11 px-3 text-sm' : 'px-2 py-0.5 text-xs'} ${FOCUS_RING_INSET_CLASSES}`}
+        className={`border-edge-box text-text-theme-primary rounded-tag min-w-0 flex-1 border bg-transparent ${large ? 'min-h-11 px-3 text-sm' : 'px-2 py-0.5 text-xs'} ${FOCUS_RING_INSET_CLASSES}`}
         data-testid="event-log-search"
       />
       <span

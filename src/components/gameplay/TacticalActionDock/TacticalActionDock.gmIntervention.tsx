@@ -134,7 +134,8 @@ export function GmInterventionConfirmationPanel({
         fullUnit={session?.units.find(({ id }) => id === selected)?.name}
         side={unit ? unit.side : undefined}
       >
-        {request?.commandId === 'gm.set-damage' && (
+        {(request?.commandId === 'gm.set-damage' ||
+          request?.commandId === 'gm.set-heat-ammo') && (
           <div data-place-choice="" ref={setLocation} />
         )}
         <BattleAction

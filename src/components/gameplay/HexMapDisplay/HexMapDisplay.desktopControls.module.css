@@ -25,6 +25,7 @@
 }
 
 .strip {
+  composes: window from '../compactBattle/BattleWindow.module.css';
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -34,8 +35,6 @@
   padding: 2px;
   border: 1px solid color-mix(in srgb, var(--tactical-border) 60%, transparent);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--tactical-surface) 56%, transparent);
-  backdrop-filter: blur(2px);
   color: var(--tactical-text-secondary);
   transition:
     background-color 0.15s ease-in-out,
@@ -45,7 +44,6 @@
 /* Hover or keyboard focus lifts the contrast for reading the icons. */
 .strip:hover,
 .strip:focus-within {
-  background: color-mix(in srgb, var(--tactical-surface) 86%, transparent);
   border-color: var(--tactical-border);
 }
 
@@ -64,11 +62,7 @@
  * beats the shared tone utilities; hover and an open toggle restate theirs.
  */
 .strip button:hover {
-  background: color-mix(
-    in srgb,
-    var(--tactical-surface-raised) 80%,
-    transparent
-  );
+  background: color-mix(in srgb, var(--tactical-text) 12%, transparent);
   color: var(--tactical-text-strong);
 }
 .strip button[data-control-tone='layer-active'] {
@@ -254,6 +248,7 @@
 
 /* The short-map row leaves 10px between layers and the camera. */
 .layers {
+  composes: window from '../compactBattle/BattleWindow.module.css';
   position: absolute;
   z-index: 15;
   top: calc(var(--map-controls-top, 0px) + max(12px, env(safe-area-inset-top)));
@@ -262,10 +257,6 @@
   align-items: center;
   border-radius: 12px;
   padding: 2px;
-  background: color-mix(in srgb, var(--tactical-surface) 56%, transparent);
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--tactical-border) 60%, transparent);
-  backdrop-filter: blur(2px);
   pointer-events: none;
 }
 @media (min-width: 640px) {
@@ -296,7 +287,6 @@
   z-index: -1;
   border-radius: inherit;
   border: 1px solid transparent;
-  background: color-mix(in srgb, var(--tactical-surface) 32%, transparent);
 }
 .layers button[aria-pressed='true'] {
   color: var(--tactical-primary);
@@ -322,8 +312,6 @@
   top: calc(max(12px, env(safe-area-inset-top)) + 60px);
   flex-direction: column;
   padding: 0;
-  background: color-mix(in srgb, var(--tactical-surface) 58%, transparent);
-  box-shadow: inset 0 0 0 1px #ffffff40;
 }
 .layers[data-layer-layout='rail'] button::before {
   border: 0;
@@ -338,7 +326,7 @@
   display: none;
 }
 .layers button:is(:hover, :focus-visible)::before {
-  background: var(--tactical-surface-raised);
+  background: color-mix(in srgb, var(--tactical-text) 12%, transparent);
   border-color: currentColor;
 }
 .layers button[aria-pressed='true']:is(:hover, :focus-visible)::before {

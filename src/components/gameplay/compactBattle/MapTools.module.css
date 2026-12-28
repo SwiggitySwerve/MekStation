@@ -504,3 +504,18 @@
 .tools [data-key-body][hidden] {
   display: none;
 }
+
+[data-phone-battle]
+  [data-battle-window].flyout[data-phone-menu][data-battle-panel='menu'] {
+  margin-top: calc(44px - 54px);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+@container battle (height < 400px) and (orientation: landscape) {
+  [data-phone-battle]
+    [data-battle-window].flyout[data-phone-menu]:not(
+      [data-battle-panel='volley']
+    ) {
+    justify-self: end;
+  }
+}

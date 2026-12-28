@@ -143,7 +143,7 @@
   background: transparent;
   border: 0;
   border-radius: 0;
-  border-bottom: 1px solid var(--edge-box);
+  border: 0;
 }
 .number input::-webkit-inner-spin-button,
 .number input::-webkit-outer-spin-button {
@@ -216,7 +216,7 @@
   padding: 12px 8px;
 }
 
-@container battle (width < 360px) or (height < 400px) {
+@container battle (width < 600px) or (height < 540px) {
   .line[data-battle-heading]:has([data-place-choice]) {
     padding-left: 4px;
     gap: 0;
@@ -300,8 +300,9 @@
 }
 
 .line[data-battle-heading] h3 svg {
-  width: 8px;
-  height: 8px;
+  /* AppIcon supplies its standard control dimensions inline. */
+  width: 8px !important;
+  height: 8px !important;
 }
 
 .window[data-pause-window] {
@@ -326,4 +327,15 @@
   :is(button, a):is([aria-pressed='true'], :focus-visible) {
   outline: 1px solid var(--tactical-primary);
   outline-offset: -1px;
+}
+
+/* Heat and ammunition already name the two lines. Give the bin and unit
+   the space they need on the heading. */
+.line[data-battle-heading]:has([data-testid='gm-value-bin'])
+  [data-heading-action] {
+  display: none;
+}
+.line[data-battle-heading]:has([data-testid='gm-value-bin'])
+  [data-place-choice] {
+  max-width: 55%;
 }

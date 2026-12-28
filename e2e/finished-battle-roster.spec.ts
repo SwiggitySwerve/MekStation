@@ -555,11 +555,13 @@ async function checkFinishedVolley(host: Page, guest: Page, info: TestInfo) {
   for (const width of [460, 568, 520, 390]) {
     await guest.setViewportSize({ width, height: width === 390 ? 844 : 320 });
     const review = guest.getByRole('button', { name: 'Review 2 shots' });
-    await expect(review).toContainText('Shots');
+    await expect(review.locator('[data-icon-name=list]')).toBeVisible();
     await review.tap();
     await expect(
-      guest.getByRole('button', { name: 'Close Shots' }),
-    ).toContainText('Close Shots');
+      guest
+        .getByRole('button', { name: 'Close Shots' })
+        .locator('[data-icon-name="close"]'),
+    ).toBeVisible();
     const shots = guest.getByRole('region', { name: 'Shooting Results' });
     for (const first of [true, false]) {
       await expect(shots).toContainText(

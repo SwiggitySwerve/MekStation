@@ -1,9 +1,12 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { PhysicalAttackOptionList } from '../PhysicalAttackPanel.renderers';
+import {
+  PhysicalAttackOptionList,
+  PhysicalAttackTargetList,
+} from '../PhysicalAttackPanel.renderers';
 
 const NO_DAMAGE: IPhysicalAttackOption['damage'] = {
   targetDamage: 0,
@@ -61,6 +64,53 @@ function renderList(options: readonly IPhysicalAttackOption[]): void {
   );
 }
 
+describe('Compact melee choices', () => {
+  it('keeps only the selected target until the player asks to switch', () => {
+    const targets = ['Atlas', 'Locust', 'Raven'].map((name) => ({
+      id: name,
+      name,
+      carrierUnitId: name,
+      position: { q: 1, r: 0 },
+    }));
+    const select = jest.fn();
+    render(
+      <PhysicalAttackTargetList
+        meleeTargets={targets}
+        eligibleCount={2}
+        selectedTargetId="Locust"
+        onSelectTarget={select}
+      />,
+    );
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(screen.getByRole('radio')).toHaveAccessibleName('Locust');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change melee target' }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Raven' }));
+    expect(select).toHaveBeenCalledWith(targets[2]);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+  });
+  it('folds blocked attacks behind their count and keeps the reasons available', () => {
+    renderList([
+      makeOption({ finalToHit: 6 }),
+      makeOption({
+        attackType: 'kick',
+        limb: 'rightLeg',
+        finalToHit: Infinity,
+        restrictionsFailed: ['HipDestroyed'],
+      }),
+    ]);
+    expect(
+      screen.getByTestId('physical-attack-option-punch-leftArm'),
+    ).toBeVisible();
+    expect(screen.queryByText('Hip actuator destroyed')).toBeNull();
+    const more = screen.getByRole('button', { name: '1 unavailable attack' });
+    fireEvent.click(more);
+    expect(screen.getByText('Hip actuator destroyed')).toBeVisible();
+    fireEvent.click(more);
+    expect(screen.queryByText('Hip actuator destroyed')).toBeNull();
+  });
+});
 describe('PhysicalAttackOptionList TN copy', () => {
   it('explains a blocked attack once without a fictitious roll', () => {
     renderList([

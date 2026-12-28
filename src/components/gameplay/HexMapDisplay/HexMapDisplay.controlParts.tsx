@@ -7,6 +7,8 @@
  */
 import React from 'react';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
+
 /** Visual tone of a toolbar button, mirrored to `data-control-tone`. */
 export type ControlTone = 'idle' | 'layer-active' | 'view-active';
 
@@ -16,8 +18,7 @@ export type ControlTone = 'idle' | 'layer-active' | 'view-active';
  * bottom right, capped to the map's height and scrolling if a very short
  * map cannot hold it.
  */
-export const TOOLBAR_PANEL_CLASS =
-  'absolute right-2 bottom-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-control border border-tactical-border bg-tactical-surface/92 p-1 text-tactical-text-secondary shadow-lg shadow-black/40 backdrop-blur-sm lg:right-3 lg:bottom-3 lg:mr-[var(--tactical-tray-width,0px)] lg:max-h-[calc(100%-1.5rem)] lg:max-w-none lg:flex-col lg:items-stretch lg:overflow-y-auto';
+export const TOOLBAR_PANEL_CLASS = `${battleWindowClass} absolute right-2 bottom-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-1 p-1 text-tactical-text-strong lg:right-3 lg:bottom-3 lg:mr-[var(--tactical-tray-width,0px)] lg:max-h-[calc(100%-1.5rem)] lg:max-w-none lg:flex-col lg:items-stretch lg:overflow-y-auto`;
 
 /** Pack the six layer icons into two rows so Reset fits on short maps. */
 const GROUP_BASE =
@@ -42,7 +43,7 @@ export const TOOLBAR_SCROLL_STRIP_CLASS =
   'flex min-w-[44px] items-center gap-1 overflow-x-auto lg:flex-col lg:items-stretch lg:overflow-visible';
 
 const TONE_CLASS: Record<ControlTone, string> = {
-  idle: 'text-tactical-text-secondary hover:bg-tactical-surface-raised hover:text-tactical-text-strong',
+  idle: 'text-tactical-text-secondary hover:bg-tactical-text/10 hover:text-tactical-text-strong',
   'layer-active':
     'bg-tactical-primary/15 text-tactical-primary ring-1 ring-inset ring-tactical-primary/45 hover:bg-tactical-primary/20',
   'view-active':

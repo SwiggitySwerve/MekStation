@@ -109,19 +109,16 @@
 :is(.controls, .phoneEquipment) .markKey [data-threshold] {
   display: inline-block;
   padding-inline: 4px;
-  border: 1px solid #10202a;
+  border: 1px solid currentColor;
   border-radius: 8px;
-  background: #f1f6f8;
-  color: #10202a;
+  color: var(--tactical-text-strong);
   line-height: 14px;
 }
 /* Drawn as the price on the map. */
 :is(.controls, .phoneEquipment) .markKey [data-price] {
   padding-inline: 4px;
   border-radius: 4px;
-  background: #1b2b36;
-  box-shadow: 0 0 0 1px
-    color-mix(in srgb, var(--tactical-text) 35%, transparent);
+  border: 1px solid var(--edge-box);
 }
 @container battle (width < 960px) {
   /* An open sheet names the side itself and would cut these words in two. */

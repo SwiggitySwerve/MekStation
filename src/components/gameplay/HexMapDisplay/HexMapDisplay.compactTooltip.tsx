@@ -10,6 +10,7 @@ import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProj
 
 import type { IMovementUsed } from '../overlays/waypointBadge';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { combatReasonText } from './HexMapDisplay.combatReasonContext';
 import {
   CompactMovementRows,
@@ -27,8 +28,7 @@ import {
   formatCombatWeaponLabel,
 } from './HexMapDisplay.tooltipFormatters';
 
-const COMPACT_TOOLTIP_CLASS =
-  'bg-surface-deep/90 text-text-theme-primary pointer-events-none absolute top-2 left-1/2 max-w-[240px] -translate-x-1/2 rounded-tag px-2 py-1 text-xs leading-snug shadow';
+const COMPACT_TOOLTIP_CLASS = `${battleWindowClass} text-tactical-text-strong pointer-events-none absolute top-2 left-1/2 max-w-[240px] -translate-x-1/2 px-2 py-1 text-xs leading-snug`;
 
 function CompactCombatRows({
   combatInfo,

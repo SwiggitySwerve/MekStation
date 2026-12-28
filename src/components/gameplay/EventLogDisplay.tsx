@@ -223,7 +223,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
                 aria-current={isActiveMatch ? 'true' : undefined}
                 className={
                   isActiveMatch
-                    ? 'ring-accent bg-surface-raised ring-1 ring-inset'
+                    ? 'ring-accent bg-transparent ring-1 ring-inset'
                     : undefined
                 }
                 data-row-id={row.id}
@@ -291,7 +291,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
           aria-haspopup="dialog"
           aria-label="Event log"
           title={`Search battle history (${eventCountLabel} so far)`}
-          className="focus-visible:outline-accent hover:bg-surface-raised grid size-11 cursor-pointer place-items-center bg-transparent transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+          className="focus-visible:outline-accent hover:bg-tactical-text/10 grid size-11 cursor-pointer place-items-center bg-transparent transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
           data-testid="event-log-toggle"
         >
           <AppIcon name="list" className="size-5" aria-hidden="true" />
@@ -315,7 +315,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
 
   return (
     <div
-      className={`border-edge-box bg-surface-base shrink-0 border-t ${className}`}
+      className={`border-edge-box shrink-0 border-t bg-transparent ${className}`}
       data-testid="event-log"
     >
       <button
@@ -323,7 +323,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
         type="button"
         onClick={toggleCollapse}
         aria-expanded={!isCollapsed}
-        className="focus-visible:outline-accent bg-surface-base hover:bg-surface-raised flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="focus-visible:outline-accent hover:bg-tactical-text/10 flex min-h-11 w-full items-center justify-between gap-2 bg-transparent px-4 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
         data-testid="event-log-toggle"
       >
         <span

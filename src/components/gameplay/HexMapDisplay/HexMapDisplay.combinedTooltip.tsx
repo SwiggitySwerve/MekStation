@@ -6,6 +6,7 @@ import { formatTacticalProjectionSourceLabels } from '@/utils/gameplay/tacticalM
 
 import type { IsometricTerrainOccluderInfo } from './projection';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { CombatDetailRows } from './HexMapDisplay.combatDetailRows';
 import { CombatTargetingContextRows } from './HexMapDisplay.combatTargetingContext';
 import { MovementCostContextRows } from './HexMapDisplay.movementCostContext';
@@ -43,7 +44,7 @@ export function CombinedTacticalHoverTooltip({
 
   return (
     <div
-      className="bg-surface-deep/90 text-text-theme-primary rounded-tag pointer-events-none absolute top-2 left-1/2 max-w-[340px] -translate-x-1/2 px-3 py-2 text-xs shadow"
+      className={`${battleWindowClass} text-tactical-text-strong pointer-events-none absolute top-2 left-1/2 max-w-[340px] -translate-x-1/2 px-3 py-2 text-xs`}
       data-testid="hex-tactical-tooltip"
       {...tacticalTooltipAttributes(projection)}
       role="tooltip"

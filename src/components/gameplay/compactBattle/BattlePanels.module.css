@@ -394,6 +394,7 @@
   [data-testid='physical-attack-preview']
   > header {
   scroll-snap-align: start;
+  scroll-margin-block-start: 4px;
 }
 .battle[data-phone-battle] .orderBody [data-flight-actions] {
   scroll-snap-align: center;
@@ -451,7 +452,7 @@
   color: var(--tactical-text-strong);
 }
 .panel[data-gm-tools] [data-command-category='gm'] button:hover:enabled {
-  text-decoration: underline;
+  color: var(--tactical-primary);
 }
 .panel[data-gm-tools] [data-command-category='gm'] button:disabled {
   opacity: 0.65;
@@ -459,7 +460,7 @@
 @container battle (width < 600px) or (height < 540px) {
   .panel[data-gm-tools] {
     width: min(18rem, 100%);
-    max-height: min(100%, clamp(132px, 32cqh, 268px));
+    max-height: min(100%, clamp(132px, 32cqh, 284px));
   }
 }
 
@@ -480,7 +481,7 @@
 @container battle (height < 400px) or (width < 360px) {
   .panel[data-gm-tools] {
     width: min(16rem, 100%);
-    max-height: min(100%, 112px);
+    max-height: min(100%, 132px);
   }
 }
 
@@ -534,16 +535,14 @@
 }
 .orderBody [data-testid='physical-attack-preview'] {
   scroll-snap-align: start;
+  scroll-margin-block-start: 4px;
 }
 .battle[data-phone-battle]
   .panel[data-battle-panel='orders']:has([data-attack-chosen]) {
   max-height: min(100%, max(112px, min(25cqmax, 54cqmin)));
 }
 @container battle (width < 360px) or (height < 400px) {
-  .panel[data-gm-tools]:has(
-      [data-place-choice] [aria-expanded='true'],
-      [data-testid='gm-value-heat']
-    ) {
+  .panel[data-gm-tools]:has([data-place-choice] [aria-expanded='true']) {
     --gm-editor-height: 112px;
   }
 }

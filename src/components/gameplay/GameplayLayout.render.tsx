@@ -25,7 +25,6 @@ import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterf
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
-import { Notice } from '@/components/ui';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { stayOrders } from '@/utils/gameplay/movement';
@@ -49,6 +48,7 @@ import type { PhaseAdvanceControlProps } from './TacticalTurnRail';
 import { useFindRows } from './battleLog/useFindRows';
 import { BattleSidesProvider } from './battleSidesContext';
 import { C3NetworkOrder } from './C3NetworkOrder';
+import { BattleRow } from './compactBattle/BattleWindow';
 import { PlayableBattle } from './compactBattle/PlayableBattle';
 import { useBattleFullscreen } from './compactBattle/useBattleFullscreen';
 import { ElectedSpottersProvider } from './ElectedSpotters';
@@ -312,11 +312,7 @@ export function GameplayLayoutView(
     const commander = id && view.commandedBy(id);
     return (
       <>
-        {commander && (
-          <Notice tone="info" className="mb-2">
-            {commander} commands this unit.
-          </Notice>
-        )}
+        {commander && <BattleRow>{commander} commands this unit.</BattleRow>}
         <RecordSheetOrInspector
           selectedUnitId={id}
           session={session}
@@ -417,7 +413,7 @@ export function GameplayLayoutView(
     <BattleSidesProvider units={session.units}>
       <ElectedSpottersProvider>
         <div
-          className={`bg-surface-base flex h-full min-h-0 flex-col overflow-hidden ${className}`}
+          className={`flex h-full min-h-0 flex-col overflow-hidden ${className}`}
           data-testid="gameplay-layout"
         >
           <PlayableBattle

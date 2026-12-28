@@ -54,7 +54,7 @@ export function LocationStatusRow({
   return (
     <div
       role="row"
-      className={`${LOCATION_ROW} ${destroyed ? 'bg-[#ff7a66]/[0.06]' : ''}`}
+      className={`${LOCATION_ROW} ${destroyed ? 'bg-tactical-danger/[0.06]' : ''}`}
       data-testid={`location-row-${location}`}
     >
       <div

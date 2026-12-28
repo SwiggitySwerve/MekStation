@@ -213,6 +213,36 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       expect(drawn()).toEqual([]);
     });
 
+    it('shows one reason instead of four disabled unit orders until a unit is picked', () => {
+      const base = H.createDemoSession();
+      const session = {
+        ...base,
+        currentState: { ...base.currentState, phase: GamePhase.Initiative },
+      };
+      renderLayout({
+        session,
+        interactiveSession: H.createInteractiveSessionStub(session),
+        selectedUnitId: null,
+        shellMode: 'gm',
+        gmIntervention: {
+          preview: jest.fn(() => makePreview()),
+          approve: jest.fn(),
+        },
+      });
+      if (battle === 'compact-battle')
+        fireEvent.click(screen.getByTestId('compact-orders'));
+      const unit = screen.getByRole('group', { name: 'Unit orders' });
+      expect(
+        within(unit).queryByTestId('command-btn-gm.set-damage'),
+      ).toBeNull();
+      expect(within(unit).getByText(/unit/i)).toBeVisible();
+      expect(screen.getByTestId('command-btn-gm.set-initiative')).toBeVisible();
+      fireEvent.click(screen.getByTestId('unit-token-unit-player-1'));
+      expect(
+        within(unit).getByTestId('command-btn-gm.set-damage'),
+      ).toBeVisible();
+    });
+
     it('leaves the minimap off until it is asked for, as it would cover the map', () => {
       const session = H.createDemoSession();
       renderLayout({

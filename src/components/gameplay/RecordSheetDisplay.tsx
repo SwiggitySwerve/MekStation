@@ -183,7 +183,7 @@ export function RecordSheetDisplay({
   return (
     <section
       aria-label={`${unitName} record sheet`}
-      className={`${SHEET_TONE.panel} ${SHEET_TONE.text} overflow-y-auto px-3 py-3 text-sm ${className}`}
+      className={`${SHEET_TONE.text} overflow-y-auto px-3 py-3 text-sm ${className}`}
       data-testid="record-sheet"
     >
       <SheetNavigation
@@ -229,7 +229,7 @@ export function RecordSheetDisplay({
                 <>
                   {/* The pilot and heat share one card when the unit tracks heat. */}
                   <div
-                    className={`${active ? '' : 'mt-3'} rounded-control overflow-hidden border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+                    className={`${active ? '' : 'mt-3'} overflow-hidden border-t ${SHEET_TONE.border}`}
                   >
                     <SheetHeading className="px-3 pt-2">
                       {crew || state.crewType ? 'Crew' : 'Pilot'}

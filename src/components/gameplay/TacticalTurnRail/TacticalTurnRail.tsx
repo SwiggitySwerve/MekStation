@@ -61,7 +61,7 @@ export function getPhaseBgClass(phase: GamePhase): string {
     case GamePhase.Heat:
       return 'bg-yellow-700';
     default:
-      return 'bg-surface-raised';
+      return 'bg-transparent';
   }
 }
 

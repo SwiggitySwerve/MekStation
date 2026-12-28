@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { ICommandPreview } from '@/types/gameplay';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { formatSigned } from '../formatSigned';
 import {
   attackTypeLabel,
@@ -40,7 +41,7 @@ function MovementCommandPreview({
     .map(([name, cost]) => `${name} +${cost}`);
   return (
     <div
-      className="border-edge-box bg-surface-raised text-text-theme-primary rounded-tag min-w-48 border px-3 py-2 text-xs shadow"
+      className={`${battleWindowClass} text-tactical-text-strong min-w-48 px-3 py-2 text-xs`}
       data-testid="command-preview-movement"
       data-command-preview-kind="movement"
       data-command-preview-mp-cost={preview.mpCost}
@@ -79,7 +80,7 @@ function WeaponAttackCommandPreview({
   const ammoEntries = Object.entries(preview.ammoUsage);
   return (
     <div
-      className="border-edge-box bg-surface-raised text-text-theme-primary rounded-tag min-w-56 border px-3 py-2 text-xs shadow"
+      className={`${battleWindowClass} text-tactical-text-strong min-w-56 px-3 py-2 text-xs`}
       data-testid="command-preview-weapon"
       data-command-preview-kind="weapon-attack"
       data-command-preview-target={preview.targetUnitId}
@@ -140,7 +141,7 @@ function PhysicalAttackCommandPreview({
 }): React.ReactElement {
   return (
     <div
-      className="border-edge-box bg-surface-raised text-text-theme-primary rounded-tag min-w-48 border px-3 py-2 text-xs shadow"
+      className={`${battleWindowClass} text-tactical-text-strong min-w-48 px-3 py-2 text-xs`}
       data-testid="command-preview-physical"
       data-command-preview-kind="physical-attack"
       data-command-preview-target={preview.targetUnitId}

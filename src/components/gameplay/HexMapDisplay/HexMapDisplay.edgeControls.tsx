@@ -10,6 +10,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { MapControlsProps } from './HexMapDisplay.types';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { controlButtonClass } from './HexMapDisplay.controlParts';
 import styles from './HexMapDisplay.desktopControls.module.css';
 import {
@@ -36,8 +37,7 @@ import {
   returnToTabletop,
 } from './HexMapDisplay.viewControls';
 
-const DESKTOP_SURFACE_CLASS =
-  'rounded-control border border-tactical-border bg-tactical-surface/92 text-tactical-text-secondary shadow-lg shadow-black/40 backdrop-blur-sm';
+const DESKTOP_SURFACE_CLASS = `${battleWindowClass} text-tactical-text-strong`;
 
 /** The cluster's top and bottom edges inside the map (12px each). */
 const CLUSTER_EDGES_PX = 24;

@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { IHexCoordinate, IINarcPodState } from '@/types/gameplay';
+import type { IINarcPodState } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -30,14 +30,7 @@ import {
 } from './PhysicalAttackPanel.helpers';
 import { RollText } from './RollText';
 
-export interface MeleeTarget {
-  id: string;
-  carrierUnitId: string;
-  name: string;
-  position: IHexCoordinate;
-  selectedINarcPod?: IINarcPodState;
-}
-
+export { PhysicalAttackTargetList, type MeleeTarget } from './MeleeTargets';
 interface CommittedSummaryProps {
   summary: string | null;
 }
@@ -74,68 +67,11 @@ export function PhysicalAttackCommitNotices({
         </BattleMessage>
       )}
       {refusal && (
-        <BattleMessage priority="refusal" data-testid="physical-attack-refusal">
+        <BattleRow role="alert" data-testid="physical-attack-refusal">
           {refusal}
-        </BattleMessage>
+        </BattleRow>
       )}
     </>
-  );
-}
-
-interface TargetListProps {
-  readonly eligibleCount: number;
-  meleeTargets: readonly MeleeTarget[];
-  selectedTargetId?: string;
-  onSelectTarget: (target: MeleeTarget) => void;
-}
-
-export function PhysicalAttackTargetList({
-  eligibleCount,
-  meleeTargets,
-  selectedTargetId,
-  onSelectTarget,
-}: TargetListProps): React.ReactElement {
-  if (meleeTargets.length === 0) {
-    return (
-      <p className="px-2 py-1 text-sm" data-testid="physical-attack-empty">
-        No valid melee targets in reach
-      </p>
-    );
-  }
-
-  return (
-    <ul
-      className="flex flex-col"
-      data-testid="physical-attack-target-list"
-      role="radiogroup"
-      aria-label="Melee target"
-    >
-      {meleeTargets.map((target) => {
-        const isSelected = selectedTargetId === target.id;
-        return (
-          <li key={target.id}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={isSelected}
-              onClick={() => onSelectTarget(target)}
-              className="flex min-h-11 w-full items-center justify-between gap-1 px-2 text-left font-semibold"
-              data-testid={`physical-attack-target-${target.id}`}
-            >
-              <AppIcon name={isSelected ? 'check' : 'aim'} size="inline" />
-              <span className="min-w-0 flex-1 wrap-anywhere">
-                {target.name}
-              </span>
-              {isSelected && eligibleCount > 0 && (
-                <span aria-hidden="true" className="shrink-0 text-xs">
-                  {eligibleCount} {eligibleCount === 1 ? 'attack' : 'attacks'}
-                </span>
-              )}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -398,7 +334,28 @@ export function PhysicalAttackOptionList({
   preview,
   previewId,
 }: OptionListProps): React.ReactElement | null {
+  const [showBlocked, setShowBlocked] = React.useState(false);
   if (!hasTarget || options.length === 0) return null;
+  const eligible = options.filter(
+    (option) => !option.restrictionsFailed.length,
+  );
+  const blocked = options.filter((option) => option.restrictionsFailed.length);
+  // The only explanation for an empty list should be visible immediately.
+  const fold = blocked.length > 0 && options.length > 1;
+  const row = (option: IPhysicalAttackOption, index: number) => (
+    <PhysicalAttackOptionRow
+      key={physicalAttackOptionKey(option) + '-' + index}
+      pilotAbilities={pilotAbilities}
+      option={option}
+      onRowHover={onRowHover}
+      onRowLeave={onRowLeave}
+      onDeclare={onDeclare}
+      onPreview={onPreview}
+      previewOpen={previewedOption === option}
+      preview={preview}
+      previewId={previewId}
+    />
+  );
 
   return (
     <ul
@@ -407,26 +364,25 @@ export function PhysicalAttackOptionList({
       aria-label="Eligible physical attacks"
       aria-live="polite"
     >
-      {[...options]
-        .sort(
-          (a, b) =>
-            Number(!!a.restrictionsFailed.length) -
-            Number(!!b.restrictionsFailed.length),
-        )
-        .map((option, index) => (
-          <PhysicalAttackOptionRow
-            key={`${physicalAttackOptionKey(option)}-${index}`}
-            pilotAbilities={pilotAbilities}
-            option={option}
-            onRowHover={onRowHover}
-            onRowLeave={onRowLeave}
-            onDeclare={onDeclare}
-            onPreview={onPreview}
-            previewOpen={previewedOption === option}
-            preview={preview}
-            previewId={previewId}
-          />
-        ))}
+      {eligible.map(row)}
+      {fold && (
+        <li>
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center justify-between px-2 text-xs"
+            aria-expanded={showBlocked}
+            onClick={() => setShowBlocked(!showBlocked)}
+          >
+            {blocked.length} unavailable{' '}
+            {blocked.length === 1 ? 'attack' : 'attacks'}
+            <AppIcon
+              name={showBlocked ? 'chevron-up' : 'chevron-down'}
+              size="inline"
+            />
+          </button>
+        </li>
+      )}
+      {(!fold || showBlocked) && blocked.map(row)}
     </ul>
   );
 }

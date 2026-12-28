@@ -12,7 +12,7 @@ import type { IBattleControlsProps } from './PlayableBattle';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
 import { BattleLayoutToggle } from './BattleLayoutToggle';
-import { BattleAction, BattleMessage, useBattleMessages } from './BattleWindow';
+import { BattleAction, BattleRow, useBattleMessages } from './BattleWindow';
 import {
   BATTLE_MENU_ITEM as ITEM,
   GAMES_ROUTE,
@@ -70,9 +70,9 @@ export function BattleFullscreenButton({
         </button>
       )}
       {fullscreenMessage && (
-        <BattleMessage priority="refusal" data-fullscreen-refused>
+        <BattleRow role="alert" data-fullscreen-refused>
           {fullscreenMessage}
-        </BattleMessage>
+        </BattleRow>
       )}
     </>
   );

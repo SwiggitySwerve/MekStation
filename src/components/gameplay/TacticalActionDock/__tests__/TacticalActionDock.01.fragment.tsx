@@ -271,13 +271,9 @@ describe('TacticalActionDock', () => {
       if (method === 'Escape')
         fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
       else if (method === 'backdrop') {
-        const backdrop = dialog.parentElement;
-        if (!backdrop) throw new Error('Dialog backdrop is missing');
-        fireEvent.click(backdrop);
+        fireEvent.click(dialog, { clientX: 1, clientY: 1 });
       } else
-        fireEvent.click(
-          within(dialog).getByRole('button', { name: 'Close dialog' }),
-        );
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
       expect(onAction).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

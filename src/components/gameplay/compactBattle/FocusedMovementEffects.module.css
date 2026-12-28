@@ -17,10 +17,8 @@
   min-width: 42px;
   height: 28px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--hud-edge, var(--tactical-border));
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   color: var(--tactical-text-strong, var(--tactical-text));
   font-size: 14px;
   font-weight: 600;

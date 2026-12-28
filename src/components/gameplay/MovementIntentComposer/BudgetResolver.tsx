@@ -31,7 +31,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { MovementType } from '@/types/gameplay';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
-import { BattleMessage } from '../compactBattle/BattleWindow';
+import { BattleRow } from '../compactBattle/BattleWindow';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { sortBudgetsByEffort } from './effortOrder';
 import effortStyles from './EffortStops.module.css';
@@ -338,10 +338,10 @@ export function BudgetResolver({
             // show its actionable state on the same frame as the chosen mode.
             className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface rounded-control ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-2 border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
               lockInDisabled
-                ? 'border-tactical-border bg-tactical-surface-raised/60 text-tactical-text-muted cursor-not-allowed'
+                ? 'border-tactical-border text-tactical-text-muted cursor-not-allowed bg-transparent'
                 : stationaryLockIn
                   ? // One choice among others until a route is planned.
-                    'border-tactical-border-strong bg-tactical-surface-raised text-tactical-text-strong hover:bg-tactical-surface-hover cursor-pointer'
+                    'border-tactical-border-strong text-tactical-text-strong hover:bg-tactical-text/10 cursor-pointer bg-transparent'
                   : 'border-tactical-primary bg-tactical-primary text-tactical-surface hover:bg-tactical-primary-hover cursor-pointer'
             }`}
           >
@@ -373,15 +373,14 @@ export function BudgetResolver({
         </span>
       )}
       {feedback ? (
-        <BattleMessage
-          priority="refusal"
+        <BattleRow
           role="status"
           aria-live="polite"
           id={feedbackId}
           data-testid="movement-lock-in-feedback"
         >
           {feedback}
-        </BattleMessage>
+        </BattleRow>
       ) : (
         <span
           className="sr-only"

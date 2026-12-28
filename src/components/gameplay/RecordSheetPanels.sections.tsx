@@ -88,7 +88,7 @@ export function LocationRows({
       aria-label={
         hasStructure ? 'Armor and structure by location' : 'Armor by location'
       }
-      className={`rounded-control @container/armor overflow-hidden border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+      className={`@container/armor overflow-hidden border-t ${SHEET_TONE.border}`}
     >
       <div role="rowgroup">
         <div
@@ -130,7 +130,7 @@ export function LocationRows({
     <>
       {table}
       <p
-        className={`rounded-control mt-1 flex justify-between border px-2 py-2 text-sm font-normal ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+        className={`rounded-control mt-1 flex justify-between border px-2 py-2 text-sm font-normal ${SHEET_TONE.border}`}
         data-testid="structural-integrity"
       >
         <span>Structural Integrity</span>
@@ -154,7 +154,7 @@ export function SpecialPilotAbilitiesSection({
       </SheetHeading>
       {spas && spas.length > 0 ? (
         <ul
-          className={`rounded-control overflow-hidden border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
+          className={`overflow-hidden border-t ${SHEET_TONE.border} divide-y ${SHEET_TONE.rowDivider}`}
           data-testid="spa-list"
         >
           {spas.map((spa) => (
@@ -209,7 +209,7 @@ export function WeaponTable({
         <div
           role="table"
           aria-label="Weapons"
-          className={`${weaponStyles.table} rounded-control border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
+          className={`${weaponStyles.table} border-t ${SHEET_TONE.border} divide-y ${SHEET_TONE.rowDivider}`}
         >
           <div
             role="row"

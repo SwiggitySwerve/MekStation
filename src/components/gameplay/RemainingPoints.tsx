@@ -50,10 +50,9 @@ export function RemainingPoints({
       {isFlashing && (
         <span
           aria-hidden="true"
-          className="rounded-tag pointer-events-none absolute -inset-x-1 inset-y-0"
+          className="bg-tactical-danger/60 rounded-tag pointer-events-none absolute -inset-x-1 inset-y-0"
           style={{
             // The hatching marks the hit for players who cannot see the red.
-            backgroundColor: 'rgba(239, 68, 68, 0.6)',
             backgroundImage:
               'repeating-linear-gradient(45deg, rgba(0,0,0,0.18) 0 4px, transparent 4px 8px)',
           }}

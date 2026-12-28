@@ -101,21 +101,14 @@ export function BattleControls({
       {...trigger('log')}
       aria-controls="compact-shot-results"
       aria-label={
-        closingShots ? undefined : `Review ${reviewLabel.toLowerCase()}`
+        closingShots ? 'Close Shots' : 'Review ' + reviewLabel.toLowerCase()
+      }
+      title={
+        closingShots ? 'Close Shots' : 'Review ' + reviewLabel.toLowerCase()
       }
     >
-      {surface?.finished ? (
-        closingShots ? (
-          'Close Shots'
-        ) : (
-          reviewLabel
-        )
-      ) : (
-        <>
-          <AppIcon name={panel === 'log' ? 'close' : 'list'} size="inline" />
-          {shots}
-        </>
-      )}
+      <AppIcon name={panel === 'log' ? 'close' : 'list'} size="inline" />
+      {shots}
     </button>
   );
   return (

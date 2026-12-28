@@ -211,7 +211,7 @@ export function TabletopLabels({
           scale >= LABEL_NAME_MIN_SCALE ||
           priority <= 3 ||
           posture !== '' ||
-          (nearbyNames && showPlayerNames && !token.isDestroyed),
+          (nearbyNames && showPlayerNames),
         interactive: canFocus?.(token.unitId),
         focused: focus === token.unitId,
         protectCosts:

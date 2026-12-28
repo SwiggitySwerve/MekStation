@@ -82,6 +82,11 @@
     padding-block: 2px;
     line-height: 1.2;
   }
+  .content
+    [data-armor-table]
+    :is([role='rowheader'], [role='cell'], [role='columnheader']) {
+    line-height: 16px;
+  }
   .content [data-testid='weapons-section'] [role='row'] {
     padding-block: 2px;
   }

@@ -12,6 +12,7 @@
 
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   GameSide,
   MORALE_LEVELS,
@@ -92,7 +93,10 @@ export function MoraleIndicator({
               className={`flex items-center gap-1 text-xs font-semibold ${compactMoraleColorClass(level)}`}
               data-testid={`morale-level-${side}`}
             >
-              <span className="sr-only">{moraleLabel(level)}</span>
+              <span data-morale-label="" className="sr-only">
+                <AppIcon name="morale" size="inline" />
+                {moraleLabel(level)}
+              </span>
               <span className="flex items-end gap-px" aria-hidden="true">
                 {MORALE_LEVELS.map((step, index) => (
                   <span

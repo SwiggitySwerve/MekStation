@@ -30,7 +30,7 @@
   max-width: 100%;
 }
 .roundWindow[data-expanded],
-.roundWindow:has(.roundBody > [data-map-fit-inset]) {
+.roundWindow:has(.roundBody > [data-map-label-inset]) {
   width: min(var(--round-width, 17rem), 100%);
 }
 .roundBody {
@@ -66,7 +66,7 @@
 .roundWindow:not([data-expanded]):has(.roundBody > [data-battle-result]) {
   width: min(15rem, 100%);
 }
-@container battle (width < 360px) {
+@container battle (width < 360px) or (height < 400px) {
   .battle[data-finished] .roundWindow[data-expanded] {
     --round-width: 15rem;
   }
@@ -115,6 +115,7 @@
 @container battle (height < 400px) and (orientation: landscape) {
   .controls .roundWindow .row.turnRow {
     margin-inline: auto 0;
+    justify-content: end;
   }
 }
 .turnRow > .heading {
@@ -137,7 +138,7 @@
    starts after the full button, so adjacent taps never overlap. */
 .roundWindow:has(.roundBody > :not([hidden], :empty, :global(.sr-only)))
   .turnRow {
-  grid-template-rows: 44px;
+  margin-bottom: 8px;
 }
 .opponentTurn {
   white-space: nowrap;
@@ -348,5 +349,17 @@
   .roundWindow[data-expanded]:has([data-message-toggle][aria-expanded='true'])
     .roundBody {
     max-height: 112px;
+  }
+}
+
+.battle[data-panel='menu'] .roundWindow:has(.phoneMenu) {
+  width: min(236px, 100%);
+  padding-bottom: 8px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+@container battle (width < 560px) and (height < 560px) {
+  .battle[data-panel='menu'] .roundWindow:has(.phoneMenu) {
+    width: min(190px, 100%);
   }
 }

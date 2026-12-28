@@ -1,14 +1,6 @@
-/**
- * Ink-steel instrument palette for the friendly gameplay record sheet.
- *
- * The sheet lives in the fixed dark tactical rail, so it carries its own
- * restrained palette: ink-steel surfaces, pale type, cyan for allied
- * identity, coral for damage and amber as the single accent.
- */
+/** The surrounding battle window owns the sheet's glass. */
 export const SHEET_TONE = {
-  panel: 'bg-tactical-surface',
-  card: 'bg-tactical-surface-raised',
-  well: 'bg-[color-mix(in_oklab,var(--tactical-surface)_70%,black)]',
+  well: 'bg-tactical-text/10',
   border: 'border-tactical-border',
   rowDivider: 'divide-tactical-border/70',
   text: 'text-tactical-text',

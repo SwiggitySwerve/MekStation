@@ -20,6 +20,7 @@ import {
 
 import type { IMovementSteps } from '../battleMovement/useIntentComposerMap';
 
+import { battleWindowClass } from '../compactBattle/BattleWindow';
 import { CompactFacingGlyphIcon } from './CompactFacingGlyphIcon';
 
 export interface CompactFacingBubbleProps {
@@ -163,7 +164,7 @@ export function CompactFacingBubble({
     >
       {note && (
         <span
-          className="text-tactical-text-strong bg-tactical-surface/90 rounded-control pointer-events-auto absolute right-0 bottom-full mb-1 flex items-center pl-2 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0"
+          className={`${battleWindowClass} text-tactical-text-strong-strong pointer-events-auto absolute right-0 bottom-full mb-1 flex items-center pl-2 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0`}
           data-testid="prone-turn-note"
         >
           <span role="status">

@@ -70,7 +70,7 @@ function BattleTools({ view, panel, show }: IBattlePanelControls) {
             <button
               key={name}
               type="button"
-              data-map-fit-inset
+              data-map-fit-inset={!phone || undefined}
               data-testid={
                 name === 'View'
                   ? 'compact-map'
@@ -204,7 +204,6 @@ export function BattleTopControls({
       <BattleWindow
         at="round"
         className={styles.roundWindow}
-        data-map-fit-inset
         data-expanded={expanded || undefined}
       >
         <div
@@ -220,7 +219,7 @@ export function BattleTopControls({
               {...trigger('roster')}
               className={styles.status}
               data-minimap-avoid
-              // The goal takes no room on the bar: it is here and in the open list.
+              // The menu also offers this hint to touch and keyboard users.
               title={
                 finished
                   ? instruction
@@ -310,7 +309,6 @@ export function BattleTopControls({
           id={expanded ? 'compact-battle-panel' : undefined}
           data-testid={expanded ? 'compact-panel' : undefined}
           data-battle-panel={expanded ? panel : undefined}
-          data-map-fit-inset={expanded || undefined}
           data-map-label-inset={expanded || undefined}
         >
           {view.controls.arrival && (

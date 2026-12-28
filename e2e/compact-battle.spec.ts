@@ -1642,7 +1642,14 @@ test('opening the other battle overlays leaves the same playable field and stage
       } else if (key === 'menu' || key === 'orders' || key === 'map') {
         if (key === 'menu' && width !== 900) {
           expect(box.width).toBeLessThanOrEqual(236);
-          expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
+          // The menu continues straight down from the bar even on a short
+          // landscape phone where the bar lives against the right edge.
+          const bar = (await page
+            .locator('[data-battle-window="round"]')
+            .boundingBox())!;
+          expect(box.x).toBeCloseTo(bar.x, 0);
+          expect(box.width).toBeCloseTo(bar.width, 0);
+          expect(box.y).toBeCloseTo(bar.y + bar.height, 0);
         } else if (size.width < size.height) {
           const columns = key === 'orders' ? 2 : 1;
           expect(box.width).toBeLessThanOrEqual(48 * columns);

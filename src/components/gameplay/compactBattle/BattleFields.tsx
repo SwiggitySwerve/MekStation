@@ -164,7 +164,7 @@ export function ChoiceField({
   const [open, setOpen] = React.useState(false);
   const trigger = React.useRef<HTMLButtonElement>(null);
   const host = React.useContext(LocationHost);
-  const inHeading = name === 'location' && host;
+  const inHeading = (name === 'location' || name === 'bin') && host;
   const chosen = options.find((option) => option.value === value);
   const close = () => {
     setOpen(false);

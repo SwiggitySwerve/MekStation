@@ -184,7 +184,20 @@ export function measureFitFrame(
     : FIT_INSET_SELECTOR;
   const insets = Array.from(root.querySelectorAll(selector))
     .flatMap((el) => insetElements(el, 'fit'))
-    .map((el) => relativeFrame(el, viewport));
+    .map((el) => {
+      const frame = relativeFrame(el, viewport);
+      // On short phones the two forces unfold down the right edge below
+      // the result. Frame the models clear of both touch rows from the start
+      // so opening Turn Order cannot move the map or cover a wreck.
+      return !details &&
+        height > 0 &&
+        height < 400 &&
+        width > height &&
+        frame.height > 0 &&
+        el.hasAttribute('data-battle-result')
+        ? { ...frame, height: frame.height + 2 * (44 + 1) }
+        : frame;
+    });
   const panel =
     details ||
     (root instanceof Element && (focusedRecord(root) ?? mapOrderPanel(root)));
