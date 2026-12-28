@@ -633,17 +633,9 @@ export class ServerMatchHost {
    * without the delivery port, or a slot load error, leaves the mapping
    * empty so SessionJoin falls back to a full replay. Missing/unreadable
    * receipts leave only that viewer's restored slots unacked.
-   *
-   * Release v2.1.3 also numbered refused moves for the enemy. They are no
-   * longer sent, so a client would wait for such a number. Every viewer of a
-   * battle from before units took turns therefore starts again: doing it only
-   * for those who were numbered one would tell them of a hidden action.
    */
   restorePersistedViewerDeliveries = async (): Promise<void> => {
-    if (!this.session.getSession().currentState.sequencedTurns) {
-      this.deliveryCursors.startAgain();
-      return;
-    }
+    if (this.startOldBattleAgain()) return;
     if (!hasViewerDeliveryStore(this.store)) return;
     try {
       const rows = await this.store.listViewerDeliveryRecords(this.matchId);
@@ -684,6 +676,21 @@ export class ServerMatchHost {
         error,
       );
     }
+  };
+
+  /**
+   * After a restart, number every viewer of a battle from before units took
+   * turns from zero, so each of their tabs is sent the whole battle. False
+   * for a later battle, which this leaves alone.
+   *
+   * Release v2.1.3 also numbered refused moves for the enemy. They are no
+   * longer sent, so a client would wait for such a number. Doing this only
+   * for those who were numbered one would tell them of a hidden action.
+   */
+  startOldBattleAgain = (): boolean => {
+    if (this.session.getSession().currentState.sequencedTurns) return false;
+    this.deliveryCursors.startAgain();
+    return true;
   };
 
   /**

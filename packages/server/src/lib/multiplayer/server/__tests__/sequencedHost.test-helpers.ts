@@ -29,6 +29,7 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { nextRecoveryTurnStep } from './interactiveRecoveryTurn.test-helpers';
 import { isolationAdaptedUnit } from './matchIsolationFixtures';
 
 export const SEATS = ['pA', 'pB'] as const;
@@ -340,22 +341,11 @@ export async function playOn(
   intentId: string,
 ): Promise<void> {
   const session = host.getSessionForTests();
-  const winner = pendingInitiativeWinner(session);
-  const unitId = session.currentState.sequencedTurns
-    ? getActivePhaseUnitId(session)
-    : null;
-  const playerId =
-    winner !== null
-      ? SEAT_OF[winner]
-      : unitId
-        ? SEAT_OF[session.currentState.units[unitId].side]
-        : 'pA';
-  const intent =
-    winner !== null
-      ? { kind: 'AdvancePhase', firstMover: winner }
-      : unitId
-        ? { kind: 'Pass', unitId }
-        : { kind: 'AdvancePhase' };
+  const { side, intent } = nextRecoveryTurnStep(
+    session,
+    pendingInitiativeWinner(session) ?? undefined,
+  );
+  const playerId = side === null ? 'pA' : SEAT_OF[side];
   const answer = await host.handleIntent(
     {
       kind: 'Intent',

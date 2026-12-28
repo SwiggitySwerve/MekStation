@@ -39,12 +39,13 @@ import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { deliveredEvents, matchMeta } from './deliveryFixtures';
+import { rewindMatch } from './gmRewind.test-helpers';
 import {
   isolationAdaptedUnit as adapted,
   isolationGameUnit as gameUnit,
   isolationProbeSocket as makeSocket,
 } from './matchIsolationFixtures';
-import { playOn } from './sequencedHost.test-helpers';
+import { errorCodes, playOn, walkOrder } from './sequencedHost.test-helpers';
 import { headOf } from './viewerHead.test-helpers';
 
 /** Connect seat `pB`: a seated player who is away would pause the battle. */
@@ -949,6 +950,49 @@ describe.each([false, true])(
       await advance(second, matchId, 4);
       expect(numbered(again).length).toBeGreaterThan(now.length);
     });
+
+    // Only a battle with a journal can be rewound.
+    if (journalAuthority)
+      it('sends every tab the whole battle after a rewind and a restart', async () => {
+        matchId = 'm-rewound-2-1-3';
+        const { host, sockA } = await seatedDurableHost(matchId, store, 5, {
+          sequencedTurns: false,
+          journalAuthority,
+        });
+        await join(host, sockA);
+        await advance(host, matchId, 0);
+        const { length: targetRevision } = await store.getEvents(matchId);
+        await advance(host, matchId, 1);
+        await rewindMatch({ store, host, matchId, targetRevision, nowIso });
+        // The rewind drops a connection that never joined.
+        await connectRival(host);
+
+        // `pA` is told of this move once the phase ends, so after its lock.
+        // The battle's own log has it before.
+        const answer = await host.handleIntent(
+          {
+            kind: 'Intent',
+            matchId,
+            ts: nowIso(),
+            playerId: 'pB',
+            intentId: 'hidden',
+            intent: walkOrder(host, 'unit-foe'),
+          } as IIntent,
+          'conn-b',
+          'pB',
+        );
+        expect(errorCodes(answer)).toEqual([]);
+        await advance(host, matchId, 2);
+        const log = await store.getEvents(matchId);
+        const live = numbered(sockA).slice(-log.length);
+        expect(live.map(([id]) => id)).not.toEqual(log.map(({ id }) => id));
+        const held = headOf(sockA.sent).streamGeneration;
+
+        const again = await restart();
+        const whole = log.map(({ id }, index) => [id, index]);
+        for (const cursor of [live.length - 1, targetRevision])
+          expect(numbered(await openTab(again, cursor, held))).toEqual(whole);
+      });
 
     it('tells nobody that the enemy tried a move', async () => {
       /** What tells one answer from another, without ids and the time. */
