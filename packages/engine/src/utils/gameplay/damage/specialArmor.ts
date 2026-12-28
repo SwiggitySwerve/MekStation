@@ -202,7 +202,7 @@ export function battleArmorDamage(
  * target's locations or, for a squad, its living troopers. Undefined when no
  * armor of the target reduces the weapon.
  */
-export function damagePastHalvingArmor(
+export function damagePastArmor(
   target: Partial<
     Pick<
       IUnitGameState,

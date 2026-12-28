@@ -23,7 +23,7 @@ import {
 } from './clusterWeapons/missileRack';
 import { impDisabledTroopers } from './damage/improvedMagneticPulse';
 import { damageAtRange } from './damage/rangeDamage';
-import { damagePastHalvingArmor } from './damage/specialArmor';
+import { damagePastArmor } from './damage/specialArmor';
 import { fireResistantDamage } from './damage/targetHeat';
 import { isFragmentationBin } from './fragmentation';
 import { sameHexFire } from './infantry/closeCombat';
@@ -183,7 +183,7 @@ export function averageSmallUnitDamage(
   if (!groups) return undefined;
   const { combatState } = shot.target;
   if (combatState?.kind !== 'platoon') {
-    const pastArmor = damagePastHalvingArmor(
+    const pastArmor = damagePastArmor(
       shot.target,
       shot.weapon,
       shot.round,

@@ -14,7 +14,7 @@ import {
   expectedClusterHits,
   expectedClusterHitsForSize,
 } from '@/utils/gameplay/damage/expectedDamage';
-import { damagePastHalvingArmor } from '@/utils/gameplay/damage/specialArmor';
+import { damagePastArmor } from '@/utils/gameplay/damage/specialArmor';
 import {
   averageHitDamage,
   infernoDamage,
@@ -138,7 +138,7 @@ export function damageAgainst(
           { unitType: target.unitType, combatState },
         ),
         shelter,
-        damagePastHalvingArmor(
+        damagePastArmor(
           struck,
           weapon,
           roundOf(weapon, attacker),

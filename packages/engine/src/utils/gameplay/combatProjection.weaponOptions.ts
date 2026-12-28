@@ -25,7 +25,7 @@ import {
   type IClusterPilot,
 } from './damage/expectedDamage';
 import { damageAtRange } from './damage/rangeDamage';
-import { damagePastHalvingArmor } from './damage/specialArmor';
+import { damagePastArmor } from './damage/specialArmor';
 import { averageHitDamage, infernoDamage } from './damage/targetHeat';
 import { type determineArc, firingArcProjectionLabel } from './firingArcs';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
@@ -76,7 +76,7 @@ export function weaponImpactForStatus(
       : undefined;
   const pastArmor =
     target &&
-    damagePastHalvingArmor(
+    damagePastArmor(
       target,
       weapon,
       round,
