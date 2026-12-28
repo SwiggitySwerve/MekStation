@@ -50,10 +50,8 @@ export function applyUnitRetreated(
 ): IGameState {
   const next = updateUnitState(state, payload.unitId, (unit) => {
     if (hasLeftBattle(unit)) return undefined;
-    // A unit a game master put back may still name who once carried it off.
-    const { capturedBy: _, ...rest } = unit;
     return {
-      ...rest,
+      ...unit,
       hasRetreated: true,
       ...(payload.capturedBy !== undefined
         ? { capturedBy: payload.capturedBy }
