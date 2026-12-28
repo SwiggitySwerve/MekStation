@@ -26,7 +26,7 @@ import {
   resolveAerospaceContractArc,
   type IContractBVAerospace,
 } from '../contractBVUnitAdapter';
-import { isAmmunitionEquipmentId } from '../equipmentBV/catalogLoader';
+import { isSavedAmmoBin } from '../equipmentBV/catalogLoader';
 import { getAmmunitionEntry } from '../equipmentBVResolver';
 import { calculateHeatDissipation } from '../heatSinkCalculations';
 import { normalizeArcLocation } from './aerospaceBVArcs';
@@ -208,12 +208,14 @@ export function buildAerospaceBVInputFromUnit(
       readonly id?: string;
       readonly location?: string;
       readonly isRearMounted?: boolean;
+      readonly isAmmo?: boolean;
+      readonly name?: string;
     };
     const id = item.equipmentId ?? item.id;
     const location = item.location;
     if (typeof id !== 'string' || typeof location !== 'string') continue;
     // Retain source tokens for defensive/explosive equipment consumers.
-    const ammo = isAmmunitionEquipmentId(id);
+    const ammo = item.isAmmo ?? isSavedAmmoBin(id, item.name);
     equipment.push({
       id,
       location,

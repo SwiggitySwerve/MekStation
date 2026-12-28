@@ -93,6 +93,8 @@ export interface IContractBVSource {
     id: string;
     location: string;
     isRearMounted?: boolean;
+    isAmmo?: boolean;
+    name?: string;
   }[];
   readonly vehicleEditor?: unknown;
 }
@@ -473,6 +475,9 @@ function contractAerospaceToBVUnit(
       equipmentId: item.id,
       location: resolveAerospaceContractArc(item.location),
       isRearMounted: item.isRearMounted,
+      // A bin can have its launcher's id; these tell them apart.
+      isAmmo: item.isAmmo,
+      name: item.name,
     })),
   };
 }

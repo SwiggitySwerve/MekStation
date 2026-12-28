@@ -51,6 +51,8 @@ export interface VehicleAmmoMount {
 export interface VehicleDefensiveEquipmentMount {
   id: string;
   location: string;
+  /** A bin; some share their launcher's id. */
+  isAmmo?: boolean;
   /** BV override — omit to resolve via equipment catalog. */
   bvOverride?: number;
 }
