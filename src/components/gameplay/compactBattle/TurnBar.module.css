@@ -26,9 +26,41 @@
   z-index: 2;
   margin-block: 8px;
 }
-.battle[data-finished] .roundWindow[data-expanded],
-.roundWindow:not([data-expanded]):has(.roundBody > [data-map-label-inset]) {
+.battle[data-finished] .roundWindow[data-expanded] {
   width: min(var(--round-width, 17rem), 100%);
+}
+/* A notice can wrap, but must not squeeze the waiting player's controls. */
+.roundBody > [data-map-label-inset] {
+  max-width: var(--round-width, 17rem);
+  margin-inline: auto;
+}
+.roundBody [data-battle-message='blocked'] {
+  font-size: 12px;
+  gap: 4px;
+}
+.roundBody [data-testid='phase-change-announcer'] {
+  font-size: 12px;
+  justify-content: center;
+  padding: 0;
+  line-height: 14px;
+  font-weight: 400;
+  pointer-events: none;
+}
+/* The first mover borrows the phase line, without shifting the map or the
+   menu. Other messages retain their own space and priority. */
+.roundWindow:has(li:not([hidden]) [data-testid='phase-change-announcer']) {
+  position: relative;
+  .turnRow :is(.status, .pending) > *,
+  .turnRow > .pendingSlot::before {
+    opacity: 0;
+  }
+  .roundBody > [data-map-label-inset] {
+    position: absolute;
+    inset: 0 45px 0 0;
+    width: auto;
+    border: 0;
+    pointer-events: none;
+  }
 }
 .roundBody {
   overflow: auto;
@@ -90,6 +122,19 @@
   .roundWindow[data-expanded] .roundBody {
     max-height: min(40cqh, 100cqh - 152px);
   }
+}
+@container battle (width < 360px) or (height < 400px) {
+  .battle[data-panel='roster'] .roundWindow[data-expanded] {
+    --round-width: 192px;
+  }
+}
+@container battle (width <= 480px) and (height <= 480px) {
+  .battle[data-panel='roster'] .roundWindow[data-expanded] .roundBody {
+    max-height: 134px;
+  }
+}
+.roundWindow[data-expanded] .roundBody:has([data-floating-roster]) {
+  max-height: min(100cqh - 116px, 22rem);
 }
 .roundWindow:not([data-expanded]):has(.roundBody > [data-battle-result]) {
   width: min(15rem, 100%);
@@ -172,7 +217,7 @@
    starts after the full button, so adjacent taps never overlap. */
 .roundWindow:not([data-split-glass]):has(
     .roundBody > :not([hidden], :empty, :global(.sr-only))
-  )
+  ):not(:has(li:not([hidden]) [data-testid='phase-change-announcer']))
   .turnRow {
   margin-bottom: 8px;
 }
@@ -380,6 +425,11 @@
   display: block;
   font-size: 12px;
 }
+@container battle (height < 400px) {
+  .roundBody [data-testid='battle-goal-full'] [data-battle-row] {
+    font-size: 12px;
+  }
+}
 .roundBody [data-testid='battle-goal-full'] [data-battle-row] {
   padding-block: 4px;
   align-items: flex-start;
@@ -395,12 +445,6 @@
   }
 }
 
-/* Only the body unfolds. Keep the row's glass and touch targets in place. */
-.battle[data-panel='menu'] .roundWindow {
-  padding-bottom: 8px;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
 .battle[data-panel='menu'] .roundWindow [data-battle-result] {
   visibility: hidden;
 }
@@ -432,17 +476,12 @@
   }
 }
 
-/* A partial row shows its name, rather than just a border. */
-@container battle (width < 360px) or ((height < 400px) and (orientation: landscape)) {
-  .roundWindow[data-expanded] .roundBody[data-battle-panel='roster'] {
-    max-height: 135px;
-  }
-}
-
 @container battle (width < 600px) {
+  .turnRow:has([data-message-toggle]) .roundNumber > span > span,
   .battle:not([data-finished]) .controls .roundNumber > span > span {
     display: none;
   }
+  .turnRow:has([data-message-toggle]) .roundNumber,
   .battle:not([data-finished]) .controls .roundNumber {
     gap: 0;
   }

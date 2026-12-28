@@ -161,6 +161,7 @@ export function ShootingControls({
     shooter,
     target,
     rows,
+    sharedReach: shooting?.reach,
     shown: { weaponId: selected?.weaponId, choices },
     waiting: !!step?.pending,
     onFill: select,
@@ -241,7 +242,7 @@ export function ShootingControls({
       hidden={floating && !!surface?.panel}
     >
       {airOrders}
-      {phone ? (
+      {surface?.showPanel ? (
         !step?.pending && (
           <BattleOutlet into="shotDetails">{details}</BattleOutlet>
         )
@@ -290,8 +291,9 @@ export function ShootingControls({
               onBack={() => focusTarget(null)}
               onSelect={select}
               onPreview={shooting?.previewWeapon}
+              onBrowse={shooting?.browseTarget}
               look={
-                phone && (
+                surface?.showPanel && (
                   <button
                     type="button"
                     className={styles.button}

@@ -97,6 +97,10 @@ export interface ILabelLayoutMetrics {
    * anchors' px space. Preferred only: names fall back to the plain layout.
    */
   readonly keepouts?: readonly ILabelRect[] | null;
+  /** Controls, route badges and movement marks. An acting name may cover prices. */
+  readonly controls?: readonly ILabelRect[];
+  /** Window bounds only. Movement prices never hide a unit. */
+  readonly windows?: readonly ILabelRect[] | null;
   /** Opaque controls such as the firing rails must never cover a name. */
   readonly requireClearNames?: boolean;
   /** Find a nearby compact plate before abbreviating a live unit name. */

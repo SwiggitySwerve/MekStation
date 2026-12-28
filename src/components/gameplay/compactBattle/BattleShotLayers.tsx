@@ -5,13 +5,9 @@ import type { IUnitToken } from '@/types/gameplay';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import { rankTargets } from '../AttackIntentComposer/compactShotFlow';
 import { ReviewedShotMarker } from '../effects/ReviewedShotMarker';
 import { isTokenVisibleToViewer } from '../fogVisibility';
-import {
-  CoverShotPreview,
-  TargetOdds,
-} from '../HexMapDisplay/CoverShotPreview';
+import { CoverShotPreview } from '../HexMapDisplay/CoverShotPreview';
 import { LOSLine } from '../HexMapDisplay/Overlays';
 import {
   overlayHexCenter,
@@ -90,21 +86,34 @@ export function BattleShotMarkers({
     );
   }
   if (!surface.shooting || surface.panel) return null;
+  const reach = Array.from(surface.shooting.reach.values());
   return (
-    <TargetOdds
-      targets={rankTargets(surface.shooting).filter((row) =>
-        visible.some((t) => t.unitId === row.id),
-      )}
-      occupied={visible.map((t) => t.position)}
-    />
+    <>
+      {visible
+        .filter((t) =>
+          reach.some((mount) => (mount.get(t.unitId)?.chance ?? 0) > 0),
+        )
+        .map((token) => (
+          <TargetReticle
+            key={token.unitId}
+            token={token}
+            eligible
+            highlighted={surface.shooting?.browsedTarget === token.unitId}
+          />
+        ))}
+    </>
   );
 }
 /** Show the chosen miniature itself inside the sights. The full name lives
  * on the target button, even if a map label would have been abbreviated. */
 function TargetReticle({
   token,
+  eligible = false,
+  highlighted = false,
 }: {
   readonly token: IUnitToken;
+  readonly eligible?: boolean;
+  readonly highlighted?: boolean;
 }): React.ReactElement {
   const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
@@ -113,7 +122,9 @@ function TargetReticle({
   const reach = Math.round(radius * 0.46);
   return (
     <g
-      data-testid="compact-target-reticle"
+      data-testid={
+        eligible ? 'eligible-target-' + token.unitId : 'compact-target-reticle'
+      }
       data-hex={coordToKey(token.position)}
       pointerEvents="none"
       aria-hidden="true"
@@ -129,23 +140,32 @@ function TargetReticle({
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            {[0, 90, 180, 270].map((angle) => {
-              const d = `M${-radius} ${reach - radius}v${-reach}h${reach}`;
-              return (
-                <g key={angle} transform={`rotate(${angle})`}>
-                  <path
-                    d={d}
-                    stroke="var(--tactical-surface)"
-                    strokeWidth={4}
-                  />
-                  <path
-                    d={d}
-                    stroke="var(--tactical-primary)"
-                    strokeWidth={2.25}
-                  />
-                </g>
-              );
-            })}
+            {eligible ? (
+              <circle
+                r={radius}
+                stroke="var(--tactical-opposing)"
+                strokeDasharray={highlighted ? undefined : '4 4'}
+                strokeWidth={highlighted ? 3 : 2}
+              />
+            ) : (
+              [0, 90, 180, 270].map((angle) => {
+                const d = `M${-radius} ${reach - radius}v${-reach}h${reach}`;
+                return (
+                  <g key={angle} transform={`rotate(${angle})`}>
+                    <path
+                      d={d}
+                      stroke="var(--tactical-surface)"
+                      strokeWidth={4}
+                    />
+                    <path
+                      d={d}
+                      stroke="var(--tactical-primary)"
+                      strokeWidth={2.25}
+                    />
+                  </g>
+                );
+              })
+            )}
           </g>
         )}
       </ScreenSizedOverlay>

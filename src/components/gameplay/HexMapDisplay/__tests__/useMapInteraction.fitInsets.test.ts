@@ -1,4 +1,4 @@
-import { createTabletopProjection } from '../tabletopProjection';
+﻿import { createTabletopProjection } from '../tabletopProjection';
 import {
   buildMapViewBox,
   fitBoardCamera,
@@ -197,6 +197,24 @@ it('fits the upper unit below the measured result on a phone shortened by Close 
   expect(measureFitInsets(root, viewport)).toEqual(controls.slice(0, 2));
 });
 
+it('reserves space beside a hosted correction for its two step buttons on a short phone', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.dataset.panel = 'details';
+  battle.innerHTML =
+    '<div id="map"></div><section data-battle-panel="details"><div data-testid="networked-surface-side"></div><div data-correction-form><div data-gm-number></div></div></section>';
+  const root = battle.querySelector('#map')!;
+  const panel = battle.querySelector('section')!;
+  const viewport = { left: 0, top: 0, width: 568, height: 320 };
+  panel.getBoundingClientRect = () =>
+    ({ left: 8, top: 82, width: 208, height: 176 }) as DOMRect;
+  expect(measureFitInsets(root, viewport)[0].width).toBe(208 + 8 + 2 * 44);
+  panel.querySelector('[data-gm-number]')!.remove();
+  expect(measureFitInsets(root, viewport)[0].width).toBe(304);
+  panel.querySelector('[data-correction-form]')!.remove();
+  expect(measureFitInsets(root, viewport)[0].width).toBe(208);
+});
+
 it('keeps the phone weapon column reserved when rotating with the shot calculation open', () => {
   const battle = document.createElement('div');
   battle.dataset.battleRoot = 'compact';
@@ -216,7 +234,7 @@ it('keeps the phone weapon column reserved when rotating with the shot calculati
   });
   expect(
     measureLabelInsets(root, viewport, measureFitInsets(root, viewport)),
-  ).toEqual([column]);
+  ).toEqual([{ ...column, window: true }]);
   delete battle.dataset.phoneBattle;
   expect(measureFitInsets(root, viewport)).toEqual([]);
   battle.dataset.phoneBattle = 'true';
@@ -320,7 +338,7 @@ it.each([
   [390, 599],
   [480, 775],
   [540, 775],
-])('fits a floating host sheet inside a %i × %i field', (width, height) => {
+])('fits a floating host sheet inside a %i Ã— %i field', (width, height) => {
   const battle = document.createElement('div');
   battle.dataset.battleRoot = 'compact';
   battle.dataset.finished = 'true';
@@ -442,7 +460,113 @@ it.each(['roster', 'goal', 'menu'])(
     expect(measureFitFrame(map, viewport)).toEqual(rest);
     expect(measureLabelInsets(map, viewport, rest.insets)).toEqual([
       ...rest.insets,
-      { x: 321, y: 52, width: 239, height: 128 },
+      { x: 321, y: 52, width: 239, height: 128, window: true },
     ]);
   },
 );
+
+it('frames a narrow shooting board below the pending list before it opens', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.dataset.shooting = 'true';
+  const map = battle.appendChild(document.createElement('main'));
+  const viewport = { width: 320, height: 568, left: 0, top: 0 };
+  const atRest = measureFitFrame(map, viewport);
+  expect(atRest.controls).toEqual([]);
+  expect(atRest.insets).toContainEqual({
+    x: 64,
+    y: 48,
+    width: 192,
+    height: 164,
+  });
+  battle.dataset.panel = 'roster';
+  expect(measureFitFrame(map, viewport)).toEqual(atRest);
+  expect(measureFitFrame(map, { ...viewport, width: 1440 }).insets).toEqual([]);
+  battle.dataset.panel = 'volley';
+  expect(measureFitFrame(map, viewport).insets).toEqual([]);
+  delete battle.dataset.panel;
+  delete battle.dataset.shooting;
+  expect(measureFitFrame(map, viewport).insets).toEqual([]);
+});
+
+it.each(['map', 'team', 'volley'])(
+  'classifies only the open desktop %s panel as covering a unit',
+  (panel) => {
+    const battle = document.createElement('div');
+    battle.dataset.battleRoot = 'wide';
+    battle.dataset.panel = panel;
+    battle.innerHTML =
+      '<main></main><section data-battle-panel="' + panel + '"></section>';
+    const map = battle.querySelector('main')!;
+    const sheet = battle.querySelector('section')!;
+    sheet.getBoundingClientRect = () => new DOMRect(600, 50, 210, 280);
+    const rail = { x: 8, y: 12, width: 44, height: 220 };
+    const viewport = { left: 0, top: 0 };
+    const frames = measureLabelInsets(map, viewport, [rail]);
+    expect(frames).toEqual([
+      rail,
+      { x: 600, y: 50, width: 210, height: 280, window: true },
+    ]);
+    sheet.hidden = true;
+    expect(measureLabelInsets(map, viewport, [rail])).toEqual([rail]);
+  },
+);
+
+it.each([
+  [320, 568, 64, 48, 192, 164],
+  [390, 844, 59, 52, 272, 208],
+])(
+  'keeps raised units below a long roster at %i px before it opens',
+  (width, height, x, y, w, h) => {
+    const battle = document.createElement('div');
+    battle.dataset.battleRoot = 'compact';
+    battle.dataset.longTurnList = 'true';
+    battle.innerHTML = '<main></main>';
+    const map = battle.querySelector('main')!;
+    const viewport = { width, height, left: 0, top: 0 };
+    const atRest = measureFitFrame(map, viewport);
+    expect(atRest.controls).toEqual([]);
+    expect(atRest.insets).toEqual([{ x, y, width: w, height: h + 24 }]);
+    battle.dataset.panel = 'roster';
+    expect(measureFitFrame(map, viewport)).toEqual(atRest);
+    battle.dataset.shooting = 'true';
+    expect(measureFitFrame(map, viewport)).toEqual(atRest);
+    expect(
+      measureFitFrame(map, { ...viewport, width: 568, height: 320 }).insets,
+    ).toEqual([]);
+  },
+);
+
+it('slides the firing line into the gap between a long roster and the torso controls', () => {
+  const viewport = { width: 320, height: 568 };
+  const viewBox = buildMapViewBox(5);
+  const layers = {
+    projectionMode: 'tabletop',
+    isometricRotationStep: 0,
+    tabletop: createTabletopProjection([], new Map(), 0),
+  } as const;
+  const hexes = [-3, -2, -1, 0].flatMap((q) => [
+    { q, r: -2 },
+    { q: q + 2, r: 2 },
+  ]);
+  const insets = [
+    { x: 64, y: 48, width: 192, height: 188 },
+    { x: 154, y: 250, width: 162, height: 264 },
+    { x: 4, y: 518, width: 312, height: 46 },
+  ];
+  const { target, rotation } = fitBoardCamera(
+    { viewport, viewBox, hexes, layers, phone: true, aiming: true, insets },
+    'adaptive',
+  )!;
+  const actor = cameraHexCenter(hexes[0], {
+    ...layers,
+    isometricRotationStep: rotation,
+  });
+  const k = Math.min(
+    viewport.width / viewBox.width,
+    viewport.height / viewBox.height,
+  );
+  expect(
+    viewport.height / 2 + (actor.y * target.zoom + target.pan.y) * k,
+  ).toBeGreaterThan(236);
+});

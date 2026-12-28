@@ -128,12 +128,28 @@ describe('PhysicalAttackPanel inline preview', () => {
     seed();
     render(<PhysicalAttackPanel />);
     pickTarget();
-    fireEvent.click(
-      screen.getByTestId('physical-attack-preview-toggle-kick-leftLeg'),
+    const kick = screen.getByTestId(
+      'physical-attack-preview-toggle-kick-leftLeg',
     );
+    expect(kick).toHaveTextContent('Fall on miss');
+    fireEvent.click(kick);
+    expect(screen.queryByText('Choose an attack.')).toBeNull();
     const damage = screen.getByTestId('physical-forecast-damage-section');
     expect(damage).toHaveTextContent('Fall on miss');
     expect(damage).toHaveTextContent('Damage on hit');
+  });
+
+  it('keeps the miss warning for a kick shortcut without a specified leg', () => {
+    seed();
+    render(<PhysicalAttackPanel />);
+    act(() => {
+      usePhysicalAttackPlanStore
+        .getState()
+        .stagePhysicalAttackCommand(TARGET, 'kick');
+    });
+    expect(screen.getByTestId('physical-attack-preview')).toHaveTextContent(
+      'Fall on miss',
+    );
   });
 
   it('opens and closes a row preview without sending, and names the region it controls', () => {

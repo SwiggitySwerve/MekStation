@@ -52,6 +52,7 @@ export function useWeaponMenu({
   shooter,
   target,
   rows,
+  sharedReach,
   shown,
   waiting,
   onFill,
@@ -60,6 +61,7 @@ export function useWeaponMenu({
   /** The chosen enemy, while the player can see it. */
   readonly target: string | null;
   readonly rows: readonly IWeaponPaletteRow[];
+  readonly sharedReach?: IMenuReach;
   /** The weapon that the map shows, and what it does to each enemy. */
   readonly shown?: {
     readonly weaponId?: string;
@@ -90,13 +92,15 @@ export function useWeaponMenu({
     reached.current = {
       shooter,
       intent,
-      reach: menuReach(
-        shooter,
-        intent,
-        shown?.weaponId && shown.choices
-          ? new Map([[shown.weaponId, shown.choices]])
-          : undefined,
-      ),
+      reach:
+        sharedReach ??
+        menuReach(
+          shooter,
+          intent,
+          shown?.weaponId && shown.choices
+            ? new Map([[shown.weaponId, shown.choices]])
+            : undefined,
+        ),
     };
   const { reach } = reached.current!;
 

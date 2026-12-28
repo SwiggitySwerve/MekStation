@@ -712,3 +712,87 @@ describe('chosen target marker reserve', () => {
     });
   });
 });
+
+it('drops a name with its covered model, leaving the selected unit readable', () => {
+  const cover = { x: 0, y: 0, width: 160, height: 160 };
+  const view = { x: 0, y: 0, width: 350, height: 350 };
+  const labels = layoutTabletopLabels(
+    [
+      item('behind', 80, 95, { interactive: true }),
+      item('selected', 200, 210, { priority: 0, interactive: true }),
+    ],
+    {
+      scale: 1,
+      viewport: view,
+      nearbyNames: true,
+      keepouts: [cover],
+      windows: [cover],
+    },
+  );
+  expect(labels.map((tag) => tag.id)).toEqual(['selected']);
+  expect(labels[0].plate).not.toBeNull();
+});
+
+it('keeps a second unit in a narrow lane as a local arrow instead of a distant name', () => {
+  const view = { x: 0, y: 0, width: 320, height: 568 };
+  const keepouts = [
+    { x: 0, y: 172, width: 140, height: 220 },
+    { x: 180, y: 172, width: 140, height: 220 },
+  ];
+  const scene = {
+    scale: 0.5,
+    viewport: view,
+    keepouts,
+    windows: keepouts,
+    nearbyNames: true,
+  };
+  const model = item('wasp', 160, 280, { interactive: true, model: SCOUT });
+  const [secondary] = layoutTabletopLabels([model], scene);
+  expect(secondary.detail).toBe(LabelDetail.Arrow);
+  expect(secondary.rect.y).toBeGreaterThan(210);
+  const [selected] = layoutTabletopLabels([{ ...model, priority: 0 }], scene);
+  expect(selected.plate).not.toBeNull();
+});
+it('keeps a full acting name near its model when only movement prices fill the space', () => {
+  const actor = item('executioner', 160, 280, {
+    fullText: 'Executioner',
+    shortText: 'Exec…',
+    interactive: true,
+    priority: 0,
+    protectCosts: true,
+    model: SCOUT,
+  });
+  const [tag] = layoutTabletopLabels([actor], {
+    viewport: { x: 0, y: 0, width: 320, height: 568 },
+    scale: 0.5,
+    nearbyNames: true,
+    keepouts: [{ x: 0, y: 180, width: 320, height: 200 }],
+    controls: [],
+  });
+  expect(tag.detail).toBe(LabelDetail.Full);
+  expect(Math.abs(tag.rect.y - 280)).toBeLessThan(65);
+});
+
+it('slides the acting name under the miniature beside Shot Details', () => {
+  const actor = item('atlas', 126, 308, {
+    priority: 1,
+    fullText: 'Atlas',
+    shortText: 'Atl',
+    model: ASSAULT,
+  });
+  const controls = [
+    { x: 154, y: 282, width: 162, height: 228 },
+    { x: 0, y: 0, width: 320, height: 290 },
+  ];
+  const [tag] = layoutTabletopLabels([actor], {
+    viewport: { x: 0, y: 0, width: 320, height: 568 },
+    scale: 0.6,
+    controls,
+    keepouts: controls,
+    requireClearNames: true,
+  });
+  expect(tag.detail).toBe(LabelDetail.Full);
+  expect(tag.rect.y).toBeGreaterThan(308);
+  expect(tag.rect.x + tag.rect.width).toBeLessThan(154);
+  expect(tag.rect.x + tag.rect.width).toBeGreaterThan(126);
+});

@@ -610,10 +610,11 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await expect(page.getByTestId('hex-grid')).toBeHidden();
     await expect(page.getByTestId('battle-view-3d-notice')).toHaveCount(0);
 
-    // Controls that act on the hidden SVG board are gone; a hint says why.
+    // Zoom now drives Orbit. Only tools for the hidden board disappear.
+    for (const id of ['zoom-in-btn', 'zoom-out-btn']) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
     for (const testId of [
-      'zoom-in-btn',
-      'zoom-out-btn',
       'reset-view-btn',
       'projection-toggle',
       'overlay-toggle-arcs',
@@ -875,8 +876,22 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         'View 300 deg',
       );
 
-      // Exit: Back to Tabletop leaves Orbit for the playable board.
+      // Enlarge the actual 3D board from the same tools as the tabletop.
       await mapTools(page, 'View');
+      if (viewport.width === 390) {
+        const spacing = async () => {
+          const a = (await projectUnit(page, unitId))!;
+          const b = (await projectUnit(page, enemy))!;
+          return Math.hypot(a.x - b.x, a.y - b.y);
+        };
+        await page.waitForTimeout(400);
+        const initial = await spacing();
+        await page.getByTestId('zoom-in-btn').click({ timeout: 3000 });
+        await expect.poll(spacing).toBeGreaterThan(initial * 1.1);
+        await page.getByTestId('zoom-out-btn').click();
+        await expect.poll(spacing).toBeCloseTo(initial, 0);
+      }
+      // Exit: Back to Tabletop leaves Orbit for the playable board.
       await page.getByTestId('orbit-return-tabletop').click();
       await closeBattlePanel(page);
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');

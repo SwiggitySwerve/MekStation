@@ -142,7 +142,16 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
       {surface.fullscreen && (
         <BattleFullscreenButton fullscreen={surface.fullscreen} />
       )}
-      {!boardOverridden && <ZoomButtons interaction={interaction} />}
+      {boardOverridden ? (
+        props.view3dToggle?.zoomBy && (
+          <ZoomButtons
+            interaction={{ zoomBy: props.view3dToggle.zoomBy }}
+            withReset={false}
+          />
+        )
+      ) : (
+        <ZoomButtons interaction={interaction} />
+      )}
     </div>
   );
   const tools =

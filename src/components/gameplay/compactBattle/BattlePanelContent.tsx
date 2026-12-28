@@ -65,8 +65,11 @@ export function BattlePanelContent({
   const gmTools = view.shellMode === 'gm';
   const named = gmTools ? (view.selectedUnitId ?? active) : active;
   const [battleFor, setBattleFor] = React.useState<string | null>(null);
-  const gmScope =
-    gmTools && named ? (named === battleFor ? 'battle' : 'unit') : null;
+  const gmScope = gmTools
+    ? !named || named === battleFor
+      ? 'battle'
+      : 'unit'
+    : null;
   React.useEffect(() => {
     if (!hasOrders || battleFor !== named) setBattleFor(null);
   }, [hasOrders, named, battleFor]);
@@ -79,11 +82,11 @@ export function BattlePanelContent({
       ? COMPACT_MAP_GROUPS.findIndex((name) => name === surface.mapSection)
       : 0;
   const list =
-    phoneMenu ||
+    (phoneMenu && panel !== 'volley') ||
     // On a phone the phase bar and unit selector already identify these
     // orders. Their opener turns into the close control. The tools of a game
     // master may be for another unit, so they keep its name and their cross.
-    (surface.phone && hasOrders && !gmTools) ||
+    ((surface.phone || surface.melee) && hasOrders && !gmTools) ||
     tools ||
     panel === 'team';
   const recordId = focusedId ?? active ?? view.selectedUnitId;
@@ -123,14 +126,9 @@ export function BattlePanelContent({
       data-battle-panel={panel ?? undefined}
       data-gm-tools={(hasOrders && gmTools) || undefined}
       data-phone-menu={phoneMenu || undefined}
-      data-map-label-inset={
-        panel === 'menu' ||
-        (phoneMenu && panel !== 'volley') ||
-        (finished && panel === 'unit') ||
-        undefined
-      }
       data-map-section={panel === 'map' ? surface.mapSection : undefined}
     >
+      {hasOrders && gmTools && <span data-gm-frame="" aria-hidden="true" />}
       {panel && panel !== 'log' && !list && (
         <header className={styles.header}>
           {hasOrders && gmTools ? (
@@ -148,9 +146,9 @@ export function BattlePanelContent({
               fullUnit={gmUnit ? view.eventActorLookup[gmUnit] : undefined}
               side={gmUnit ? currentState.units[gmUnit]?.side : undefined}
             >
-              {gmScope && (
+              {named && gmScope && (
                 <BattleAction
-                  icon={gmScope === 'unit' ? 'swords' : 'force'}
+                  icon={gmScope === 'unit' ? 'battle-orders' : 'force'}
                   label={
                     gmScope === 'unit'
                       ? 'Show battle orders'
@@ -193,7 +191,7 @@ export function BattlePanelContent({
           </button>
         </header>
       )}
-      {surface.phone && hasOrders && !gmTools && (
+      {(surface.phone || surface.melee) && hasOrders && !gmTools && (
         <div ref={setForecastHeading} className={styles.forecastHeading} />
       )}
       <div
@@ -262,13 +260,13 @@ export function BattlePanelContent({
               hidden={panel !== 'equipment'}
               className={styles.phoneEquipment}
             />
-            <div
-              ref={panels.setShotDetails}
-              hidden={panel !== 'volley'}
-              className={styles.shotDetails}
-            />
           </>
         )}
+        <div
+          ref={panels.setShotDetails}
+          hidden={panel !== 'volley'}
+          className={styles.shotDetails}
+        />
         <div hidden={panel !== 'map'} className={mapStyles.tools}>
           <div ref={panels.setMap} />
           {surface.mapSection === 'View' && !controls.view3d.active && (

@@ -88,6 +88,8 @@ export function useBattlePanels(
   const active = queue.activeUnitId;
   // The directional pad is open until the player folds it.
   const [padFolded, setPadFolded] = useState(false);
+  const [correctionHex, markCorrectionHex] =
+    useState<IBattleSurface['correctionHex']>(null);
   const correctHex =
     useRef<NonNullable<IBattleSurface['correctHex']>['current']>(null);
   const [asking, setAsking] = useState(false);
@@ -291,7 +293,7 @@ export function useBattlePanels(
     close(!held || held === document.body || owner?.contains(held) === true);
   }, [identity, panel, close, gmTools]);
   useLayoutEffect(() => {
-    if (!phone && (panel === 'equipment' || panel === 'volley')) close(true);
+    if (!phone && panel === 'equipment') close(true);
     // A resize can replace the tool that opened the map. Leave focus on
     // the selected layer until dismissal, then return to this board's trigger.
     if (panel === 'map' && !opener.current?.isConnected) {
@@ -354,7 +356,13 @@ export function useBattlePanels(
   return {
     surface: {
       historyOpen,
+      melee:
+        phase === GamePhase.PhysicalAttack &&
+        !!view.planningPanel &&
+        view.shellMode !== 'gm',
       correctHex,
+      correctionHex,
+      markCorrectionHex,
       phone,
       tools,
       equipment,

@@ -15,9 +15,7 @@ export const SHEET_TONE = {
 export const SHEET_COLUMN_LABEL =
   'text-xs leading-[1.25] font-semibold text-tactical-text-secondary';
 
-/** Small-caps section label. */
-export const SHEET_LABEL =
-  'text-xs font-semibold tracking-[0.12em] uppercase text-tactical-text-muted';
+export const SHEET_LABEL = SHEET_COLUMN_LABEL;
 
 /** Aligned numeric readout. */
 export const SHEET_NUMBER = 'font-mono tabular-nums';

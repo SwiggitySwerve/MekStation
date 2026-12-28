@@ -16,7 +16,6 @@ import { pilotInName } from '../unitDesignNames';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
 import { BattleWindow } from './BattleWindow';
-import { BesideUnit } from './BesideUnit';
 import { RecordButton } from './RecordButton';
 import { battlePanelTrigger } from './useBattlePanels';
 import { useUnitCycle } from './useUnitCycle';
@@ -71,7 +70,6 @@ export function BattleUnitChip({
       : tag.short
     : (label ?? 'Forces');
   const side = token ? ', ' + spokenSide(token.side, viewer, sides) : '';
-  const neighbour = viewer ? 'ally' : 'unit';
   // A focused unit may belong to somebody else. Identify the viewer by
   // their own lobby side, even before there is a unit to inspect.
   const ownSide =
@@ -101,13 +99,13 @@ export function BattleUnitChip({
             </BattleWindow>
           </div>
         )}
-        <BesideUnit>
+        {!surface?.phone && (
           <div
             ref={surface?.setMarks}
             className={styles.marks}
             data-map-label-inset={ownSide ? 'group' : undefined}
           />
-        </BesideUnit>
+        )}
       </div>
       <div
         data-map-fit-inset="group"
@@ -144,26 +142,6 @@ export function BattleUnitChip({
             )}
           </span>
         </button>
-        {cycle &&
-          !surface?.phone &&
-          (
-            [
-              ['previous', 'Previous', 'chevron-left'],
-              ['next', 'Next', 'chevron-right'],
-            ] as const
-          ).map(([side, word, icon]) => (
-            <button
-              key={side}
-              type="button"
-              className={styles.cycle}
-              data-ally-cycle={side}
-              aria-label={`${word} ${neighbour}`}
-              title={`${word} ${neighbour}`}
-              onClick={cycle[side]}
-            >
-              <AppIcon name={icon} size="inline" />
-            </button>
-          ))}
       </div>
     </>
   );

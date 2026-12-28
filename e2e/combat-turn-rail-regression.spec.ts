@@ -555,13 +555,10 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await expectReadableMapSurface(page);
     await expectOverlayControlsReachable(page);
 
-    // Morale rides in the turn order as one short line per side.
+    // The two steady sides use only their counts.
     const { panel } = await openBattleRoster(page);
-    for (const meter of await panel.getByRole('meter').all()) {
-      await expect(meter).toBeInViewport({ ratio: 1 });
-      expect((await meter.boundingBox())?.height).toBeLessThanOrEqual(28);
-    }
-    await expect(panel.getByRole('meter')).toHaveCount(2);
+    await expect(panel.locator('[data-force-heading]')).toHaveCount(2);
+    await expect(panel.getByRole('meter')).toHaveCount(0);
     await closeBattleRoster(page);
 
     // The view switch steps Tabletop, top-down, isometric from the View tools.
@@ -754,7 +751,11 @@ test('turn order and wordmark stay on screen at every width @game', async ({
     await expect(
       page.getByTestId('morale-level-opponent'),
     ).toHaveAccessibleName(/Overwhelming/);
-    // Each side keeps its morale with the side count.
+    // Only the non-steady side needs an extra line.
+    await expect(panel.getByRole('meter')).toHaveCount(1);
+    expect(
+      (await panel.getByRole('meter').boundingBox())?.height,
+    ).toBeLessThanOrEqual(28);
     await page.getByTestId('morale-level-opponent').scrollIntoViewIfNeeded();
     await expect(page.getByTestId('morale-level-opponent')).toBeInViewport({
       ratio: 1,
@@ -805,6 +806,21 @@ test('turn order and wordmark stay on screen at every width @game', async ({
       )) {
         if (el.scrollWidth > el.clientWidth + 1)
           errors.push('list width ' + el.scrollWidth + ' in ' + el.clientWidth);
+        const frame = el.getBoundingClientRect();
+        for (const item of el.querySelectorAll('[role="listitem"]')) {
+          const row = item.getBoundingClientRect();
+          if (row.bottom <= frame.top + 1 || row.top >= frame.bottom - 1)
+            continue;
+          if (row.top < frame.top - 1 || row.bottom > frame.bottom + 1)
+            errors.push('partial turn row ' + item.textContent);
+        }
+        if (
+          el.scrollHeight > el.clientHeight + 1 &&
+          !el.previousElementSibling?.matches(
+            '[data-wheel-rim][data-scrolling]',
+          )
+        )
+          errors.push('turn list has no scroll indicator');
       }
       // Closed absolute dropdown panels can extend the header's scrollHeight.
       // Inspect the actual controls, leaving room for menus to open below.

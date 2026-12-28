@@ -119,6 +119,7 @@ export function MapHeadingPlates({
         y: r.y + visibleRect.y * scale,
       }));
   }, [controlInsets, visibleRect, scale]);
+  const windows = useMemo(() => controls.filter((r) => r.window), [controls]);
   // Use the same turn and leg prices for both the route total and unit names.
   const reserved = useMemo(() => {
     const route = waypointKeepouts(waypoints, projection, scale);
@@ -188,6 +189,7 @@ export function MapHeadingPlates({
     <TabletopLabels
       viewerSide={viewerSide}
       overlayKeepouts={overlayKeepouts}
+      windows={windows}
       projection={projection}
       tokens={stationary}
       scale={scale}

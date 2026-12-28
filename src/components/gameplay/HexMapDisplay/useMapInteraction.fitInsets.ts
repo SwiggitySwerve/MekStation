@@ -1,5 +1,7 @@
 /** A rectangle in px, relative to the map viewport's top-left corner. */
 export interface ViewportFrame {
+  /** An open panel may conceal a miniature. Fixed rails only displace labels. */
+  readonly window?: boolean;
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -12,7 +14,7 @@ export interface ViewportFrame {
  * it runs, so their size and corner follow the layout at every breakpoint.
  */
 const FIT_INSET_SELECTOR = '[data-map-fit-inset]';
-const LABEL_INSET_SELECTOR = '[data-map-label-inset]';
+const LABEL_INSET_SELECTOR = '[data-map-label-inset], [data-battle-panel]';
 
 function intersectsViewport(box: ViewportFrame, width: number, height: number) {
   return (
@@ -97,8 +99,12 @@ function relativeFrame(
 
 /** The round menu and unit panels are siblings of the map at every size.
  * Displace labels around them without moving the player's camera. */
+export function battleOverlayScope(root: Element) {
+  return root.closest('[data-battle-root]') ?? root;
+}
+
 function labelOverlays(root: Element) {
-  const scope = root.closest('[data-battle-root]') ?? root;
+  const scope = battleOverlayScope(root);
   return scope.querySelectorAll(LABEL_INSET_SELECTOR);
 }
 
@@ -109,9 +115,24 @@ export function measureLabelInsets(
 ): readonly ViewportFrame[] {
   const overlays = Array.from(labelOverlays(root))
     .flatMap((el) => insetElements(el, 'label'))
-    .filter((el) => el.getAttribute('aria-hidden') !== 'true')
-    .map((el) => relativeFrame(el, viewport));
-  return overlays.length ? [...controls, ...overlays] : controls;
+    .filter(
+      (el) =>
+        !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true',
+    );
+  if (!overlays.length) return controls;
+  const frames = [...controls];
+  for (const el of overlays) {
+    const frame = relativeFrame(el, viewport);
+    if (!el.hasAttribute('data-battle-panel')) {
+      frames.push(frame);
+      continue;
+    }
+    // An order panel can already be part of the camera fit. Keep just
+    // one copy of its rectangle and identify it for the name layout.
+    const index = frames.findIndex((r) => sameBounds(r, frame));
+    frames[index < 0 ? frames.length : index] = { ...frame, window: true };
+  }
+  return frames;
 }
 
 function finishedDetails(root: Element) {
@@ -133,6 +154,10 @@ function focusedRecord(root: Element) {
 function mapOrderPanel(root: Element) {
   const battle = root.closest('[data-battle-root]');
   switch (battle?.getAttribute('data-panel')) {
+    case 'unit':
+      return battle.hasAttribute('data-finished')
+        ? battle.querySelector(':scope > [data-battle-panel="unit"]')
+        : null;
     case 'log':
       return battle.hasAttribute('data-finished')
         ? battle.querySelector('[data-layout="edge"][data-map-label-inset]')
@@ -180,12 +205,16 @@ export function measureFitFrame(
 ): {
   insets: ViewportFrame[];
   refitDetails: boolean;
+  controls?: ViewportFrame[];
 } {
   const { width = 0, height = 0 } = viewport;
   const details = root instanceof Element && playerDetails(root);
   const reviewing =
     root instanceof Element &&
     !!root.closest('[data-battle-root][data-finished][data-panel="log"]');
+  const record =
+    root instanceof Element &&
+    !!root.closest('[data-battle-root][data-finished][data-panel="unit"]');
   const includeResult =
     height > width ||
     (details && details.parentElement?.dataset.battleRoot === 'compact');
@@ -201,6 +230,7 @@ export function measureFitFrame(
       // so opening Turn Order cannot move the map or cover a wreck.
       return !details &&
         !reviewing &&
+        !record &&
         height > 0 &&
         ((height < 400 && width > height) ||
           (width <= 480 && height > width)) &&
@@ -213,11 +243,54 @@ export function measureFitFrame(
   const panel =
     details ||
     (root instanceof Element && (focusedRecord(root) ?? mapOrderPanel(root)));
+  let controls: ViewportFrame[] | undefined;
   if (panel) {
-    const sheet = relativeFrame(panel, viewport);
-    if (intersectsViewport(sheet, width, height)) insets.push(sheet);
+    const reserved = panel.querySelector('[data-gm-frame]');
+    if (reserved) controls = [...insets, relativeFrame(panel, viewport)];
+    const sheet = relativeFrame(reserved ?? panel, viewport);
+    if (intersectsViewport(sheet, width, height)) {
+      // On a landscape board, reserve the outward pair when the hosted
+      // editor opens. Stepping and switching rows must not move the map.
+      const adjust =
+        width > height && panel.querySelector('[data-correction-form]');
+      insets.push(
+        adjust ? { ...sheet, width: sheet.width + 8 + 2 * 44 } : sheet,
+      );
+    }
   }
-  return { insets, refitDetails: !!panel };
+  // Reserve the roster before opening it. Raised tabletop pieces extend
+  // above their hex centres. Only the camera needs this space while folded.
+  const battle =
+    root instanceof Element &&
+    width > 0 &&
+    width <= 480 &&
+    height >= 540 &&
+    root.closest(
+      '[data-battle-root]:not([data-finished], [data-panel="volley"])',
+    );
+  const narrow = width < 360;
+  const longList = battle && battle.hasAttribute('data-long-turn-list');
+  if (
+    battle &&
+    (longList || (narrow && battle.hasAttribute('data-shooting')))
+  ) {
+    const listWidth = narrow ? 192 : 272;
+    const listHeight = narrow ? 164 : Math.min(height * 0.29, 208);
+    return {
+      insets: [
+        ...insets,
+        {
+          x: (width - listWidth) / 2,
+          y: narrow ? 48 : 52,
+          width: listWidth,
+          height: listHeight + (longList ? 24 : 0),
+        },
+      ],
+      controls: controls ?? insets,
+      refitDetails: !!panel,
+    };
+  }
+  return { insets, refitDetails: !!panel, ...(controls && { controls }) };
 }
 
 export function measureFitInsets(
@@ -256,6 +329,7 @@ export function observeFitInsets(
           'data-battle-root',
           'data-finished',
           'data-phone-battle',
+          'data-shooting',
           'data-map-focus-inset',
           'data-panel',
         ],
@@ -295,6 +369,12 @@ export function observeFitInsets(
   };
 }
 
+function sameBounds(a: ViewportFrame, b: ViewportFrame): boolean {
+  return (
+    a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+  );
+}
+
 /** Reuse the published controls when a resize notification changes nothing. */
 export function sameFitInsets(
   previous: readonly ViewportFrame[] | undefined,
@@ -303,11 +383,7 @@ export function sameFitInsets(
   return (
     previous?.length === next.length &&
     previous.every(
-      (r, i) =>
-        r.x === next[i].x &&
-        r.y === next[i].y &&
-        r.width === next[i].width &&
-        r.height === next[i].height,
+      (r, i) => r.window === next[i].window && sameBounds(r, next[i]),
     )
   );
 }

@@ -75,7 +75,7 @@ export interface IPhaseQueueProjection {
   /** Next eligible unit whose phase action is unfinished, or null. */
   readonly activeUnitId: UnitId | null;
   /** A host can name the acting side even when no actor is in sight. */
-  readonly fogTurnInProgress?: boolean;
+  readonly fogTurnInProgress: boolean;
   /** All units in activation order for this phase. */
   readonly initiativeOrder: readonly UnitId[];
   /** Units that still owe an action. */
@@ -92,6 +92,7 @@ const EMPTY_PROJECTION: IPhaseQueueProjection = {
   phase: GamePhase.Initiative,
   activeSide: GameSide.Player,
   activeUnitId: null,
+  fogTurnInProgress: false,
   initiativeOrder: [],
   unresolvedUnits: [],
   blockers: [],

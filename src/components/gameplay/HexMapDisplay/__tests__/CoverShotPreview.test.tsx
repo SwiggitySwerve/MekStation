@@ -31,7 +31,7 @@ import {
   BattleSurface,
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
-import { CoverShotPreview, TargetOdds } from '../CoverShotPreview';
+import { CoverShotPreview } from '../CoverShotPreview';
 import { buildCoverShotPreviewModel } from '../CoverShotPreview.model';
 import { MapHeadingPlates } from '../HexMapDisplay.tabletop';
 import { hexToPixel } from '../renderHelpers';
@@ -580,70 +580,6 @@ it('keeps the focused roll beside its Mech instead of lifting it over an entire 
   expect(chip.parentElement?.querySelector('line')).toBeInTheDocument();
 });
 
-it('fits a numbered chance diagonally when nearby units fill both axes beside the weapon wheel', () => {
-  const { x, y } = lifted(TARGET);
-  const occupied = [
-    { x: x - 15, y: y - 68, width: 30, height: 136 },
-    { x: x - 70, y: y - 15, width: 140, height: 30 },
-  ];
-  const viewport = { x: x - 100, y: y - 70, width: 200, height: 140 };
-  const { getByTestId } = render(
-    <TabletopProjectionContext.Provider value={stubProjection}>
-      <TabletopFootprintsContext.Provider value={{ occupied, viewport }}>
-        <svg>
-          <TargetOdds
-            targets={[
-              {
-                id: 'red-1',
-                number: 2,
-                hex: TARGET,
-                chance: 42,
-                need: 8,
-                distance: 9,
-              },
-            ]}
-            occupied={[TARGET]}
-          />
-        </svg>
-      </TabletopFootprintsContext.Provider>
-    </TabletopProjectionContext.Provider>,
-  );
-  const chip = getByTestId('compact-target-odds-red-1');
-  expect(chip).toHaveTextContent('#2 42%');
-  const anchor = chip.querySelector('text')!;
-  expect(Math.abs(Number(anchor.getAttribute('x')))).toBeGreaterThan(40);
-  expect(Math.abs(Number(anchor.getAttribute('y')))).toBeGreaterThan(24);
-  expect(chip.parentElement?.querySelector('line')).toBeInTheDocument();
-});
-
-it('keeps the odds visible above the heading when a nearby unit blocks the lower slot', () => {
-  const { x, y } = lifted(TARGET);
-  const occupied = [
-    { x: x - 8, y: y - 33, width: 16, height: 16 },
-    { x: x + 4, y: y + 3, width: 14, height: 18 },
-  ];
-  const { getByTestId } = render(
-    <TabletopProjectionContext.Provider value={stubProjection}>
-      <TabletopFootprintsContext.Provider value={{ occupied, viewport: null }}>
-        <svg>
-          <TargetOdds
-            targets={[
-              { id: 'red-1', hex: TARGET, chance: 42, need: 8, distance: 9 },
-            ]}
-            occupied={[TARGET]}
-          />
-        </svg>
-      </TabletopFootprintsContext.Provider>
-    </TabletopProjectionContext.Provider>,
-  );
-  const badge = getByTestId('compact-target-odds-red-1');
-  expect(badge).toHaveTextContent('8+ 42%');
-  const rect = badge.querySelector('rect')!;
-  expect(
-    Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')),
-  ).toBeLessThan(-33);
-});
-
 it('keeps the cover price clear of a visible neighbour without responding to a hidden unit', () => {
   const projection = createTabletopProjection([TARGET, BLOCKER], new Map(), 0);
   const current = partialCover();
@@ -709,7 +645,7 @@ it('keeps the cover price clear of a visible neighbour without responding to a h
   expect(center()).toEqual(original);
 });
 
-it('places the current gun’s odds at a visible contact and uses just its roll on focus', () => {
+it('rings visible eligible targets only until focus', () => {
   const current = partialCover();
   const option = current.weaponRangeOptions[0];
   const choices = new Map([['red-1', { combat: current, option }]]);
@@ -718,7 +654,14 @@ it('places the current gun’s odds at a visible contact and uses just its roll 
     const visible = tokens.map((t) => ({ ...t, fogStatus: visibility }));
     const surface = {
       panel: null,
-      shooting: { choices, targets: tokens, weaponId: option.weaponId },
+      shooting: {
+        choices,
+        reach: new Map([
+          [option.weaponId, new Map([['red-1', { chance: 42 }]])],
+        ]),
+        targets: tokens,
+        weaponId: option.weaponId,
+      },
       aim: focused
         ? { intent: { focusedTargetId: 'red-1' }, combat: combat() }
         : undefined,
@@ -732,8 +675,12 @@ it('places the current gun’s odds at a visible contact and uses just its roll 
     );
   };
   const { queryByTestId, getByTestId, rerender } = render(board(false));
-  const odds = () => queryByTestId('compact-target-odds-red-1');
-  expect(odds()).toHaveTextContent('8+ 42%');
+  const odds = () => queryByTestId('eligible-target-red-1');
+  expect(odds()?.querySelector('circle')).toHaveAttribute(
+    'stroke-dasharray',
+    '4 4',
+  );
+  expect(odds()).toHaveTextContent(/^$/);
   expect(odds()?.closest('[pointer-events="none"]')).toHaveAttribute(
     'aria-hidden',
     'true',

@@ -165,7 +165,8 @@ export async function confirmFacing(page: Page) {
 export async function compareTargets(page: Page) {
   const rows = page.getByTestId('compact-targets');
   const target = page.getByTestId('attack-focused-target');
-  if (!(await rows.isVisible())) await target.click();
+  const line = page.getByTestId('target-list-toggle');
+  if (!(await rows.isVisible())) await line.or(target).click();
   await expect(rows).toBeVisible();
   return rows;
 }

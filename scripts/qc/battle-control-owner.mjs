@@ -210,12 +210,10 @@ const SIZE_SWITCHES = {
     'Stays: the moves must be in view between the corner controls.',
   [`${GAMEPLAY}HexMapDisplay/useMapInteraction.fitInsets.ts`]:
     'Stays: the moves must be in view between the corner controls.',
-  [`${GAMEPLAY}PhysicalAttackPanel.preview.tsx`]:
-    'Stays: on a phone the preview opens out of view and takes the focus.',
   [`${GAMEPLAY}help/HotkeyHelpOverlay.tsx`]:
     'Stays: the help says where the speeds are, and that place differs.',
   [`${SHOOTING}ShootingControls.tsx`]:
-    "Stays: a phone shows the shot's details in the panel.",
+    'Stays: Edit Facing moves into the tools menu when the rail folds.',
   'src/components/shared/Toast.tsx':
     'Stays: a message moves clear of the turn bar of a battle.',
 };

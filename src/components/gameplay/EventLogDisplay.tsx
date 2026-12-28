@@ -294,7 +294,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
           className="focus-visible:outline-accent hover:bg-tactical-text/10 grid size-11 cursor-pointer place-items-center bg-transparent transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
           data-testid="event-log-toggle"
         >
-          <AppIcon name="list" className="size-5" aria-hidden="true" />
+          <AppIcon name="inbox" className="size-5" aria-hidden="true" />
         </button>
         {!isCollapsed && (
           <EventLogDrawer

@@ -125,6 +125,13 @@
   > .panel[data-battle-panel='details']:has([data-correction-form]) {
   --correction-height: min(224px, 27cqmax, 60cqmin);
 }
+@container battle (width < 360px) or (height < 360px) {
+  .battle[data-phone-battle]
+    > .panel[data-battle-panel='details']:has([data-correction-form]) {
+    width: min(208px, 100%);
+    --correction-height: min(177px, 56cqmin);
+  }
+}
 .panel[data-battle-panel='details'] > .body:has([data-correction-form]) > div {
   padding: 0;
 }
@@ -238,6 +245,25 @@
   }
   [data-flight-options] {
     flex: 1 1 auto;
+    max-height: 484px;
+    scroll-snap-type: y mandatory;
+  }
+  [data-flight-options]
+    :is(
+      [data-flight-field],
+      [data-flight-turns],
+      label,
+      [data-flight-load] > button,
+      [data-flight-load] p
+    ) {
+    scroll-snap-align: start;
+  }
+  [data-flight-load] [data-flight-field] {
+    min-height: 44px;
+    line-height: 1.1;
+  }
+  [data-flight-options] > * {
+    flex-shrink: 0;
   }
   [data-flight-outcome] {
     flex: none;
@@ -333,7 +359,9 @@
   gap: 8px;
 }
 @container battle (orientation:portrait) {
-  .panel[data-battle-panel='orders'] {
+  .panel[data-battle-panel='orders']:not([data-gm-tools]):not(
+      :has([data-testid='physical-attack-panel'])
+    ) {
     grid-row-end: above-names;
     max-height: min(54cqh, 100%);
   }
@@ -411,14 +439,39 @@
   padding: 0;
 }
 .battle[data-phone-battle] .orderBody [data-testid='physical-attack-panel'] {
-  gap: 4px;
+  gap: 0;
+}
+.battle[data-phone-battle] .orderBody [data-eligible] > button {
+  padding-block: 0;
+  line-height: 1.15;
+}
+.battle[data-phone-battle]
+  .panel:has([data-testid='physical-attack-option-list']):not(
+    :has([data-testid='physical-attack-preview'])
+  )
+  > .body {
+  scroll-snap-type: y mandatory;
+  scroll-padding: 0;
+}
+.orderBody [data-testid='physical-attack-panel'] > header,
+.orderBody
+  :is(
+    [data-testid='physical-attack-target-list'],
+    [data-testid='physical-attack-option-list']
+  )
+  li {
+  scroll-snap-align: start;
 }
 /* The phase is in the round bar. Once a target is selected, the first
    attack takes the place of the prompt. Keep special requirements in view. */
 .battle[data-phone-battle]
   .panel
   [data-testid='physical-attack-panel']
-  > header:is([data-attack-chosen], :not(:has(p))),
+  > header[data-attack-chosen],
+.battle[data-phone-battle]
+  .panel
+  [data-testid='physical-attack-panel']
+  > header:not(:has(p)),
 .battle[data-phone-battle]
   .panel
   [data-testid='physical-attack-panel']
@@ -437,7 +490,7 @@
     padding-block: 2px;
   }
   .battle[data-phone-battle] .orderBody [data-flight-settings] {
-    row-gap: 2px;
+    row-gap: 0;
   }
 }
 
@@ -456,6 +509,7 @@
     }
     [data-flight-options] {
       grid-area: 1 / 1;
+      max-height: 88px;
       scrollbar-width: none;
     }
     [data-flight-actions] {
@@ -470,7 +524,7 @@
       max-height: 20px;
       padding: 0 4px;
     }
-    [data-flight-settings] > [data-flight-field] {
+    [data-flight-settings] [data-flight-field] {
       position: relative;
       justify-content: center;
       padding: 0;
@@ -478,7 +532,7 @@
     [data-flight-field] [data-battle-row] {
       padding: 0;
     }
-    [data-flight-settings] > [data-flight-field] > span {
+    [data-flight-settings] [data-flight-field] > span {
       position: absolute;
       top: 0;
       left: 50%;
@@ -486,12 +540,18 @@
       pointer-events: none;
       font-size: 12px;
     }
-    [data-flight-settings] > [data-flight-field] input {
+    [data-flight-settings] [data-flight-field] input {
       padding-top: 12px;
     }
-    [data-flight-settings] > div:not([data-flight-field]) [data-flight-field],
+    [data-flight-load] > button {
+      font-size: 12px;
+      line-height: 1.2;
+    }
     [data-flight-load] [data-flight-field] {
       flex-direction: column;
+      min-height: 88px;
+      justify-content: center;
+      text-align: center;
       gap: 0;
       padding: 0;
     }
@@ -499,7 +559,20 @@
 }
 
 .panel[data-gm-tools] {
-  width: min(20rem, 100%);
+  --gm-width: 20rem;
+  --gm-allowance: 21rem;
+  width: min(var(--gm-width), 100%);
+  grid-row-end: foot;
+}
+/* Frame the largest editor once, including while the shorter menu is open. */
+.panel [data-gm-frame] {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: var(--gm-width);
+  height: var(--gm-allowance);
+  pointer-events: none;
+  visibility: hidden;
 }
 .panel[data-gm-tools] .orderBody [data-testid='tactical-action-dock'] {
   padding: 0;
@@ -529,12 +602,15 @@
 .panel[data-gm-tools] [data-command-category='gm'] button:hover:enabled {
   color: var(--tactical-primary);
 }
-.panel[data-gm-tools] [data-command-category='gm'] button:disabled {
+.panel[data-gm-tools]
+  [data-command-category='gm']
+  button:is(:disabled, [data-empty-correction]) {
   opacity: 0.65;
 }
 @container battle (width < 600px) or (height < 540px) {
   .panel[data-gm-tools] {
-    width: min(18rem, 100%);
+    --gm-width: 18rem;
+    --gm-allowance: min(32cqh, 268px);
     max-height: min(100%, clamp(132px, 32cqh, 284px));
   }
 }
@@ -555,7 +631,8 @@
 }
 @container battle (height < 400px) or (width < 360px) {
   .panel[data-gm-tools] {
-    width: min(16rem, 100%);
+    --gm-width: 16rem;
+    --gm-allowance: 177px;
     max-height: min(100%, 132px);
   }
   .panel[data-gm-tools]:has([data-gm-scope='battle']):not(
@@ -563,13 +640,6 @@
     ) {
     width: min(13rem, 100%);
     max-height: min(100%, 184px);
-  }
-  /* The no-unit prompt replaces two rows. Leave half the next battle
-     order showing so the end of the list doesn't look like a hard stop. */
-  .panel[data-gm-tools]:has(
-      [data-gm-scope='unit'] > [data-refusal]:only-child
-    ) {
-    max-height: min(100%, 140px);
   }
 }
 
@@ -582,6 +652,9 @@
   border-bottom: 1px solid var(--edge-box);
 }
 
+.panel[data-gm-tools]:has([data-gm-number]) {
+  width: min(var(--gm-width), 272px, 100cqw - 108px);
+}
 .panel[data-gm-tools]:has([data-gm-preview-status]) {
   max-height: min(100%, var(--gm-editor-height, 21rem));
 }
@@ -597,7 +670,7 @@
 }
 @container battle (width < 600px) or (height < 540px) {
   .panel[data-gm-tools] {
-    --gm-editor-height: min(32cqh, 268px);
+    --gm-editor-height: var(--gm-allowance);
   }
 }
 @container battle (height < 400px) or (width < 360px) {
@@ -626,9 +699,40 @@
   scroll-snap-align: start;
   scroll-margin-block-start: 4px;
 }
+/* Round the scrolling choices down to complete touch rows below the heading. */
+.panel[data-gm-tools]:has([data-place-choice] [aria-expanded='true'])
+  [data-gm-preview-status]
+  > [data-battle-scroll] {
+  max-height: round(down, var(--gm-editor-height, 21rem) - 45px, 44px);
+  scroll-snap-type: y mandatory;
+}
+.panel[data-gm-tools] [data-battle-scroll] [role='group'] button {
+  scroll-snap-align: start;
+}
+.panel[data-gm-tools]
+  [data-testid='gm-value-entry']
+  [data-battle-row]:has(> input) {
+  padding-block: 0;
+}
 @container battle (width < 360px) or (height < 400px) {
-  .panel[data-gm-tools]:has([data-place-choice] [aria-expanded='true']) {
-    --gm-editor-height: 112px;
+  .panel[data-gm-tools]
+    [data-testid='gm-intervention-refusal']:not(:global(.sr-only)) {
+    min-height: 44px;
+  }
+  .panel[data-gm-tools]
+    [data-gm-preview-status]
+    > [data-battle-scroll]:has([data-testid='gm-value-first-mover']) {
+    max-height: 88px;
+    scroll-snap-type: y mandatory;
+  }
+  .panel[data-gm-tools]
+    [data-battle-scroll]
+    :is(
+      [data-testid='gm-intervention-refusal'],
+      [data-testid='gm-value-winner'],
+      [data-testid='gm-value-first-mover']
+    ) {
+    scroll-snap-align: start;
   }
 }
 
@@ -636,17 +740,30 @@
   .panel[data-battle-panel='orders']:has(
     [data-testid='physical-attack-panel']
   ) {
-  max-height: min(100%, clamp(100px, 21cqmax, 50cqmin));
+  max-height: min(100%, 134px);
 }
-/* Show all three steering values or three full attack rows and a
-   glimpse of the next. Preserve the smaller-board map allowance. */
+@container battle (width <= 480px) and (height <= 480px) {
+  .battle[data-phone-battle]
+    .panel[data-battle-panel='orders']:has(
+      [data-testid='physical-attack-panel']
+    ) {
+    width: min(208px, 100%);
+    max-height: min(100%, 120px);
+  }
+}
+/* Keep complete steering or melee choices inside the phone map allowance. */
 @container battle (width >= 390px) and (height >= 820px) and (orientation: portrait) {
   .battle[data-phone-battle]
     .panel[data-battle-panel='orders']:has(
       [data-flight-actions],
       [data-testid='physical-attack-panel']
     ) {
-    max-height: min(100%, 234px, 28cqmax);
+    max-height: min(100%, 224px);
+  }
+  .battle[data-phone-battle]
+    .panel[data-battle-panel='orders']
+    [data-flight-options] {
+    max-height: 132px;
   }
 }
 .orderBody [data-eligible] > button > span:first-child {
@@ -665,7 +782,6 @@
 .panel:has(> .forecastHeading:not(:empty))
   [data-testid='physical-attack-preview'] {
   scroll-margin-block-start: 0;
-  padding-block-start: 4px;
 }
 .panel:has(> .forecastHeading:not(:empty)) {
   /* scrollIntoView on a modifier must move just the body. */
@@ -688,4 +804,37 @@
   max-width: 62%;
   text-align: right;
   line-height: 1.25;
+}
+
+.battle:not([data-phone-battle]) > .panel[data-battle-panel='volley'] {
+  grid-row-start: under-rails;
+  justify-self: end;
+  width: 196px;
+}
+
+/* Only the body unfolds. Keep the row's glass and touch targets in place. */
+.battle[data-panel='menu'] .roundWindow,
+.battle[data-phone-battle]:is([data-panel='map'], [data-panel='equipment'])
+  .roundWindow {
+  padding-bottom: 8px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.panel[data-battle-panel='volley'] .header > button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.battle > .panel[data-battle-panel='details']:has([data-order-confirmation]) {
+  max-height: min(100%, 180px);
+}
+.panel[data-battle-panel='details']
+  > .body:has([data-order-confirmation])
+  > div {
+  padding: 0;
+}
+.panel[data-battle-panel='details'] [data-order-confirmation] {
+  padding-inline: 8px 0;
+  font-size: 12px;
 }

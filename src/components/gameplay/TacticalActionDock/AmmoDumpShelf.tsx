@@ -4,7 +4,11 @@
  */
 import React from 'react';
 
+import type { ITacticalCommand } from '@/types/gameplay';
+
 import { AppIcon } from '@/components/ui/AppIcon';
+
+import { dumpRow } from './TacticalActionDock.commandButton';
 
 /** The menu of a phone shows the bins, not the button that opened them. */
 function showBins(shelf: HTMLDetailsElement): void {
@@ -17,23 +21,28 @@ function showBins(shelf: HTMLDetailsElement): void {
 
 export function AmmoDumpShelf({
   children,
+  commands,
 }: {
+  readonly commands: readonly ITacticalCommand[];
   /** One order button for each bin. */
   readonly children: React.ReactNode;
 }): React.ReactElement {
+  const ordered = commands.some((command) => dumpRow(command)?.keep);
+  const label = ordered ? 'Ammunition dump ordered' : 'Dump Ammunition';
   return (
     <details
       data-icon-order
       onToggle={(event) => showBins(event.currentTarget)}
     >
       <summary
-        aria-label="Dump Ammunition"
-        title="Dump Ammunition"
+        aria-label={label}
+        title={label}
+        data-ordered={ordered || undefined}
         className="text-tactical-text-strong rounded-control grid size-11 cursor-pointer list-none place-items-center"
       >
-        <AppIcon name="trash" className="size-5" />
+        <AppIcon name="ammo" className="size-5" />
         <span className="hidden" data-ammo-label>
-          Dump Ammunition
+          {label}
         </span>
       </summary>
       {/* Five rows of 44px and a part of the sixth, which says that more follow. */}

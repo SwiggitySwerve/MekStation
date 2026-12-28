@@ -1,6 +1,6 @@
 import type React from 'react';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { PhysicalAttackIntent } from '@/components/gameplay/PhysicalAttackPanel';
 import type { IGameplayActionPayload } from '@/stores/useGameplayStore.helpers';
@@ -8,17 +8,12 @@ import type { IGameSession, TacticalActionPayload } from '@/types/gameplay';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
 import { buildMovementModeSeedPlanFromCommandPayload } from '@/lib/battle-session/planning/movementPlan';
-import { planningWeaponsForSelectedUnit } from '@/lib/battle-session/planning/planningWeapons';
 import { CompletedGame } from '@/pages-modules/gameplay/games/GameSessionPage.states';
 import {
   InteractivePhase,
   useBattleDraftStore,
 } from '@/stores/useGameplayStore';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
-
-type UnitWeaponsById = Parameters<
-  typeof planningWeaponsForSelectedUnit
->[0]['unitWeapons'];
 
 interface InteractiveActionDispatchContext extends Pick<
   GameSessionCallbacksOptions,
@@ -55,20 +50,6 @@ interface GameSessionCallbacksOptions {
   readonly phase: GamePhase | undefined;
   readonly session: IGameSession | null;
   readonly selectedUnitId: string | null | undefined;
-}
-
-export function useSelectedPlanningWeapons(
-  selectedUnitId: string | null | undefined,
-  unitWeapons: UnitWeaponsById,
-): ReturnType<typeof planningWeaponsForSelectedUnit> {
-  return useMemo(
-    () =>
-      planningWeaponsForSelectedUnit({
-        selectedUnitId: selectedUnitId ?? null,
-        unitWeapons,
-      }),
-    [selectedUnitId, unitWeapons],
-  );
 }
 
 export function usePhysicalAttackIntentState(

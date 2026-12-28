@@ -15,6 +15,7 @@ import {
 import { expectNoOverlap } from './helpers/layout';
 import {
   confirmFacing,
+  compareTargets,
   expectClearBoard,
   showPad,
   showUnitActions,
@@ -374,9 +375,11 @@ test('the shooting button keeps a Submachine Gun and its location readable @game
   );
   await holdUntilShooting(page);
   await onBothScreens(page, info, 'no-enemy', async () => {
-    await expect(page.getByTestId('compact-targets')).toHaveText(
-      'No Valid Targets',
-    );
+    const targets = page.getByTestId('compact-targets');
+    await expect(
+      targets.getByRole('button', { name: '1 without a shot' }),
+    ).toBeVisible();
+    await expect(targets.getByRole('status')).toHaveText('No Valid Targets');
     const hold = page.getByTestId('volley-hold-fire-button');
     await expect(hold).toHaveAccessibleName('Hold Fire');
     await expect(hold).toBeEnabled();
@@ -443,7 +446,7 @@ test('an Archer can read both ammunition orders alongside the heat ledger @game'
     if (size !== DESKTOP) {
       await expect(page.locator('[data-phone-battle]')).toBeVisible();
       await confirmFacing(page);
-      await expect(page.getByTestId('compact-targets')).toBeVisible();
+      await compareTargets(page);
       await expect(page.getByTestId('compact-system-orders')).toBeHidden();
       await expect(page.getByTestId('attack-heat-ledger')).toBeInViewport({
         ratio: 1,
@@ -480,6 +483,7 @@ test('an Archer can read both ammunition orders alongside the heat ledger @game'
       page.getByRole('radiogroup', { name: 'Torso twist' }),
     ).toBeVisible();
     await confirmFacing(page);
+    await compareTargets(page);
     await page.screenshot({
       path: info.outputPath('ammo-' + size.width + '.png'),
     });
@@ -550,8 +554,12 @@ test('an Archer can read both ammunition orders alongside the heat ledger @game'
     );
     const listed = (await prompt.boundingBox())!;
     const total = (await page.getByTestId('shot-total').boundingBox())!;
-    expect.soft(total.y - listed.y - listed.height).toBeGreaterThanOrEqual(0);
-    expect.soft(total.y - listed.y - listed.height).toBeLessThanOrEqual(8);
+    // The target wheel rises along the right rim. The heat and fire
+    // controls stay anchored in the bottom corner as the list changes.
+    expect(listed.y + listed.height).toBeLessThanOrEqual(total.y);
+    expect(size.width - listed.x - listed.width).toBeLessThanOrEqual(16);
+    expect(size.height - total.y - total.height).toBeLessThanOrEqual(8);
+    expect(size.width - total.x - total.width).toBeLessThanOrEqual(8);
     if (size.width === DESKTOP.width) {
       const name = page
         .getByTestId('tabletop-label')
@@ -781,6 +789,7 @@ test('a Templar fires a laser in Pulse mode @game', async ({ page }, info) => {
   await holdUntilShooting(page);
   await openWeapons(page);
   await page.getByTestId('weapon-pick-large-laser').click();
+  await page.getByTestId('shot-details').click();
   const mode = page.getByRole('button', { name: /^Large Laser fire mode/ });
   await expect(mode).toHaveAccessibleName(/· Direct$/);
   await mode.click();
@@ -808,15 +817,7 @@ test('a Templar fires a laser in Pulse mode @game', async ({ page }, info) => {
     }
     const orders = page.getByTestId('compact-system-orders');
     await expect(orders).toBeVisible();
-    const bounds = (await orders.boundingBox())!;
     await expect(modifiers).toBeVisible();
-    const modifierBox = (await modifiers.boundingBox())!;
-    expect
-      .soft(
-        modifierBox.y + modifierBox.height,
-        'Modifiers above equipment orders',
-      )
-      .toBeLessThanOrEqual(bounds.y);
     await expectKeyOffBoard(page);
     await expectNoOverlap(
       [
@@ -826,6 +827,7 @@ test('a Templar fires a laser in Pulse mode @game', async ({ page }, info) => {
       ],
       'Selected shot',
     );
+    await closeBattlePanel(page);
   });
 });
 
@@ -1260,9 +1262,15 @@ test('a Stuka can fire the rocket pod it took aboard @game', async ({
   await holdUntilShooting(page);
   await onBothScreens(page, info, 'rocket-pod', async () => {
     await openWeapons(page);
-    await page.keyboard.press('End');
+    // The fixture picked the target through the store, leaving keyboard
+    // focus on the round bar. Navigate from the wheel itself.
+    await page
+      .getByTestId('weapon-types')
+      .locator('[data-wheel-part="weapon"]')
+      .first()
+      .press('End');
     const pod = page.getByRole('button', { name: /^Rocket Launcher 10 Pod/ });
-    await expect(pod).toBeInViewport();
+    await expect(pod).toBeInViewport({ ratio: 1 });
     await expect(pod).toBeEnabled();
   });
 });

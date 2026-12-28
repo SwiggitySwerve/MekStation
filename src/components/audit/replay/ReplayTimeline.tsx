@@ -198,26 +198,8 @@ export function ReplayTimeline({
           }}
         >
           <span className="font-normal">{hoveredMarker.type}</span>
-          <span className="text-text-theme-muted ml-1">
-            #{hoveredMarker.sequence}
-          </span>
         </BattleWindow>
       )}
-
-      {/* Time/Progress Indicators */}
-      <div className="text-text-theme-muted mt-1 flex justify-between text-xs">
-        <span>Start</span>
-        <span className="font-mono">
-          {Math.round(progress * 100)}%
-          <span
-            className="text-text-theme-secondary ml-2"
-            title="Sequence number in the original recording"
-          >
-            Seq #{currentSequence}
-          </span>
-        </span>
-        <span>End</span>
-      </div>
     </div>
   );
 }

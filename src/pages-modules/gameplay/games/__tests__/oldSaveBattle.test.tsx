@@ -371,6 +371,7 @@ describe('a v2.1.3 save on the current screen', () => {
     const shooter = active();
     await clickId('lock-facing');
     // Every weapon that reaches the picked enemy is ordered with it.
+    if (byId('target-list-toggle')) await clickId('target-list-toggle');
     await click('[data-testid="compact-targets"] button');
     await clickId('volley-fire-button');
     expect(

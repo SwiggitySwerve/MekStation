@@ -23,6 +23,9 @@ export const battleGlyphs = {
     <path d="M7 20h9.5a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 6.7 11 4.6 4.6 0 0 0 7 20ZM9 7c-1.5-1.5 1.5-2.5 0-4.5M14 6c-1.2-1.2 1.2-2 0-3.5" />
   ),
   swords: crossedSwords,
+  'battle-orders': (
+    <path d="M14 7l4-4 3-.5-.5 3L16 10m-6 4-4 4m-2-4 6 6m-3-3-4 4M3 3l3 .5L18 16l-2 2L3.5 6 3 3Zm11 17 6-6m-3 3 4 4" />
+  ),
   roll: (
     <>
       <rect x="2.5" y="2.5" width="19" height="19" rx="4" />

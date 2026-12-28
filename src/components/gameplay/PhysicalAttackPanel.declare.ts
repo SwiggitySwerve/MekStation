@@ -6,7 +6,7 @@
  * is sent at most once per session snapshot, so a repeated press cannot
  * declare an order twice.
  */
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 
 import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type {
@@ -145,14 +145,20 @@ export function usePhysicalAttackDeclaration({
     ],
   );
 
+  // Preview replaces the choices. Wait for the original row to mount again.
+  const returnFocus = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (previewedOption || !returnFocus.current) return;
+    document.getElementById(returnFocus.current)?.focus();
+    returnFocus.current = null;
+  }, [previewedOption]);
+
   const closePreview = useCallback(() => {
     // Dismissing a refused order ends that attempt. A later new selection,
     // even of the same attack, must be able to reach the engine.
     lastDeclaration.current = null;
     if (previewedOption) {
-      document
-        .getElementById(physicalAttackPreviewToggleId(previewedOption))
-        ?.focus();
+      returnFocus.current = physicalAttackPreviewToggleId(previewedOption);
     }
     setPhysicalAttackType(null);
   }, [previewedOption, setPhysicalAttackType]);

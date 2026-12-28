@@ -165,7 +165,7 @@ function readHex(text: string) {
 function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
   const surface = useBattleSurface();
   const [fields, setFields] = useState(() => ({
-    hex: coordToKey(unit.position),
+    hex: '',
     facing: unit.facing,
   }));
   const edit = (change: Partial<typeof fields>): void => {
@@ -179,14 +179,21 @@ function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
     onChange({
       family: 'reposition-facing',
       unitId: unit.id,
-      position: readHex(next.hex),
+      position: next.hex ? readHex(next.hex) : unit.position,
       facing: next.facing,
       secondaryFacing,
     });
   };
 
+  const mark = surface?.markCorrectionHex;
   const picker = surface?.correctHex;
   const visible = surface?.panel === 'orders' || surface?.panel === 'details';
+  React.useLayoutEffect(() => {
+    if (!mark || !visible) return;
+    const hex = fields.hex ? readHex(fields.hex) : unit.position;
+    mark(Number.isInteger(hex.q) && Number.isInteger(hex.r) ? hex : null);
+    return () => mark(null);
+  }, [mark, visible, fields.hex, unit.position]);
   React.useLayoutEffect(() => {
     if (!picker || !visible) return;
     picker.current = (hex) => edit({ hex: coordToKey(hex) });
@@ -201,7 +208,9 @@ function PositionEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
         <input
           className="min-h-11 w-24 bg-transparent text-right"
           aria-label="Hex"
+          aria-description={`Current hex ${coordToKey(unit.position)}`}
           value={fields.hex}
+          autoComplete="off"
           onChange={(event) => edit({ hex: event.target.value })}
         />
       </BattleRow>
@@ -353,7 +362,11 @@ function entryFor({
     case 'gm.set-damage':
       return <DamageEntry unit={unit} onChange={onChange} />;
     case 'gm.set-lifecycle':
-      return <p>The unit leaves the battle alive and counts as recovered.</p>;
+      return (
+        <BattleRow>
+          The unit leaves the battle alive and counts as recovered.
+        </BattleRow>
+      );
     default:
       return null;
   }

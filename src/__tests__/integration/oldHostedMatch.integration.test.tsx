@@ -139,6 +139,7 @@ describe('a v2.1.3 match on the current screen', () => {
   it('fires at one enemy as the old board did', async () => {
     const { bea, recorded, unit } = await pair('weapons');
     await bea.clickId('lock-facing');
+    if (bea.byId('target-list-toggle')) await bea.clickId('target-list-toggle');
     await bea.click('[data-testid="compact-targets"] button');
     await bea.clickId('volley-fire-button');
     await waitFor(() =>

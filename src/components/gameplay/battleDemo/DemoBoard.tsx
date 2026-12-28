@@ -6,6 +6,7 @@
  */
 import React, { useCallback, useMemo } from 'react';
 
+import { BattleControlHint } from '@/components/gameplay/compactBattle/BattleControlHint';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { GameSide } from '@/types/gameplay';
 
@@ -32,6 +33,7 @@ export interface IDemoBoardProps {
   readonly onSelect: (id: string | null) => void;
   /** SVG above the units, with heading plates still readable over the impact. */
   readonly children?: React.ReactNode;
+  readonly overlay?: React.ReactNode;
 }
 
 export function DemoBoard({
@@ -41,6 +43,7 @@ export function DemoBoard({
   reducedMotion,
   selectedId,
   onSelect,
+  overlay,
   children,
 }: IDemoBoardProps): React.ReactElement {
   const resolved = useDemoResult(clock, step);
@@ -65,12 +68,13 @@ export function DemoBoard({
 
   return (
     <div
-      className="relative h-full min-h-0 w-full min-w-0 [@media(hover:none)]:[&_[role=tooltip]]:hidden"
+      className="relative h-full min-h-0 w-full min-w-0 [@media(hover:none)]:[&_[role=tooltip]:not([data-battle-window])]:hidden"
       data-testid="demo-board"
       data-demo-step={step.id}
       data-demo-result={resolved ? 'after' : 'before'}
       data-demo-moving-unit={movingId ?? undefined}
     >
+      <BattleControlHint />
       <HexMapDisplay
         mapId={DEMO_BOARD_MAP_ID}
         edgeControls="camera"
@@ -104,7 +108,8 @@ export function DemoBoard({
         foregroundSvgChildren={
           step.melee?.attack && <DemoLossBadges step={step} clock={clock} />
         }
-        className="h-full w-full"
+        overlayChildren={overlay}
+        className="h-full w-full [--map-controls-top:44px] lg:[--map-controls-top:88px]"
       />
     </div>
   );

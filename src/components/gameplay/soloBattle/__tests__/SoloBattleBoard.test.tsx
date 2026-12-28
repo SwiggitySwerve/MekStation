@@ -214,6 +214,7 @@ function openCampaign(): void {
 /** The planned weapons of the active unit, aimed at the only enemy. */
 function aim(): void {
   fireEvent.click(screen.getByTestId('lock-facing'));
+  fireEvent.click(screen.getByTestId('target-list-toggle'));
   fireEvent.click(
     within(screen.getByTestId('compact-targets')).getAllByRole('button')[0],
   );
@@ -561,6 +562,7 @@ describe('SoloBattleBoard', () => {
   it('forecasts the to-hit number the server records', () => {
     renderBoard(playerWeapons);
     aim();
+    fireEvent.click(screen.getByTestId('shot-details'));
     const [ppc] = playerWeapons.deployment.playerAdapted[0].weapons.filter(
       ({ name }) => name === 'PPC',
     );

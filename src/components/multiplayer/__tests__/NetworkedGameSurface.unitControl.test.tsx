@@ -556,7 +556,12 @@ describe('two players on one side of a hosted match', () => {
     show('pid_dana', lockMovement(battle, 'player-1'));
     const roster = screen.getByTestId('compact-focus');
     expect(roster).toHaveAccessibleName('Viewing Enemy Marauder, team roster');
-    fireEvent.click(screen.getByRole('button', { name: 'Next ally' }));
+    fireEvent.click(roster);
+    fireEvent.click(
+      within(screen.getByTestId('compact-panel')).getByRole('button', {
+        name: /^Focus on Atlas/,
+      }),
+    );
     expect(roster).toHaveAccessibleName('Viewing Atlas, team roster');
     expect(roster).not.toHaveTextContent('Enemy');
     expect(roster).toHaveAccessibleDescription('You · Alpha');

@@ -223,13 +223,13 @@ export function BattleMenuPanel({
       {/* Filled where the map tools fold into this menu; empty otherwise. */}
       <div ref={panels.setTools} className={mapStyles.phoneTools} />
       <BattleAction
-        icon="objective"
+        icon="trophy"
         label="Objective"
         onClick={(event) => panels.show('goal', event.currentTarget)}
       />
       {hasFoldedMessages && (
         <BattleAction
-          icon="list"
+          icon="inbox"
           label="Battle messages"
           onClick={(event) => panels.show('messages', event.currentTarget)}
         />

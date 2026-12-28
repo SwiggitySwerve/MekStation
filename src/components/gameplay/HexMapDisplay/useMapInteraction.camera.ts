@@ -391,8 +391,10 @@ export function fitCameraToHexes({
     let placed = placement(zoom);
     if (!placed) {
       // A dock can leave less than a board between the controls. Only
-      // framed destinations may pull the overview back past whole-board zoom.
-      let lo = framed.some(isDestination) ? ZOOM_MIN : 1,
+      // destinations and firing lines may need a wider view.
+      const pullBack =
+        framed.some(isDestination) || (aiming && !placement(1, false));
+      let lo = pullBack ? ZOOM_MIN : 1,
         hi = zoom;
       for (let n = 0; n < 12; n++) {
         const trial = (lo + hi) / 2;

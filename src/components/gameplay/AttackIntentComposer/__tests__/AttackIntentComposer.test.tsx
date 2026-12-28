@@ -202,10 +202,12 @@ const press = (id: string) => fireEvent.click(by(id));
 /** The enemy as the list and a tap on the map both choose it. */
 const choose = (id: string) => act(() => store().focusAttackTarget(id));
 const fire = () => by('volley-fire-button');
-const enemies = () =>
-  within(by('compact-targets'))
+const enemies = () => {
+  if (screen.queryByTestId('target-list-toggle')) press('target-list-toggle');
+  return within(by('compact-targets'))
     .queryAllByRole('button')
     .flatMap((button) => button.dataset.targetUnit ?? []);
+};
 
 /** The unit and the tokens of the viewer, as the battle screen hands them on. */
 function seen(ctx: IAttackComposerContext): IAttackComposerContext {
@@ -251,20 +253,42 @@ beforeEach(() => {
 });
 
 describe('choosing the enemy', () => {
+  it('browses one target at a time without aiming or reordering the list', () => {
+    board();
+    expect(by('target-list-toggle')).toHaveTextContent(/Enemy One\d+\+ \d+%/);
+    press('target-next');
+    expect(by('target-browse-status')).toHaveTextContent(/Enemy Two.*\d+%/);
+    expect(by('target-list-toggle')).toHaveTextContent('Enemy Two');
+    expect(orders()).toEqual([]);
+    press('target-list-toggle');
+    expect(enemies()).toEqual(['t1', 't2']);
+    press('target-list-close');
+    expect(by('target-list-toggle')).toHaveFocus();
+    expect(by('target-list-toggle')).toHaveTextContent('Enemy Two');
+    press('target-previous');
+    expect(by('target-list-toggle')).toHaveTextContent('Enemy One');
+  });
+
   it('lists the enemies in reach, the nearest first, and shows no weapons yet', () => {
     board();
     expect(enemies()).toEqual(['t1', 't2']);
     const first = within(by('compact-targets')).getAllByRole('button')[0];
     expect(first).toHaveAccessibleName(
-      'Enemy One, 2 hexes, 2 weapons can reach',
+      /Enemy One, 2 hexes, 2 weapons can reach \d+\+ \d+%/,
     );
-    expect(first).toHaveTextContent('Enemy One22');
+    expect(first).toHaveTextContent(/Enemy One2\d+\+ \d+%2/);
     expect(screen.queryByTestId('weapon-types')).toBeNull();
     expect(orders()).toEqual([]);
   });
 
   it.each([
-    ['the list', () => fireEvent.click(screen.getByText('Enemy One'))],
+    [
+      'the list',
+      () => {
+        press('target-list-toggle');
+        fireEvent.click(screen.getByText('Enemy One'));
+      },
+    ],
     ['the map', () => choose('t1')],
   ])('switches on every weapon in reach when chosen on %s', (_where, pick) => {
     board();
@@ -284,7 +308,9 @@ describe('choosing the enemy', () => {
     expect(orders()).toEqual(['laser-1 > t1', 'laser-2 > t1']);
     expect(
       within(by('compact-targets')).getAllByRole('button')[0],
-    ).toHaveAccessibleName('Enemy One, 2 hexes, 2 weapons can reach, 2 aimed');
+    ).toHaveAccessibleName(
+      /Enemy One, 2 hexes, 2 weapons can reach \d+\+ \d+%, 2 aimed/,
+    );
     expect(fire()).toBeEnabled();
   });
 
@@ -305,6 +331,7 @@ describe('choosing the enemy', () => {
 
   it('moves the keyboard on to the chosen enemy, and back to it in the list', () => {
     board();
+    press('target-list-toggle');
     const row = within(by('compact-targets')).getAllByRole('button')[1];
     row.focus();
     fireEvent.click(row);
@@ -315,6 +342,7 @@ describe('choosing the enemy', () => {
 
   it('goes up and down the rows with the arrow keys', () => {
     board();
+    press('target-list-toggle');
     const [first, second] = within(by('compact-targets')).getAllByRole(
       'button',
     );
@@ -341,6 +369,7 @@ describe('choosing the enemy', () => {
     board({
       weapons: [weapon('stub', { ranges: { short: 1, medium: 2, long: 2 } })],
     });
+    press('target-list-toggle');
     const targets = by('compact-targets');
     const expand = within(targets).getByRole('button', {
       name: '1 without a shot',
@@ -394,6 +423,20 @@ describe('choosing the weapons', () => {
     press('weapon-more-medium-laser');
     expect(by('weapon-count-medium-laser')).toHaveTextContent('2/3');
     expect(fire()).toHaveAccessibleName('Fire 3 weapons');
+  });
+
+  it('marks just the bottom half of a tall wheel after the last row scrolls into view', () => {
+    board({ weapons: [...lasers, weapon('ppc', { name: 'PPC' })] });
+    choose('t1');
+    const list = by('weapon-types');
+    Object.defineProperties(list, {
+      clientHeight: { value: 188 },
+      scrollHeight: { value: 376 },
+    });
+    fireEvent.scroll(list, { target: { scrollTop: 188 } });
+    expect(
+      list.parentElement!.querySelector('[data-wheel-rim] path:last-child'),
+    ).toHaveStyle({ clipPath: 'inset(50% 0 0% 0)' });
   });
 
   it('leaves the count alone at both ends', () => {

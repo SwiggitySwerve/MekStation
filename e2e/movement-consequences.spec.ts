@@ -11,6 +11,7 @@ import {
 import { expectNoOverlap } from './helpers/layout';
 import {
   confirmFacing,
+  compareTargets,
   expectClearBoard,
   showPad,
   showUnitActions,
@@ -574,8 +575,6 @@ test('keeps every phone edge control and its camera and record panels over a ful
       'projection-rotate-left',
       'projection-rotate-right',
     ].map((id) => page.getByTestId(id)),
-    page.getByRole('button', { name: 'Previous ally' }),
-    page.getByRole('button', { name: 'Next ally' }),
   ]) {
     await expect(action).toBeInViewport({ ratio: 1 });
     await action.click({ trial: true, timeout: 2500 });
@@ -1190,8 +1189,10 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
   await expect(twist).toHaveCount(0);
   await expect(palette).toHaveAttribute('data-wheel-side', 'enemies');
   await expect(fire).toBeDisabled();
-  const ranked = page.getByTestId('compact-targets').getByRole('button');
-  await expect(ranked.first()).toHaveAccessibleName(/\d+ weapons? can reach$/);
+  const ranked = (await compareTargets(page)).locator('[data-target-unit]');
+  await expect(ranked.first()).toHaveAccessibleName(
+    /\d+ weapons? can reach \d+\+ \d+%$/,
+  );
   const target = (await ranked.first().getAttribute('data-target-unit'))!;
   const skip = await holdFire.boundingBox();
   const commit = await fire.boundingBox();

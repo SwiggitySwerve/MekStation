@@ -20,10 +20,12 @@ import {
   draftRefusalText,
   movementDecision,
 } from '../MovementIntentComposer/movementDecision';
+import { pendingUnitIds } from '../TacticalTurnRail/TacticalTurnRail.status';
 import {
   attackPassLabel,
   attackPassReason,
 } from '../turnSequence/turnPresentation';
+import { BattleControlHint } from './BattleControlHint';
 import { BattleControls } from './BattleControls';
 import { BattlePanelContent } from './BattlePanelContent';
 import { battleStyles as styles } from './battleStyles';
@@ -110,6 +112,11 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     playerSide,
   } = view;
   useBattleViewport(!controls.battleLayout?.showNavigation);
+  const pending = pendingUnitIds(
+    queue,
+    view.isHiddenFromViewer,
+    session.currentState.units,
+  );
   const panels = useBattlePanels(view, choosing);
   const shots = useBattleShots(view, panels.surface.phone);
   const summaryId = useId();
@@ -192,6 +199,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       <BattleSurface.Provider
         value={{
           ...surface,
+          pending,
           dismissPanel: dismiss,
           dismissDetails: panel === 'details' ? dismiss : undefined,
           ...shots,
@@ -222,6 +230,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
             event.currentTarget.dataset.pointer = '';
           }}
           className={styles.battle}
+          data-long-turn-list={pending.length > 2 || undefined}
           data-battle-root={compact ? 'compact' : 'desktop'}
           data-phone-battle={surface.phone || undefined}
           data-finished={finished || undefined}
@@ -270,6 +279,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
               passReason={passReason}
             />
           </MapMenuProvider>
+          <BattleControlHint />
           <BattleRefusals root={root} />
           <HotkeyHelpOverlay
             open={controls.helpOpen}

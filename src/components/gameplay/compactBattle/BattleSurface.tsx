@@ -22,7 +22,7 @@ export const PANEL_TITLES = {
   map: 'Map',
   menu: 'Battle menu',
   equipment: 'Unit actions',
-  volley: 'Shot details',
+  volley: 'Shot Details',
   details: 'Battle details',
   log: 'Shooting Results',
 } as const;
@@ -42,7 +42,11 @@ export interface IBattleSurface extends IBattleShots {
   readonly historyOpen?: boolean;
   /** The game master corrects units here instead of playing them. */
   readonly gmTools?: boolean;
+  /** A playable attack list owns melee choices and forecasts on the board. */
+  readonly melee?: boolean;
   /** Only while the position editor is visible. */
+  readonly correctionHex?: IHexCoordinate | null;
+  readonly markCorrectionHex?: (hex: IHexCoordinate | null) => void;
   readonly correctHex?: React.RefObject<((hex: IHexCoordinate) => void) | null>;
   readonly spectating?: boolean;
   readonly serverMode?: IServerBattleControls['mode'];
@@ -83,6 +87,7 @@ export interface IBattleSurface extends IBattleShots {
   readonly commit: HTMLElement | null;
   readonly inspect: (id: string) => void;
   readonly activeId: string | null;
+  readonly pending?: readonly string[];
   readonly focusedId: string | null;
   readonly movementActor: string | null;
   readonly canFocus: (id: string) => boolean;

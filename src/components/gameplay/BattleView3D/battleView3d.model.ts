@@ -445,3 +445,16 @@ export function fitCameraDistance(extent: number, aspect: number): number {
     Math.max(10, extent * 2 + 4, horizontalFit),
   );
 }
+
+/** Use spare space on a tall screen without losing a unit as the board turns.
+ * Manual zoom remains relative to this resting distance. */
+export function inspectionDistance(
+  extent: number,
+  outerUnit: number,
+  aspect: number,
+): number {
+  const board = fitCameraDistance(extent, aspect);
+  if (aspect >= 1) return board;
+  const pieces = fitCameraDistance(outerUnit + 1, aspect);
+  return Math.min(board, Math.max(board * Math.max(0.76, aspect), pieces));
+}

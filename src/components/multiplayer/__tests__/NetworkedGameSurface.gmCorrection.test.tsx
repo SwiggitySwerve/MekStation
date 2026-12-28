@@ -133,7 +133,10 @@ beforeEach(() => onSendGameIntent.mockClear());
 
 async function choose(user: UserEvent, field: HTMLElement, value: string) {
   await user.click(field);
-  const buttons = within(field.parentElement!).getByRole('group');
+  const buttons = document.getElementById(
+    field.getAttribute('aria-controls')!,
+  )!;
+  expect(buttons).toHaveRole('group');
   const option = within(buttons)
     .getAllByRole('button')
     .find(
@@ -437,6 +440,9 @@ it.each([
       structureByLocation: { si: 6 },
     },
     async (user: UserEvent) => {
+      expect(
+        screen.getByLabelText('Location').closest('[data-battle-heading]'),
+      ).not.toBeNull();
       await choose(user, screen.getByLabelText('Location'), 'Aft');
       const integrity = screen.getByLabelText('Structural Integrity');
       await user.clear(integrity);
@@ -528,7 +534,7 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
   await choose(user, screen.getByLabelText('Correction'), 'Attack');
   expect(screen.queryByLabelText('Unit')).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Attack')).toHaveTextContent(
+  expect(screen.getByRole('button', { name: 'Attack' })).toHaveTextContent(
     'Atlas, Shot at Marauder: hit Left Arm for 5',
   );
   await choose(user, screen.getByLabelText('Location'), 'Right Arm');
@@ -571,16 +577,15 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'Corrected. Every player sees the new value.',
   );
-  expect(screen.getByLabelText('Attack')).toHaveTextContent(
+  expect(screen.getByRole('button', { name: 'Attack' })).toHaveTextContent(
     'Atlas, Shot at Marauder: miss',
   );
 });
 
 it.each([
-  ['Attack', /^No attack of this turn can be corrected\./],
-  ['Critical Hit', /^No critical hit of this battle can be taken back\./],
+  ['Attack', /^No attack to correct$/],
+  ['Critical Hit', /^No critical hit to undo$/],
   ['Damage', /^Select a unit that has armor or troopers\./],
-  ['Heat or Ammo', /^No change yet\.$/],
 ])('says once why there is nothing to correct: %s', async (kind, reason) => {
   const user = userEvent.setup();
   show(surface(battle().events));
@@ -589,6 +594,15 @@ it.each([
   expect(screen.getByText(reason)).toBe(
     screen.getByTestId('gm-correction-status'),
   );
+  expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
+});
+
+it('leaves the check dim without a repeated message until a value changes', async () => {
+  const user = userEvent.setup();
+  show(surface(battle().events));
+  await user.click(screen.getByRole('button', { name: 'Correct a Value' }));
+  await choose(user, screen.getByLabelText('Correction'), 'Heat or Ammo');
+  expect(screen.getByTestId('gm-correction-status')).toBeEmptyDOMElement();
   expect(screen.getByRole('button', { name: 'Correct' })).toBeDisabled();
 });
 
@@ -602,7 +616,7 @@ it('says why the battle does not take a value', async () => {
     'Position and Facing',
   );
   const column = screen.getByLabelText('Hex');
-  await user.clear(column);
+  expect(column).toHaveValue('');
   await user.type(column, '40,0');
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
     'is not on the map',

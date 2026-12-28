@@ -3,7 +3,12 @@ import { createPortal } from 'react-dom';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
-import { BattleAction, BattleRow, BattleSection } from './BattleWindow';
+import {
+  BattleAction,
+  BattleRow,
+  BattleSection,
+  BattleWindow,
+} from './BattleWindow';
 import styles from './BattleWindow.module.css';
 
 /** The number typed, or NaN for an empty field. */
@@ -53,6 +58,7 @@ function Step({
   return (
     <BattleAction
       label={(up ? 'Increase ' : 'Decrease ') + label}
+      data-repeat=""
       icon={up ? 'add' : 'remove'}
       disabled={disabled}
       onPointerDown={(event) => {
@@ -78,6 +84,95 @@ function Step({
   );
 }
 
+/** One correction at a time owns the two step buttons. Flight and other
+ * player orders use BattleCount and keep their immediate controls. */
+export const CorrectionSteps = React.createContext<{
+  readonly open: string | null;
+  readonly setOpen: (id: string | null) => void;
+} | null>(null);
+
+function Adjustment({
+  trigger,
+  label,
+  id,
+  close,
+  children,
+}: React.PropsWithChildren<{
+  readonly trigger: React.RefObject<HTMLButtonElement | null>;
+  readonly label: string;
+  readonly id: string;
+  readonly close: (id: null) => void;
+}>): React.ReactElement {
+  const bubble = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const opener = trigger.current!;
+    const menu = bubble.current!;
+    // The native top layer escapes the scroll frame without moving the
+    // buttons out of the correction's tab order or its focus boundary.
+    menu.showPopover?.();
+    const row = opener.getBoundingClientRect();
+    // The pencil is on the outer edge opposite the dock. Never open
+    // inward across the label or the number, even on a wide screen.
+    const first = !!opener.closest('[data-gm-preview-status]');
+    const left =
+      !first && row.right + menu.offsetWidth + 12 <= window.innerWidth;
+    const right = first && row.left >= menu.offsetWidth + 12;
+    const edge = left ? 'left' : right ? 'right' : 'bottom';
+    menu.dataset.tail = edge;
+    menu.style.left =
+      (left
+        ? row.right + 8
+        : right
+          ? row.left - menu.offsetWidth - 8
+          : Math.max(4, row.right - menu.offsetWidth)) + 'px';
+    menu.style.top =
+      (edge === 'bottom'
+        ? row.top - menu.offsetHeight - 8
+        : row.top + (row.height - menu.offsetHeight) / 2) + 'px';
+    const dismiss = () => close(null);
+    const outside = (event: Event) => {
+      if (
+        event.target instanceof Node &&
+        !menu.contains(event.target) &&
+        !opener.contains(event.target)
+      )
+        dismiss();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      event.preventDefault();
+      dismiss();
+      opener.focus({ preventScroll: true });
+    };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside, true);
+    window.addEventListener('keydown', escape, true);
+    window.addEventListener('resize', dismiss);
+    document.addEventListener('scroll', outside, true);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside, true);
+      window.removeEventListener('keydown', escape, true);
+      window.removeEventListener('resize', dismiss);
+      document.removeEventListener('scroll', outside, true);
+    };
+  }, [close, trigger]);
+  return (
+    <BattleWindow
+      at="tools"
+      popover="manual"
+      ref={bubble}
+      id={id}
+      className={styles.adjustment}
+      role="group"
+      aria-label={'Adjust ' + label}
+    >
+      {children}
+    </BattleWindow>
+  );
+}
+
 export function NumberField({
   name,
   label,
@@ -98,6 +193,10 @@ export function NumberField({
   readonly max?: number;
   readonly before?: string;
 }): React.ReactElement {
+  const editor = React.useContext(CorrectionSteps);
+  const id = React.useId();
+  const pencil = React.useRef<HTMLButtonElement>(null);
+  const adjusting = editor?.open === id;
   const changed =
     before !== undefined && before !== '' && whole(before) !== whole(value);
   const step = (direction: number) =>
@@ -109,26 +208,32 @@ export function NumberField({
         ),
       ),
     );
+  const minus = (
+    <Step
+      label={label}
+      up={false}
+      disabled={disabled || (min !== undefined && whole(value) <= min)}
+      onStep={() => step(-1)}
+    />
+  );
+  const plus = (
+    <Step
+      label={label}
+      up
+      disabled={disabled || (max !== undefined && whole(value) >= max)}
+      onStep={() => step(1)}
+    />
+  );
   return (
-    <BattleRow className={styles.number}>
+    <BattleRow
+      className={styles.number}
+      data-gm-number={editor ? '' : undefined}
+    >
       {!hideLabel && <span>{label}</span>}
-      {changed && (
-        <output
-          data-testid={'gm-before-' + name}
-          aria-label={label + ' before'}
-        >
-          {before}
-          <AppIcon name="arrow-right" size="inline" />
-        </output>
-      )}
-      <Step
-        label={label}
-        up={false}
-        disabled={disabled || (min !== undefined && whole(value) <= min)}
-        onStep={() => step(-1)}
-      />
+      {!editor && minus}
       <input
         type="number"
+        data-changed={changed || undefined}
         disabled={disabled}
         aria-describedby={describedBy}
         onBlur={onFinish}
@@ -144,12 +249,33 @@ export function NumberField({
         onChange={(event) => onEdit(event.target.value)}
         data-testid={'gm-value-' + name}
       />
-      <Step
-        label={label}
-        up
-        disabled={disabled || (max !== undefined && whole(value) >= max)}
-        onStep={() => step(1)}
-      />
+      {editor ? (
+        <>
+          <BattleAction
+            ref={pencil}
+            icon="edit"
+            label={'Adjust ' + label}
+            data-testid={'gm-adjust-' + name}
+            disabled={disabled}
+            aria-expanded={adjusting}
+            aria-controls={adjusting ? id : undefined}
+            onClick={() => editor.setOpen(adjusting ? null : id)}
+          />
+          {adjusting && (
+            <Adjustment
+              trigger={pencil}
+              id={id}
+              label={label}
+              close={editor.setOpen}
+            >
+              {minus}
+              {plus}
+            </Adjustment>
+          )}
+        </>
+      ) : (
+        plus
+      )}
     </BattleRow>
   );
 }
@@ -210,7 +336,7 @@ export function ChoiceField({
         setOpen(!open);
         if (inHeading)
           trigger.current
-            ?.closest('[data-battle-question]')
+            ?.closest('[data-battle-question], [data-correction-form]')
             ?.querySelector('[data-battle-scroll]')
             ?.scrollTo?.(0, 0);
       }}

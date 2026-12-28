@@ -45,6 +45,7 @@ interface CommandButtonProps {
   readonly variant?: CommandButtonVariant;
   /** Show why the order is refused under the button, not only on hover. */
   readonly showReason?: boolean;
+  readonly emptyCorrection?: boolean;
 }
 
 /** Commands the local movement and battle menu can expose in an icon row. */
@@ -115,12 +116,14 @@ function orderPicture({
  * "Dump Ammunition (LRM 20, Left Torso, 6 rounds)" is
  * "LRM 20 · Left Torso · 6 rounds".
  */
-function dumpRow(command: ITacticalCommand) {
+export function dumpRow(command: ITacticalCommand) {
   const [, order, bin] =
     (isAmmoDumpCommand(command) &&
       /^(Dump|Keep) Ammunition \((.+)\)$/.exec(command.label)) ||
     [];
-  return bin && { bin: bin.split(', ').join(' · '), keep: order === 'Keep' };
+  return bin
+    ? { bin: bin.split(', ').join(' · '), keep: order === 'Keep' }
+    : undefined;
 }
 
 export function CommandButton({
@@ -129,6 +132,7 @@ export function CommandButton({
   onActivate,
   variant = 'order',
   showReason = false,
+  emptyCorrection,
 }: CommandButtonProps): React.ReactElement {
   const [hover, setHover] = useState(false);
   const disabled = !availability.available;
@@ -154,7 +158,7 @@ export function CommandButton({
   return (
     <div
       className="relative"
-      data-icon-order={(picture && !showReason) || undefined}
+      data-icon-order={((picture || icon) && !showReason) || undefined}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)}
@@ -165,11 +169,12 @@ export function CommandButton({
         disabled={disabled}
         onClick={(event) => onActivate(event.currentTarget)}
         className={
-          gm
+          gm || (surface && command.category === 'physical')
             ? 'flex min-h-11 w-full items-center gap-2 px-2 text-sm'
             : className
         }
         data-testid={`command-btn-${command.id}`}
+        data-empty-correction={emptyCorrection || undefined}
         data-command-id={command.id}
         data-command-category={command.category}
         data-command-danger={danger ? 'true' : 'false'}

@@ -19,12 +19,15 @@ import { GamePhase, GameSide, type PostureActionType } from '@/types/gameplay';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 import { postureShortcutFor } from '../help/tacticalShortcuts';
+import { installTestPointerEvent } from '../HexMapDisplay/__tests__/pointerEvent.test-helpers';
+import { measureLabelInsets } from '../HexMapDisplay/useMapInteraction.fitInsets';
 import {
   createDemoSession,
   createInteractiveSessionStub,
   GameplayLayout,
 } from './addInteractiveCombatCoreUI.smoke.test-helpers';
 import { size } from './viewport.test-helpers';
+installTestPointerEvent();
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -213,6 +216,13 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(screen.queryByTestId('movement-cost-ledger')).toBeNull();
     const posture = screen.getByTestId('movement-posture-palette');
     expect(panel()).toContainElement(posture);
+    const rail = panel();
+    rail.getBoundingClientRect = () => new DOMRect(800, 500, 240, 96);
+    const control = rail.firstElementChild!;
+    control.getBoundingClientRect = () => new DOMRect(800, 500, 44, 44);
+    const insets = measureLabelInsets(map, { left: 0, top: 0 }, []);
+    expect(insets.some((frame) => frame.window && frame.width > 0)).toBe(false);
+    expect(insets).toContainEqual({ x: 800, y: 500, width: 44, height: 44 });
     expect(posture).toBeVisible();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(openPanel()).toBe('orders');
@@ -538,14 +548,25 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
-  it('cycles the camera between allies with the same arrows and never changes the acting unit', () => {
+  it('cycles the camera by swiping the unit name and never changes the acting unit', () => {
     const { onAction, onUnitSelect } = play({ wingmate: true });
     const pill = screen.getByTestId('compact-focus');
     const chip = within(pill.parentElement as HTMLElement);
-    const next = chip.getByRole('button', { name: 'Next ally' });
-    const previous = chip.getByRole('button', { name: 'Previous ally' });
-    expect(next).toHaveAttribute('data-ally-cycle', 'next');
-    expect(previous).toHaveAttribute('data-ally-cycle', 'previous');
+    expect(
+      chip.queryByRole('button', { name: /^(Next|Previous) ally$/ }),
+    ).toBeNull();
+    const swipe = (by: number) => {
+      const pointer = {
+        isPrimary: true,
+        pointerType: 'touch',
+        button: 0,
+        clientY: 20,
+      };
+      fireEvent.pointerDown(pill, { ...pointer, clientX: 50 });
+      fireEvent.pointerUp(pill, { ...pointer, clientX: 50 + by });
+      fireEvent.click(pill, { detail: 1 });
+      expect(pill).toHaveAttribute('aria-expanded', 'false');
+    };
     const names = [ATLAS, WINGMATE];
     const shown = () => names.find((name) => pill.textContent === name);
     const acting = shown();
@@ -555,15 +576,15 @@ describe('Wide battle uses the shared edge controls', () => {
     const step = orders.getAttribute('data-move-step');
     expect(root()).not.toHaveAttribute('data-focus-unit');
 
-    fireEvent.click(next);
+    swipe(-32);
     expect(shown()).toBe(other);
     expect(pill).toHaveAttribute('data-camera-focused', 'true');
     const focused = root().getAttribute('data-focus-unit');
     expect(['unit-player-1', 'unit-player-2']).toContain(focused);
-    fireEvent.click(previous);
+    swipe(32);
     expect(shown()).toBe(acting);
     expect(root().getAttribute('data-focus-unit')).not.toBe(focused);
-    fireEvent.click(previous);
+    swipe(32);
     expect(shown()).toBe(other);
     expect(root()).toHaveAttribute('data-focus-unit', focused);
 

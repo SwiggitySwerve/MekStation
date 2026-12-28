@@ -9,6 +9,8 @@ import type {
   TacticalTurnRailProps,
 } from './TacticalTurnRail.types';
 
+import styles from '../compactBattle/BattleScroll.module.css';
+import { BattleScrollRim } from '../compactBattle/BattleScrollRim';
 import { BattleRow } from '../compactBattle/BattleWindow';
 import { forceSummary, type IRailForce } from './TacticalTurnRail.forces';
 
@@ -122,28 +124,35 @@ export function BattleTurnList({
                 <span hidden id={summaryId}>
                   {summary}
                 </span>
-                {group.side && battleMorale && (
-                  <MoraleIndicator
-                    battleMorale={battleMorale}
-                    sideOrder={[group.side]}
-                    sideLabels={{ [group.side]: group.name }}
-                  />
-                )}
+                {group.side &&
+                  battleMorale &&
+                  (battleMorale[group.side] ?? 'STEADY') !== 'STEADY' && (
+                    <MoraleIndicator
+                      battleMorale={battleMorale}
+                      sideOrder={[group.side]}
+                      sideLabels={{ [group.side]: group.name }}
+                    />
+                  )}
               </div>
             );
           })}
         </BattleRow>
-        <div
-          id={listId}
-          data-testid={'rail-force-' + (selected?.id ?? 'pending') + '-list'}
-          role="list"
-          aria-label={selected ? selected.name + ' Force' : 'Units left to act'}
-        >
-          {shown.map(({ unit, group }) => (
-            <div className={group.colorClass} role="listitem" key={unit.id}>
-              {renderToken(unit, group.tone)}
-            </div>
-          ))}
+        <div className={styles.turns}>
+          <BattleScrollRim className={styles.rim} count={shown.length} />
+          <div
+            id={listId}
+            data-testid={'rail-force-' + (selected?.id ?? 'pending') + '-list'}
+            role="list"
+            aria-label={
+              selected ? selected.name + ' Force' : 'Units left to act'
+            }
+          >
+            {shown.map(({ unit, group }) => (
+              <div className={group.colorClass} role="listitem" key={unit.id}>
+                {renderToken(unit, group.tone)}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

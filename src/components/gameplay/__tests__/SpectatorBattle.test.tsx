@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GameStatus } from '@/types/gameplay';
+import { GameSide, GameStatus } from '@/types/gameplay';
 
 import { SpectatorView } from '../SpectatorView';
 import {
@@ -66,7 +66,11 @@ it('never advances a completed battle, even if auto-play was saved on', () => {
   const base = createDemoSession();
   const session = {
     ...base,
-    currentState: { ...base.currentState, status: GameStatus.Completed },
+    currentState: {
+      ...base.currentState,
+      status: GameStatus.Completed,
+      result: { winner: GameSide.Player, reason: 'destruction' as const },
+    },
   };
   const before = useGameplayStore.getState();
   const step = jest.fn(() => ({ continued: false }));
@@ -78,6 +82,9 @@ it('never advances a completed battle, even if auto-play was saved on', () => {
   });
   try {
     const view = render(<SpectatorView unitWeapons={{}} />);
+    expect(screen.getByTestId('spectator-results')).toHaveTextContent(
+      'Last side standing',
+    );
     expect(screen.getByTestId('spectator-replay-btn')).toHaveAttribute(
       'href',
       '/gameplay/games/' + session.id + '/replay',

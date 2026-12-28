@@ -99,8 +99,19 @@ async function withFinishedBattle(
       hostPassword: 'HostPassword123!',
       guestPassword: 'GuestPassword123!',
     }));
+    await host.setViewportSize({ width: size.width, height: size.height });
     await openBattleDetails(host, 'Match Details');
     await host.getByTestId('concede-button').click();
+    const question = host.getByTestId('compact-panel');
+    await expect(question).not.toContainText(
+      /Room code|Game Master|GM Tools|You ·/i,
+      { useInnerText: true },
+    );
+    for (const answer of ['cancel', 'confirm']) {
+      await expect(
+        question.getByTestId('concede-button-' + answer),
+      ).toBeInViewport({ ratio: 1 });
+    }
     await host.getByTestId('concede-button-confirm').click();
     await expect(guest.getByTestId('match-result')).toBeVisible();
     await guest.setViewportSize({ width: size.width, height: size.height });
@@ -159,6 +170,9 @@ for (const size of BATTLE_SIZES)
         ...(await checkBattleControls(page, facing, met, 'facing')),
       );
       await lock.click();
+      const line = page.getByTestId('target-list-toggle');
+      await expect(line).toHaveText(/Hunchback\d+\+ \d+%/);
+      await line.click();
       await check('Shooting');
 
       for (const [phase, unit] of [

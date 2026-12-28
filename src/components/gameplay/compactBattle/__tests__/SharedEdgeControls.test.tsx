@@ -199,7 +199,7 @@ it.each([false, true])(
   },
 );
 
-it('shows the objective before the phase instructions or the list of blockers', () => {
+it('expands phase instructions without repeating pending units in the objective', () => {
   const base = view();
   const game = {
     ...base,
@@ -211,7 +211,12 @@ it('shows the objective before the phase instructions or the list of blockers', 
     <BattleTopControls view={game} panel="goal" show={jest.fn()} />,
   );
   expect(screen.getByText(/Cripple 50%/)).toBeVisible();
-  const reason = screen.getByText('Atlas still needs to move.', {
+  expect(
+    screen.queryByText('Atlas still needs to move.', {
+      selector: '[data-battle-row] span',
+    }),
+  ).toBeNull();
+  const reason = screen.getByText('Move your unit', {
     selector: '[data-battle-row] span',
   });
   expect(reason).not.toBeVisible();
@@ -331,7 +336,7 @@ it('adds how the mission stands to the title, and no goal once the battle is ove
   expect(status().title).toBe('Move your unit');
 });
 
-it('gives a wide name pill the full name, adjacent cycling and the team roster', () => {
+it('gives a wide name pill the full name, the team roster without repeated cycling buttons', () => {
   const show = jest.fn();
   const focusUnit = jest.fn();
   within(
@@ -344,11 +349,9 @@ it('gives a wide name pill the full name, adjacent cycling and the team roster',
   const sheet = screen.getByTestId('compact-unit');
   expect(sheet).toHaveAccessibleName('Inspect Atlas AS7-D');
   expect(sheet.querySelector('[data-icon-name="notebook"]')).not.toBeNull();
-  const previous = screen.getByRole('button', { name: 'Previous ally' });
-  const next = screen.getByRole('button', { name: 'Next ally' });
-  expect(previous.nextElementSibling).toBe(next);
-  fireEvent.click(next);
-  expect(focusUnit).toHaveBeenCalledWith('b');
+  expect(
+    screen.queryByRole('button', { name: /^(Previous|Next) ally$/ }),
+  ).toBeNull();
   fireEvent.click(pill);
   expect(show).toHaveBeenCalledWith('team', pill);
   expect(pill).toHaveAttribute('aria-controls', 'compact-battle-panel');

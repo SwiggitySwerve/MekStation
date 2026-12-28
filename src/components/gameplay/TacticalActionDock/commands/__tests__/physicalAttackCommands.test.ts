@@ -152,7 +152,11 @@ describe('physicalAttackCommands', () => {
 
     expect(sword.commit(ctx)).toEqual({
       actionId: 'physical-attack',
-      payload: { attackType: 'sword', limb: 'leftArm' },
+      payload: {
+        attackType: 'sword',
+        limb: 'leftArm',
+        targetUnitId: 'enemy-x',
+      },
     });
   });
 
@@ -179,6 +183,32 @@ describe('physicalAttackCommands', () => {
       reason: 'Required actuator is missing',
     });
   });
+
+  it.each([
+    ['punch', 'rightArm', 'leftArm'],
+    ['kick', 'rightLeg', 'leftLeg'],
+  ] as const)(
+    'stages the legal limb for %s when the other has fired',
+    (attackType, fired, legal) => {
+      const command = commands.find((c) => c.id === 'physical.' + attackType)!;
+      const ctx = makeCtx({
+        targetPhysicalAttackOptions: [
+          makePhysicalOption({
+            attackType,
+            limb: fired,
+            restrictionsFailed: ['WeaponFiredThisTurn'],
+          }),
+          makePhysicalOption({ attackType, limb: legal }),
+        ],
+      });
+      expect(command.availability(ctx)).toEqual({ available: true });
+      expect(command.commit(ctx).payload).toEqual({
+        attackType,
+        limb: legal,
+        targetUnitId: 'enemy-x',
+      });
+    },
+  );
 
   it('keeps punch available when any projected limb option is legal', () => {
     const punch = commands.find((c) => c.id === 'physical.punch')!;
@@ -257,11 +287,13 @@ describe('physicalAttackCommands', () => {
     const charge = commands.find((c) => c.id === 'physical.charge')!;
     expect(charge.commit(makeCtx())).toEqual({
       actionId: 'physical-attack',
-      payload: { attackType: 'charge' },
+      payload: { attackType: 'charge', targetUnitId: 'enemy-x' },
     });
   });
 
   it.each<[string, string, Record<string, string>]>([
+    ['punch', 'physical.punch', { attackType: 'punch' }],
+    ['kick', 'physical.kick', { attackType: 'kick' }],
     ['push', 'physical.push', { attackType: 'push' }],
     ['trip', 'physical.trip', { attackType: 'trip' }],
     ['thrash', 'physical.thrash', { attackType: 'thrash' }],
@@ -286,9 +318,9 @@ describe('physicalAttackCommands', () => {
     '%s dispatches its physical-attack intent',
     (_name, commandId, payload) => {
       const command = commands.find((c) => c.id === commandId)!;
-      expect(command.commit(makeCtx())).toEqual({
+      expect(command.commit(makeCtx({ targetUnitId: 'enemy-y' }))).toEqual({
         actionId: 'physical-attack',
-        payload,
+        payload: { ...payload, targetUnitId: 'enemy-y' },
       });
     },
   );

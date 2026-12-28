@@ -127,7 +127,22 @@
 }
 
 /* For assistive technology only. */
+.bubble[data-tail='left']::before {
+  right: 100%;
+  border-right-color: var(--tool-glass);
+}
+.bubble[data-tail='right']::before {
+  left: 100%;
+  border-left-color: var(--tool-glass);
+}
+.bubble[data-tail='bottom']::before {
+  top: 100%;
+  right: 16px;
+  border-top-color: var(--tool-glass);
+}
+
 .spoken,
+.frame [data-correction-form] [data-battle-heading]:has([data-place-choice]) h3,
 .frame [data-commit-name],
 .frame [data-testid='phase-change-announcer-region'],
 .frame [data-testid='rail-token-strip'] section > div:first-child {

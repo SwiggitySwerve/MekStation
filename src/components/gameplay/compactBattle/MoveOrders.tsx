@@ -37,6 +37,7 @@ export function MoveOrders({
       id={shown ? 'compact-battle-panel' : undefined}
       data-testid={shown ? 'compact-panel' : undefined}
       data-battle-panel={shown ? panel : undefined}
+      data-map-label-inset={orders ? 'group' : undefined}
     >
       <div ref={shown ? panels.scrollBody : undefined} className={styles.body}>
         <div hidden={!orders} className={styles.orderBody}>

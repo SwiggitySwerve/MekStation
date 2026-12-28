@@ -38,7 +38,8 @@ export function OrdersOpener({
   const open = panel === 'orders';
   // The tools of a game master close with the cross in their own heading.
   const gm = view.shellMode === 'gm';
-  const closes = !!surface?.phone && open && !decision && !gm;
+  const closes =
+    !!(surface?.phone || surface?.melee) && open && !decision && !gm;
   const summaryId = surface?.directSummaryId;
   const spoken = (
     <span className="sr-only" aria-live="polite" aria-atomic="true">

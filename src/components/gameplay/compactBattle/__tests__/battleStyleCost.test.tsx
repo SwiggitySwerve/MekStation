@@ -84,7 +84,7 @@ function askedOf(selector: string): string[] {
 it('reads the rules it guards', () => {
   const guarded = selectors.map(({ selector }) => selector);
   expect(guarded).toContain(
-    '.roundWindow:not([data-expanded]):has(.roundBody > [data-map-label-inset])',
+    '.roundWindow:not([data-expanded]):has(.roundBody > [data-battle-result])',
   );
   expect(guarded).toContain(".row .unit:has([aria-pressed='true'])");
   expect(

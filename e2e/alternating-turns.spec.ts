@@ -55,7 +55,7 @@ async function readTurn(page: Page) {
 
 /**
  * Desktop live board: the map fills the viewport, the shared phase pill sits
- * top left, and both teams with morale live in the turn order it opens.
+ * at the top center, and both teams appear in the turn order it opens.
  * Hold sits with the shared edge controls, outside the roster.
  */
 async function expectDesktopBoard(page: Page, unitCount: number) {
@@ -76,12 +76,9 @@ async function expectDesktopBoard(page: Page, unitCount: number) {
   expect(Math.abs(mapBox.width - view.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(mapBox.height - view.height)).toBeLessThanOrEqual(1);
 
-  // The status and the units left are one line, and the line is centred.
+  // The menu ends the shared round bar, including on desktop.
   const statusBox = (await status.boundingBox())!;
-  const pending = page.getByTestId('compact-pending');
-  const last = (await pending.count())
-    ? (await pending.boundingBox())!
-    : statusBox;
+  const last = (await page.getByTestId('compact-menu').boundingBox())!;
   expect(
     Math.abs((statusBox.x + last.x + last.width) / 2 - view.width / 2),
   ).toBeLessThanOrEqual(1);
@@ -99,9 +96,9 @@ async function expectDesktopBoard(page: Page, unitCount: number) {
   expect(panelBox.y).toBeGreaterThanOrEqual(statusBox.y + statusBox.height);
   expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(view.height);
 
-  // Both teams and morale stay in the roster, named and visible over the map.
-  await expect(rail.getByRole('meter')).toHaveCount(2);
-  await expect(rail.getByTestId(/^morale-row-/)).toHaveCount(2);
+  // Both sides stay visible. Steady morale takes no extra line.
+  await expect(rail.locator('[data-force-heading]')).toHaveCount(2);
+  await expect(rail.getByRole('meter')).toHaveCount(0);
 
   // Unit labels are the topmost element at their centres once scrolled into
   // the panel, so the map underneath never swallows a click on the roster.

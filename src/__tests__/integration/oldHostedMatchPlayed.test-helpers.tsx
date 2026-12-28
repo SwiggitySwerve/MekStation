@@ -54,6 +54,8 @@ async function giveOrder(seat: Seat, phase: GamePhase) {
   }
   if (phase === GamePhase.WeaponAttack) {
     if (seat.byId('lock-facing')) await seat.clickId('lock-facing');
+    if (seat.byId('target-list-toggle'))
+      await seat.clickId('target-list-toggle');
     if (seat.find(TARGET)) {
       await seat.click(TARGET);
       if (ready(seat, '[data-testid="volley-fire-button"]')) {

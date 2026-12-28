@@ -40,7 +40,7 @@ import {
   AttackIntentComposer,
   type IAttackComposerContext,
 } from '../AttackIntentComposer';
-import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import {
   MovementIntentComposer,
   type IMovementComposerContext,
@@ -52,6 +52,7 @@ import {
   weaponJamOrdersFor,
 } from '../unitSystemOrders';
 import { isSpotTargetRefused } from './commands/utilityCommands';
+import { currentValueCorrection } from './gmPlannedCorrection';
 import { CommandDeck } from './TacticalActionDock.deck';
 import {
   GmInterventionConfirmationPanel,
@@ -119,6 +120,8 @@ export interface TacticalActionDockProps {
    * stands, which is inactive for such a unit.
    */
   readonly flightOrders?: React.ReactNode;
+  /** The live session owns withdrawal and concession after the dock's eject. */
+  readonly sessionOrders?: React.ReactNode;
   /**
    * A surface-level availability override (umbrella 19.2). When it refuses,
    * EVERY command is refused with its reason, whatever it answers itself;
@@ -153,6 +156,7 @@ export function TacticalActionDock({
   intentComposer,
   attackComposer,
   flightOrders,
+  sessionOrders,
   commandGate,
   className = '',
 }: TacticalActionDockProps): React.ReactElement {
@@ -291,7 +295,7 @@ export function TacticalActionDock({
     plan.orders.length + plan.locked.length + plan.risky.length > 0;
   const instruction =
     plan.gateRefusal ??
-    (composerActive || flightOrders || gmOnly
+    (composerActive || flightOrders || gmOnly || surface?.melee
       ? undefined
       : (infoText ??
         describeDockInstruction({
@@ -315,7 +319,8 @@ export function TacticalActionDock({
   // A dock copy would appear and vanish with hover, resizing the dock under
   // the pointer, so it is left out while the composer is active.
   const commandPreview =
-    composerActive && projectedPreview?.kind === 'movement'
+    (composerActive && projectedPreview?.kind === 'movement') ||
+    (surface?.melee && projectedPreview?.kind === 'physical-attack')
       ? null
       : projectedPreview;
 
@@ -411,9 +416,19 @@ export function TacticalActionDock({
           shellMode === 'gm' ? 'max-lg:order-first max-lg:w-full' : ''
         }`}
       >
-        {!(gmOnly && gmPreviewState) && (
+        {gmOnly && gmPreviewState ? (
+          <BattleOutlet into="menu">{sessionOrders}</BattleOutlet>
+        ) : (
           <CommandDeck
             plan={plan}
+            sessionOrders={sessionOrders}
+            emptyCorrection={(id) =>
+              !!session &&
+              (id === 'gm.correct-attack' ||
+                id === 'gm.restore-equipment' ||
+                id === 'gm.set-objective') &&
+              !currentValueCorrection(session, id, effectiveCtx)
+            }
             spotTargetRefused={isSpotTargetRefused(effectiveCtx)}
             onDispatch={dispatchCommand}
           />

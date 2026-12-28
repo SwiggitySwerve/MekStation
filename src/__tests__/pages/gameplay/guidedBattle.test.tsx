@@ -34,10 +34,27 @@ describe('Guided Battle integration on a wide display', () => {
     ).toHaveAttribute('href', '/gameplay');
     const board = screen.getByTestId('demo-board');
     expect(within(board).getAllByTestId('tabletop-mech')).toHaveLength(2);
+    expect(
+      screen
+        .getByRole('heading', { name: 'Switchback Pass' })
+        .closest('header'),
+    ).toHaveAttribute('data-map-fit-inset');
+    for (const control of [
+      screen.getByRole('region', { name: 'Current Action' }),
+      screen.getByRole('group', { name: 'Demo Playback' }),
+    ]) {
+      expect(board).toContainElement(control);
+      expect(control.closest('[data-map-fit-inset]')).not.toBeNull();
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Next Step' }));
     seek(0.37);
     expect(within(board).getByTestId('demo-moving-unit')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '4 vs 4' }));
+    const size = screen.getByRole('combobox', { name: 'Team size' });
+    size.focus();
+    fireEvent.change(size, {
+      target: { value: '4' },
+    });
+    expect(size).toHaveFocus();
     expect(board).not.toBeInTheDocument();
     const larger = screen.getByTestId('demo-board');
     expect(within(larger).getAllByTestId('tabletop-mech')).toHaveLength(8);
@@ -45,9 +62,8 @@ describe('Guided Battle integration on a wide display', () => {
       'data-demo-step',
       createDemoScenario(4, props.catalog).steps[0].id,
     );
-    expect(screen.getByRole('button', { name: '4 vs 4' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect(screen.getByRole('combobox', { name: 'Team size' })).toHaveValue(
+      '4',
     );
     expect(screen.getByRole('slider', { name: 'Step Progress' })).toHaveValue(
       '0',

@@ -102,6 +102,7 @@ export function ShotDetails({
         />
       )}
       <div className={styles.settings}>
+        {target && selected && <ModeButton row={selected} onMode={onMode} />}
         {children}
         {target && aim && <AimControl aim={aim} className={styles.button} />}
         {target && selected && (
@@ -112,7 +113,6 @@ export function ShotDetails({
               className={styles.button}
             />
             <WeaponCallControl row={selected} className={styles.button} />
-            <ModeButton row={selected} onMode={onMode} />
           </>
         )}
       </div>

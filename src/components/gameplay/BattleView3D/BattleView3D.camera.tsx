@@ -6,12 +6,18 @@
  */
 
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  useCallback,
+  useImperativeHandle,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
 import {
-  fitCameraDistance,
+  inspectionDistance,
   headingToAzimuth,
   nearestHeading,
   restingPolarAngle,
@@ -27,11 +33,15 @@ export function CameraRig({
   headingStep,
   reducedMotion,
   extent,
+  outerUnit,
+  zoomRef,
   onHeadingChange,
 }: {
   readonly headingStep: MapIsometricRotationStep;
   readonly reducedMotion: boolean;
   readonly extent: number;
+  readonly outerUnit: number;
+  readonly zoomRef?: React.RefObject<((factor: number) => void) | null>;
   readonly onHeadingChange: (step: MapIsometricRotationStep) => void;
 }): null {
   const camera = useThree((state) => state.camera);
@@ -45,9 +55,23 @@ export function CameraRig({
   const aspect = useThree(({ size }) =>
     size.width > 0 && size.height > 0 ? size.width / size.height : 1,
   );
-  const fit = fitCameraDistance(extent, aspect);
+  // Fit the formation once on entering Orbit. Fog and movement must not
+  // change the camera distance. Rotation still fits the new aspect ratio.
+  const openingRadius = useRef(outerUnit);
+  const fit = inspectionDistance(extent, openingRadius.current, aspect);
   const defaultTilt = restingPolarAngle(aspect);
   const zoom = useRef(1);
+  const zoomBy = useCallback(
+    (factor: number) => {
+      zoom.current = Math.min(
+        120 / (Math.min(1, aspect) * fit),
+        Math.max(6 / fit, zoom.current / factor),
+      );
+      invalidate();
+    },
+    [aspect, fit, invalidate],
+  );
+  useImperativeHandle(zoomRef, () => zoomBy, [zoomBy]);
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   const onHeadingChangeRef = useRef(onHeadingChange);
@@ -109,11 +133,7 @@ export function CameraRig({
     });
     const wheel = (e: WheelEvent): void => {
       e.preventDefault();
-      zoom.current = Math.min(
-        120 / (Math.min(1, aspect) * fit),
-        Math.max(6 / fit, zoom.current * (1 + Math.sign(e.deltaY) * 0.1)),
-      );
-      invalidate();
+      zoomBy(1 / (1 + Math.sign(e.deltaY) * 0.1));
     };
     // Right-drag orbits, so the browser menu must not open on release.
     const contextMenu = (e: MouseEvent): void => e.preventDefault();
@@ -124,7 +144,7 @@ export function CameraRig({
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('contextmenu', contextMenu);
     };
-  }, [aspect, defaultTilt, fit, gl, invalidate]);
+  }, [defaultTilt, gl, invalidate, zoomBy]);
 
   useFrame((_, delta) => {
     const remaining = targetAzimuth.current - azimuth.current;

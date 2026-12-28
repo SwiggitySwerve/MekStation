@@ -31,6 +31,7 @@ function props(
     projection: {
       round: 3,
       phase: GamePhase.WeaponAttack,
+      fogTurnInProgress: false,
       activeSide: GameSide.Player,
       activeUnitId: 'p1',
       initiativeOrder: ['p1', 'o1'],
@@ -76,15 +77,12 @@ describe('TacticalTurnRail compact battle header', () => {
     );
     const rail = screen.getByTestId('tactical-turn-rail');
     const morale = within(rail).getByTestId('rail-token-strip');
-    expect(within(morale).getAllByRole('meter')).toHaveLength(2);
+    expect(within(morale).getAllByRole('meter')).toHaveLength(1);
     expect(
       within(within(rail).getByTestId('rail-force-allied')).getByRole('meter'),
     ).toHaveAccessibleName(/Allied morale/);
     const rows = within(morale).getAllByTestId(/^morale-row-/);
-    expect(rows.map((row) => row.textContent)).toEqual([
-      'AlliedShaken',
-      'EnemySteady',
-    ]);
+    expect(rows.map((row) => row.textContent)).toEqual(['AlliedShaken']);
     expect(
       within(morale).getByTestId('morale-level-opponent'),
     ).toHaveAccessibleName('Allied morale: Shaken, 3 of 7');

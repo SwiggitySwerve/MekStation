@@ -361,6 +361,7 @@ export function GameplayMapPanel({
   const liesAfterFall =
     selectedUnit?.movingOnAfterFall !== undefined && selectedUnit.prone;
   const view3d = controls.view3d;
+  const { orbitZoom } = controls;
   const view3dToggleRef = useRef<HTMLButtonElement>(null);
   // Orbit unmounts on context loss. Its toggle may have moved back into
   // the closed flyout, so restore focus after the map controls remount.
@@ -394,7 +395,7 @@ export function GameplayMapPanel({
         mapId={session.id}
         movementUsed={movementUsed}
         events={visibleEvents}
-        selectedHex={selectedHex}
+        selectedHex={surface?.correctionHex ?? selectedHex}
         draftFacing={
           composerActive
             ? (intentComposer?.finalFacing ?? undefined)
@@ -433,11 +434,13 @@ export function GameplayMapPanel({
           pressed: view3d.enabled,
           onToggle: view3d.toggle,
           buttonRef: view3dToggleRef,
+          zoomBy: (factor) => orbitZoom?.current?.(factor),
         }}
         boardOverride={
           view3d.active
             ? ({ validTargetUnitIds }) => (
                 <BattleView3D
+                  zoomRef={orbitZoom}
                   radius={session.config.mapRadius}
                   hexTerrain={boardTerrain}
                   tokens={shownTokens}

@@ -36,6 +36,8 @@
 
 import type { IUnitToken } from '@/types/gameplay';
 
+import { HEX_SIZE } from '@/constants/hexMap';
+
 import {
   candidatesFor,
   preferredNamedPlacement,
@@ -109,14 +111,34 @@ const SELECTED_PRIORITY = 0;
 export function tabletopLabelPriority(
   token: IUnitToken,
   focus?: string | null,
+  active?: string | null,
 ): number {
   if (focus === token.unitId) return -1;
   if (token.isSelected) return SELECTED_PRIORITY;
   if (token.isDestroyed) return 5;
-  if (token.isActiveUnit) return 1;
+  if (token.isActiveUnit || token.unitId === active) return 1;
   if (token.isActiveTarget) return 2;
   if (token.isSecondaryTarget) return 3;
   return 4;
+}
+
+function secondary(item: ILabelLayoutItem) {
+  return item.priority > 2 && !item.focused && !item.marked;
+}
+
+/** Include bends. A short straight distance can hide a detour around another unit. */
+function leaderLength({
+  from,
+  bends,
+  to,
+}: NonNullable<ILabelPlacement['leader']>): number {
+  let last = from;
+  let length = 0;
+  for (const point of [...(bends ?? []), to]) {
+    length += Math.hypot(point.x - last.x, point.y - last.y);
+    last = point;
+  }
+  return length;
 }
 
 /**
@@ -168,6 +190,23 @@ export function layoutTabletopScene(
     modelRects.set(item.id, box);
     // Panned wholly out of view: no tag, and none pinned to the edge.
     if (viewport !== null && !rectsIntersect(box, viewport)) continue;
+    // A name without its miniature looks like a different unit.
+    if (
+      secondary(item) &&
+      metrics.windows?.some((window) =>
+        rectInside(
+          {
+            x: box.x + box.width / 2,
+            y: box.y + box.height / 2,
+            width: 0,
+            height: 0,
+          },
+          window,
+          0,
+        ),
+      )
+    )
+      continue;
     inView.add(item.id);
     reservedChips.set(item.id, chipHome(item, model).rect);
   }
@@ -307,6 +346,60 @@ export function layoutTabletopScene(
         placement = findName(false) ?? placement;
       }
     }
+    // A route can surround the acting piece with prices. Keep its full
+    // name close to the piece even if a price has to sit behind it.
+    const tooFar = (tag: ILabelPlacement) => {
+      const limit = 2 * HEX_SIZE * metrics.scale;
+      if (tag.leader && leaderLength(tag.leader) > limit) return true;
+      const box = modelRects.get(item.id)!;
+      const { x, y, width, height } = tag.rect;
+      return (
+        Math.hypot(
+          Math.max(0, box.x - x - width, x - box.x - box.width),
+          Math.max(0, box.y - y - height, y - box.y - box.height),
+        ) > limit
+      );
+    };
+    if (
+      metrics.controls &&
+      // In a focused view the player needs the centre of every reachable
+      // hex for movement. Keep the placement that respected those taps.
+      !item.focused &&
+      !secondary(item) &&
+      item.namesAllowed &&
+      (!placement || placement.detail !== LabelDetail.Full || tooFar(placement))
+    ) {
+      const controls = metrics.controls;
+      for (const candidate of candidates) {
+        if (candidate.detail !== LabelDetail.Full) continue;
+        const clear = (rect: ILabelRect) =>
+          fits(rect, candidate.detail) &&
+          !controls.some((r) => rectsOverlap(r, footprint(rect)));
+        const slot = candidate.slots.find((side) =>
+          clear(rectFor(candidate, side)),
+        );
+        if (slot) {
+          placement = place(candidate, slot, rectFor(candidate, slot));
+          break;
+        }
+        if (!candidate.slots.includes(LabelSlot.Below)) continue;
+        // A target above the actor and the shot panel beside it can leave
+        // just one opening. Keep the plate under the actor, with one end
+        // aligned to the miniature as in the head slots.
+        const below = rectFor(candidate, LabelSlot.Below);
+        const inset = candidate.plate!.wellInset + candidate.wellSize / 2;
+        const shifted = [
+          item.anchor.x - below.width + inset,
+          item.anchor.x - inset,
+        ]
+          .map((x) => ({ ...below, x }))
+          .find(clear);
+        if (shifted) {
+          placement = place(candidate, LabelSlot.Below, shifted);
+          break;
+        }
+      }
+    }
     // The live search already tried clear direction chips. If even a chip
     // cannot fit, retain the model's own facing dart instead of painting
     // through a price or another name at the original anchor.
@@ -339,6 +432,24 @@ export function layoutTabletopScene(
         overlapped: true,
       };
     }
+    // No line crosses the board. Keep priority names and fold other tags.
+    if (
+      (metrics.controls || (metrics.nearbyNames && metrics.windows?.length)) &&
+      tooFar(placement) &&
+      secondary(item)
+    ) {
+      const arrow = candidates.find((c) => c.detail === LabelDetail.Arrow)!;
+      placement = null;
+      for (const slot of arrow.slots) {
+        const rect = rectFor(arrow, slot);
+        if (!fits(rect, arrow.detail) || meetsKeepout(rect)) continue;
+        placement = place(arrow, slot, rect);
+        break;
+      }
+      if (!placement) continue;
+    }
+    if (metrics.controls && tooFar(placement))
+      placement = { ...placement, leader: null };
     placed.push(placement);
     const cover = footprint(placement.rect);
     // Leave room for the selected outline between adjacent live names.

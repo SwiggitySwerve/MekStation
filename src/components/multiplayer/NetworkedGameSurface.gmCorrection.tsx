@@ -38,14 +38,9 @@ import {
   BattleAction,
   BattleRow,
 } from '../gameplay/compactBattle/BattleWindow';
+import { GM_COMMAND_DISPLAY } from '../gameplay/TacticalActionDock/commands/gmReferralCommands';
+import { GmCorrectionEditor } from '../gameplay/TacticalActionDock/GmCorrectionEditor';
 import styles from './NetworkedGameSurface.module.css';
-
-const BATTLE_VALUES: readonly GmTacticalCommandId[] = [
-  'gm.set-initiative',
-  'gm.set-objective',
-  'gm.correct-attack',
-  'gm.restore-equipment',
-];
 
 const CORRECTIONS: ReadonlyArray<{
   readonly value: GmTacticalCommandId;
@@ -181,7 +176,8 @@ function CorrectionForm({
     value,
     label: full,
   })).filter(({ value }) => session.currentState.units[value]);
-  const aboutUnit = !BATTLE_VALUES.includes(commandId);
+  const display = GM_COMMAND_DISPLAY[commandId];
+  const aboutUnit = display.scope === 'unit';
   const unitId =
     units.find(({ value }) => value === chosenUnit)?.value ??
     units[0]?.value ??
@@ -216,7 +212,40 @@ function CorrectionForm({
         </BattleRow>
       ) : (
         <>
-          <div className={styles.values}>
+          <GmCorrectionEditor
+            commandId={commandId}
+            heading={{
+              icon: display.icon,
+              label: display.title,
+              unit:
+                aboutUnit && unitId ? unitNames.get(unitId)?.full : undefined,
+              side:
+                aboutUnit && unitId
+                  ? session.currentState.units[unitId]?.side
+                  : undefined,
+            }}
+            actions={back}
+          >
+            <GmValueEntry
+              key={`${commandId}:${unitId}`}
+              request={{ commandId, ctx }}
+              session={session}
+              onChange={(value) => {
+                setSent(undefined);
+                setEntered(value);
+              }}
+            />
+            {hidden && toldToAll && (
+              <p className="px-2 text-sm">Every side is told this at once.</p>
+            )}
+            {hidden && endsBattle(session, payloads) && (
+              <BattleRow role="alert">
+                This ends the battle: no other side has a unit left. Everybody
+                then sees everything that was hidden.
+              </BattleRow>
+            )}
+          </GmCorrectionEditor>
+          <BattleRow className={styles.verdict}>
             <div className={styles.selectors}>
               <ChoiceField
                 hideLabel
@@ -239,30 +268,9 @@ function CorrectionForm({
                 />
               )}
             </div>
-            <GmValueEntry
-              key={`${commandId}:${unitId}`}
-              request={{ commandId, ctx }}
-              session={session}
-              onChange={(value) => {
-                setSent(undefined);
-                setEntered(value);
-              }}
-            />
-            {hidden && toldToAll && (
-              <p className="px-2 text-sm">Every side is told this at once.</p>
-            )}
-            {hidden && endsBattle(session, payloads) && (
-              <BattleRow role="alert">
-                This ends the battle: no other side has a unit left. Everybody
-                then sees everything that was hidden.
-              </BattleRow>
-            )}
-          </div>
-          <BattleRow className={styles.verdict}>
-            {back}
             <p
               role="status"
-              className="min-w-0 flex-1 text-sm"
+              className="min-w-0 text-sm empty:h-0"
               data-testid="gm-correction-status"
             >
               {paused
@@ -271,8 +279,8 @@ function CorrectionForm({
                   ? hidden && !toldToAll
                     ? 'Corrected. Each side is told only what it may know.'
                     : 'Corrected. Every player sees the new value.'
-                  : refusal === UNCHANGED && !entered
-                    ? 'No change yet.'
+                  : refusal === UNCHANGED
+                    ? null
                     : refusal && sent && refusal !== UNCHANGED
                       ? `Not corrected. ${refusal}`
                       : canRewind && refusal?.endsWith(NOT_UNDONE)

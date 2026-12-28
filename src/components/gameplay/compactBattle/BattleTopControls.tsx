@@ -2,6 +2,10 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { GameStatus } from '@/types/gameplay';
+import {
+  victoryReasonLabel,
+  type IPostBattleReport,
+} from '@/utils/gameplay/postBattleReport';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
@@ -41,8 +45,7 @@ function BattleMenuTrigger({ view, panel, show }: IBattlePanelControls) {
   const section = surface?.mapSection;
   const phone = surface?.phone;
   const open =
-    panel === 'menu' ||
-    (phone && (panel === 'map' || panel === 'equipment' || panel === 'volley'));
+    panel === 'menu' || (phone && (panel === 'map' || panel === 'equipment'));
   const menu = React.useRef<HTMLButtonElement>(null);
   const reading = view.layout?.eventLogCollapsed === false;
   const wasReading = React.useRef(reading);
@@ -148,11 +151,13 @@ function PendingUnits({
   const { phaseQueueProjection: queue, controls } = view;
   const [shown, setShown] = React.useState<string | null>(null);
   const { activeUnitId: active } = queue;
-  const pending = pendingUnitIds(
-    queue,
-    view.isHiddenFromViewer,
-    view.session.currentState.units,
-  );
+  const pending =
+    useBattleSurface()?.pending ??
+    pendingUnitIds(
+      queue,
+      view.isHiddenFromViewer,
+      view.session.currentState.units,
+    );
   React.useEffect(() => setShown(null), [active, queue.phase, queue.round]);
   if (pending.length === 0) return null;
   const known = pending.filter((id) => controls.locatedUnitIds.has(id));
@@ -230,7 +235,14 @@ export function BattleTopControls({
           data-testid={phone ? 'compact-round-bar' : undefined}
         >
           {/* Round and phase head every battle; there is no page above them. */}
-          <h1 className={styles.heading}>
+          <h1
+            className={styles.heading}
+            aria-label={
+              isComputerBattle(view)
+                ? `AI vs AI · Spectator Mode Round ${state.turn} ${stage}`
+                : undefined
+            }
+          >
             {isComputerBattle(view) && (
               <span className="sr-only">AI vs AI · Spectator Mode </span>
             )}
@@ -340,7 +352,7 @@ export function BattleTopControls({
           id={expanded ? 'compact-battle-panel' : undefined}
           data-testid={expanded ? 'compact-panel' : undefined}
           data-battle-panel={expanded ? panel : undefined}
-          data-map-label-inset={expanded || undefined}
+          data-map-label-inset
         >
           {view.controls.arrival && (
             <ArrivalPickPrompt
@@ -353,7 +365,12 @@ export function BattleTopControls({
             <BattleRow data-battle-result="" data-testid="spectator-results">
               <AppIcon name="trophy" size="inline" />
               <span>
-                {(state.result?.reason ?? 'Battle complete').replace(/_/g, ' ')}
+                {!state.result
+                  ? 'Battle complete'
+                  : victoryReasonLabel(
+                      state.result.reason as IPostBattleReport['reason'],
+                      state.result.winner === 'draw' ? 'draw' : 'victory',
+                    )}
               </span>
             </BattleRow>
           )}

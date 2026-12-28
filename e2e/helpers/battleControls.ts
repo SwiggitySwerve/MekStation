@@ -124,7 +124,8 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     find: id('compact-status'),
     name: 'Round {round} {phase}, Turn Order',
     icon: '',
-    reads: /^Round \d+ (Initiative|Movement|Shooting|Melee|Heat|End of Turn)$/,
+    reads:
+      /^R(?: ?ound)? \d+ (Initiative|Movement|Shooting|Melee|Heat|End of Turn)$/,
     phases: PLAYING,
   },
   {
@@ -132,7 +133,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     find: id('compact-status'),
     name: /^Round 1 (· )?Bravo wins Inspect Units Turn Order$/,
     icon: 'trophy,chevron-down',
-    reads: /^Round 1 (· )?Bravo wins$/,
+    reads: /^R(?: ?ound)? 1 (· )?Bravo wins$/,
     phases: ['Finished'],
   },
   {
@@ -154,7 +155,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Event log',
     find: id('event-log-toggle'),
     name: 'Event log',
-    icon: 'list',
+    icon: 'inbox',
     fold: 'menu',
   },
   {
@@ -200,7 +201,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Objective',
     find: '[aria-label="Objective"]',
     name: 'Objective',
-    icon: 'objective',
+    icon: 'trophy',
     fold: 'menu',
   },
   {
@@ -339,7 +340,7 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     name: 'Map Key',
     icon: 'map-key',
     fold: 'map',
-    phases: ROUND,
+    phases: ACTING,
   },
   {
     control: 'Minimap',
@@ -431,10 +432,26 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     control: 'Dump Ammunition',
     find: '[aria-label="Dump Ammunition"]',
     name: 'Dump Ammunition',
-    icon: 'trash',
+    icon: 'ammo',
     reads: /^Dump Ammunition$/,
     fold: { phone: 'equipment' },
     phases: ACTING,
+  },
+  {
+    control: 'Close targets',
+    find: id('target-list-close'),
+    name: 'Close targets',
+    icon: 'close',
+    phases: ['Shooting'],
+  },
+  {
+    control: 'Side in the turn order',
+    find: '[data-force-heading] button',
+    name: /^(Allied|Enemy) 1$/,
+    reads: /^(Allied|Enemy) 1$/,
+    icon: 'chevron-down',
+    fold: 'roster',
+    rows: true,
   },
   {
     control: 'Unit in the turn order',
@@ -610,36 +627,6 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     phases: ['Melee'],
     rows: true,
   },
-  {
-    control: 'Locked weapons',
-    find: '[data-testid="compact-panel"] summary:not([aria-label])',
-    name: 'Weapons (Locked)',
-    icon: 'lock,weapon',
-    reads: /^Weapons \(Locked\)$/,
-    fold: 'orders',
-    phases: ['Melee'],
-  },
-  {
-    control: 'Locked orders',
-    find: id('tactical-action-dock-locked-toggle'),
-    name: /^Show \d+ Locked Orders$/,
-    icon: 'lock',
-    reads: /^Locked Orders \d+$/,
-    fold: 'orders',
-    phases: ['Melee'],
-  },
-  {
-    control: 'Close panel',
-    find: id('compact-panel-close'),
-    name: 'Close panel',
-    icon: 'close',
-    fold: 'orders',
-    phases: ['Melee'],
-    only: {
-      layouts: ['tablet', 'wide'],
-      why: 'On a phone the button that opened the orders closes them.',
-    },
-  },
   // Shooting: the torso, then the enemies, then the weapons for one of them.
   ...(['Left', 'Right'] as const).map((side) => ({
     control: `Twist ${side}`,
@@ -696,9 +683,9 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
   {
     control: 'Target',
     find: id('compact-targets') + ' button',
-    name: /^Target \d+, Hunchback, \d+ hex(es)?, \d+ weapons? can reach$/,
+    name: /^Target \d+, Hunchback, \d+ hex(es)?, \d+ weapons? can reach \d+\+ \d+%$/,
     icon: 'range,weapon,chevron-right',
-    reads: /^\d+ Hunchback \d+ \d+$/,
+    reads: /^\d+ Hunchback \d+ \d+\+ \d+% \d+$/,
     phases: ['Shooting'],
     rows: true,
   },
@@ -763,10 +750,6 @@ export const BATTLE_CONTROLS: readonly IBattleControl[] = [
     icon: 'info',
     fold: 'weapons',
     phases: ['Shooting'],
-    only: {
-      layouts: ['phone'],
-      why: 'A wide screen has the details beside the map.',
-    },
   },
   // The end.
   ...([undefined, 'roster'] as const).map((fold) => ({
@@ -1135,6 +1118,7 @@ async function look(
 /** A row in a list adds a mark for what its unit did; a chosen speed a tick. */
 const iconFits = (control: IBattleControl, icon: string, wanted: string) =>
   icon === wanted ||
+  (control.control === 'Side in the turn order' && icon === 'chevron-up') ||
   (!!control.rows && icon.startsWith(wanted)) ||
   (control.control === 'Speeds' && icon === 'drawing');
 

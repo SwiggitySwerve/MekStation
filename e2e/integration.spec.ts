@@ -141,25 +141,29 @@ test.describe('Game Session Flow @integration @game', () => {
     );
 
     // The transport steps through the recording and can jump to its end.
-    const sequence = page.getByText(/^Seq #\d+$/);
-    await expect(sequence).toHaveText('Seq #0', { timeout: 10_000 });
     const scrubber = page.getByRole('slider', { name: 'Timeline Scrubber' });
+    await expect(scrubber).toHaveAttribute('aria-valuetext', /^Event 0,/, {
+      timeout: 10_000,
+    });
     const position = async () =>
       Number(await scrubber.getAttribute('aria-valuenow'));
     const start = await position();
     const stepForward = page.getByTestId('replay-btn-step-forward');
     const toEnd = page.getByTestId('replay-btn-skip-forward');
     await stepForward.click();
-    await expect(sequence).toHaveText('Seq #1');
+    await expect(scrubber).toHaveAttribute('aria-valuetext', /^Event 1,/);
     await toEnd.click();
     // At the last recorded event there is nothing further to step into.
     await expect(toEnd).toBeDisabled();
     await expect(stepForward).toBeDisabled();
-    await expect(sequence).not.toHaveText(/^Seq #[01]$/);
+    await expect(scrubber).not.toHaveAttribute(
+      'aria-valuetext',
+      /^Event [01],/,
+    );
     await expect.poll(position).toBeGreaterThan(start);
     await expect(page.getByTestId('replay-current-stage')).toBeVisible();
     await page.getByTestId('replay-btn-skip-back').click();
-    await expect(sequence).toHaveText('Seq #0');
+    await expect(scrubber).toHaveAttribute('aria-valuetext', /^Event 0,/);
     await expect.poll(position).toBe(start);
     await expect(stepForward).toBeEnabled();
   });

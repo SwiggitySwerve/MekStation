@@ -56,15 +56,15 @@ export function PhysicalAttackPlanView({
         data-attack-chosen={(!isSquad && !!selectedTargetId) || undefined}
       >
         <h3 className="sr-only">Physical Attacks</h3>
-        {meleeTargets.length > 0 && !(isSquad && sharesHex) && (
-          <p className="px-2 py-1 text-xs">
-            {isSquad
-              ? "A leg attack needs a 'Mech in this squad's own hex. Move into its hex first."
-              : selectedTargetId
-                ? 'Choose an attack.'
+        {meleeTargets.length > 0 &&
+          !(isSquad && sharesHex) &&
+          (isSquad || !selectedTargetId) && (
+            <p className="px-2 py-1 text-xs">
+              {isSquad
+                ? "A leg attack needs a 'Mech in this squad's own hex. Move into its hex first."
                 : 'Tap a target below, then an attack.'}
-          </p>
-        )}
+            </p>
+          )}
       </header>
       <p
         role="status"
@@ -75,12 +75,14 @@ export function PhysicalAttackPlanView({
         {announcement}
       </p>
       {notices}
-      <PhysicalAttackTargetList
-        meleeTargets={meleeTargets}
-        selectedTargetId={selectedTargetId}
-        onSelectTarget={onSelectTarget}
-        eligibleCount={rows.hasTarget ? eligibleCount : 0}
-      />
+      {!rows.preview && (
+        <PhysicalAttackTargetList
+          meleeTargets={meleeTargets}
+          selectedTargetId={selectedTargetId}
+          onSelectTarget={onSelectTarget}
+          eligibleCount={rows.hasTarget ? eligibleCount : 0}
+        />
+      )}
       {targetOptions}
       <PhysicalAttackOptionList {...rows} />
       {children}

@@ -50,9 +50,9 @@ it('folds to the urgent row, preserves actions and shows the next message on dis
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss message' }));
   expect(dismiss).toHaveBeenCalledTimes(1);
   expect(screen.getByText('Waiting for Bravo')).toBeVisible();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Show 1 unread message' }),
-  );
+  const unread = screen.getByRole('button', { name: 'Show 1 unread message' });
+  expect(unread.querySelector('[data-icon-name="inbox"]')).not.toBeNull();
+  fireEvent.click(unread);
   expect(
     within(list)
       .getAllByRole('listitem')

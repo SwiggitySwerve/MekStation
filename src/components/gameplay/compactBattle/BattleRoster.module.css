@@ -75,14 +75,18 @@
   min-height: 44px;
 }
 .roster [data-force-heading] button {
-  padding: 0 0 0 8px;
-  gap: 4px;
+  padding: 0;
+  gap: 0;
+  font-size: 12px;
   display: flex;
   align-items: center;
   font-weight: 600;
   min-height: 44px;
   width: 100%;
   justify-content: flex-start;
+}
+.roster [data-force-heading] button svg {
+  width: 16px !important;
 }
 .roster [data-force-heading]:has([role='meter']) button {
   padding-bottom: 16px;
@@ -226,7 +230,7 @@
 
 .roster [data-morale-label] {
   display: flex;
-  gap: 4px;
+  gap: 0;
   align-items: center;
   position: static;
   width: auto;
@@ -235,6 +239,13 @@
   overflow: visible;
   font-size: 12px;
   margin: 0;
+}
+/* In the narrow list the colour and the complete morale name already
+   identify the reading. Keep Overwhelming inside its own side. */
+@container battle (width < 360px) or (height < 360px) {
+  .roster [data-morale-label] svg {
+    display: none;
+  }
 }
 .roster [role='meter'] > [aria-hidden] {
   display: none;

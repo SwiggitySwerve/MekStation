@@ -17,7 +17,6 @@ import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 import { ICON_SIZES } from '@/components/ui/SvgIcon';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import type { IRankedTarget } from '../AttackIntentComposer/compactShotFlow';
 import type { ShotSymbol } from '../AttackIntentComposer/shotSymbolCatalog';
 
 import { ShotIcon, terrainSymbol } from '../AttackIntentComposer/ShotSymbols';
@@ -347,51 +346,6 @@ export function CoverShotPreview({
           ))}
         </>
       )}
-    </g>
-  );
-}
-
-/** Match the short labels on the ranked edge buttons. At overview zoom,
- * leave a contact unlabelled if it would obscure another contact or price.
- * The complete list remains available without zooming the map.
- */
-export function TargetOdds({
-  targets,
-  occupied,
-}: {
-  readonly targets: readonly IRankedTarget[];
-  readonly occupied: readonly IHexCoordinate[];
-}): React.ReactElement | null {
-  const { projection, place } = useShotPlacement(occupied);
-  if (!targets.length) return null;
-  return (
-    <g pointerEvents="none" aria-hidden="true">
-      {targets.map(({ id, hex, number, need, chance }) => {
-        const label =
-          (number == null ? need + '+' : '#' + number) + ' ' + chance + '%';
-        return (
-          <AnchoredRow
-            key={id}
-            hex={hex}
-            projection={projection}
-            offset={place(hex, chipWidth(label), 'odds')}
-            chips={[
-              {
-                testId: 'compact-target-odds-' + id,
-                text: label,
-                ink: NEED_INK,
-                attributes: {
-                  'data-hex': coordToKey(hex),
-                  ...(number == null
-                    ? {}
-                    : { 'data-contact-number': String(number) }),
-                  'data-target-number': String(need),
-                },
-              },
-            ]}
-          />
-        );
-      })}
     </g>
   );
 }

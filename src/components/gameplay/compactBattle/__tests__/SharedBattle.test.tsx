@@ -52,17 +52,26 @@ function lockTorso() {
   expect(screen.queryByTestId('attack-twist-control')).toBeNull();
 }
 function aim() {
-  const phone = !!screen.queryByTestId('compact-round-bar');
   lockTorso();
+  expect(screen.queryByTestId('compact-targets')).toBeNull();
+  expect(screen.getByTestId('target-list-toggle')).toHaveTextContent(
+    /\d+\+ \d+%/,
+  );
+  expect(screen.queryByTestId(/compact-target-odds-/)).toBeNull();
+  expect(screen.getByTestId('eligible-target-' + opponentId)).toBeVisible();
+  fireEvent.click(screen.getByTestId('target-list-toggle'));
   // Every weapon that reaches the picked enemy is ordered with it.
   fireEvent.click(
     within(screen.getByTestId('compact-targets')).getByRole('button', {
       name: /Target 1,/,
     }),
   );
-  if (phone) fireEvent.click(screen.getByTestId('shot-details'));
+  expect(screen.queryByTestId('target-list-toggle')).toBeNull();
+  expect(screen.queryByTestId('eligible-target-' + opponentId)).toBeNull();
+  expect(screen.getByTestId('compact-shot-modifiers')).not.toBeVisible();
+  fireEvent.click(screen.getByTestId('shot-details'));
   expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
-  if (phone) fireEvent.click(screen.getByTestId('compact-menu'));
+  fireEvent.click(screen.getByTestId('compact-panel-close'));
   const fire = screen.getByTestId('volley-fire-button');
   expect(fire).toBeEnabled();
   const count = Number(fire.textContent);
@@ -444,7 +453,11 @@ it('offers a stuck unit only Pass and says why', () => {
 it('explains the zones, letters and + marks that stand on the map', async () => {
   render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
   await act(async () => {});
-  phoneEquipment();
+  expect(screen.queryByRole('list', { name: 'Map Marks' })).toBeNull();
+  fireEvent.click(screen.getByTestId('compact-menu'));
+  fireEvent.click(screen.getByTestId('compact-map'));
+  fireEvent.click(screen.getByRole('button', { name: 'Map Key' }));
+  await act(async () => {});
   const words = within(screen.getByRole('list', { name: 'Map Marks' }))
     .getAllByRole('listitem')
     .map((item) => item.textContent?.trim());
@@ -661,6 +674,7 @@ it('keeps the weapon menu and its orders after a wide screen with a chosen targe
   size(1380, 860);
   render(<SoloBattleBoard {...solo(reach(GamePhase.WeaponAttack))} />);
   lockTorso();
+  fireEvent.click(screen.getByTestId('target-list-toggle'));
   fireEvent.click(
     within(screen.getByTestId('compact-targets')).getByRole('button', {
       name: /Target 1,/,

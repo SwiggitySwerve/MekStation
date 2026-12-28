@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
 import { GameStatus } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
@@ -48,13 +47,6 @@ export function BattleGoal({
           <BattleRow>
             <span>{turnInstruction(currentState, viewerSideOf(view))}</span>
           </BattleRow>
-          {view.phaseQueueProjection?.blockers.length > 0 &&
-            view.phaseAdvanceControl?.disabledReason && (
-              <BattleRow>
-                <AppIcon name="warning" size="inline" />
-                <span>{view.phaseAdvanceControl.disabledReason}</span>
-              </BattleRow>
-            )}
         </BattleSection>
       )}
     </BattleSection>

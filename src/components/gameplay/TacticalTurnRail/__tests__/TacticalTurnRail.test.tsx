@@ -49,6 +49,7 @@ const projection = (
   phase,
   activeSide: GameSide.Player,
   activeUnitId,
+  fogTurnInProgress: false,
   initiativeOrder: gameUnits.map((gameUnit) => gameUnit.id),
   unresolvedUnits,
   blockers: [],

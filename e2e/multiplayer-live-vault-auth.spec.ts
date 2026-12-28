@@ -185,14 +185,12 @@ async function checkHostedTarget(
       const undoBox = (await undo.boundingBox())!;
       const editBox = (await edit.boundingBox())!;
       expect(editBox.x + editBox.width).toBeLessThanOrEqual(undoBox.x);
-      await expect(modifiers).toBeVisible();
-    } else {
-      await expect(modifiers).toBeHidden();
-      await page.getByTestId('shot-details').click();
-      await expect(modifiers).toBeVisible();
-      await closeBattlePanel(page);
-      await expect(fire).toHaveText(String(ids.length));
     }
+    await expect(modifiers).toBeHidden();
+    await page.getByTestId('shot-details').click();
+    await expect(modifiers).toBeVisible();
+    await closeBattlePanel(page);
+    await expect(fire).toHaveText(String(ids.length));
     await expect(page.getByTestId('cover-shot-preview-need')).toBeVisible();
     await expect(
       page.getByTestId(/^hex-combat-(badge|impact-badge)-/),
@@ -806,6 +804,22 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(advance).toBeEnabled({ timeout: 10_000 });
       await advance.click();
       const { winner, first } = await deferToOtherSeat(hostPage, guestPage);
+
+      // The winner is waiting. The opponent's turn label makes this bar
+      // wider than the announcement, even on a wide screen.
+      const notice = winner.getByTestId('phase-change-announcer');
+      await expect(notice).toBeVisible();
+      const round = winner.locator('[data-battle-window="round"]');
+      const widths = () =>
+        round.evaluate((bar) => [
+          bar.getBoundingClientRect().width,
+          bar
+            .querySelector('[data-testid="compact-status"]')!
+            .getBoundingClientRect().width,
+        ]);
+      const during = await widths();
+      await expect(notice).toBeHidden();
+      expect(await widths()).toEqual(during);
 
       await expect(hostPage.getByTestId('phase-name')).toContainText(
         /Movement/i,

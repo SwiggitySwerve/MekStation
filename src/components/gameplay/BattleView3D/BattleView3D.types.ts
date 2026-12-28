@@ -14,6 +14,8 @@ import type { IMovementTrace } from '../turnSequence/movementTraceModel';
  * and handlers the SVG board receives from `GameplayMapPanel`.
  */
 export interface BattleView3DBoardProps {
+  /** A mounted Orbit camera owns zoom, including the toolbar buttons. */
+  readonly zoomRef?: React.RefObject<((factor: number) => void) | null>;
   readonly radius: number;
   readonly hexTerrain: readonly IHexTerrain[];
   readonly tokens: readonly IUnitToken[];

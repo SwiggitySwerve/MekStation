@@ -104,7 +104,7 @@
 [data-battle-window].flyout[data-battle-panel='map']:not([data-phone-menu]) {
   overflow: visible;
 }
-.flyout[data-battle-panel='map'] > div {
+.flyout[data-battle-panel='map']:not([data-phone-menu]) > div {
   padding: 0;
 }
 @container battle (orientation: portrait) {
@@ -181,9 +181,6 @@
   display: flex;
   justify-content: center;
   color: var(--tactical-danger);
-}
-.flyout .danger button[data-testid='withdraw-disclosure-toggle'] {
-  color: var(--tactical-warning);
 }
 .lens button > svg,
 .spin button > svg,
@@ -370,7 +367,12 @@
 [data-phone-battle] [data-battle-window].flyout[data-battle-panel='volley'] {
   place-self: end;
   width: 162px;
-  max-height: min(212px, 100cqh - 112px);
+  max-height: min(228px, 100cqh - 112px);
+}
+@container battle (width >= 640px) and (height < 360px) {
+  [data-phone-battle] [data-battle-window].flyout[data-battle-panel='volley'] {
+    width: 188px;
+  }
 }
 /* Four columns of 44px tools fit even with browser controls visible. */
 @container battle (width < 560px) and (height < 560px) {
@@ -451,7 +453,12 @@
   display: none;
 }
 
-[data-battle-root] [data-battle-window].flyout[data-battle-panel='menu'] {
+[data-battle-root] [data-battle-window].flyout[data-battle-panel='menu'],
+[data-phone-battle]
+  [data-battle-window].flyout:is(
+    [data-battle-panel='map'],
+    [data-battle-panel='equipment']
+  ) {
   grid-area: under-bar / rail-start / foot / rail-end;
   place-self: start center;
   margin-top: calc(44px - 54px);
@@ -479,4 +486,19 @@
     ) {
     justify-self: end;
   }
+}
+
+[data-phone-battle]
+  [data-battle-window].flyout:is(
+    [data-battle-panel='map'],
+    [data-battle-panel='equipment']
+  ):not(
+    :has(
+      [data-key-body]:not([hidden]),
+      details[open],
+      [data-order-confirmation]
+    )
+  ) {
+  width: max-content;
+  max-width: min(100%, 236px);
 }

@@ -161,7 +161,7 @@ function TargetNumberSection({
   );
   return (
     <div
-      className="flex min-h-7 flex-col justify-center"
+      className="flex flex-col justify-center"
       data-testid="physical-forecast-tn-section"
     >
       <div className="flex items-center justify-between">
@@ -203,7 +203,7 @@ export function PhysicalAttackPreview({
   zweihanderTwoHanded = false,
   onZweihanderTwoHandedChange,
 }: PhysicalAttackPreviewProps): React.ReactElement {
-  const phone = useBattleSurface()?.phone;
+  const board = useBattleSurface();
   const heading = React.useContext(ForecastHeading);
   const blows = blowsOfOrder(attackInput, limb).map((blow) => ({
     blow,
@@ -225,7 +225,11 @@ export function PhysicalAttackPreview({
   const title = (
     <BattleRow data-forecast-heading="">
       <span className="text-balance">
-        {label} · {targetName ?? 'Target'}
+        {label}
+        <span className={board ? 'sr-only' : undefined}>
+          {' '}
+          · {targetName ?? 'Target'}
+        </span>
       </span>
       <BattleAction
         icon="close"
@@ -239,8 +243,8 @@ export function PhysicalAttackPreview({
     <BattleSection
       role="region"
       id={PHYSICAL_ATTACK_PREVIEW_ID}
-      ref={phone ? showPreview : undefined}
-      tabIndex={phone ? -1 : undefined}
+      ref={board ? showPreview : undefined}
+      tabIndex={board ? -1 : undefined}
       className="flex flex-col px-2 text-sm"
       aria-label="Physical attack preview"
       data-testid="physical-attack-preview"
@@ -289,10 +293,7 @@ export function PhysicalAttackPreview({
             ))}
 
           {!dealsNoDamage(attackInput.attackType) && (
-            <div
-              className="py-1"
-              data-testid="physical-forecast-damage-section"
-            >
+            <div data-testid="physical-forecast-damage-section">
               <div className="flex items-center justify-between">
                 <span className="font-normal">Damage on hit</span>
                 {warning && (

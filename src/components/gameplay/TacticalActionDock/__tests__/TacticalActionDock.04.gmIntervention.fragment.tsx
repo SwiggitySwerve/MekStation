@@ -15,6 +15,7 @@ import {
 } from '@/lib/interventions/GmCascadePreviewFreshness';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 
+import { BattleSurface } from '../../compactBattle/BattleSurface';
 import * as H from './TacticalActionDock.test-helpers';
 
 const { GamePhase, TacticalActionDock, fireEvent, makeCtx, render, screen } = H;
@@ -109,7 +110,7 @@ describe('TacticalActionDock GM intervention surface', () => {
     useGameplayStore.setState({ session: null });
   });
 
-  function openGmCommand(commandId: string) {
+  function openGmCommand(commandId: string, menu?: HTMLElement) {
     const previewFor = jest.fn(() => makePreview());
     const demo = createDemoSession();
     useGameplayStore.setState({
@@ -153,13 +154,23 @@ describe('TacticalActionDock GM intervention surface', () => {
         },
       },
     });
-    render(
+    const dock = (
       <TacticalActionDock
         ctx={{ ...makeCtx(), selectedUnitId: 'unit-player-1' }}
         shellMode="gm"
         onAction={jest.fn()}
         gmIntervention={{ preview: previewFor }}
-      />,
+        sessionOrders={menu && <button>Declare Result</button>}
+      />
+    );
+    render(
+      menu ? (
+        <BattleSurface.Provider value={{ gmTools: true, menu } as never}>
+          {dock}
+        </BattleSurface.Provider>
+      ) : (
+        dock
+      ),
     );
     fireEvent.click(screen.getByTestId(`command-btn-${commandId}`));
     return previewFor;
@@ -179,21 +190,63 @@ describe('TacticalActionDock GM intervention surface', () => {
       );
   };
 
-  it('shows the original count only on the changed row until it is restored', () => {
+  it('keeps session orders in the menu during a GM correction', () => {
+    const menu = document.createElement('div');
+    openGmCommand('gm.set-damage', menu);
+    expect(screen.getByLabelText('Armor')).toBeInTheDocument();
+    expect(within(menu).getByText('Declare Result')).toBeTruthy();
+  });
+
+  it('marks only the changed field without a second number until it is restored', () => {
     openGmCommand('gm.set-damage');
     const field = screen.getByLabelText('Armor');
     const initial = (field as HTMLInputElement).value;
-    expect(screen.queryByTestId('gm-before-armor')).toBeNull();
+    expect(screen.getByTestId('gm-value-armor')).not.toHaveAttribute(
+      'data-changed',
+    );
+    expect(screen.queryByRole('button', { name: 'Increase Armor' })).toBeNull();
+    const adjust = screen.getByRole('button', { name: 'Adjust Armor' });
+    fireEvent.click(adjust);
+    expect(adjust).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Increase Armor' }));
     expect(field).toHaveValue(Number(initial) + 1);
-    expect(screen.getByTestId('gm-before-armor')).toHaveTextContent(initial);
-    expect(screen.queryByTestId('gm-before-structure')).toBeNull();
+    expect(field.parentElement!.querySelector('output')).toBeNull();
+    expect(field).toHaveAttribute('data-changed');
+    expect(screen.getByTestId('gm-value-structure')).not.toHaveAttribute(
+      'data-changed',
+    );
     choose('armor', '0' + initial);
-    expect(screen.queryByTestId('gm-before-armor')).toBeNull();
+    expect(screen.getByTestId('gm-value-armor')).not.toHaveAttribute(
+      'data-changed',
+    );
     choose('armor', '0');
     expect(
       screen.getByRole('button', { name: 'Decrease Armor' }),
     ).toBeDisabled();
+  });
+
+  it('opens just one pair of adjustment buttons and returns to the row on Escape', () => {
+    openGmCommand('gm.set-damage');
+    const adjust = (label: string) =>
+      screen.getByRole('button', { name: 'Adjust ' + label });
+    fireEvent.click(adjust('Armor'));
+    fireEvent.click(adjust('Structure'));
+    expect(adjust('Armor')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Increase Armor' })).toBeNull();
+    const bubble = screen.getByRole('group', { name: 'Adjust Structure' });
+    expect(
+      within(bubble)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Decrease Structure', 'Increase Structure']);
+    fireEvent.keyDown(bubble, { key: 'Escape' });
+    expect(adjust('Structure')).toHaveFocus();
+    expect(
+      screen.queryByRole('group', { name: 'Adjust Structure' }),
+    ).toBeNull();
+    fireEvent.click(adjust('Armor'));
+    fireEvent.pointerDown(document.body);
+    expect(adjust('Armor')).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('fills armor and structure from the chosen location', () => {
@@ -205,7 +258,7 @@ describe('TacticalActionDock GM intervention surface', () => {
     expect(screen.getByLabelText('Armor')).toHaveValue(6);
     expect(screen.getByLabelText('Structure')).toHaveValue(16);
     choose('armor', '2');
-    expect(screen.getByTestId('gm-before-armor')).toHaveTextContent('6');
+    expect(screen.getByLabelText('Armor')).toHaveAttribute('data-changed');
     expect(previewFor).toHaveBeenLastCalledWith(
       expect.objectContaining({
         correction: {
@@ -217,7 +270,9 @@ describe('TacticalActionDock GM intervention surface', () => {
       }),
     );
     choose('location', 'head');
-    expect(screen.queryByTestId('gm-before-armor')).toBeNull();
+    expect(screen.getByTestId('gm-value-armor')).not.toHaveAttribute(
+      'data-changed',
+    );
   });
 
   it('lists the ammunition bins and asks for the rounds of one', () => {
@@ -229,10 +284,14 @@ describe('TacticalActionDock GM intervention surface', () => {
     ).toEqual(['AC/20 · Left Torso', 'AC/20 · Left Torso (2)']);
     choose('bin', 'left_torso-1-ac-20-ammo');
     expect(screen.getByLabelText('Rounds')).toHaveValue(5);
-    expect(screen.queryByTestId('gm-before-rounds')).toBeNull();
+    expect(screen.getByTestId('gm-value-rounds')).not.toHaveAttribute(
+      'data-changed',
+    );
     choose('rounds', '2');
-    expect(screen.getByTestId('gm-before-rounds')).toHaveTextContent('5');
-    expect(screen.queryByTestId('gm-before-heat')).toBeNull();
+    expect(screen.getByLabelText('Rounds')).toHaveAttribute('data-changed');
+    expect(screen.getByTestId('gm-value-heat')).not.toHaveAttribute(
+      'data-changed',
+    );
     expect(previewFor).toHaveBeenLastCalledWith(
       expect.objectContaining({
         correction: {

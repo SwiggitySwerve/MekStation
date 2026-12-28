@@ -12,6 +12,7 @@ import type {
 } from './useMapInteraction.gesturePreview';
 
 import {
+  battleOverlayScope,
   measureFitFrame,
   measureFitInsets,
   measureLabelInsets,
@@ -33,6 +34,8 @@ interface IControlInsets {
   readonly activation?: string;
   readonly live?: readonly ViewportFrame[];
   readonly stable?: readonly ViewportFrame[];
+  readonly gm?: boolean;
+  readonly refitDetails?: boolean;
 }
 
 // A menu can keep its opening insets, but never in a differently sized map.
@@ -92,12 +95,33 @@ export function useMapControlInsets(
     const measure = () => {
       const rect = viewportRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
-      const { insets: next, refitDetails } = measureFitFrame(root, rect);
-      const labels = measureLabelInsets(root, rect, next);
+      const {
+        insets: next,
+        refitDetails,
+        controls,
+      } = measureFitFrame(root, rect);
+      const labels = measureLabelInsets(root, rect, controls ?? next);
       // Re-measure on close so transient boxes never trigger a second fit.
       const previous = latest.current;
       const sameViewport = sameSize(previous.viewport, rect);
-      const hold = sameViewport && holdFitInsets && !refitDetails;
+      // Opening the editor reserves its footprint once. Selecting a unit
+      // widens the team button, and an inbox count widens the round bar.
+      // Neither changes where the player is looking.
+      const battle = battleOverlayScope(root);
+      const gm = !!battle.querySelector('[data-gm-tools]');
+      const unread =
+        !battle.hasAttribute('data-finished') &&
+        !!battle.querySelector('[data-message-toggle]');
+      const hold =
+        sameViewport &&
+        ((gm && previous.gm) ||
+          (!refitDetails &&
+            (holdFitInsets ||
+              (unread &&
+                !previous.refitDetails &&
+                previous.activation === activation))));
+      // A menu can temporarily hold the framing of an order that just closed.
+      const pendingRefit = refitDetails || (hold && !!previous.refitDetails);
       const live = sameFitInsets(previous.live, labels)
         ? previous.live
         : labels;
@@ -111,12 +135,21 @@ export function useMapControlInsets(
       measureViewport?.();
       if (
         sameViewport &&
+        gm === previous.gm &&
+        pendingRefit === previous.refitDetails &&
         key === previous.activation &&
         live === previous.live &&
         stable === previous.stable
       )
         return;
-      latest.current = { live, stable, activation: key, viewport: rect };
+      latest.current = {
+        live,
+        stable,
+        activation: key,
+        viewport: rect,
+        gm,
+        refitDetails: pendingRefit,
+      };
       setInsets(latest.current);
       refit?.current();
     };

@@ -1,23 +1,18 @@
 import React from 'react';
 
-import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
-
 import {
   useGameplaySelector,
   useSelectedUnit,
 } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 
-import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
-
-import { PhysicalAttackPlanningSection } from './CombatPlanningPanel.sections';
+import { BattleSection } from './compactBattle/BattleWindow';
+import {
+  PhysicalAttackPanel,
+  type PhysicalAttackIntent,
+} from './PhysicalAttackPanel';
 
 export interface CombatPlanningPanelProps {
-  /**
-   * Weapons mounted on the currently selected unit (provided by
-   * parent). Sourced from the unit's catalog data.
-   */
-  weapons?: readonly IWeapon[];
   /**
    * Forwarded straight to the nested `PhysicalAttackPanel` during
    * `GamePhase.PhysicalAttack`. Emits the hovered row's intent arrow config so
@@ -30,21 +25,19 @@ export interface CombatPlanningPanelProps {
 }
 
 export function CombatPlanningPanel({
-  weapons = [],
   onPhysicalAttackIntentChange,
   className = '',
 }: CombatPlanningPanelProps): React.ReactElement | null {
   const phase = useGameplaySelector((s) => s.session?.currentState.phase);
-  const attackPlan = useGameplaySelector((s) => s.attackPlan);
   const selected = useSelectedUnit();
   if (!selected || phase !== GamePhase.PhysicalAttack) return null;
   return (
-    <PhysicalAttackPlanningSection
-      attackPlan={attackPlan}
+    <BattleSection
       className={className}
-      onIntentChange={onPhysicalAttackIntentChange}
-      selected={selected}
-      weapons={weapons}
-    />
+      aria-label="Physical attack planning"
+      data-testid="combat-planning-panel-physical"
+    >
+      <PhysicalAttackPanel onIntentChange={onPhysicalAttackIntentChange} />
+    </BattleSection>
   );
 }

@@ -1,7 +1,4 @@
-/**
- * Physical Attack planning layout: usable physical actions come before the
- * locked weapon list, and the empty state gives one direction only.
- */
+/** Only the physical attack choices belong in the melee panel. */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
@@ -20,8 +17,6 @@ import {
 } from '@/types/gameplay';
 
 import { CombatPlanningPanel } from '../CombatPlanningPanel';
-import { PhysicalAttackPlanningSection } from '../CombatPlanningPanel.sections';
-import { lrm10 } from './lrm10.fixtures';
 
 function unitState(
   id: string,
@@ -88,25 +83,8 @@ function seed(
   return { id: 'attacker', unit, state: attackerState };
 }
 
-function renderSection(selected: ISelectedUnitProjection): void {
-  render(
-    <PhysicalAttackPlanningSection
-      className=""
-      selected={selected}
-      attackPlan={{
-        targetUnitId: null,
-        selectedWeapons: [],
-        weaponModeError: null,
-      }}
-      weapons={[lrm10]}
-    />,
-  );
-}
-
-function precedes(first: HTMLElement, second: HTMLElement): boolean {
-  return Boolean(
-    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
-  );
+function renderSection(): void {
+  render(<CombatPlanningPanel />);
 }
 
 describe('PhysicalAttackPlanningSection layout', () => {
@@ -140,16 +118,12 @@ describe('PhysicalAttackPlanningSection layout', () => {
     usePhysicalAttackPlanStore.getState().clearPhysicalAttackPlan();
   });
 
-  it('puts Skip ahead of the locked weapons and gives one empty-state direction', () => {
-    renderSection(seed({ q: 5, r: 0 }));
+  it('shows Skip and gives one empty-state direction', () => {
+    seed({ q: 5, r: 0 });
+    renderSection();
 
-    const skip = screen.getByTestId('physical-attack-skip-button');
-    const locked = screen.getByTestId('weapon-list-locked');
-    expect(precedes(skip, locked)).toBe(true);
-    expect(locked).toHaveAttribute('aria-disabled', 'true');
-    expect(
-      locked.closest('details')?.querySelector('summary'),
-    ).toHaveTextContent('Weapons (Locked)');
+    expect(screen.getByTestId('physical-attack-skip-button')).toBeVisible();
+    expect(screen.queryByTestId('weapon-list-locked')).toBeNull();
     expect(screen.getByTestId('physical-attack-empty')).toHaveTextContent(
       'No valid melee targets in reach',
     );
@@ -164,20 +138,20 @@ describe('PhysicalAttackPlanningSection layout', () => {
       kind: 'squad',
       state: { unitId: 'attacker', squadSize: 1, troopers: [] },
     } as unknown as IUnitGameState['combatState'];
-    renderSection(seed({ q: 1, r: 0 }, squad));
+    seed({ q: 1, r: 0 }, squad);
+    renderSection();
 
     expect(screen.getByText(/in this squad's own hex/)).toBeInTheDocument();
     expect(screen.queryByText(/Tap a target below/)).not.toBeInTheDocument();
   });
 
-  it('keeps the pick-a-target direction and target list ahead of the locked weapons when an enemy is adjacent', () => {
-    renderSection(seed({ q: 1, r: 0 }));
+  it('keeps the pick-a-target direction and target list when an enemy is adjacent', () => {
+    seed({ q: 1, r: 0 });
+    renderSection();
 
     expect(screen.getByText(/Tap a target below/)).toBeInTheDocument();
-    const targets = screen.getByTestId('physical-attack-target-list');
-    expect(precedes(targets, screen.getByTestId('weapon-list-locked'))).toBe(
-      true,
-    );
+    expect(screen.getByTestId('physical-attack-target-list')).toBeVisible();
+    expect(screen.queryByTestId('weapon-list-locked')).toBeNull();
     expect(
       screen.queryByTestId('physical-attack-empty'),
     ).not.toBeInTheDocument();

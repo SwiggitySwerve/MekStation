@@ -125,7 +125,6 @@
   gap: 0;
 }
 .number input,
-.number output,
 .choice button,
 .choice strong {
   display: flex;
@@ -134,6 +133,10 @@
   font: inherit;
   color: inherit;
   text-shadow: inherit;
+}
+.number input:focus {
+  outline: 2px solid var(--tactical-primary);
+  outline-offset: -2px;
 }
 .number input {
   min-height: 44px;
@@ -190,7 +193,7 @@
 .line[data-battle-heading] [data-place-choice] {
   min-width: 0;
   flex: 0 1 auto;
-  max-width: 44%;
+  max-width: 56%;
 }
 .line[data-battle-heading] [data-place-choice] button {
   display: flex;
@@ -202,8 +205,9 @@
 }
 .line[data-battle-heading] [data-place-choice] strong {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
   font-weight: 400;
 }
 .line:global(.sr-only) {
@@ -218,6 +222,11 @@
 @container battle (width < 600px) or (height < 540px) {
   .line[data-battle-heading]:has([data-place-choice]) {
     padding-left: 4px;
+    gap: 0;
+    font-size: 12px;
+  }
+  [data-correction-form] .choice > button {
+    padding-inline: 4px;
     gap: 0;
     font-size: 12px;
   }
@@ -351,15 +360,23 @@
   outline-offset: -1px;
 }
 
-/* Heat and ammunition already name the two lines. Give the bin and unit
-   the space they need on the heading. */
-.line[data-battle-heading]:has([data-testid='gm-value-bin'])
-  [data-heading-action] {
+/* The fields already name the correction. Leave room for the unit and
+   let a long bin name wrap beside it within the same 44px heading. */
+.line[data-battle-heading]:has([data-place-choice]) [data-heading-action] {
   display: none;
 }
-.line[data-battle-heading]:has([data-testid='gm-value-bin'])
-  [data-place-choice] {
-  max-width: 55%;
+[data-gm-preview-status] .line[data-battle-heading]:has([data-place-choice]) {
+  font-size: 12px;
+  padding-left: 4px;
+  gap: 0;
+}
+[data-gm-preview-status] .line[data-battle-heading] [data-place-choice] button {
+  font-size: 12px;
+  gap: 0;
+  padding: 0;
+}
+[data-gm-preview-status] .line[data-battle-heading] [data-place-choice] {
+  max-width: calc(100% - 124px);
 }
 
 .dialog[open][data-battle-window='playback'] {
@@ -381,4 +398,81 @@
 }
 .refusal .line {
   font-size: 12px;
+}
+
+.hintAnchor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  container-type: inline-size;
+}
+.hintAnchor .touchHint {
+  position: absolute;
+  width: max-content;
+  max-width: min(16rem, 100cqw - 16px);
+  padding: 4px 8px;
+  font-size: 12px;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  translate: -50% 8px;
+  left: clamp(min(50cqw, 136px), var(--hint-x), max(50cqw, 100cqw - 136px));
+}
+.hintAnchor .touchHint[data-above] {
+  translate: -50% calc(-100% - 8px);
+}
+
+.line[data-battle-heading] [data-testid='gm-value-bin'] {
+  padding-inline: 0;
+}
+@container battle (width < 360px) or (height < 360px) {
+  [data-correction-form] .number.line {
+    padding-left: 4px;
+    font-size: 12px;
+  }
+}
+
+/* A single row owns this little stepper. The pointer meets its pencil. */
+.adjustment {
+  composes: bubble from './BattleButton.module.css';
+}
+.window.adjustment {
+  position: fixed;
+  margin: 0;
+  inset: auto;
+  padding: 0;
+  overflow: visible;
+  pointer-events: auto;
+}
+.adjustment:popover-open {
+  display: flex;
+}
+.adjustment::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 8px);
+  border: 8px solid transparent;
+}
+.window.adjustment .action:first-child {
+  color: var(--tactical-danger);
+}
+.window.adjustment .action:last-child {
+  color: var(--tactical-success);
+  border-left: 1px solid var(--edge-box);
+}
+.window .number[data-gm-number] > button[aria-expanded='true'] {
+  color: var(--tactical-primary);
+}
+[data-gm-preview-status] .number[data-gm-number] {
+  padding-inline: 0 8px;
+}
+[data-gm-preview-status] .number[data-gm-number] > button {
+  order: -1;
+}
+[data-correction-form] .line[data-battle-heading] [data-place-choice] {
+  max-width: calc(100% - 72px);
+}
+.number[data-gm-number] input[data-changed] {
+  color: var(--tactical-primary);
+  font-weight: 600;
 }

@@ -12,7 +12,9 @@
 .cluster {
   position: absolute;
   top: calc(var(--map-controls-top, 0px) + max(12px, env(safe-area-inset-top)));
-  right: max(12px, env(safe-area-inset-right));
+  right: calc(
+    var(--map-controls-right, 0px) + max(12px, env(safe-area-inset-right))
+  );
   /* Above the minimap and other later overlays, so an open flyout wins. */
   z-index: 20;
   /* The cluster is the strip's box; the flyouts sit outside it. */
@@ -344,7 +346,9 @@
     top: calc(
       var(--map-controls-top, 0px) + max(10px, env(safe-area-inset-top))
     );
-    right: max(6px, env(safe-area-inset-right));
+    right: calc(
+      var(--map-controls-right, 0px) + max(6px, env(safe-area-inset-right))
+    );
   }
   .strip:not(.row, [data-camera-only]) {
     display: grid;

@@ -82,3 +82,73 @@ it('holds the map for an open tool only while the viewport stays the same size',
   rerender({ rect: landscape, open: false });
   expect(result.current.fitInsets()?.[0].y).toBe(222);
 });
+
+it.each([false, true])(
+  'keeps the map still for an inbox badge and refits after GM selection (through menu: %s)',
+  (throughMenu) => {
+    let holdFitInsets = false;
+    const root = document.createElement('div');
+    root.dataset.battleRoot = 'compact';
+    const cameraLayerRef = {
+      current: root.appendChild(document.createElement('div')),
+    };
+    const button = root.appendChild(document.createElement('button'));
+    button.dataset.mapFitInset = '';
+    let width = 44;
+    button.getBoundingClientRect = () => new DOMRect(8, 268, width, 44);
+    const viewport = { width: 568, height: 320, left: 0, top: 0 };
+    const { result, rerender } = renderHook(() =>
+      useMapControlInsets(
+        {
+          cameraLayerRef,
+          viewportRect: () => viewport,
+          viewportSize: viewport,
+        },
+        true,
+        { trackControls: true, holdFitInsets },
+      ),
+    );
+    const rest = result.current.fitInsets();
+    button.dataset.messageToggle = '';
+    width = 88;
+    rerender();
+    expect(result.current.controlInsets?.[0].width).toBe(88);
+    expect(result.current.fitInsets()).toBe(rest);
+    // A finished match must refit after Match Details closes even if
+    // an inbox badge was present before the result arrived.
+    root.dataset.finished = '';
+    width = 144;
+    rerender();
+    expect(result.current.fitInsets()?.[0].width).toBe(144);
+    delete root.dataset.finished;
+    delete button.dataset.messageToggle;
+    root.dataset.panel = 'orders';
+    const gm = root.appendChild(document.createElement('section'));
+    gm.dataset.battlePanel = 'orders';
+    gm.dataset.gmTools = '';
+    gm.getBoundingClientRect = () => new DOMRect(304, 125, 256, 133);
+    width = 44;
+    rerender();
+    const opened = result.current.fitInsets();
+    expect(opened).not.toBe(rest);
+    width = 120;
+    rerender();
+    expect(result.current.controlInsets?.[0].width).toBe(120);
+    expect(result.current.fitInsets()).toBe(opened);
+    button.dataset.messageToggle = '';
+    rerender();
+    gm.remove();
+    if (throughMenu) {
+      root.dataset.panel = 'menu';
+      holdFitInsets = true;
+      rerender();
+      expect(result.current.fitInsets()).toBe(opened);
+      holdFitInsets = false;
+    }
+    delete root.dataset.panel;
+    rerender();
+    expect(result.current.fitInsets()).toEqual([
+      { x: 8, y: 268, width: 120, height: 44 },
+    ]);
+  },
+);

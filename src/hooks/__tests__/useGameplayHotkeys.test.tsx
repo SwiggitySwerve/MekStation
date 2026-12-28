@@ -379,3 +379,13 @@ describe('useGameplayHotkeys', () => {
     expect(camera.panByHex).toHaveBeenCalledWith('up');
   });
 });
+
+it('sends Orbit zoom keys only to the visible camera', () => {
+  const orbit = { zoomIn: jest.fn(), zoomOut: jest.fn() };
+  const { camera } = renderHotkeys({ boardHotkeysEnabled: false, orbit });
+  for (const key of ['+', '-', 'ArrowLeft']) fireEvent.keyDown(window, { key });
+  expect(orbit.zoomIn).toHaveBeenCalledTimes(1);
+  expect(orbit.zoomOut).toHaveBeenCalledTimes(1);
+  expect(camera.zoomIn).not.toHaveBeenCalled();
+  expect(camera.panByHex).not.toHaveBeenCalled();
+});

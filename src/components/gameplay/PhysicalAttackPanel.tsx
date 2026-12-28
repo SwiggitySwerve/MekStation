@@ -367,11 +367,19 @@ export function PhysicalAttackPanel({
   if (phase !== GamePhase.PhysicalAttack) return null;
 
   const hasTarget = physicalAttackPlan.targetUnitId !== null;
+  // A shortcut can omit the limb, so it may have no matching row.
+  // The consequence of missing belongs to the attack type.
+  const risk = (
+    previewedOption ??
+    options.find(
+      (option) => option.attackType === physicalAttackPlan.attackType,
+    )
+  )?.selfRisk;
   // A staged attack against a target the viewer can see gets a preview.
   const preview = forecastInput && targetState && (
     <PhysicalAttackPreview
       attackInput={forecastInput}
-      onMiss={previewedOption?.selfRisk.onMiss}
+      onMiss={risk?.onMiss}
       limb={physicalAttackPlan.limb}
       targetName={forecastTargetName(
         meleeTargets,

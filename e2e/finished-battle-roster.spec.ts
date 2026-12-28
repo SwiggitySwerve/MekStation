@@ -121,10 +121,10 @@ async function expectClearRoster(
   await expectClearBoard(page, panel, resultVisible);
   await expectNoOverlap(
     [
-      { label: 'Alpha', locator: panel.getByTestId('morale-row-player') },
-      { label: 'Bravo', locator: panel.getByTestId('morale-row-opponent') },
+      { label: 'Alpha', locator: panel.getByTestId('rail-force-allied') },
+      { label: 'Bravo', locator: panel.getByTestId('rail-force-opposing') },
     ],
-    'Roster morale',
+    'Roster side counts',
   );
   await expect(panel.getByTestId('battle-goal-full')).toHaveCount(0);
   const goal = await openBattleObjective(page);
@@ -161,7 +161,7 @@ async function checkRoster(
   await expect(ally).toHaveAccessibleName(new RegExp(unit));
   await expectReadableRoster(page);
   await expectClearRoster(page, panel);
-  await expect(panel.getByRole('meter', { name: /morale/i })).toHaveCount(2);
+  await expect(panel).not.toContainText('Steady');
   await expect(panel).not.toContainText('Battle complete.');
   const unitId = (await ally.getAttribute('data-testid'))!.slice(
     'rail-unit-'.length,
@@ -170,14 +170,19 @@ async function checkRoster(
     (el) => getComputedStyle(el, '::before').backgroundColor,
   );
   const side = await ally.getAttribute('data-side');
-  const morale = panel.getByTestId('morale-row-' + side);
-  const meter = await morale.boundingBox();
-  const row = await panel.getByTestId('rail-force-allied').boundingBox();
-  expect(meter!.x).toBeGreaterThanOrEqual(row!.x);
-  expect(meter!.x + meter!.width).toBeLessThanOrEqual(row!.x + row!.width);
   await expect(ally.locator('[data-icon-name="notebook"]')).toBeVisible();
-  expect(meter!.y).toBeGreaterThan(row!.y + row!.height / 2);
-  expect(meter!.y + meter!.height).toBeLessThanOrEqual(row!.y + row!.height);
+  for (const id of ['allied', 'opposing']) {
+    const heading = panel.getByTestId('rail-force-' + id);
+    const morale = heading.getByRole('meter');
+    if (!(await morale.count())) continue;
+    await expect(morale).not.toHaveAccessibleName(/Steady/i);
+    const meter = (await morale.boundingBox())!;
+    const row = (await heading.boundingBox())!;
+    expect(meter.x).toBeGreaterThanOrEqual(row.x);
+    expect(meter.x + meter.width).toBeLessThanOrEqual(row.x + row.width);
+    expect(meter.y).toBeGreaterThan(row.y + row.height / 2);
+    expect(meter.y + meter.height).toBeLessThanOrEqual(row.y + row.height);
+  }
   const glyph = page
     .locator(`[data-testid="tabletop-label"][data-unit-id="${unitId}"]`)
     .getByTestId(/^tabletop-label-side-/);
@@ -842,6 +847,11 @@ for (const device of ['phone', 'desktop'])
       await expectClearDetails(guest);
       await closeBattlePanel(guest);
       await expectClearUnitNames(guest);
+      expect(
+        await guest
+          .getByTestId('phase-name')
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
       for (const player of [guest, host]) {
         await openBattleDetails(player, 'Match Details');
         await expectClearDetails(player);

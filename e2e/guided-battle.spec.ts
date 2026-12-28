@@ -353,7 +353,7 @@ test.describe('Guided battle @game', () => {
     await expect(units).not.toContainText('Destroyed');
     await expect(action).not.toContainText(/destroyed|Rolled 10/);
     await expect(action.getByTitle(/last 8 points/)).toHaveCount(0);
-    await page.getByRole('button', { name: '4 vs 4' }).click();
+    await page.getByRole('combobox', { name: 'Team size' }).selectOption('4');
     await page.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(board.getByTestId('tabletop-mech')).toHaveCount(8);
     await checkFigures(board, CAST_PRINTS);
@@ -769,7 +769,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/gameplay/demo');
-    await page.getByRole('button', { name: '4 vs 4' }).tap();
+    await page.getByRole('combobox', { name: 'Team size' }).selectOption('4');
   });
 
   test('steps through the full lesson with details open and no clipped words or hidden totals', async ({

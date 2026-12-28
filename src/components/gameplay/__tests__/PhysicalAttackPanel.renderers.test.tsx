@@ -153,6 +153,39 @@ describe('PhysicalAttackOptionList TN copy', () => {
     ).toBeDisabled();
   });
 
+  it('offers the full set of special attacks returned by the rules without a shortcut menu', () => {
+    const kinds = [
+      'thrash',
+      'jump-jet-attack',
+      'brush-off',
+      'grapple',
+      'break-grapple',
+      'charge',
+      'dfa',
+    ] as const;
+    renderList([
+      ...kinds.map((attackType) =>
+        makeOption({ attackType, limb: undefined, finalToHit: 6 }),
+      ),
+      makeOption({
+        attackType: 'kick',
+        limb: 'leftLeg',
+        finalToHit: Infinity,
+        restrictionsFailed: ['HipDestroyed'],
+      }),
+    ]);
+    for (const kind of kinds) {
+      const row = screen.getByTestId(
+        'physical-attack-option-' + kind + '-body',
+      );
+      expect(within(row).getByRole('button')).toBeEnabled();
+      expect(row).toHaveTextContent(/TN 6\+ 72%/);
+    }
+    expect(screen.queryByText('Hip actuator destroyed')).toBeNull();
+    fireEvent.click(screen.getByText('1 not possible'));
+    expect(screen.getByText('Hip actuator destroyed')).toBeVisible();
+  });
+
   it('offers previews without a competing direct declaration', () => {
     renderList([
       makeOption({ finalToHit: 6 }),
@@ -169,7 +202,7 @@ describe('PhysicalAttackOptionList TN copy', () => {
   it('keeps the real TN and damage for eligible rows', () => {
     renderList([makeOption({ finalToHit: 6 })]);
     const row = screen.getByTestId('physical-attack-option-punch-leftArm');
-    expect(row.textContent).toMatch(/TN 6\+ — 5 dmg/);
+    expect(row.textContent).toMatch(/TN 6\+ 72% — 5 dmg/);
     expect(row.closest('li')?.getAttribute('aria-label')).toBe(
       'Punch (L Arm) — TN 6+, 5 damage',
     );
@@ -197,6 +230,9 @@ describe('PhysicalAttackOptionList TN copy', () => {
         },
       ]);
       const effect = screen.getByTitle(new RegExp(words));
+      expect(
+        effect.closest('button')?.querySelector('span.block:empty'),
+      ).toBeNull();
       expect(effect.querySelector('b')).toHaveTextContent(value);
       expect(effect.querySelector('svg')).not.toBeNull();
       expect(screen.queryByText(/dmg/)).toBeNull();

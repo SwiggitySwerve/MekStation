@@ -4,9 +4,6 @@
 .unitFocus {
   composes: button from './BattleButton.module.css';
 }
-.cycle {
-  composes: button from './BattleButton.module.css';
-}
 .row .unit {
   text-align: left;
   border-left: 3px solid var(--tactical-allied);
@@ -83,7 +80,7 @@
     max-width: 11.75rem;
   }
 }
-:is(.controls, .phoneEquipment) .markKey {
+:is(.controls, [data-key-body]) .markKey {
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
@@ -95,18 +92,18 @@
   font-weight: 400;
   line-height: 16px;
 }
-:is(.controls, .phoneEquipment) .markKey li {
+:is(.controls, [data-key-body]) .markKey li {
   display: flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
 }
-:is(.controls, .phoneEquipment) .markKey b {
+:is(.controls, [data-key-body]) .markKey b {
   color: var(--tactical-text-strong);
   font-weight: 600;
 }
 /* Drawn as the mark on the map: dark on a pale tab. */
-:is(.controls, .phoneEquipment) .markKey [data-threshold] {
+:is(.controls, [data-key-body]) .markKey [data-threshold] {
   display: inline-block;
   padding-inline: 4px;
   border: 1px solid currentColor;
@@ -115,7 +112,7 @@
   line-height: 14px;
 }
 /* Drawn as the price on the map. */
-:is(.controls, .phoneEquipment) .markKey [data-price] {
+:is(.controls, [data-key-body]) .markKey [data-price] {
   padding-inline: 4px;
   border-radius: 4px;
   border: 1px solid var(--edge-box);
@@ -128,6 +125,20 @@
     .controls
     .captions {
     visibility: hidden;
+  }
+}
+.battle[data-panel='details']:not([data-phone-battle]) .controls .viewerSide {
+  visibility: hidden;
+}
+.battle:not([data-phone-battle]) .controls .row .unit:has(.unitSheet) {
+  gap: 0;
+  .unitSheet {
+    border-radius: var(--control-radius) 0 0 var(--control-radius);
+    --button-rim: none;
+  }
+  .unitFocus {
+    --button-rim: inset 1px 0 var(--edge-box);
+    border-radius: 0 var(--control-radius) var(--control-radius) 0;
   }
 }
 /* The viewer stays on their own side when the camera follows an enemy. */
@@ -230,23 +241,15 @@
     gap: 4px;
     max-width: calc(50cqw - 8px);
   }
-  /* Leave the arrow centres one touch step apart as the name grows.
-     The empty part of the grid stays available for panning the board. */
   .controls .row .unit {
     display: grid;
-    grid-template-columns:
-      var(--tool-step)
-      calc(var(--unit-name-width) - var(--tool-step)) auto;
-    grid-template-rows: 44px 44px;
-    column-gap: 0;
-    grid-template-areas:
-      'name name sheet'
-      'previous next .';
+    grid-template-columns: var(--unit-name-width) auto;
+    grid-template-areas: 'name sheet';
     max-width: 100%;
     justify-items: start;
     pointer-events: none;
   }
-  /* The sheet covers this row. Keep the ally arrows below it available. */
+  /* The open sheet occupies the name row. */
   .battle[data-panel='unit'] .controls .captions,
   .battle[data-panel='unit'] .controls .unit :is(.unitFocus, .unitSheet) {
     visibility: hidden;
@@ -262,12 +265,6 @@
   }
   .controls .unit .unitSheet {
     grid-area: sheet;
-  }
-  .controls .unit [data-ally-cycle='previous'] {
-    grid-area: previous;
-  }
-  .controls .unit [data-ally-cycle='next'] {
-    grid-area: next;
   }
   .controls .row .unit button {
     margin: 0;

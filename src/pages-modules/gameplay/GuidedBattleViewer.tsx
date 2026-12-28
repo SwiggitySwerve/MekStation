@@ -93,20 +93,20 @@ export default function GuidedBattleViewer({
     },
   };
   const steps = scenario.steps;
-  return (
+  const overlay = (
     <div className={styles.viewer} data-wide={wide}>
-      <div className={styles.field}>
-        {wide && <DemoPhaseRail steps={steps} playback={playback} />}
-        <DemoFigures {...{ teamSize, step, clock }}>
-          <DemoBoard
-            {...{ scenario, step, clock, reducedMotion, selectedId }}
-            onSelect={selectFromMap}
-          >
-            <DemoEffects {...{ step, clock, reducedMotion }} />
-          </DemoBoard>
-        </DemoFigures>
-      </div>
-      <div className={styles.caption}>
+      <div
+        className={styles.headerSpace}
+        data-map-fit-inset
+        aria-hidden="true"
+      />
+      {wide && (
+        <div className={styles.phases} data-map-fit-inset>
+          <DemoPhaseRail steps={steps} playback={playback} />
+        </div>
+      )}
+      <div className={styles.clear} data-testid="demo-clear-map" />
+      <div className={styles.caption} data-map-fit-inset>
         {!wide && (
           <>
             <div
@@ -137,7 +137,7 @@ export default function GuidedBattleViewer({
                 onClick={open(DemoTool.Log)}
                 className="text-tactical-text-secondary hover:text-tactical-primary inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center gap-[4px] px-[8px]! py-0! text-[length:var(--step-text)]! leading-tight! tabular-nums"
               >
-                <AppIcon name="list" size="control" /> {playback.index + 1}/
+                <AppIcon name="notebook" size="control" /> {playback.index + 1}/
                 {steps.length}
               </button>
             </div>
@@ -159,7 +159,7 @@ export default function GuidedBattleViewer({
           />
         )}
       </div>
-      <div className={styles.playback}>
+      <div className={styles.playback} data-map-fit-inset>
         <DemoTransport
           steps={steps}
           playback={playback}
@@ -174,13 +174,24 @@ export default function GuidedBattleViewer({
         />
       </div>
       {wide && (
-        <div className={styles.inspector}>
+        <div className={styles.inspector} data-map-fit-inset>
           <DemoInspector
             {...{ scenario, playback, selectedId, onSelect }}
             onReview={openReview}
           />
         </div>
       )}
+    </div>
+  );
+  return (
+    <DemoFigures {...{ teamSize, step, clock }}>
+      <DemoBoard
+        {...{ scenario, step, clock, reducedMotion, selectedId }}
+        onSelect={selectFromMap}
+        overlay={overlay}
+      >
+        <DemoEffects {...{ step, clock, reducedMotion }} />
+      </DemoBoard>
       {!wide && tool && tool !== DemoTool.Details && (
         <DemoSheet tool={tool} restoreFocus={restoreFocus} onClose={close}>
           {tool === DemoTool.Stage && (
@@ -202,6 +213,6 @@ export default function GuidedBattleViewer({
           )}
         </DemoSheet>
       )}
-    </div>
+    </DemoFigures>
   );
 }

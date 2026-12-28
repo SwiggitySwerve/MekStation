@@ -87,6 +87,7 @@ export interface ITabletopLabelsProps {
   readonly movementLookup?: ReadonlyMap<string, ILabelMovementSource> | null;
   /** HUD and route annotations in the same projected CSS pixels as the plates. */
   readonly overlayKeepouts?: readonly ILabelRect[];
+  readonly windows?: readonly ILabelRect[];
   /**
    * Publish the drawn plates, models and keep-outs to `children` through
    * TabletopFootprintsContext outside shooting too. Shooting always does.
@@ -121,6 +122,7 @@ export function TabletopLabels({
   targetUnitId = null,
   movementLookup = null,
   overlayKeepouts,
+  windows,
   publishFootprints = false,
 }: ITabletopLabelsProps): React.ReactElement | null {
   const surface = useBattleSurface();
@@ -128,6 +130,8 @@ export function TabletopLabels({
   const shooting = !!surface?.shooting;
   // Keep phone and shared movement labels clear of reachable hex costs.
   // The active unit's plate uses its selection colour on both layouts.
+  const active = surface?.activeId;
+  const liveTurn = !surface?.finished && !!(active || focus);
   const movingId = overviewMoverId(surface);
   const movementOverview = !!movingId;
   // The turn list can cover a neighbour's normal name slot even when
@@ -201,7 +205,7 @@ export function TabletopLabels({
         y: screen.y * scale,
       };
       anchors.set(token.unitId, anchor);
-      const priority = tabletopLabelPriority(token, focus);
+      const priority = tabletopLabelPriority(token, focus, active);
       const name = names.get(token.unitId);
       const posture = liesProne(token) ? PRONE_WORD : '';
       return {
@@ -240,6 +244,8 @@ export function TabletopLabels({
       measureText,
       requireClearNames: shooting || nearbyNames || roster,
       nearbyNames,
+      windows,
+      controls: liveTurn ? (overlayKeepouts ?? []) : undefined,
       keepouts: overlayKeepouts?.length
         ? [...overlayKeepouts, ...(keepouts ?? [])]
         : keepouts,
@@ -255,11 +261,14 @@ export function TabletopLabels({
     measureText,
     keepouts,
     overlayKeepouts,
+    windows,
     targetUnitId,
     protectTaps,
     protectAll,
     nearbyNames,
     showPlayerNames,
+    liveTurn,
+    active,
     roster,
     shooting,
     focus,

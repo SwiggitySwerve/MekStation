@@ -3,6 +3,7 @@ import React from 'react';
 import { FiringArcOverlay } from '@/components/gameplay/overlays/FiringArcOverlay';
 import { LineOfSightArea } from '@/components/gameplay/overlays/LineOfSightArea';
 import { LineOfSightOverlay } from '@/components/gameplay/overlays/LineOfSightOverlay';
+import { GamePhase } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
@@ -80,7 +81,11 @@ export function MapSightLayers({
               unitId: observer.unitId,
             }}
             hexes={hexes}
-            maxRange={selectedWeaponMaxRange}
+            maxRange={
+              options.combatState?.phase === GamePhase.PhysicalAttack
+                ? 1
+                : selectedWeaponMaxRange
+            }
             visibleArcs={visibleFiringArcs}
             combatProjectionLookup={combatRangeLookup}
             subdued={

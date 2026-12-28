@@ -183,16 +183,12 @@
 .phoneEquipment .effectsRow {
   flex-wrap: wrap;
 }
-.phoneEquipment .marks {
-  max-width: 100%;
-}
 /* A panel with no unit actions must not offer an empty gear button. */
 .body:not(
     :has(
       .phoneEquipment button,
       .phoneEquipment summary,
-      .phoneEquipment [data-effect],
-      .phoneEquipment .marks > *
+      .phoneEquipment [data-effect]
     )
   )
   [data-testid='battle-equipment'] {
@@ -205,4 +201,65 @@
   font-size: 12px;
   white-space: normal !important;
   scroll-margin-block: 4px;
+}
+
+.systems summary[data-ordered] {
+  color: var(--tactical-warning);
+  outline: 1px solid currentColor;
+  outline-offset: -4px;
+}
+
+/* Keep short system orders beside the notebook on wide boards.
+   Expanded inventories and confirmations keep their own scroll space. */
+@container battle (width >= 900px) and (orientation: landscape) {
+  .battle
+    .controls
+    .crew:has(.systems:not(:empty, [hidden])):not(
+      :has(
+        .systems details[open],
+        [data-order-confirmation],
+        .systems > :nth-child(4),
+        .systems > :not([data-icon-order])
+      )
+    ) {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    align-items: end;
+    gap: 0;
+    .captions,
+    .effectsRow {
+      grid-column: 1 / -1;
+      width: 100%;
+      contain: inline-size;
+    }
+    .unit {
+      grid-column: 1;
+      grid-row: 3;
+      gap: 0;
+    }
+    :is(.unit button, .systems summary, .systems [data-command-id]) {
+      border-radius: 0;
+      --button-rim: inset 1px 0 var(--edge-box);
+    }
+    .unit button:first-child {
+      border-radius: var(--control-radius) 0 0 var(--control-radius);
+    }
+    .systems > :last-child [data-command-id],
+    .systems > details:last-child summary {
+      border-radius: 0 var(--control-radius) var(--control-radius) 0;
+    }
+    .unit .unitFocus {
+      border-radius: 0;
+      width: auto;
+      min-width: 136px;
+      padding-right: 24px;
+    }
+    .systems {
+      grid-column: 2;
+      grid-row: 3;
+      flex-direction: row;
+      gap: 0;
+      margin: 0;
+    }
+  }
 }

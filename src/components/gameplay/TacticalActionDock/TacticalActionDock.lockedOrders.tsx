@@ -130,7 +130,7 @@ export function LockedOrdersDisclosure({
           size="inline"
           className="fill-none stroke-current"
         />
-        {inline && <span>Locked Orders</span>}
+        {inline && !battle?.melee && <span>Locked Orders</span>}
         <span>{entries.length}</span>
       </button>
       <div

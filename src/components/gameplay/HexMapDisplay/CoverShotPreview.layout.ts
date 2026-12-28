@@ -23,10 +23,10 @@ export const CHIP_GAP = 3;
 const BELOW = 22;
 const ABOVE = -38;
 
-type BadgeKind = 'cover' | 'roll' | 'odds';
+type BadgeKind = 'cover' | 'roll';
 
 /** Stay on the cover hex if possible. The backup positions leave room
- * for a short leader to the actual hex. Keep comparison odds close. */
+ * for a short leader to the actual hex. */
 function offsets(kind: BadgeKind, width: number): IOverlayPoint[] {
   const slots =
     kind === 'cover'
@@ -39,7 +39,6 @@ function offsets(kind: BadgeKind, width: number): IOverlayPoint[] {
     const side = width / 2 + gap;
     const y = kind === 'cover' ? 0 : -6;
     slots.push({ x: -side, y }, { x: side, y });
-    if (kind === 'odds') break;
     if (kind === 'cover' || gap > 14)
       slots.push({ x: 0, y: gap + 10 }, { x: 0, y: -gap - 10 });
   }
@@ -119,6 +118,7 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
     const p = screen(hex);
     const avoid = [...obstacles, ...placed];
     let highSlot: ILabelRect | undefined;
+    const anchor = { x: p.x * scale, y: p.y * scale };
     for (const offset of offsets(kind, width)) {
       const preferred = {
         x: p.x * scale + offset.x - width / 2,
@@ -138,10 +138,20 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
         highSlot = rect;
         continue;
       }
+      if (kind === 'roll' && Math.abs(offset.x) > width / 2 + 14) {
+        const closer = nearbyGap(anchor, width, avoid, scene?.viewport);
+        if (closer) {
+          const x = closer.x + width / 2 - anchor.x;
+          const y = closer.y + CHIP_HEIGHT / 2 - anchor.y;
+          if (Math.hypot(x, y) < Math.hypot(offset.x, offset.y)) {
+            placed.push(closer);
+            return { x, y };
+          }
+        }
+      }
       placed.push(rect);
       return { x: offset.x, y: offset.y + (rect.y - preferred.y) };
     }
-    const anchor = { x: p.x * scale, y: p.y * scale };
     const rect = nearbyGap(anchor, width, avoid, scene?.viewport) ?? highSlot;
     // The complete numbers remain available along the edge of the board.
     if (!rect) return undefined;

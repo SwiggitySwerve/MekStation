@@ -37,6 +37,7 @@ import {
 } from './commands/facingCommands';
 import { GM_COMMAND_DISPLAY } from './commands/gmReferralCommands';
 import { MOVEMENT_CANCEL_COMMAND } from './commands/movementCommands';
+import { PhysicalVibroClawCommand } from './commands/physicalAttackCommands';
 import { CommandButton } from './TacticalActionDock.commandButton';
 import {
   DOCK_CATEGORY_LABELS,
@@ -75,10 +76,14 @@ const UNIT_SYSTEM_ORDERS: ReadonlySet<string> = new Set([
 
 export function CommandDeck({
   plan,
+  sessionOrders,
+  emptyCorrection,
   spotTargetRefused = false,
   onDispatch,
 }: {
   readonly plan: IDockCommandPlan;
+  readonly sessionOrders?: React.ReactNode;
+  readonly emptyCorrection?: (id: string) => boolean;
   /** Keep Request Spot at the unit with its reason, not among the locked. */
   readonly spotTargetRefused?: boolean;
   readonly onDispatch: TacticalCommandDispatcher;
@@ -88,7 +93,10 @@ export function CommandDeck({
   const onBoard = surface !== null;
   const moving = !!surface?.movementActor;
   const dumps = onBoard
-    ? plan.orders.filter(({ command }) => isAmmoDumpCommand(command))
+    ? plan.orders.filter(
+        ({ command, availability }) =>
+          availability.available && isAmmoDumpCommand(command),
+      )
     : [];
   const refusedSpot =
     onBoard && spotTargetRefused
@@ -113,11 +121,16 @@ export function CommandDeck({
         GM_TACTICAL_COMMAND_IDS.findIndex((id) => id === a.command.id) -
         GM_TACTICAL_COMMAND_IDS.findIndex((id) => id === b.command.id),
     );
+  const inAttackList = ({ command }: IDockCommandEntry) =>
+    surface?.melee &&
+    command.category === 'physical' &&
+    command.id !== PhysicalVibroClawCommand.id;
   const groups = entryGroups(
     plan.orders.filter(
       (entry) =>
         entry.command.category !== 'gm' &&
         !systems.includes(entry) &&
+        !inAttackList(entry) &&
         !dumps.includes(entry) &&
         // The board has a button that takes back one order at a time.
         !(moving && entry.command.id === MOVEMENT_CANCEL_COMMAND),
@@ -131,7 +144,7 @@ export function CommandDeck({
     (command) => command.category !== 'gm' && !isPhaseAdvanceCommand(command),
   );
   const charges = systems.filter(({ command }) => isChargeCommand(command));
-  const systemButton = (entry: (typeof systems)[number]) => (
+  const orderRow = (entry: (typeof systems)[number]) => (
     <CommandButton
       key={entry.command.id}
       command={entry.command}
@@ -145,12 +158,12 @@ export function CommandDeck({
       <MapMenuOrders items={commandMenuItems(unitOrders, onDispatch)} />
       {systems.length + refusedSpot.length + dumps.length > 0 && (
         <BattleOutlet into="systems">
-          <ChargeList>{charges.map(systemButton)}</ChargeList>
+          <ChargeList>{charges.map(orderRow)}</ChargeList>
           {[...systems, ...refusedSpot]
             .filter((entry) => !charges.includes(entry))
-            .map(systemButton)}
+            .map(orderRow)}
           {dumps.length > 0 && (
-            <AmmoDumpShelf>
+            <AmmoDumpShelf commands={dumps.map(({ command }) => command)}>
               {dumps.map(({ command, availability }) => (
                 <CommandButton
                   key={command.id}
@@ -204,6 +217,7 @@ export function CommandDeck({
                         key={command.id}
                         command={command}
                         availability={availability}
+                        emptyCorrection={emptyCorrection?.(command.id)}
                         showReason={!availability.available && reasons.size > 1}
                         onActivate={(trigger) => onDispatch(command, trigger)}
                       />
@@ -255,12 +269,15 @@ export function CommandDeck({
         <LockedOrdersDisclosure
           entries={plan.locked.filter(
             (entry) =>
-              entry.command.category !== 'gm' && !refusedSpot.includes(entry),
+              entry.command.category !== 'gm' &&
+              !inAttackList(entry) &&
+              !refusedSpot.includes(entry),
           )}
         />
       )}
-      {plan.risky.length > 0 && (
-        <BattleOutlet into="menu">
+      {/* One portal fixes both tab and reading order across phase changes. */}
+      <BattleOutlet into="menu">
+        {plan.risky.length > 0 && (
           <div
             role="group"
             aria-label="Irreversible orders, each asks for confirmation"
@@ -277,8 +294,9 @@ export function CommandDeck({
               />
             ))}
           </div>
-        </BattleOutlet>
-      )}
+        )}
+        {sessionOrders}
+      </BattleOutlet>
     </>
   );
 }

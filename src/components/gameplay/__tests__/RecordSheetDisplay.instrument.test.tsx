@@ -156,6 +156,9 @@ describe('friendly record sheet instrument', () => {
 
   it('reads pilot wounds as a number as well as pips', () => {
     renderSheet();
+    expect(
+      screen.getByTestId('pilot-gunnery').querySelector('dt'),
+    ).not.toHaveClass('uppercase');
     const wounds = screen.getByRole('group', { name: 'Wounds: 2 of 6' });
     expect(wounds).toHaveAttribute('data-testid', 'pilot-wounds');
     expect(wounds).toHaveTextContent('2/6');

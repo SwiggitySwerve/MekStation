@@ -170,6 +170,27 @@ describe('tabletop tags keep off compact movement cost chips', () => {
     },
   );
 
+  it('keeps an enemy name over a route mark but hides it under an actual window', () => {
+    const enemy = mech({ side: GameSide.Opponent });
+    const at = projection.screen(enemy.position);
+    const mark = { x: at.x - 25, y: at.y - 45, width: 50, height: 72 };
+    const drawName = (windows?: readonly ILabelRect[]) => (
+      <svg>
+        <TabletopLabels
+          tokens={[enemy]}
+          projection={projection}
+          scale={1}
+          overlayKeepouts={[mark]}
+          windows={windows}
+        />
+      </svg>
+    );
+    const { queryByTestId, rerender } = render(drawName());
+    expect(queryByTestId('tabletop-label')).not.toBeNull();
+    rerender(drawName([mark]));
+    expect(queryByTestId('tabletop-label')).toBeNull();
+  });
+
   it('keeps the neighbouring names readable beside an open turn list', () => {
     const scale = 0.55;
     const tokens = ['Thunderbolt', 'Catapult', 'Hunchback', 'Battlemaster'].map(

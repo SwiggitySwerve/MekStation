@@ -272,21 +272,20 @@ export async function aimWheelIfTarget(
   const fire = page.getByTestId('volley-fire-button');
   await expect(fire).toBeDisabled();
   const targets = await compareTargets(page);
-  const target = targets.getByRole('button').first();
+  const target = targets.locator('[data-target-unit]').first();
   const noTargets = targets.getByText('No Valid Targets');
   await expect(target.or(noTargets)).toBeVisible();
   if (!(await target.isVisible())) return null;
-  await expect(target).toHaveAccessibleName(/\d+ weapons? can reach$/);
+  await expect(target).toHaveAccessibleName(
+    /\d+ weapons? can reach \d+\+ \d+%$/,
+  );
   const reach = await target.getAttribute('data-reach');
   const targetId = (await target.getAttribute('data-target-unit'))!;
   await target.click();
-  if (await page.locator('[data-phone-battle]').isVisible()) {
-    await page.getByTestId('shot-details').click();
-    await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
-    await closeBattlePanel(page);
-  } else {
-    await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
-  }
+  await expect(page.getByTestId('compact-shot-modifiers')).toBeHidden();
+  await page.getByTestId('shot-details').click();
+  await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
+  await closeBattlePanel(page);
   await expect(page.getByTestId('attack-focused-target')).toHaveAttribute(
     'data-target-id',
     targetId,

@@ -38,7 +38,6 @@ export interface KeyMomentMarkersProps extends IReplayMarkerScale {
 
 interface IKeyMoment {
   readonly id: string;
-  readonly sequence: number;
   readonly position: number;
   readonly type: GameEventType;
   readonly color: string;
@@ -106,11 +105,10 @@ export function KeyMomentMarkers({
       if (!marker) continue;
       out.push({
         id: event.id,
-        sequence: event.sequence,
         position: replayMarkerPosition(event.sequence, scale),
         type: event.type,
         color: marker.color,
-        label: `${marker.label} — Turn ${event.turn} (#${event.sequence})`,
+        label: `${marker.label} — Turn ${event.turn}`,
       });
     }
     return out;

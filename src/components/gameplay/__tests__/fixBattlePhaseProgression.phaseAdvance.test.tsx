@@ -684,6 +684,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         ).toBeNull();
 
         // Every weapon that reaches the picked enemy is ordered with it.
+        fireEvent.click(screen.getByTestId('target-list-toggle'));
         fireEvent.click(
           within(screen.getByTestId('compact-targets')).getByRole('button', {
             name: /Target 1,/,
@@ -697,15 +698,14 @@ describe('fix-battle-phase-progression Task Group 2', () => {
             .getSession()
             .events.some((e) => e.type === GameEventType.AttackDeclared),
         ).toBe(false);
-        if (width === PHONE) {
+        {
           expect(
             screen.getByTestId('compact-shot-modifiers'),
           ).not.toBeVisible();
           fireEvent.click(screen.getByTestId('shot-details'));
         }
         expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
-        if (width === PHONE)
-          fireEvent.click(screen.getByTestId('compact-menu'));
+        fireEvent.click(screen.getByTestId('compact-panel-close'));
         // Only the chosen mount's preview belongs on the board. The full
         // loadout's range and damage badges would cover its target number.
         expect(screen.getByTestId('cover-shot-preview-need')).toBeVisible();

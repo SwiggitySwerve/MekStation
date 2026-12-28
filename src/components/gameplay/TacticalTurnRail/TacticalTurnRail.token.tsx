@@ -14,11 +14,7 @@ import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { RecordMark } from '../compactBattle/RecordButton';
 import { splitShortLabel } from './TacticalTurnRail.labels';
 import { railStatusLabel } from './TacticalTurnRail.status';
-import {
-  FORCE_DOT_CLASS,
-  STATUS_AVAILABILITY,
-  type ForceTone,
-} from './TacticalTurnRail.tokens';
+import { STATUS_AVAILABILITY, type ForceTone } from './TacticalTurnRail.tokens';
 
 const UNAVAILABLE_ICON: Partial<Record<UnitRailStatus, AppIconName>> = {
   destroyed: 'close',
@@ -41,11 +37,9 @@ interface RailTokenProps {
 
 function StatusMark({
   unit,
-  tone,
   pulse,
 }: {
   readonly unit: IRailUnit;
-  readonly tone: ForceTone;
   readonly pulse: boolean;
 }): React.ReactElement | null {
   const testId = `rail-unit-${unit.id}`;
@@ -53,10 +47,10 @@ function StatusMark({
   let mark: React.ReactNode = null;
   if (unit.status === 'active') {
     mark = (
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${FORCE_DOT_CLASS[tone]} ${
-          pulse ? 'motion-safe:animate-pulse' : ''
-        }`}
+      <AppIcon
+        name="chevron-right"
+        size="inline"
+        className={`text-tactical-primary shrink-0 ${pulse ? 'motion-safe:animate-pulse' : ''}`}
         data-testid={`${testId}-live`}
       />
     );
@@ -160,11 +154,7 @@ export function RailToken({
         </span>
       )}
       {!wreck && !(record && unit.status === 'completed') && (
-        <StatusMark
-          unit={unit}
-          tone={tone}
-          pulse={isActive && shellMode === 'combat'}
-        />
+        <StatusMark unit={unit} pulse={isActive && shellMode === 'combat'} />
       )}
       {wreck ? (
         <span

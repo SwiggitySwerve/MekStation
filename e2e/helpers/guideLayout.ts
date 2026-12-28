@@ -161,7 +161,7 @@ export async function expectDamageFits(page: Page): Promise<void> {
     const rect = panel.getBoundingClientRect();
     return [
       ...document.querySelectorAll(
-        '[data-testid=demo-board], [aria-label="Demo Playback"]',
+        '[data-testid=demo-clear-map], [data-testid=tabletop-mech], [data-demo-loss], [aria-label="Demo Playback"]',
       ),
     ].filter((node) => {
       const other = node.getBoundingClientRect();
@@ -211,7 +211,10 @@ export async function splitWords(page: Page): Promise<string[]> {
 
 export async function expectBoardFits(page: Page): Promise<void> {
   const surface = page.getByTestId('guided-battle');
-  const board = page.getByTestId('demo-board');
+  const board = page.getByTestId('demo-clear-map');
+  const map = (await page.getByTestId('demo-board').boundingBox())!;
+  expect(map.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 1);
+  expect(map.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 1);
   await expect(board).toBeInViewport({ ratio: 1 });
   await expect(surface).toBeInViewport({ ratio: 1 });
   const size = page.viewportSize()!;

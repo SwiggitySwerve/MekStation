@@ -237,6 +237,7 @@ const E2E_MODE = process.env.NEXT_PUBLIC_E2E_MODE === 'true';
 
 export default function BattleView3DScene({
   radius,
+  zoomRef,
   hexTerrain,
   tokens,
   traces,
@@ -324,6 +325,12 @@ export default function BattleView3DScene({
           headingStep={headingStep}
           reducedMotion={reducedMotion}
           extent={board.extent}
+          outerUnit={tokens3d.reduce(
+            (radius, token) =>
+              Math.max(radius, Math.hypot(token.world.x, token.world.z)),
+            0,
+          )}
+          zoomRef={zoomRef}
           onHeadingChange={onHeadingChange}
         />
         {focus && <TrackUnitName token={focus} label={nameRef} />}

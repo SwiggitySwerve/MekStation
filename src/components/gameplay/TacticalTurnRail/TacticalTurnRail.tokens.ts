@@ -29,10 +29,3 @@ export const STATUS_AVAILABILITY: Record<UnitRailStatus, RailAvailability> = {
   withdrawn: 'unavailable',
   captured: 'unavailable',
 };
-
-export const FORCE_DOT_CLASS: Record<ForceTone, string> = {
-  allied: 'bg-tactical-allied',
-  opposing: 'bg-tactical-opposing',
-  unassigned: 'bg-tactical-text-secondary',
-  side: 'bg-(--side-color)',
-};

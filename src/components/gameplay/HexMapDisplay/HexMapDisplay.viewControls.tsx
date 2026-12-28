@@ -197,10 +197,15 @@ const TOOLBAR_ZOOM_STEP = 1.2;
 export function ZoomButtons({
   interaction,
   withReset = true,
-}: {
-  readonly interaction: MapInteractionState;
-  readonly withReset?: boolean;
-}): React.ReactElement {
+}:
+  | {
+      readonly interaction: Pick<MapInteractionState, 'zoomBy'>;
+      readonly withReset: false;
+    }
+  | {
+      readonly interaction: MapInteractionState;
+      readonly withReset?: true;
+    }): React.ReactElement {
   return (
     <>
       <button
@@ -225,7 +230,9 @@ export function ZoomButtons({
       >
         <AppIcon name="zoom-out" />
       </button>
-      {withReset && <ResetViewButton interaction={interaction} />}
+      {withReset && 'resetView' in interaction && (
+        <ResetViewButton interaction={interaction} />
+      )}
     </>
   );
 }

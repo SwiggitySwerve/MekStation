@@ -292,6 +292,7 @@ it('shows the odds of the real target projection, not a number passed in', async
     />,
   );
   fireEvent.click(screen.getByTestId('lock-facing'));
+  fireEvent.click(screen.getByTestId('target-list-toggle'));
   fireEvent.click(
     within(screen.getByTestId('compact-targets')).getByRole('button', {
       name: /stin-3r/,

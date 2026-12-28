@@ -21,7 +21,7 @@ import {
   readBattleDraft,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
-import { confirmFacing } from './helpers/mobileBattle';
+import { confirmFacing, compareTargets } from './helpers/mobileBattle';
 import {
   aimWheelAtFirstTarget,
   expectBattleRoot,
@@ -150,10 +150,10 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     // Choose from the shooter's real odds. Intervening woods can block some
     // of the generated opponents despite identical range, and those never
     // reach the ranked list.
-    const ranked = page.getByTestId('compact-targets').getByRole('button');
+    const ranked = (await compareTargets(page)).locator('[data-target-unit]');
     for (const row of [ranked.nth(0), ranked.nth(1)])
       await expect(row).toHaveAccessibleName(
-        /^Target \d+, .+, \d+ hex(es)?, \d+ weapons? can reach$/,
+        /^Target \d+, .+, \d+ hex(es)?, \d+ weapons? can reach \d+\+ \d+%$/,
       );
     const [enemyId, secondEnemyId] = await ranked.evaluateAll((rows) =>
       rows.map((row) => row.getAttribute('data-target-unit') ?? ''),

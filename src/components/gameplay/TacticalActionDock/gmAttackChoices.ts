@@ -15,8 +15,7 @@ import {
 } from '@/utils/gameplay/gmAttackCorrection';
 import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
 
-export const NO_ATTACK =
-  'No attack of this turn can be corrected. It takes one on a unit still in the battle.';
+export const NO_ATTACK = 'No attack to correct';
 
 /** The attack as it stands, which the battle refuses until it is edited. */
 export function uncorrectedAttack({

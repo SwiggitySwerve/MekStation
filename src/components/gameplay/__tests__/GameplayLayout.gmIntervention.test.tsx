@@ -7,6 +7,7 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import { MovementType } from '@/types/gameplay';
 
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
@@ -167,7 +168,10 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
     ['a wide screen', 1440, 'desktop-battle'],
   ])('in the battle layout on %s', (_screen, size, battle) => {
     beforeEach(() => resize(size));
-    afterEach(() => resize(width));
+    afterEach(() => {
+      resize(width);
+      useGameplayStore.getState().reset();
+    });
 
     it('clears the map of the range, the arcs and the key of the unit whose turn it is', () => {
       const demo = H.createDemoSession();
@@ -214,12 +218,13 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       expect(drawn()).toEqual([]);
     });
 
-    it('shows one reason instead of four disabled unit orders until a unit is picked', () => {
+    it('shows only battle orders until a unit is picked', () => {
       const base = H.createDemoSession();
       const session = {
         ...base,
         currentState: { ...base.currentState, phase: GamePhase.Initiative },
       };
+      useGameplayStore.setState({ session });
       renderLayout({
         session,
         interactiveSession: H.createInteractiveSessionStub(session),
@@ -232,16 +237,19 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       });
       if (battle === 'compact-battle')
         fireEvent.click(screen.getByTestId('compact-orders'));
-      const unit = screen.getByRole('group', { name: 'Unit orders' });
-      expect(
-        within(unit).queryByTestId('command-btn-gm.set-damage'),
-      ).toBeNull();
-      expect(
-        within(unit).getByText('Select a unit for its orders'),
-      ).toBeVisible();
-      expect(within(unit).queryAllByRole('button')).toHaveLength(0);
+      expect(screen.queryByRole('group', { name: 'Unit orders' })).toBeNull();
       expect(screen.getByTestId('command-btn-gm.set-initiative')).toBeVisible();
+      for (const id of [
+        'correct-attack',
+        'restore-equipment',
+        'set-objective',
+      ]) {
+        const empty = screen.getByTestId('command-btn-gm.' + id);
+        expect(empty).toHaveAttribute('data-empty-correction');
+        expect(empty).toBeEnabled();
+      }
       fireEvent.click(screen.getByTestId('unit-token-unit-player-1'));
+      const unit = screen.getByRole('group', { name: 'Unit orders' });
       expect(
         within(unit).getByTestId('command-btn-gm.set-damage'),
       ).toBeVisible();

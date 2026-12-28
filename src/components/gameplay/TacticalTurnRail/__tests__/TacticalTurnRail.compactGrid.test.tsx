@@ -37,6 +37,7 @@ function props(
     projection: {
       round: 2,
       phase: GamePhase.Movement,
+      fogTurnInProgress: false,
       activeSide: GameSide.Player,
       activeUnitId: 'a1',
       initiativeOrder: UNITS.map((u) => u.id),

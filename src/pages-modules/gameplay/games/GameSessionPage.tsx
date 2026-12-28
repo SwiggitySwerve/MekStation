@@ -15,7 +15,6 @@ import {
   shouldShowPlanningPanel,
   useGameSessionCallbacks,
   usePhysicalAttackIntentState,
-  useSelectedPlanningWeapons,
 } from '@/pages-modules/gameplay/games/gameSessionPage.helpers';
 import { useGameSessionLifecycle } from '@/pages-modules/gameplay/games/GameSessionPage.lifecycle';
 import { GameSessionPlanningPanel } from '@/pages-modules/gameplay/games/GameSessionPage.planningPanel';
@@ -188,10 +187,6 @@ export default function GameSessionPage(): React.ReactElement {
     phase,
     handleInteractiveHexClick,
   });
-  const selectedPlanningWeapons = useSelectedPlanningWeapons(
-    ui.selectedUnitId,
-    unitWeapons,
-  );
   const [physicalAttackIntent, setPhysicalAttackIntent] =
     usePhysicalAttackIntentState(phase, ui.selectedUnitId);
   const { handleInteractiveAction, handleRetry, handleTokenClick } =
@@ -262,7 +257,6 @@ export default function GameSessionPage(): React.ReactElement {
             planningPanel={
               <GameSessionPlanningPanel
                 onPhysicalAttackIntentChange={setPhysicalAttackIntent}
-                selectedPlanningWeapons={selectedPlanningWeapons}
                 selectedUnitId={ui.selectedUnitId}
                 showPlanningPanel={showPlanningPanel}
               />

@@ -10,14 +10,13 @@
   font-weight: 600;
 }
 @container battle (orientation:portrait) {
-  /* Floating Details must clear both the Forces and ally-cycle rows. */
+  /* Floating Details must clear the team roster and the bottom controls. */
   .battle[data-finished]
     > .panel[data-battle-panel='details']:has(
       [data-viewer-role='guest-player'],
       [data-viewer-role='host-gm']
     ),
-  .battle:not([data-phone-battle]) .panel[data-battle-panel='team'],
-  .panel[data-battle-panel='orders']:not(.roundTools) {
+  .battle:not([data-phone-battle]) .panel[data-battle-panel='team'] {
     grid-row-end: above-names;
   }
 }

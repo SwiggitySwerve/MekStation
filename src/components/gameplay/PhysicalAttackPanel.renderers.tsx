@@ -182,7 +182,7 @@ function optionAriaLabel(
 /** The roll, then what a hit does; an attack without damage has only its roll. */
 function optionDamageSummary(option: IPhysicalAttackOption): string {
   if (needsNoRoll(option.attackType, option.toHit.finalToHit)) return '';
-  if (dealsNoDamage(option.attackType)) return optionTargetNumberLabel(option);
+  if (dealsNoDamage(option.attackType)) return '';
   const selfDamage =
     option.selfRisk.damageToAttacker > 0
       ? ` · self ${option.selfRisk.damageToAttacker}`
@@ -191,7 +191,7 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
   const onSpikes = spikeDamageText(option.damage);
   const spikes = onSpikes === undefined ? '' : ` (${onSpikes} on spikes)`;
   const damage = targetDamage > 0 ? ` — ${targetDamage} dmg${spikes}` : '';
-  return `${optionTargetNumberLabel(option)}${damage}${selfDamage}`;
+  return damage + selfDamage;
 }
 
 interface OptionRowProps {
@@ -224,19 +224,22 @@ function PhysicalAttackOptionRow({
   const warning = !previewOpen && missWarning(option.selfRisk.onMiss);
   const roll = (attack: IPhysicalAttackOption) => (
     <>
+      <span className="whitespace-nowrap">
+        <RollText text={optionTargetNumberLabel(attack)} />
+        {isEligible &&
+          !needsNoRoll(attack.attackType, attack.toHit.finalToHit) && (
+            <b>
+              {' '}
+              {physicalHitChance(
+                attack.attackType,
+                attack.toHit.finalToHit,
+                pilotAbilities,
+              )}
+              %
+            </b>
+          )}
+      </span>
       <RollText text={optionDamageSummary(attack)} />
-      {isEligible &&
-        !needsNoRoll(attack.attackType, attack.toHit.finalToHit) && (
-          <b>
-            {' '}
-            {physicalHitChance(
-              attack.attackType,
-              attack.toHit.finalToHit,
-              pilotAbilities,
-            )}
-            %
-          </b>
-        )}
     </>
   );
   const rowText = (
@@ -324,7 +327,19 @@ export function PhysicalAttackOptionList({
   previewId,
 }: OptionListProps): React.ReactElement | null {
   const [showBlocked, setShowBlocked] = React.useState(false);
+  const surface = useBattleSurface();
   if (!hasTarget || options.length === 0) return null;
+  if (surface?.melee && preview && previewedOption)
+    return (
+      <>
+        {previewedOption.selfRisk.pilotingSkillRoll?.required && (
+          <BattleRow>
+            {previewedOption.selfRisk.pilotingSkillRoll.trigger}
+          </BattleRow>
+        )}
+        {preview}
+      </>
+    );
   // Rank by the best roll actually shown, including the two arms of a
   // combined punch. Equal odds retain the rules engine's order.
   const chance = (option: IPhysicalAttackOption) =>

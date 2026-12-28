@@ -30,6 +30,7 @@ import {
   useNamedReplayMap,
   useReplayDesignNames,
 } from '@/components/audit/replay/useReplayDesignNames';
+import { BattleControlHint } from '@/components/gameplay/compactBattle/BattleControlHint';
 import { BREAKPOINTS } from '@/constants/layout';
 import {
   PLAYBACK_SPEEDS,
@@ -174,9 +175,10 @@ export function GameReplayScreen({
         <title>Game Replay - MekStation</title>
       </Head>
       <div
-        className="flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden pt-[env(safe-area-inset-top)]"
+        className="relative flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden pt-[env(safe-area-inset-top)]"
         data-testid="replay-page"
       >
+        <BattleControlHint />
         {!controlsOnMap && header}
         {!recording && (retrying || error !== null) && (
           <ReplayError

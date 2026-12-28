@@ -215,6 +215,7 @@ describe('a campaign battle of 14 December on the current screen', () => {
   it('fires chosen weapons at one enemy', async () => {
     await open('3-weapon_attack');
     await clickId('lock-facing');
+    if (byId('target-list-toggle')) await clickId('target-list-toggle');
     await click(TARGET);
     await clickId('volley-fire-button');
     expect(given.at(-1)).toMatchObject({ kind: 'Attack', attackerId: AWESOME });
@@ -225,6 +226,7 @@ describe('a campaign battle of 14 December on the current screen', () => {
     await open('3-weapon_attack');
     await click('[data-testid^="twist-option-"]:not([aria-pressed="true"])');
     await clickId('lock-facing');
+    if (byId('target-list-toggle')) await clickId('target-list-toggle');
     await click(TARGET);
     await clickId('volley-fire-button');
     expect(given.at(-1)).toMatchObject({
@@ -416,6 +418,7 @@ describe('other units in a campaign battle without turns', () => {
       ),
     );
     if (byId('lock-facing')) await clickId('lock-facing');
+    if (byId('target-list-toggle')) await clickId('target-list-toggle');
     await click(TARGET);
     const ultra = '[data-testid^="weapon-pick-"][data-weapon-id*="ultra-ac"]';
     await click(ultra);
@@ -662,6 +665,7 @@ it.each([
       } else if (phase === GamePhase.WeaponAttack) {
         order = 'hold fire';
         if (byId('lock-facing')) await clickId('lock-facing');
+        if (byId('target-list-toggle')) await clickId('target-list-toggle');
         if (find(TARGET)) await click(TARGET);
         if (byId('volley-fire-button')?.disabled === false) {
           order = 'fire';

@@ -155,6 +155,9 @@ export function useHexMapDisplayState({
       holdFitInsets: holdFrame,
       fitActivation: compact?.shooting?.fitKey,
       initialFiringArcs,
+      automaticArcs:
+        combatState?.phase !== GamePhase.Heat &&
+        combatState?.phase !== GamePhase.End,
     },
   );
   const projectionTransform = getMapProjectionTransform(

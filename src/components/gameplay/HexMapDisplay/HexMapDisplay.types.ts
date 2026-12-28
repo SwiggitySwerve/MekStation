@@ -31,6 +31,7 @@ import type { IMapMenuRequest } from './useMapMenuTrigger';
 
 /** Opt-in "3D View" toggle shown in the map controls when provided. */
 export interface MapView3dToggleState {
+  readonly zoomBy?: (factor: number) => void;
   readonly pressed: boolean;
   readonly onToggle: () => void;
   /** The toggle button, so the host can move focus to it. */

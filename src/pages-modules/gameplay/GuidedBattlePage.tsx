@@ -42,6 +42,7 @@ export function GuidedBattlePage({
       data-testid="guided-battle"
     >
       <header
+        data-map-fit-inset
         className={`${battleWindowClass} border-tactical-border @container flex shrink-0 items-center justify-between gap-[4px] border-b px-1 sm:px-2`}
       >
         <div className="flex min-w-0 items-center gap-[8px] sm:gap-3">
@@ -49,12 +50,12 @@ export function GuidedBattlePage({
             href="/gameplay"
             aria-label="Back to gameplay"
             title="Back to gameplay"
-            className="text-tactical-text-secondary hover:text-tactical-primary focus-visible:ring-tactical-primary rounded-control grid size-[44px] shrink-0 place-items-center focus-visible:ring-2 lg:pointer-fine:size-8"
+            className="text-tactical-text-secondary hover:text-tactical-primary focus-visible:ring-tactical-primary rounded-control grid size-[44px] shrink-0 place-items-center focus-visible:ring-2"
           >
             <AppIcon name="chevron-left" />
           </Link>
           <div className="sm:flex sm:items-baseline sm:gap-3">
-            <p className="text-tactical-primary sr-only text-xs font-semibold tracking-[0.17em] uppercase lg:not-sr-only">
+            <p className="text-tactical-primary sr-only text-xs font-semibold lg:not-sr-only">
               Scripted battle
             </p>
             <h1 className="text-tactical-text-strong text-card leading-tight font-semibold tracking-tight">
@@ -66,7 +67,7 @@ export function GuidedBattlePage({
           aria-label="Team size"
           title="Changing team size restarts the demo"
           value={teamSize}
-          className="text-tactical-text-secondary rounded-control h-[44px] w-[calc(3.75em+32px)] shrink-0 border-0! bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-[4px]! text-sm! leading-tight font-semibold lg:hidden"
+          className="text-tactical-text-secondary rounded-control h-[44px] w-[calc(3.75em+32px)] shrink-0 border-0! bg-transparent bg-size-[22px] bg-position-[right_4px_center] py-0! pr-8! pl-[4px]! text-sm! leading-tight font-semibold"
           onChange={(event) => {
             const size = DEMO_TEAM_SIZES.find(
               (value) => String(value) === event.currentTarget.value,
@@ -80,23 +81,6 @@ export function GuidedBattlePage({
             </option>
           ))}
         </select>
-        <div
-          role="group"
-          aria-label="Team size"
-          className="hidden min-w-0 lg:flex"
-        >
-          {DEMO_TEAM_SIZES.map((size) => (
-            <button
-              key={size}
-              type="button"
-              aria-pressed={teamSize === size}
-              onClick={() => setTeamSize(size)}
-              className="text-tactical-text-secondary hover:text-tactical-primary focus-visible:ring-tactical-primary aria-pressed:bg-tactical-primary/15 aria-pressed:text-tactical-primary rounded-control inline-flex min-h-8 flex-1 items-center justify-center gap-1 px-4 py-0! text-sm font-semibold whitespace-nowrap tabular-nums focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
-            >
-              {size} <span className="font-normal">vs</span> {size}
-            </button>
-          ))}
-        </div>
       </header>
       <BattleViewer key={teamSize} teamSize={teamSize} catalog={catalog} />
     </div>

@@ -42,6 +42,7 @@ function roster(pending: string[], finished = false, hidden = false) {
           phase,
           round: 3,
           activeUnitId: pending.at(-1) ?? null,
+          fogTurnInProgress: false,
           activeSide: GameSide.Player,
           initiativeOrder: units.map((unit) => unit.id),
           unresolvedUnits: pending,

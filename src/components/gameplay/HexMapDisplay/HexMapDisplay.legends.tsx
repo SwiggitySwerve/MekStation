@@ -46,7 +46,12 @@ export function MapLegends({
       inMovementLegend={Boolean(mpLegend) && !compact}
       movementKey={
         compact && mpLegend ? (
-          <MapMovementPointLegend {...mpLegend} keyOnly inMapKey />
+          <>
+            <MapMovementPointLegend {...mpLegend} keyOnly inMapKey />
+            {!compact.marks && !boardOverridden && (
+              <MapMarkKey svgRef={svgRef} />
+            )}
+          </>
         ) : undefined
       }
       // In a battle the open key lies on units; one press opens it.

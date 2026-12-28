@@ -395,7 +395,7 @@ export function MessageToggle({
           open
             ? 'chevron-up'
             : hidden[0].priority === 'news'
-              ? 'info'
+              ? 'inbox'
               : 'warning'
         }
         size="inline"

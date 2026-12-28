@@ -105,24 +105,31 @@
   max-height: var(--correction-height, 24rem);
   outline: none;
 }
-.values {
+.correction > [data-battle-scroll] {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 .selectors {
   display: flex;
+  flex: 1;
+  min-width: 0;
   font-size: 14px;
-  border-bottom: 1px solid var(--tactical-border);
 }
 .selectors:has([aria-expanded='true']) > div:not(:has([aria-expanded='true'])) {
   display: none;
 }
 .correction .verdict {
   padding-left: 0;
+  flex-wrap: wrap;
   border-top: 1px solid var(--tactical-border);
 }
+.verdict [role='status']:empty {
+  display: none;
+}
 .verdict [role='status'] {
+  order: -1;
+  flex-basis: 100%;
   max-height: 4lh;
   overflow-y: auto;
 }
@@ -143,4 +150,15 @@
   vertical-align: middle;
   border-radius: 50%;
   background: var(--tactical-success);
+}
+
+/* Keep the opener mounted for focus restoration and the authority guard.
+   While deciding, only the question and its actions occupy Match Details. */
+.matchDetails:has([data-order-confirmation])
+  :is(div, section, fieldset, aside, p, button, details, span):not(
+    :has([data-order-confirmation]),
+    [data-order-confirmation],
+    [data-order-confirmation] *
+  ) {
+  display: none;
 }

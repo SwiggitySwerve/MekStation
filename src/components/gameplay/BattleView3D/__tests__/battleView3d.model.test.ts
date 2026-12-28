@@ -14,6 +14,7 @@ import {
   buildBoard3D,
   buildTokens3D,
   fitCameraDistance,
+  inspectionDistance,
   headingToAzimuth,
   hexToWorld,
   LEVEL_HEIGHT,
@@ -539,4 +540,12 @@ describe('camera headings', () => {
     expect(fitCameraDistance(20, 16 / 9)).toBeCloseTo(44);
     expect(fitCameraDistance(1000, 16 / 9)).toBe(90);
   });
+});
+
+it('moves closer on a tall phone only as far as a unit at the edge permits', () => {
+  const portrait = 390 / 844;
+  const fit = fitCameraDistance(10, portrait);
+  expect(inspectionDistance(10, 4, portrait)).toBeLessThan(fit);
+  expect(inspectionDistance(10, 9.99, portrait)).toBe(fit);
+  expect(inspectionDistance(10, 4, 1.6)).toBe(fitCameraDistance(10, 1.6));
 });

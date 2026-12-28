@@ -20,18 +20,16 @@ import { type IGameSession } from '@/types/gameplay';
 import { UNCHANGED } from '@/utils/gameplay/gmDamageRules';
 
 import { BattleLogWords, openingSign } from '../battleLog/BattleLogWords';
-import { LocationHost } from '../compactBattle/BattleFields';
 import { BattleOutlet } from '../compactBattle/BattleSurface';
 import {
-  BattleHeading,
   BattleQuestion,
   BattleAction,
-  battleWindowClass,
   BattleRow,
   BattleSection,
 } from '../compactBattle/BattleWindow';
 import { GM_COMMAND_DISPLAY } from './commands/gmReferralCommands';
 import { battleUnitNames } from './gmAttackChoices';
+import { GmCorrectionEditor } from './GmCorrectionEditor';
 import { useFormInView } from './useFormInView';
 
 export interface IGmTacticalCommandPreviewRequest {
@@ -91,7 +89,6 @@ export function GmInterventionConfirmationPanel({
   const unit =
     display?.needsUnit && selected && session?.currentState.units[selected];
   const name = unit && session ? battleUnitNames(session)(unit.id) : undefined;
-  const [location, setLocation] = React.useState<HTMLDivElement | null>(null);
   const unchanged = preview.reason === UNCHANGED;
   const repeatsFields =
     request &&
@@ -100,6 +97,7 @@ export function GmInterventionConfirmationPanel({
       'gm.set-heat-ammo',
       'gm.set-position-facing',
       'gm.set-initiative',
+      'gm.set-lifecycle',
       'gm.set-objective',
     ].includes(request.commandId);
   const panel = useFormInView<HTMLDivElement>(commandLabel);
@@ -126,31 +124,26 @@ export function GmInterventionConfirmationPanel({
       data-testid="gm-intervention-confirmation"
       data-gm-preview-status={preview.status}
     >
-      <BattleHeading
-        icon={display?.icon ?? 'edit'}
-        label={display?.title ?? commandLabel}
-        title={commandLabel}
-        id={titleId}
-        unit={name}
-        fullUnit={session?.units.find(({ id }) => id === selected)?.name}
-        side={unit ? unit.side : undefined}
-      >
-        {(request?.commandId === 'gm.set-damage' ||
-          request?.commandId === 'gm.set-heat-ammo') && (
-          <div data-place-choice="" ref={setLocation} />
-        )}
-        <BattleAction
-          icon="close"
-          label="Cancel"
-          onClick={onCancel}
-          data-testid="gm-intervention-cancel"
-        />
-      </BattleHeading>
-      <div data-battle-scroll="">
-        <LocationHost.Provider value={location}>
-          {children}
-        </LocationHost.Provider>
-        <BattleSection>
+      <GmCorrectionEditor
+        commandId={request?.commandId}
+        heading={{
+          icon: display?.icon ?? 'edit',
+          label: display?.title ?? commandLabel,
+          title: commandLabel,
+          id: titleId,
+          unit: name,
+          fullUnit: session?.units.find(({ id }) => id === selected)?.name,
+          side: unit ? unit.side : undefined,
+        }}
+        actions={
+          <BattleAction
+            icon="close"
+            label="Cancel"
+            onClick={onCancel}
+            data-testid="gm-intervention-cancel"
+          />
+        }
+        before={
           <BattleRow
             className={unchanged || (ready && repeatsFields) ? 'sr-only' : ''}
             id={detailId}
@@ -174,43 +167,40 @@ export function GmInterventionConfirmationPanel({
               )}
             </span>
           </BattleRow>
-          <PrivateDetail privateMetadata={preview.privateMetadata} />
-          {conflicts.length > 0 && (
-            <BattleSection
-              data-testid="gm-intervention-conflicts"
-              role="group"
-              aria-label="Conflicts"
-            >
-              {conflicts.map(({ code, message }) => (
-                <BattleRow key={code + ':' + message}>
-                  <AppIcon name="warning" size="inline" />
-                  {message}
-                </BattleRow>
-              ))}
-            </BattleSection>
-          )}
-          {previewState.approvalIssue && (
-            <BattleRow
-              role="alert"
-              id={approvalIssueId}
-              data-testid="gm-intervention-approval-issue"
-            >
-              <AppIcon name="warning" size="inline" />
-              {previewState.approvalIssue}
-            </BattleRow>
-          )}
-        </BattleSection>
-      </div>
+        }
+        after={
+          <BattleSection>
+            <PrivateDetail privateMetadata={preview.privateMetadata} />
+            {conflicts.length > 0 && (
+              <BattleSection
+                data-testid="gm-intervention-conflicts"
+                role="group"
+                aria-label="Conflicts"
+              >
+                {conflicts.map(({ code, message }) => (
+                  <BattleRow key={code + ':' + message}>
+                    <AppIcon name="warning" size="inline" />
+                    {message}
+                  </BattleRow>
+                ))}
+              </BattleSection>
+            )}
+            {previewState.approvalIssue && (
+              <BattleRow
+                role="alert"
+                id={approvalIssueId}
+                data-testid="gm-intervention-approval-issue"
+              >
+                <AppIcon name="warning" size="inline" />
+                {previewState.approvalIssue}
+              </BattleRow>
+            )}
+          </BattleSection>
+        }
+      >
+        {children}
+      </GmCorrectionEditor>
       <BattleOutlet into="commit">
-        {unchanged && (
-          <span
-            data-map-label-inset=""
-            data-unchanged=""
-            className={battleWindowClass}
-          >
-            No change
-          </span>
-        )}
         <BattleAction
           icon="check"
           tone="primary"
