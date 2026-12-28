@@ -78,6 +78,8 @@ test('the v2.2.0 notes cover home access, background downloads and the port, wit
     'Settings → Appearance',
     'The desktop builds are unsigned.',
     'The desktop app starts downloading previews',
+    'portable Windows app',
+    'Awesome and Banshee',
     'Do not expose the port through a reverse proxy or tunnel.',
     'copy your multiplayer matches before you replace MekStation',
   ])
