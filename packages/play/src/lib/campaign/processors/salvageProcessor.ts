@@ -39,7 +39,6 @@ import type {
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
 import { contractUnderOptions } from '../contracts/contractTerms';
-import { enemyKeepsField } from '../contracts/interception';
 import { DayPhase } from '../dayPipeline';
 import { employerKeepsClanSalvage } from '../salvage/clanSalvageClause';
 import {
@@ -49,6 +48,7 @@ import {
 } from '../salvage/salvageEngine';
 import { storedAllocation } from '../salvage/storedSalvage';
 import { wreckFacts } from '../salvage/wreckDesigns';
+import { playerHoldsField } from './postBattleProcessor.helpers';
 
 /**
  * Optional fields the salvage processor reads / writes on the campaign.
@@ -152,7 +152,7 @@ function processOutcome(
         return unallocated('inert-contract');
       }
       contract = contractUnderOptions(campaign.options, mission);
-      if (enemyKeepsField(mission, outcome))
+      if (!playerHoldsField(campaign.missions, outcome))
         field = { ...outcome, unitDeltas: [] };
     }
   }
