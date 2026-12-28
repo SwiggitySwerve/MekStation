@@ -21,11 +21,13 @@ The command reads the pack index, checks it against the pin and the manifests, a
 | `--dry-run`              | Say which bundles would be downloaded and how many bytes, and write nothing.                                                                          |
 | `--force`                | Download and write again even when the files are already correct.                                                                                     |
 | `--prune`                | Delete files in `miniatures/` and `miniature-mounts/` that neither manifest names. Without it they are only listed. `manifest.json` is never deleted. |
-| `--timeout <seconds>`    | Time limit for each download try. The default is 180. A try that runs out of time is retried like any other failure.                                  |
+| `--timeout <seconds>`    | Time limit for the index and for a stall in a bundle transfer. The default is 180. Receiving bytes restarts the bundle timer.                         |
 
 Pass flags after `--`, as in `npm run miniatures:fetch -- --bodies atlas-as7-d`. In PowerShell call `node --import tsx scripts/miniatures/fetch.ts --bodies atlas-as7-d` directly, because PowerShell drops the `--`.
 
 When no authorized artist model can be loaded, the board uses a tactical token. Tests that need model bytes are skipped until the files are fetched. Set `MEKSTATION_REQUIRE_MODELS=1` to require those files for a local proof.
+
+HTTP transfers keep partial bundles by SHA-256 in `.tmp/miniature-downloads`. A retry asks the original release address for the remaining bytes and checks the response range before appending. A full response must match the expected length before replacing a partial. A digest mismatch gets one clean retry. The transfer keeps its compressed file until each verified member has been written, synced and renamed.
 
 ## Use the pack
 

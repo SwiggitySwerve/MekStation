@@ -98,15 +98,7 @@ export async function openBundle(
   entry: IIndexBundle,
   asset: Buffer,
 ): Promise<IPackFile[]> {
-  if (asset.length !== entry.bytes)
-    throw new PackCheckError(
-      `${bundle.name} is ${asset.length} bytes; the index records ${entry.bytes}`,
-    );
-  const actual = sha256Hex(asset);
-  if (actual !== entry.sha256)
-    throw new PackCheckError(
-      `${bundle.name} has SHA-256 ${actual}; the index records ${entry.sha256}`,
-    );
+  checkBundleDigest(entry, asset);
   const data = await decodeBundle(bundle.name, asset, entry.rawBytes);
   const files: IPackFile[] = [];
   let offset = 0;
@@ -122,4 +114,16 @@ export async function openBundle(
       `${bundle.name} has ${data.length - offset} bytes after its last member`,
     );
   return files;
+}
+
+export function checkBundleDigest(entry: IIndexBundle, asset: Buffer): void {
+  if (asset.length !== entry.bytes)
+    throw new PackCheckError(
+      `${entry.name} is ${asset.length} bytes; the index records ${entry.bytes}`,
+    );
+  const actual = sha256Hex(asset);
+  if (actual !== entry.sha256)
+    throw new PackCheckError(
+      `${entry.name} has SHA-256 ${actual}; the index records ${entry.sha256}`,
+    );
 }
