@@ -10,7 +10,7 @@ import type { IMatchEvent } from './play-box-record';
 import { plotGroundRoute } from './helpers/interactiveQuickSkirmish';
 import {
   aimWheelIfTarget,
-  battlePhase,
+  phaseLine,
   openOrders,
 } from './helpers/sharedBattle';
 import { nextOrder, waitForTurnUpdate } from './play-box-orders';
@@ -60,7 +60,7 @@ export async function playHidden(players: Page[], record: () => IMatchEvent[]) {
     const before = record();
     if (before.at(-1)?.type === 'game_ended') break;
 
-    const phase = (await battlePhase(host).innerText()).split('\n')[0];
+    const phase = await phaseLine(host);
     const round = Number(phase.match(/Round (\d+)/)?.[1]);
     // One side can display the phase lock while the other still owes orders.
     const pending =
@@ -73,8 +73,7 @@ export async function playHidden(players: Page[], record: () => IMatchEvent[]) {
     const next = await nextOrder(players, pending);
     if (!next) continue;
     const { action, actor, choosing } = next;
-    if ((await battlePhase(host).innerText()).split('\n')[0] !== phase)
-      continue;
+    if ((await phaseLine(host)) !== phase) continue;
     const label = await action.evaluateAll((nodes) => nodes[0]?.textContent);
     if (label == null) continue;
     // Revealing a contact may offset a completed activation in the count.

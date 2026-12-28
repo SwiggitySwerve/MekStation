@@ -31,7 +31,7 @@ import { placeOffers } from './helpers/offerPlace';
 import { sentText } from './helpers/sentBody';
 import {
   battleAdvance,
-  battlePhase,
+  phaseLine,
   declineActivation,
 } from './helpers/sharedBattle';
 import { readCampaignRecord } from './helpers/unloadFlushEvidence';
@@ -399,10 +399,10 @@ test.describe('organic campaign contract acceptance', () => {
         .or(declineActivation(page))
         .or(battleAdvance(page));
       await expect(async () => {
-        const status = await battlePhase(page).innerText();
-        if (!/round 2/i.test(status))
+        const status = await phaseLine(page);
+        if (!/^Round 2 /.test(status))
           await choices.first().click({ timeout: 1_000 });
-        expect(status).toMatch(/round 2/i);
+        expect(status).toMatch(/^Round 2 /);
       }).toPass({ timeout: 60_000, intervals: [100] });
       await expect(ally).not.toHaveAttribute('aria-label', start);
     },
