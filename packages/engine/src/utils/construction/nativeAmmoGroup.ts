@@ -10,6 +10,8 @@ const TUBE_ROUND = '(?:smoke|cluster|flechette|copperhead|fascam)';
 
 const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/^(?:ac|autocannon)(\d+)primitive/, 'AC_PRIMITIVE:$1'],
+  // The AC/10i has a type of its own (ISAC10i.java:82, AmmoType.java:15998).
+  [/^(?:ac|autocannon)10i(?![a-z])/, 'ACi:10'],
   [/^lb(\d+)x(?:ac|cluster|slug)thb$/, 'AC_LBX_THB:$1'],
   [/^ultraac(\d+)thb$/, 'AC_ULTRA_THB:$1'],
   [/^(?:lb|lbxac)(\d+)(?:x)?/, 'AC_LBX:$1'],
