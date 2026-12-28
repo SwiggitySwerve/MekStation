@@ -26,9 +26,9 @@ const errorClasses =
 
 /** `compact` is for dense editors and as high as a button. */
 const variantClasses: Record<InputVariant, string> = {
-  default: 'px-4 py-2 rounded-lg min-h-[44px]',
-  large: 'px-5 py-3 rounded-xl min-h-[44px]',
-  compact: `px-2 py-1 rounded text-sm ${CONTROL_HEIGHT}`,
+  default: `px-3 py-0.5 rounded-control ${CONTROL_HEIGHT}`,
+  large: 'px-4 py-3 rounded-control min-h-[44px]',
+  compact: `px-2 py-1 rounded-control text-sm ${CONTROL_HEIGHT}`,
 };
 
 const controlClasses =
@@ -128,7 +128,7 @@ export function Input({
         // The frame is drawn around both, so a field with a unit is as wide
         // and as high as one without.
         <div
-          className={`${controlClasses} focus-within:border-accent flex items-center rounded has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 ${error ? errorClasses : ''}`}
+          className={`${controlClasses} focus-within:border-accent rounded-control flex items-center has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 ${error ? errorClasses : ''}`}
         >
           <input
             {...ids.control}

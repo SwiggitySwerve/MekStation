@@ -95,7 +95,7 @@ export function SilhouetteArmorDiagram({
 
       <VariantLegend variant={variant} unallocatedPoints={unallocatedPoints} />
 
-      <div className="border-border-theme-subtle mt-3 border-t pt-3">
+      <div className="border-edge-box mt-3 border-t pt-3">
         <div className="text-text-theme-secondary grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
           {locationKey.map((line) => (
             <div key={line}>{line}</div>

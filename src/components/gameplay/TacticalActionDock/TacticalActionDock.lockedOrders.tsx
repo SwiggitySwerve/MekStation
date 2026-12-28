@@ -2,7 +2,8 @@
  * Locked orders disclosure for the command deck.
  *
  * Orders the registry refuses stay reachable and explained, but they no
- * longer fill the row. A single toggle states how many are locked. It opens
+ * longer fill the row. A single toggle, a lock and a number, says how many
+ * are locked; its name is in the tooltip and for screen readers. It opens
  * a panel above the dock that says each reason once, over the orders it locks.
  * Escape closes the panel and returns focus to the toggle.
  */
@@ -100,7 +101,7 @@ export function LockedOrdersDisclosure({
   }, [open, close]);
 
   if (entries.length === 0) return null;
-  const label = describeLockedOrders(entries.length);
+  const name = `${open ? 'Hide' : 'Show'} ${describeLockedOrders(entries.length)}`;
   const groups = new Map<string, readonly IDockCommandEntry[]>();
   for (const entry of entries) {
     const { availability } = entry;
@@ -113,10 +114,11 @@ export function LockedOrdersDisclosure({
       <button
         ref={toggleRef}
         type="button"
-        className={QUIET_BUTTON}
+        className={`${QUIET_BUTTON} min-w-11`}
+        title={name}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={`${open ? 'Hide' : 'Show'} ${label}`}
+        aria-label={name}
         onClick={() => setOpen((value) => !value)}
         data-testid="tactical-action-dock-locked-toggle"
       >
@@ -125,7 +127,7 @@ export function LockedOrdersDisclosure({
           size="inline"
           className="fill-none stroke-current"
         />
-        <span>{label}</span>
+        <span>{entries.length}</span>
       </button>
       <div
         ref={panelRef}

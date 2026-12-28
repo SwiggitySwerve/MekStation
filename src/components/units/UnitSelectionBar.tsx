@@ -46,7 +46,7 @@ export function UnitSelectionBar({
     <div
       role="region"
       aria-label="Selection"
-      className={`mb-4 ${count > 0 ? 'border-accent bg-accent/10 rounded-lg border p-3' : ''}`}
+      className={`mb-4 ${count > 0 ? 'border-accent bg-accent/10 rounded-control border p-3' : ''}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         {count > 0 && (
@@ -90,7 +90,7 @@ export function UnitSelectionBar({
           title="Nothing was exported. These designs could not be read:"
           action={<Button onClick={exportSelected}>Try Again</Button>}
         >
-          <ul className="list-disc pl-5">
+          <ul className="list-disc pl-4">
             {state.failed.map((name, index) => (
               <li key={`${index}-${name}`} className="break-words">
                 {name}

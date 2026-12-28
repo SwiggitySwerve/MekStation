@@ -17,6 +17,7 @@ import React, {
 import { createPortal } from 'react-dom';
 
 import { resolveMovementBandMode } from '@/lib/battle-session/planning/movementBands';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import {
   GamePhase,
@@ -110,8 +111,8 @@ export function MapMenuOrders({
 }
 
 /**
- * Dock commands as menu items, one line for each ammunition bin last. Clearing
- * the draft is left to the board: here "Cancel" would read as "close". Each
+ * Dock commands as menu items, one line for each ammunition bin last. "Cancel"
+ * would read as "close" here: the map's own items clear the draft. Each
  * passes on the dock's own button: an order that asks first is confirmed
  * beside it, and it outlives this menu.
  */
@@ -145,6 +146,10 @@ function useBoardItems(
   token: IUnitToken | undefined,
 ): { readonly orders: IMapMenuItem[]; readonly look: IMapMenuItem[] } {
   const surface = useBattleSurface();
+  const drafted = useGameplaySelector(
+    (state) => state.movementIntent.items.length > 0,
+  );
+  const clearDraft = useGameplaySelector((state) => state.resetComposition);
   const orders: IMapMenuItem[] = [];
   const look: IMapMenuItem[] = [];
   if (!request) return { orders, look };
@@ -176,12 +181,19 @@ function useBoardItems(
         detail: `${cell.mpCost} MP`,
         run: () => controls.handleHexClick(hex),
       });
+    if (drafted)
+      orders.push({
+        id: 'clear-move',
+        label: 'Clear Planned Move',
+        run: clearDraft,
+      });
   }
   const shooting = surface?.shooting;
   if (
     enemy &&
     mayAct &&
     phase === GamePhase.WeaponAttack &&
+    !shooting?.facingStep?.pending &&
     shooting?.targets.some((target) => target.unitId === enemy.unitId) &&
     view.activeTargetId !== enemy.unitId
   )

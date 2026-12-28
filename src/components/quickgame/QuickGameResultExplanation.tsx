@@ -22,8 +22,8 @@ export function ResultExplanationCard({
 }): React.ReactElement {
   return (
     <Card>
-      <div className="border-border-theme border-b p-4">
-        <h3 className="text-text-theme-primary font-medium">
+      <div className="border-edge-box border-b p-4">
+        <h3 className="text-text-theme-primary font-semibold">
           Result Explanation
         </h3>
       </div>

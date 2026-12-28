@@ -174,7 +174,7 @@ export function CrewCard({
       data-testid="overview-crew"
       className={`${cs.panel.main} @container ${className}`}
     >
-      <div className="border-border-theme mb-4 flex flex-col gap-1 border-b pb-3 @sm:flex-row @sm:items-baseline @sm:justify-between">
+      <div className="border-edge-box mb-4 flex flex-col gap-1 border-b pb-3 @sm:flex-row @sm:items-baseline @sm:justify-between">
         <h3 id="overview-crew-title" className={cs.text.cardTitle}>
           Crew
         </h3>

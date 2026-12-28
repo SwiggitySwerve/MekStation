@@ -73,7 +73,7 @@ function Result({
   const split = mine.length > 0 && others.length > 0;
   return (
     <section
-      className="border-border-theme mb-3 rounded-lg border p-3"
+      className="border-edge-box mb-3 border-y py-3"
       data-testid={`last-battle-${outcome.contractId}`}
     >
       <h4 className="text-text-theme-primary text-sm font-semibold">
@@ -104,8 +104,8 @@ function Result({
                   ...(crews[unitId]?.others ?? []),
                 ];
                 return (
-                  <li key={unitId} className="text-[13px]">
-                    <p className="text-text-theme-primary flex items-center justify-between gap-2 font-medium">
+                  <li key={unitId} className="text-xs">
+                    <p className="text-text-theme-primary flex items-center justify-between gap-2 font-normal">
                       <span className="min-w-0 break-words">
                         {unitNames[unitId] ??
                           designationFor(outcome.report, unitId)}

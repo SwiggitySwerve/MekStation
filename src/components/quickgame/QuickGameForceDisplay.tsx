@@ -38,7 +38,7 @@ function LaterArrival({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="bg-surface-base rounded p-2" data-testid={testId}>
+    <div className="bg-surface-base rounded-control p-2" data-testid={testId}>
       <p className="text-text-theme-primary text-sm">{name}</p>
       <p className="text-text-theme-muted text-xs">{children}</p>
     </div>
@@ -55,16 +55,16 @@ export function ForceDisplay({
 }: ForceDisplayProps): React.ReactElement {
   return (
     <Card className={isOpponent ? 'border-red-500/30' : 'border-cyan-500/30'}>
-      <div className="border-border-theme border-b p-4">
+      <div className="border-edge-box border-b p-4">
         <div className="flex items-center justify-between">
           <h3
-            className={`font-medium ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
+            className={`font-semibold ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
           >
             {title}
           </h3>
           <div className="text-text-theme-muted text-sm">
             <span
-              className={`font-medium ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
+              className={`font-normal ${isOpponent ? 'text-red-400' : 'text-cyan-400'}`}
             >
               {force.totalBV.toLocaleString()}
             </span>{' '}
@@ -78,7 +78,7 @@ export function ForceDisplay({
           {force.units.map((unit) => (
             <div
               key={unit.instanceId}
-              className="bg-surface-base flex items-center justify-between rounded p-2"
+              className="bg-surface-base rounded-control flex items-center justify-between p-2"
             >
               <div>
                 <p className="text-text-theme-primary text-sm">{unit.name}</p>

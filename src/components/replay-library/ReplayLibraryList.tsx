@@ -207,7 +207,7 @@ export function ReplayRow({
   const sourceIcon = SOURCE_ICONS[libraryTab(entry)];
   return (
     <li
-      className="border-border-theme-subtle flex items-center gap-3 border-b py-2"
+      className="border-edge-box flex items-center gap-3 border-b py-2"
       data-testid={`replay-row-${entry.id}`}
     >
       <span data-testid="replay-winner">

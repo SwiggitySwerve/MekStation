@@ -188,7 +188,7 @@ function ReviewStatus({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
       {view.reviewed ? (
-        <p className="text-text-theme-primary font-medium">{REVIEWED}</p>
+        <p className="text-text-theme-primary font-normal">{REVIEWED}</p>
       ) : (
         view.offerId && (
           <Button

@@ -294,7 +294,7 @@ function ArmorContent({
         <aside className="order-2 flex min-w-0 flex-col gap-4">
           {/* Armor Configuration */}
           <div className={`${cs.panel.main} flex flex-col xl:flex-1`}>
-            <h3 className="text-text-theme-primary mb-5 text-lg font-semibold">
+            <h3 className="text-text-theme-primary text-card mb-4">
               Armor Inspector
             </h3>
 
@@ -303,7 +303,7 @@ function ArmorContent({
                 (hidden until the editor closes) so nothing is pushed below the
                 fold; below xl everything stacks and stays reachable. */}
             {selectedLocation && selectedLocationData && (
-              <div ref={locationEditorRef} className="mb-5">
+              <div ref={locationEditorRef} className="mb-4">
                 <LocationArmorEditor
                   embedded
                   location={selectedLocation}
@@ -383,7 +383,7 @@ function ArmorContent({
                     <p
                       id={allocationStatusId}
                       data-testid="armor-auto-allocate-reason"
-                      className="text-text-theme-secondary text-[13px] leading-[18px] sm:col-span-2 xl:col-span-1"
+                      className="text-text-theme-secondary text-xs leading-[18px] sm:col-span-2 xl:col-span-1"
                     >
                       {autoAllocateReason}
                     </p>
@@ -403,7 +403,7 @@ function ArmorContent({
                   card's bottom edge so both columns end together. */}
               {legendInInspector && (
                 <div
-                  className="border-border-theme-subtle hidden flex-col gap-2 border-t pt-3 xl:flex"
+                  className="border-edge-box hidden flex-col gap-2 border-t pt-3 xl:flex"
                   data-testid="armor-inspector-legend"
                 >
                   <ArmorStatusLegend className="mt-0! justify-start!" />

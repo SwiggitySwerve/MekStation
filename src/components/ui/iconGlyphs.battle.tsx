@@ -5,6 +5,9 @@ import { crossedSwords } from './crossedSwords';
 /** Drawings of a battle: attacks, damage, movement, unit parts and the ground. */
 export const battleGlyphs = {
   encounter: (
+    <path d="m8 3 4.3 2.5v5L8 13l-4.3-2.5v-5L8 3ZM16 11l4.3 2.5v5L16 21l-4.3-2.5v-5L16 11Z" />
+  ),
+  aim: (
     <>
       <circle cx="12" cy="12" r="7" />
       <circle cx="12" cy="12" r="2" />
@@ -12,7 +15,7 @@ export const battleGlyphs = {
     </>
   ),
   flame: (
-    <path d="M12 2c2 5-4 6-2 11 2-1 4-3 4-6 4 4 6 6 6 9a8 8 0 0 1-16 0c0-4 4-7 8-14Z" />
+    <path d="M12 2c2 5-4 6-2 10.5 2-1 4-3 4-5.5 4 3.6 5.5 5.4 5.5 8a7.5 7.5 0 0 1-15 0c0-4 3.5-6.5 7.5-13Z" />
   ),
   smoke: (
     <path d="M7 20h9.5a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 6.7 11 4.6 4.6 0 0 0 7 20ZM9 7c-1.5-1.5 1.5-2.5 0-4.5M14 6c-1.2-1.2 1.2-2 0-3.5" />
@@ -44,6 +47,18 @@ export const battleGlyphs = {
     </>
   ),
   'indirect-fire': <path d="M2 17Q10-10 21 15m-6-2 6 3 1-7M8 21v-7h6v7" />,
+  'direct-fire': (
+    <>
+      <path d="M2 12h13m-4-4 4 4-4 4" />
+      <circle cx="19.5" cy="12" r="2.5" />
+    </>
+  ),
+  'hold-fire': <path d="M2 7h15v6H9l-2 6H3l2-6H2V7ZM17 10h5M3 22 21 2" />,
+  // A fist struck through, as `hold-fire` strikes a weapon through.
+  'no-melee': (
+    <path d="M10 5h9a3 3 0 0 1 3 3v7a4 4 0 0 1-4 4h-6a5 5 0 0 1-5-5V8a3 3 0 0 1 3-3ZM12 5v6M17 5v6M7 11h15M3 22 21 2" />
+  ),
+  'end-turn': <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5Z" />,
   spotter: (
     <path d="M4 7h5v8H2zM15 7h5l2 8h-7zM9 10h6M2 15a3.5 3.5 0 0 0 7 0m6 0a3.5 3.5 0 0 0 7 0" />
   ),
@@ -58,7 +73,7 @@ export const battleGlyphs = {
   ),
   shield: <path d="M12 2 4 5v6c0 5.5 3.5 9 8 11 4.5-2 8-5.5 8-11V5l-8-3Z" />,
   structure: (
-    <path d="M12 2v2m0 0a2 2 0 012 2v1h2a1 1 0 011 1v3l2 1v6h-3v2h-2v-2h-4v2H8v-2H5v-6l2-1V8a1 1 0 011-1h2V6a2 2 0 012-2z" />
+    <path d="M4 21v-5h5v5H4ZM15 21v-5h5v5h-5ZM9.5 8V3h5v5h-5ZM12 8v4M6.5 16v-4h11v4" />
   ),
   engine: (
     <>
@@ -184,11 +199,54 @@ export const battleGlyphs = {
   skid: <path d="M2 13c5 0 4-7 9-7h10m-4-4 4 4-4 4M2 21c5 0 4-7 9-7h7" />,
   sideslip: <path d="M3 5v14M7 8v8M11 12h11m-5-5 5 5-5 5" />,
   bogged: (
-    <path d="M12 2v10m-4-4 4 4 4-4M2 17q2.5-3 5 0t5 0 5 0 5 0M2 22q2.5-3 5 0t5 0 5 0 5 0" />
+    <path d="M12 2v9m-4-4 4 4 4-4M2 16q2.5-3 5 0t5 0 5 0 5 0M2 21q2.5-3 5 0t5 0 5 0 5 0" />
   ),
   backwards: <path d="M6 8l6-6 6 6H6Zm6 4v10m-5-5 5 5 5-5" />,
   'partly-backwards': <path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4M7 12h10" />,
   sprint: <path d="m3 5 6 7-6 7m7-14 6 7-6 7m7-14 4 7-4 7" />,
+  'stand-up': <path d="M12 16V3m-6 6 6-6 6 6M4 21h16" />,
+  'go-prone': (
+    <>
+      <circle cx="4.5" cy="13" r="2.5" />
+      <path d="M9 13.5h6l6 2M3 20h18M14 3v5m-3-3 3 3 3-3" />
+    </>
+  ),
+  // The same upright unit twice; only the arms change.
+  'arm-flip': (
+    <path d="M11 3h2M9 7h6v7H9zM9 14v7M15 14v7M9 8H4v10m-3-3 3 3 3-3M15 8h5v10m-3-3 3 3 3-3" />
+  ),
+  'arm-forward': (
+    <path d="M11 3h2M9 7h6v7H9zM9 14v7M15 14v7M9 12H4V2m-3 3 3-3 3 3M15 12h5V2m-3 3 3-3 3 3" />
+  ),
+  burst: <path d="M4 7h10M8 12h12M4 17h10" />,
+  slug: <path d="M5 8h7a7 4 0 0 1 0 8H5Z" />,
+  cluster: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="5" cy="12" r="2.2" />
+      <circle cx="12" cy="6" r="2.2" />
+      <circle cx="12" cy="18" r="2.2" />
+      <circle cx="19" cy="9" r="2.2" />
+      <circle cx="19" cy="16" r="2.2" />
+    </g>
+  ),
+  pulse: <path d="M2 12h3m4 0h3m4 0h6M18 8l4 4-4 4" />,
+  'short-missile': <path d="M8 10h6l5 2-5 2H8zM8 10 5 7v10l3-3" />,
+  'long-missile': <path d="M5 10h12l5 2-5 2H5zM5 10 2 7v10l3-3m4-4v4" />,
+  // A magnet: the pod draws the missiles in. A crosshair is `aim`.
+  homing: (
+    <path d="M4 3h5v9a3 3 0 0 0 6 0V3h5v9a8 8 0 0 1-16 0V3ZM4 7.5h5M15 7.5h5" />
+  ),
+  haywire: <path d="M12 12a2 2 0 1 1 2 2 4 4 0 1 1 4-4 6 6 0 1 1-6-6h8" />,
+  nemesis: <path d="M4 20 14 10m-6 0h6v6M20 4l-4 4M4 4l4 4" />,
+  ecm: <path d="M3 9q4.5-5 9 0t9 0M3 17q4.5-5 9 0t9 0M4 21 20 3" />,
+  'hull-down': (
+    <>
+      <path d="M6 13V9.5h12V13M9.5 9.5v-6h5v6" />
+      <path d="M2 13h20v8H2ZM2 17h20M12 13v4M7 17v4m10-4v4" />
+    </>
+  ),
+  evade: <path d="M4 21l6-5-5-5 9-2 6-6m-6.5 0H20v6.5" />,
+  'careful-stand': <path d="M12 16V3m-6 6 6-6 6 6M4 21h4m8 0h4M10 21h4" />,
   turn: <path d="M4 13a8 8 0 0 1 16 0m-4-1 4 4 3-5M9 17l3-4 3 4H9Z" />,
   swarm: (
     <>

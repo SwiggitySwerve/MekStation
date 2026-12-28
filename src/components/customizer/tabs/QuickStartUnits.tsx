@@ -74,7 +74,7 @@ export function QuickStartUnits({
   return (
     <section
       aria-labelledby="quick-start-units-title"
-      className="border-border-theme-subtle min-h-[9.5rem] border-t pt-5"
+      className="border-edge-box min-h-[9.5rem] border-t pt-4"
       data-testid="quick-start-units"
     >
       <h3
@@ -93,9 +93,9 @@ export function QuickStartUnits({
                   void onLoadUnit(unit, 'canonical');
                 }}
                 disabled={isLoadingUnit}
-                className="bg-surface-raised hover:bg-surface-base border-border-theme-subtle text-text-theme-primary focus-visible:outline-text-theme-primary flex min-h-11 w-full min-w-0 flex-col items-start justify-center rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+                className="bg-surface-raised hover:bg-surface-base border-edge-press text-text-theme-primary focus-visible:outline-text-theme-primary rounded-control flex min-h-11 w-full min-w-0 flex-col items-start justify-center border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
               >
-                <span className="w-full truncate text-sm font-medium">
+                <span className="w-full truncate text-sm font-normal">
                   {unit.chassis} {unit.variant}
                 </span>
                 <span className="text-text-theme-secondary text-xs tabular-nums">

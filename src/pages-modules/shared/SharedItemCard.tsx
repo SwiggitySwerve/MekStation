@@ -43,7 +43,7 @@ export function SharedItemCard({
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div
-              className={`bg-surface-raised/50 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${typeDisplay.color}`}
+              className={`bg-surface-raised/50 rounded-control flex h-10 w-10 flex-shrink-0 items-center justify-center ${typeDisplay.color}`}
             >
               {typeDisplay.icon}
             </div>
@@ -68,7 +68,7 @@ export function SharedItemCard({
             <span className="text-text-theme-muted mb-1 block text-xs">
               {viewMode === 'received' ? 'From' : 'Shared With'}
             </span>
-            <span className="text-text-theme-secondary font-medium">
+            <span className="text-text-theme-secondary font-normal">
               {viewMode === 'received' ? item.ownerName : recipients(item)}
             </span>
           </div>
@@ -92,7 +92,7 @@ export function SharedItemCard({
           </div>
         </div>
 
-        <div className="border-border-theme-subtle/50 mt-4 flex items-center justify-end gap-2 border-t pt-4">
+        <div className="border-edge-box mt-4 flex items-center justify-end gap-2 border-t pt-4">
           {path && (
             <IconButton
               icon="eye"

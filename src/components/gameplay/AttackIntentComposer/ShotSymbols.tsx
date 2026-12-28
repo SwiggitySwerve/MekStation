@@ -101,17 +101,20 @@ export function ShotReading({
   label,
   description,
   zero,
+  className,
 }: {
   readonly symbol: ShotSymbol;
   readonly value: string;
   readonly label?: string;
   readonly description?: string;
   readonly zero?: boolean;
+  readonly className?: string;
 }): React.ReactElement {
   const { name } = shotSymbols[symbol];
   const reading = (label ?? name) + ' ' + value;
   return (
     <span
+      className={className}
       role="img"
       aria-label={reading}
       title={description ?? label ?? name}
@@ -150,7 +153,7 @@ function SymbolList({
         <li
           key={symbol}
           data-shot-symbol={symbol}
-          className="flex items-center gap-1.5"
+          className="flex items-center gap-1"
         >
           <ShotIcon symbol={symbol} />
           {shotSymbols[symbol].name}

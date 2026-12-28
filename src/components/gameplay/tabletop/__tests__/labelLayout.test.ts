@@ -175,6 +175,39 @@ describe('layoutTabletopLabels', () => {
     expect(placements[placements.length - 1].id).toBe('front');
   });
 
+  it('keeps the selected focus button outside an unbroken ring of prices', () => {
+    const target = item('atlas', 420, 220, {
+      priority: 0,
+      model: ASSAULT,
+      interactive: true,
+      protectCosts: true,
+      fullText: 'Atlas',
+      shortText: 'Atla…',
+    });
+    // At overview scale the tap areas and prices can join up around the
+    // piece. There is no route for a leader, but room for a name beside it.
+    const ring = [
+      { x: 300, y: 120, width: 250, height: 72 },
+      { x: 300, y: 192, width: 100, height: 44 },
+      { x: 440, y: 192, width: 110, height: 44 },
+      { x: 300, y: 236, width: 250, height: 84 },
+    ];
+    const metrics = {
+      scale: 0.4,
+      viewport: { x: 0, y: 0, width: 720, height: 320 },
+      nearbyNames: true,
+      requireClearNames: true,
+      keepouts: ring,
+    };
+    const [placed] = layoutTabletopLabels([target], metrics);
+    expect(placed).toMatchObject({ detail: LabelDetail.Full, leader: null });
+    expect(placed.rect.height).toBeGreaterThanOrEqual(24);
+    expect(ring.some((cost) => rectsOverlap(cost, placed.rect))).toBe(false);
+    // No selection outline links an ordinary ally to a detached plate.
+    const [other] = layoutTabletopLabels([{ ...target, priority: 4 }], metrics);
+    expect(other?.plate ?? null).toBeNull();
+  });
+
   it('drops names before arrows when crowded, and every unit keeps an arrow', () => {
     const scale = 0.25;
     const items = Array.from({ length: 7 }, (_, i) =>

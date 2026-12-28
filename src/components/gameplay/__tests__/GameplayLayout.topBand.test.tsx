@@ -1,5 +1,5 @@
 /**
- * GameplayTopBand shows morale inside the compact battle header, not a separate band.
+ * GameplayTopBand shows morale inside the turn order, not in a separate band.
  */
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';
@@ -31,12 +31,7 @@ function session(withMorale: boolean): IGameSession {
   } as unknown as IGameSession;
 }
 
-function renderBand(
-  withMorale: boolean,
-  shown: IGameSession = session(withMorale),
-  playerSide = GameSide.Player,
-  shellMode: 'combat' | 'spectator' = 'combat',
-): void {
+function renderBand(withMorale: boolean): void {
   render(
     <GameplayTopBand
       projection={{
@@ -48,15 +43,12 @@ function renderBand(
         unresolvedUnits: [],
         blockers: [],
       }}
-      session={shown}
-      shellMode={shellMode}
-      playerSide={playerSide}
+      session={session(withMorale)}
+      shellMode="combat"
+      playerSide={GameSide.Player}
       isHiddenFromViewer={() => false}
       selectedUnitId={null}
       onUnitSelect={jest.fn()}
-      isNarrow={false}
-      drawerOpen={false}
-      onToggleDrawer={jest.fn()}
     />,
   );
 }
@@ -73,53 +65,5 @@ describe('GameplayTopBand morale', () => {
   it('shows no morale without battle morale', () => {
     renderBand(false);
     expect(screen.queryByTestId('morale-indicator')).toBeNull();
-  });
-});
-
-describe('GameplayTopBand mission', () => {
-  const base = (): IGameSession => {
-    const plain = session(false);
-    return {
-      ...plain,
-      currentState: {
-        ...plain.currentState,
-        mission: { kind: 'base', attacker: 'player', crippledAtStart: [] },
-        objectives: {
-          '0,0': {
-            controlSide: 'player',
-            holdProgress: 1,
-            holdTurnsRequired: 2,
-          },
-        },
-      },
-    } as unknown as IGameSession;
-  };
-
-  it.each([
-    [GameSide.Player, 'combat', 'Take the Base', 'You Hold It 1/2'],
-    [GameSide.Opponent, 'combat', 'Hold the Base', 'Enemy Holds It 1/2'],
-    [GameSide.Player, 'spectator', 'Base', 'Attackers Hold It 1/2'],
-  ] as const)(
-    'shows the goal and standing to a %s reader in %s',
-    (side, mode, goal, standing) => {
-      renderBand(false, base(), side, mode);
-      expect(screen.getByTestId('battle-goal')).toHaveTextContent(goal);
-      expect(screen.getByTestId('battle-standing')).toHaveTextContent(standing);
-    },
-  );
-
-  it('names the turn before the side of reinforcements still to come', () => {
-    const plain = session(false);
-    const waiting = {
-      ...plain,
-      currentState: {
-        ...plain.currentState,
-        reinforcements: { late: { turn: 4, unit: { side: 'opponent' } } },
-      },
-    } as unknown as IGameSession;
-    renderBand(false, waiting, GameSide.Player, 'combat');
-    expect(screen.getByTestId('battle-standing')).toHaveTextContent(
-      'Turn 4: Enemy Reinforcements',
-    );
   });
 });

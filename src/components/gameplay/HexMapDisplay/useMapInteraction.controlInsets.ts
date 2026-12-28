@@ -29,9 +29,15 @@ export interface IControlInsetOptions {
 }
 
 interface IControlInsets {
+  readonly viewport?: ViewportRect;
   readonly activation?: string;
   readonly live?: readonly ViewportFrame[];
   readonly stable?: readonly ViewportFrame[];
+}
+
+// A menu can keep its opening insets, but never in a differently sized map.
+function sameSize(previous: ViewportRect | undefined, rect: ViewportRect) {
+  return previous?.width === rect.width && previous.height === rect.height;
 }
 
 /**
@@ -69,11 +75,6 @@ export function useMapControlInsets(
   // The ranked contacts and the roll breakdown occupy the same edge.
   // Capture their initial footprint once per shooter and viewport. Continue
   // publishing the live footprint to labels as weapons are assigned.
-  const frameKey = useCallback(
-    (rect: ViewportRect) =>
-      activation && [activation, rect.width, rect.height].join('/'),
-    [activation],
-  );
   const [insets, setInsets] = useState<IControlInsets>({});
   // The measurement runs ahead of the draw it causes, and the camera is
   // fitted to it at once. The names then see both in the same draw.
@@ -92,28 +93,30 @@ export function useMapControlInsets(
       const rect = viewportRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       const { insets: next, refitDetails } = measureFitFrame(root, rect);
-      const hold = holdFitInsets && !refitDetails;
       const labels = measureLabelInsets(root, rect, next);
       // Re-measure on close so transient boxes never trigger a second fit.
       const previous = latest.current;
+      const sameViewport = sameSize(previous.viewport, rect);
+      const hold = sameViewport && holdFitInsets && !refitDetails;
       const live = sameFitInsets(previous.live, labels)
         ? previous.live
         : labels;
-      const key = hold ? previous.activation : frameKey(rect);
+      const key = hold ? previous.activation : activation;
       const stable =
         hold ||
-        (key !== undefined && key === previous.activation) ||
+        (sameViewport && key !== undefined && key === previous.activation) ||
         sameFitInsets(previous.stable, next)
           ? previous.stable
           : next;
       measureViewport?.();
       if (
+        sameViewport &&
         key === previous.activation &&
         live === previous.live &&
         stable === previous.stable
       )
         return;
-      latest.current = { live, stable, activation: key };
+      latest.current = { live, stable, activation: key, viewport: rect };
       setInsets(latest.current);
       refit?.current();
     };
@@ -134,20 +137,21 @@ export function useMapControlInsets(
     measureViewport,
     onViewportRef,
     refit,
-    frameKey,
+    activation,
   ]);
 
   const insetsForFit = useCallback(
     (rect: ViewportRect) => {
       const stable = fitInsets();
       return stable &&
+        sameSize(latest.current.viewport, rect) &&
         (holdFitInsets ||
           (activation !== undefined &&
-            latest.current.activation === frameKey(rect)))
+            latest.current.activation === activation))
         ? stable
         : measureFitInsets(cameraLayerRef.current?.parentElement, rect);
     },
-    [cameraLayerRef, fitInsets, holdFitInsets, activation, frameKey],
+    [cameraLayerRef, fitInsets, holdFitInsets, activation],
   );
   return { controlInsets, fitInsets, insetsForFit, measureControls };
 }

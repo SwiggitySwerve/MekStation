@@ -255,23 +255,23 @@ function UnitTableRow({
     >
       <td
         role="cell"
-        className="text-text-theme-primary inline font-semibold sm:table-cell sm:px-3 sm:py-1.5 sm:font-normal"
+        className="text-text-theme-primary inline font-semibold sm:table-cell sm:px-3 sm:py-1 sm:font-normal"
       >
         <span>{unit.chassis}</span>
         {unit.clanName && ` (${unit.clanName})`}{' '}
       </td>
       <td
         role="cell"
-        className="text-text-theme-primary sm:text-text-theme-secondary inline font-semibold sm:table-cell sm:px-3 sm:py-1.5 sm:font-normal"
+        className="text-text-theme-primary sm:text-text-theme-secondary inline font-semibold sm:table-cell sm:px-3 sm:py-1 sm:font-normal"
       >
         <UnitVariantLabel unit={unit} />
       </td>
-      <td className="text-text-theme-secondary hidden px-3 py-1.5 sm:table-cell">
+      <td className="text-text-theme-secondary hidden px-3 py-1 sm:table-cell">
         {getFamilyLabel(unit)}
       </td>
       <td
         role="cell"
-        className="text-text-theme-secondary mt-1 block text-xs tabular-nums sm:table-cell sm:px-3 sm:py-1.5 sm:text-right sm:text-sm"
+        className="text-text-theme-secondary mt-1 block text-xs tabular-nums sm:table-cell sm:px-3 sm:py-1 sm:text-right sm:text-sm"
       >
         <span className={unit.tonnage ? undefined : 'max-sm:hidden'}>
           {getMassLabel(unit)}
@@ -283,19 +283,19 @@ function UnitTableRow({
           {unit.role ? ` · ${unit.role}` : ''} · <UnitSourceLabel unit={unit} />
         </span>
       </td>
-      <td className="text-text-theme-secondary hidden py-1.5 pr-3 pl-8 text-right tabular-nums sm:table-cell">
+      <td className="text-text-theme-secondary hidden py-1 pr-3 pl-8 text-right tabular-nums sm:table-cell">
         {unit.year ?? '-'}
       </td>
-      <td className="text-text-theme-secondary hidden px-3 py-1.5 sm:table-cell">
+      <td className="text-text-theme-secondary hidden px-3 py-1 sm:table-cell">
         {getTechLabel(unit)}
       </td>
-      <td className="text-text-theme-secondary hidden px-3 py-1.5 md:table-cell">
+      <td className="text-text-theme-secondary hidden px-3 py-1 md:table-cell">
         {unit.role || '\u2014'}
       </td>
-      <td className="hidden px-3 py-1.5 sm:table-cell">
+      <td className="hidden px-3 py-1 sm:table-cell">
         <UnitSourceLabel unit={unit} />
       </td>
-      <td className="absolute top-3 right-3 text-right sm:static sm:px-2 sm:py-1.5">
+      <td className="absolute top-3 right-3 text-right sm:static sm:px-2 sm:py-1">
         {isSelected && (
           <AppIcon name="check" size="inline" className="text-accent" />
         )}
@@ -306,14 +306,14 @@ function UnitTableRow({
 
 function UnitVariantLabel({ unit }: { unit: UnitWithSource }) {
   return (
-    <div className="inline-flex items-center gap-1.5">
+    <div className="inline-flex items-center gap-2">
       {unit.variant || (
         <span className="text-text-theme-secondary max-sm:hidden">—</span>
       )}
       {unit.source === 'custom' &&
         unit.currentVersion &&
         unit.currentVersion > 1 && (
-          <span className="rounded bg-blue-500/20 px-1 py-0.5 text-xs leading-none text-blue-400">
+          <span className="rounded-tag bg-blue-500/20 px-1 py-0.5 text-xs leading-none text-blue-400">
             v{unit.currentVersion}
           </span>
         )}
@@ -349,7 +349,7 @@ export function UnitSearchFilters({
   weightClassFilter: WeightClass | 'all';
 }): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle shrink-0 space-y-3 border-b p-4">
+    <div className="border-edge-box shrink-0 space-y-3 border-b p-4">
       <SearchField
         variant="compact"
         label="Search by chassis or variant"

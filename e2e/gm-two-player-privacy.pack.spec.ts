@@ -131,8 +131,8 @@
  * stable per-hex click locator, so the E2E-20 move is a real `Intent`
  * envelope through the mover's own socket - the server path under test
  * (ownership, engine dispatch, audience catalog, delivery numbering) is
- * identical. The attack needs no such route: the shooter's Target
- * select and `declare-attack-button` are what a player uses, and the
+ * identical. The attack needs no such route: the shooter's weapon wheel
+ * and its fire button are what a player uses, and the
  * server expands "all available shots" into concrete weapon ids that
  * the shooter's own declaration names.
  *

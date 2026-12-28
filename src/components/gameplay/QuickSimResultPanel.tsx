@@ -61,7 +61,7 @@ export function QuickSimResultPanel({
   if (result.totalRuns === 0) {
     return (
       <div
-        className={`border-border-theme bg-surface-deep/20 flex flex-col items-center gap-4 rounded-lg border border-dashed p-8 text-center ${className}`}
+        className={`border-edge-box bg-surface-deep/20 rounded-box flex flex-col items-center gap-4 border border-dashed p-8 text-center ${className}`}
         data-testid="quick-sim-result-panel-empty"
       >
         <p className="text-text-theme-secondary text-sm">
@@ -85,13 +85,13 @@ export function QuickSimResultPanel({
 
   return (
     <section
-      className={`border-border-theme bg-surface-deep/40 flex flex-col gap-6 rounded-lg border p-6 ${className}`}
+      className={`border-edge-box bg-surface-deep/40 rounded-box flex flex-col gap-6 border p-6 ${className}`}
       data-testid="quick-sim-result-panel"
     >
       {/* Header */}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 className="text-text-theme-primary text-lg font-semibold">
+          <h2 className="text-text-theme-primary text-card">
             Quick Resolve: {result.totalRuns} runs
           </h2>
           {result.erroredRuns > 0 && (
@@ -115,7 +115,7 @@ export function QuickSimResultPanel({
       {/* Partial banner (cancelled batch) */}
       {partial && (
         <div
-          className="rounded-md border border-amber-500/40 bg-amber-900/20 px-4 py-2 text-sm text-amber-200"
+          className="rounded-control border border-amber-500/40 bg-amber-900/20 px-4 py-2 text-sm text-amber-200"
           data-testid="quick-sim-partial-banner"
           role="status"
         >
@@ -130,7 +130,7 @@ export function QuickSimResultPanel({
       >
         <h3
           id="qsr-win-prob-heading"
-          className="text-text-theme-primary text-base font-semibold"
+          className="text-text-theme-primary text-card"
           data-testid="quick-sim-headline"
         >
           {headline}
@@ -155,7 +155,7 @@ export function QuickSimResultPanel({
       >
         <h3
           id="qsr-turn-count-heading"
-          className="text-text-theme-primary text-base font-semibold"
+          className="text-text-theme-primary text-card"
         >
           Turn Count
         </h3>
@@ -172,7 +172,7 @@ export function QuickSimResultPanel({
       >
         <h3
           id="qsr-casualties-heading"
-          className="text-text-theme-primary text-base font-semibold"
+          className="text-text-theme-primary text-card"
         >
           Casualties
         </h3>

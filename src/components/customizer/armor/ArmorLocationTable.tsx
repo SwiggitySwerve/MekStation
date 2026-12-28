@@ -64,7 +64,7 @@ interface ArmorLocationTableProps {
 }
 
 const HEADER_CLASS =
-  'text-text-theme-secondary px-2 py-1.5 text-xs font-medium tracking-wide whitespace-nowrap uppercase';
+  'text-text-theme-secondary px-2 py-1 text-xs font-normal whitespace-nowrap';
 const NUMBER_CELL_CLASS =
   'px-2 py-0 text-right text-sm whitespace-nowrap tabular-nums';
 /** The last column keeps the card's 16px padding so a selected row never touches the card edge. */
@@ -110,7 +110,7 @@ export function ArmorLocationTable({
       <table className="w-full border-collapse">
         <caption className="sr-only">Armor by location</caption>
         <thead>
-          <tr className="border-border-theme-subtle border-b">
+          <tr className="border-edge-box border-b">
             <th scope="col" className={`${HEADER_CLASS} text-left`}>
               Location
             </th>
@@ -127,11 +127,11 @@ export function ArmorLocationTable({
               Total
             </th>
           </tr>
-          <tr className="border-border-theme-subtle border-b">
+          <tr className="border-edge-box border-b">
             <td
               colSpan={4}
               data-testid="armor-location-table-note"
-              className="text-text-theme-secondary px-2 pt-1 pb-2 text-[13px] leading-snug whitespace-nowrap"
+              className="text-text-theme-secondary px-2 pt-1 pb-2 text-xs leading-snug whitespace-nowrap"
             >
               Front + rear share the location max.
             </td>
@@ -145,7 +145,7 @@ export function ArmorLocationTable({
                 key={row.location}
                 onClick={() => onLocationClick(row.location)}
                 data-selected={selected ? 'true' : undefined}
-                className={`border-border-theme-subtle cursor-pointer border-b transition-colors last:border-b-0 ${
+                className={`border-edge-box cursor-pointer border-b transition-colors last:border-b-0 ${
                   selected ? 'bg-accent/15' : 'hover:bg-surface-raised/60'
                 }`}
               >

@@ -24,7 +24,7 @@ export interface DamageMatrixProps {
 /** An attacker, or null for what each target received in all. */
 type MatrixRow = string | null;
 
-const EDGE = 'border-border-theme @min-[34rem]:border';
+const EDGE = 'border-edge-box @min-[34rem]:border';
 const VALUE = `${EDGE} @min-[34rem]:text-center`;
 const UNATTRIBUTED_LABEL = 'Unattributed';
 const UNATTRIBUTED_TITLE = 'Damage with no recorded source';
@@ -86,7 +86,7 @@ export function DamageMatrix({
           size="hero"
           className="mx-auto mb-3 opacity-50"
         />
-        <p className="text-lg font-medium">No Damage Dealt</p>
+        <p className="text-card">No Damage Dealt</p>
         <p className="text-text-theme-secondary mt-1 text-sm">
           No combat damage was recorded in this battle.
         </p>
@@ -106,7 +106,7 @@ export function DamageMatrix({
       cellProps: (row) => ({
         className:
           row === null
-            ? `${EDGE} bg-surface-deep font-bold text-cyan-400`
+            ? `${EDGE} bg-surface-deep font-semibold text-cyan-400`
             : `${EDGE} bg-surface-base text-text-theme-secondary font-semibold`,
         title:
           row === UNATTRIBUTED_DAMAGE_SOURCE ? UNATTRIBUTED_TITLE : undefined,
@@ -125,7 +125,7 @@ export function DamageMatrix({
           const own = row === targetId;
           const tone =
             row === null
-              ? 'bg-surface-deep font-bold text-cyan-400'
+              ? 'bg-surface-deep font-semibold text-cyan-400'
               : own
                 ? 'bg-surface-raised text-text-theme-muted'
                 : damage > 0
@@ -148,7 +148,7 @@ export function DamageMatrix({
         />
       ),
       cellProps: (row) => ({
-        className: `${VALUE} bg-surface-deep font-bold ${row === null ? 'text-text-theme-primary' : 'text-amber-400'}`,
+        className: `${VALUE} bg-surface-deep font-semibold ${row === null ? 'text-text-theme-primary' : 'text-amber-400'}`,
       }),
     },
   ];

@@ -79,7 +79,7 @@ function ArmorFaceControl({
 
   return (
     <div className="mb-4">
-      <div className="mb-1.5 flex items-center justify-between">
+      <div className="mb-1 flex items-center justify-between">
         <span
           className="text-xs font-semibold tracking-wide uppercase"
           style={{ color }}
@@ -112,7 +112,7 @@ function ArmorFaceControl({
             disabled={readOnly}
             min={0}
             max={max}
-            className={`!w-16 text-center font-medium ${cs.input.noSpinners}`}
+            className={`!w-16 text-center font-normal ${cs.input.noSpinners}`}
             style={{ borderColor: color }}
           />
         </div>
@@ -172,8 +172,8 @@ export function LocationArmorEditor({
     <div
       className={
         embedded
-          ? 'bg-surface-raised border-border-theme rounded-lg border p-3'
-          : 'bg-surface-base border-border-theme rounded-lg border p-4'
+          ? 'bg-surface-raised border-edge-box rounded-control border p-3'
+          : 'bg-surface-base border-edge-box rounded-box border p-4'
       }
       data-testid="location-armor-editor"
     >
@@ -181,9 +181,7 @@ export function LocationArmorEditor({
       <div
         className={`flex items-center justify-between ${embedded ? 'mb-1' : 'mb-4'}`}
       >
-        <h4 className="text-text-theme-primary text-base font-semibold">
-          {location}
-        </h4>
+        <h4 className="text-text-theme-primary text-card">{location}</h4>
         <IconButton icon="close" label="Close editor" onClick={onClose} />
       </div>
 
@@ -213,9 +211,9 @@ export function LocationArmorEditor({
       )}
 
       {/* Total Summary Bar */}
-      <div className="border-border-theme border-t pt-3">
-        <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-text-theme-secondary text-xs font-medium tracking-wide uppercase">
+      <div className="border-edge-box border-t pt-3">
+        <div className="mb-1 flex items-center justify-between">
+          <span className="text-text-theme-secondary text-xs font-normal tracking-wide uppercase">
             Total
           </span>
           <span className="text-text-theme-primary text-sm font-semibold">

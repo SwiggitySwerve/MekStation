@@ -25,7 +25,8 @@ export function MissionArrivalControl({
   return (
     <Disclosure
       title={`Arrival · ${arrivalChoiceWords(later)}`}
-      className="border-border-theme-subtle max-w-xl rounded border"
+      frame="box"
+      className="max-w-xl"
       data-testid="coop-mission-arrival"
     >
       <Select

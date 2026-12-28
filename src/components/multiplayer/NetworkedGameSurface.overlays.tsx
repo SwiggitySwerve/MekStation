@@ -87,31 +87,6 @@ export function MatchLoadingState({
 }
 
 // =============================================================================
-// Waiting-for-opponent indicator
-// =============================================================================
-
-/**
- * Passive indicator rendered when the turn-ownership gate is closed —
- * it is the opponent's turn or a server-only phase (D4). Non-blocking:
- * the player can still watch the opponent's moves animate on the map.
- */
-export function WaitingForOpponentIndicator(): React.ReactElement {
-  return (
-    <div
-      data-testid="waiting-for-opponent"
-      role="status"
-      className="flex items-center gap-2 rounded border border-amber-700/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200"
-    >
-      <span
-        className="h-2 w-2 animate-pulse rounded-full bg-amber-400"
-        aria-hidden="true"
-      />
-      Waiting for opponent…
-    </div>
-  );
-}
-
-// =============================================================================
 // Spectator indicator
 // =============================================================================
 
@@ -557,7 +532,7 @@ export function IntentErrorToast({
     kind !== undefined && kind !== IntentNoticeKind.Rejection;
   return (
     // The board lies under this notice.
-    <div className="bg-tactical-surface rounded-lg">
+    <div className="bg-tactical-surface rounded-lg" data-intent-message>
       <Notice
         tone={(kind && NOTICE_TONES[kind]) ?? 'error'}
         data-testid={

@@ -112,7 +112,7 @@ export function CriticalSlotsToolbar({
     },
   ];
   return (
-    <div className="border-border-theme-subtle bg-surface-base @container flex shrink-0 items-center gap-1 border-b px-1 sm:gap-2 sm:px-3">
+    <div className="border-edge-box bg-surface-base @container flex shrink-0 items-center gap-1 border-b px-1 sm:gap-2 sm:px-3">
       <Button
         variant="secondary"
         disabled={readOnly}
@@ -130,7 +130,7 @@ export function CriticalSlotsToolbar({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
-        className="border-border-theme border"
+        className="border-edge-press border"
       />
       <Button
         variant="secondary"
@@ -190,7 +190,7 @@ export function CriticalSlotsToolbar({
             id={id}
             role="group"
             aria-label="Critical slot tools"
-            className="bg-surface-base border-border-theme fixed z-[70] max-h-[60dvh] w-[264px] max-w-[calc(100vw-1rem)] overflow-auto rounded-lg border p-1 shadow-xl"
+            className="bg-surface-base border-edge-box rounded-control fixed z-[70] max-h-[60dvh] w-[264px] max-w-[calc(100vw-1rem)] overflow-auto border p-1 shadow-xl"
             style={{
               ...position,
               maxHeight: `calc(100dvh - ${position.top + 8}px)`,
@@ -203,7 +203,7 @@ export function CriticalSlotsToolbar({
                 disabled={readOnly}
                 aria-pressed={active}
                 onClick={toggle}
-                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded px-3 text-left text-sm focus-visible:outline-2 disabled:opacity-40"
+                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent rounded-tag flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm focus-visible:outline-2 disabled:opacity-40"
               >
                 {label}
                 <span
@@ -232,7 +232,7 @@ export function CriticalSlotsToolbar({
                   setOpen(false);
                   trigger.current?.focus();
                 }}
-                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent min-h-11 w-full rounded px-3 text-left text-sm focus-visible:outline-2 disabled:opacity-40"
+                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent rounded-tag min-h-11 w-full px-3 text-left text-sm focus-visible:outline-2 disabled:opacity-40"
               >
                 {label}
               </button>
@@ -244,7 +244,7 @@ export function CriticalSlotsToolbar({
                     {placementIssues.length} placement issues
                   </span>
                 }
-                className="border-border-theme border-t"
+                className="border-edge-box border-t"
               >
                 {placementIssues.map((issue, index) => (
                   <button
@@ -254,7 +254,7 @@ export function CriticalSlotsToolbar({
                       onSelectIssue?.(issue.instanceId);
                       setOpen(false);
                     }}
-                    className="text-text-theme-secondary hover:bg-surface-raised focus-visible:outline-accent min-h-11 w-full rounded px-1 py-2 text-left text-sm focus-visible:outline-2"
+                    className="text-text-theme-secondary hover:bg-surface-raised focus-visible:outline-accent rounded-tag min-h-11 w-full px-1 py-2 text-left text-sm focus-visible:outline-2"
                   >
                     {issue.message}
                   </button>
@@ -262,7 +262,7 @@ export function CriticalSlotsToolbar({
               </Disclosure>
             )}
             {notice && (
-              <p className="text-text-theme-secondary border-border-theme border-t px-3 py-2 text-xs">
+              <p className="text-text-theme-secondary border-edge-box border-t px-3 py-2 text-xs">
                 {notice}
               </p>
             )}

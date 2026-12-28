@@ -29,10 +29,9 @@ export function dispatchComposedAttack(
   const { attackerId, secondaryFacing, frontTurretFacing, secondaryTargets } =
     intent;
   const battle = session.getSession();
-  const { units, phase, sequencedTurns } = battle.currentState;
+  const { units, phase } = battle.currentState;
   const actor = units[attackerId];
-  if (!sequencedTurns || phase !== GamePhase.WeaponAttack || !actor?.side)
-    refuse();
+  if (phase !== GamePhase.WeaponAttack || !actor?.side) refuse();
   const viewer = battle.config.fogOfWar
     ? buildViewerVisibility(battle, session.getGrid(), actor.side)
     : null;

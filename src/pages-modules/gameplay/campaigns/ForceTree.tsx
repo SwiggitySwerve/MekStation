@@ -85,7 +85,7 @@ function ForceNode({
       )}
       <ForceSettings campaign={campaign} force={force} />
       {children.length > 0 && open && (
-        <ul className="border-border-theme-subtle ml-2 space-y-5 border-l pt-2 pl-3">
+        <ul className="border-edge-box ml-2 space-y-4 border-l pt-2 pl-3">
           {children.map((child) => (
             <ForceNode
               key={child.id}
@@ -169,7 +169,7 @@ export function ForceTree({
     listed.length === 0 ? null : (
       <ul
         aria-label={label}
-        className="divide-border-theme-subtle border-border-theme-subtle divide-y border-y"
+        className="divide-edge-box border-edge-box divide-y border-y"
       >
         {listed.map(({ unitId, unitName, pilotId }, index) => {
           const pilot = roster.pilots.find(
@@ -178,7 +178,7 @@ export function ForceTree({
           return (
             <li
               key={unitId}
-              className="flex flex-wrap items-center gap-x-3 py-1.5"
+              className="flex flex-wrap items-center gap-x-3 py-1"
             >
               <div className="min-w-0 flex-1 text-sm">
                 <p className="text-text-theme-primary">{unitName}</p>
@@ -240,7 +240,7 @@ export function ForceTree({
         />
       </ul>
       {loose.length > 0 && (
-        <div className="mt-5 space-y-2">
+        <div className="mt-4 space-y-2">
           <h3 className="text-text-theme-primary font-semibold">No Force</h3>
           {unitLines(loose, 'Units Without A Force')}
         </div>

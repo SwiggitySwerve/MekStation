@@ -259,7 +259,7 @@ export function UnitLoadDialog({
       </div>
 
       {onCreateBlankUnit && (
-        <div className="bg-surface-raised border-border-theme-subtle shrink-0 border-b p-4">
+        <div className="bg-surface-raised border-edge-box shrink-0 border-b p-4">
           {/* Each action carries its own caption directly under it, aligned to
               the button's left edge. The two actions sit side by side at the
               same height; on phones they share two equal columns so the
@@ -269,7 +269,7 @@ export function UnitLoadDialog({
               even 13px line in a 390px phone column. From 640px each caption
               keeps its own single line, which may run past a narrow button. */}
           <div className="grid grid-cols-2 items-start gap-3 sm:flex sm:flex-row sm:justify-start">
-            <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-2">
               <Button
                 type="button"
                 onClick={onCreateBlankUnit}
@@ -280,13 +280,13 @@ export function UnitLoadDialog({
               </Button>
               <p
                 id={`${titleId}-blank-help`}
-                className="text-text-theme-secondary m-0 w-0 min-w-full text-[13px] leading-snug sm:w-auto sm:whitespace-nowrap"
+                className="text-text-theme-secondary m-0 w-0 min-w-full text-xs leading-snug sm:w-auto sm:whitespace-nowrap"
               >
                 A 50-ton Inner Sphere Mech.
               </p>
             </div>
             {onConfigureNewUnit && (
-              <div className="flex min-w-0 flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-2">
                 <Button
                   type="button"
                   onClick={onConfigureNewUnit}
@@ -297,7 +297,7 @@ export function UnitLoadDialog({
                 </Button>
                 <p
                   id={`${titleId}-configure-help`}
-                  className="text-text-theme-secondary m-0 w-0 min-w-full text-[13px] leading-snug sm:w-auto sm:whitespace-nowrap"
+                  className="text-text-theme-secondary m-0 w-0 min-w-full text-xs leading-snug sm:w-auto sm:whitespace-nowrap"
                 >
                   Pick type, tonnage and tech.
                 </p>
@@ -307,7 +307,7 @@ export function UnitLoadDialog({
         </div>
       )}
       {onCreateBlankUnit && (
-        <p className="text-text-theme-secondary hidden shrink-0 px-4 pt-3 text-[13px] leading-[18px] sm:block">
+        <p className="text-text-theme-secondary hidden shrink-0 px-4 pt-3 text-xs leading-[18px] sm:block">
           Or start from a catalog unit. Official units and saved designs open as
           editable copies.
         </p>

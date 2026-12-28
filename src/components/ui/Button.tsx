@@ -39,7 +39,7 @@ interface ButtonProps extends React.ComponentPropsWithRef<'button'> {
  * dashed: a dashed border means "empty slot to fill" in Critical Slots.
  */
 export const disabledButtonClasses =
-  'disabled:border disabled:border-solid disabled:border-border-theme disabled:bg-transparent disabled:text-text-theme-secondary/60 disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed';
+  'disabled:border disabled:border-solid disabled:border-edge-box disabled:bg-transparent disabled:text-text-theme-secondary/60 disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed';
 
 /** A filled button that is off keeps its shape, with the fill dimmed. */
 const disabledFilled =
@@ -47,7 +47,7 @@ const disabledFilled =
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary: `bg-accent hover:bg-accent-hover text-on-accent border-transparent disabled:bg-accent/25 ${disabledFilled}`,
-  secondary: `bg-transparent hover:bg-surface-raised border-border-theme-strong/60 text-text-theme-primary ${disabledButtonClasses}`,
+  secondary: `bg-transparent hover:bg-surface-raised border-edge-press text-text-theme-primary ${disabledButtonClasses}`,
   ghost:
     'bg-transparent hover:bg-surface-raised/50 text-text-theme-secondary hover:text-text-theme-primary border-transparent disabled:bg-transparent disabled:text-text-theme-secondary/60 disabled:opacity-100 disabled:cursor-not-allowed',
   danger: `bg-transparent hover:bg-red-950/40 border-red-500/70 text-danger ${disabledButtonClasses}`,
@@ -59,7 +59,7 @@ const variantClasses: Record<ButtonVariant, string> = {
  * height comes from `controlSize`.
  */
 export function buttonClasses(variant: ButtonVariant = 'secondary'): string {
-  return `inline-flex ${CONTROL_HEIGHT} items-center justify-center gap-2 rounded-md border px-3 py-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-text-theme-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-deep focus-visible:outline-none ${variantClasses[variant]}`;
+  return `inline-flex ${CONTROL_HEIGHT} items-center justify-center gap-2 rounded-control border px-3 py-1 text-sm font-normal transition-colors focus-visible:ring-2 focus-visible:ring-text-theme-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-deep focus-visible:outline-none ${variantClasses[variant]}`;
 }
 
 export function Button({

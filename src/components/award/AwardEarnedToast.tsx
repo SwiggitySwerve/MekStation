@@ -85,7 +85,7 @@ export function AwardEarnedToast({
       } `}
     >
       <div
-        className={`bg-surface-base/95 relative overflow-hidden border backdrop-blur-sm ${rarityBorder} rounded-xl shadow-2xl ${rarityGlow} `}
+        className={`bg-surface-base/95 relative overflow-hidden border backdrop-blur-sm ${rarityBorder} rounded-box shadow-2xl ${rarityGlow} `}
       >
         {/* Gradient accent at top */}
         <div
@@ -103,17 +103,17 @@ export function AwardEarnedToast({
           <div className="flex items-start gap-3">
             {/* Award Icon */}
             <div
-              className={`h-12 w-12 flex-shrink-0 rounded-full border-2 ${rarityBg} flex items-center justify-center text-lg font-bold uppercase ${rarityColor} ${isLegendary ? 'ring-offset-surface-base ring-2 ring-amber-400/30 ring-offset-1' : ''} `}
+              className={`h-12 w-12 flex-shrink-0 rounded-full border-2 ${rarityBg} text-card flex items-center justify-center uppercase ${rarityColor} ${isLegendary ? 'ring-offset-surface-base ring-2 ring-amber-400/30 ring-offset-1' : ''} `}
             >
               {iconLetter}
             </div>
 
             {/* Text Content */}
             <div className="min-w-0 flex-1">
-              <p className="text-accent mb-1 text-xs font-medium tracking-wider uppercase">
+              <p className="text-accent mb-1 text-xs font-normal tracking-wider uppercase">
                 Award Earned!
               </p>
-              <h4 className="text-text-theme-primary truncate text-base font-bold">
+              <h4 className="text-text-theme-primary text-card truncate">
                 {award.name}
               </h4>
               <p className="text-text-theme-muted mt-0.5 truncate text-xs">
@@ -139,7 +139,7 @@ export function AwardEarnedToast({
           {/* Rarity Badge */}
           <div className="mt-3 flex items-center justify-between">
             <span
-              className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium tracking-wider uppercase ${rarityBg} ${rarityColor} `}
+              className={`rounded-tag inline-flex items-center px-2 py-0.5 text-xs font-normal tracking-wider uppercase ${rarityBg} ${rarityColor} `}
             >
               {RARITY_LABELS[award.rarity]}
             </span>
@@ -197,7 +197,7 @@ export function AwardToastContainer({
         <ContainedToast key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
       {waiting > 0 && (
-        <p className="bg-surface-base border-border-theme-subtle text-text-theme-primary pointer-events-auto rounded-lg border px-3 py-2 text-sm shadow-lg">
+        <p className="bg-surface-base border-edge-box text-text-theme-primary rounded-control pointer-events-auto border px-3 py-2 text-sm shadow-lg">
           And {waiting} more {waiting === 1 ? 'award' : 'awards'}.
         </p>
       )}

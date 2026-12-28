@@ -113,8 +113,7 @@ function BattleScreen({
       chosen={session.config.optionalRules}
     />
   );
-  const live = session.currentState.sequencedTurns;
-  const board = (
+  return (
     <SoloBattleBoard
       session={session}
       playerAdapted={playerAdapted}
@@ -135,22 +134,6 @@ function BattleScreen({
       onOpponent={() => void submit({ kind: 'StepOpponent', ...position })}
       onSimulate={() => void submit({ kind: 'Simulate', ...position })}
     />
-  );
-  if (live) return board;
-  return (
-    <PageLayout
-      title="Campaign Battle"
-      maxWidth="wide"
-      headerContent={returnButton}
-    >
-      <ErrorNotice controller={controller} />
-      {/* The board comes first so the map and its units fit the first
-          desktop screen. The frozen rules stay one scroll below. */}
-      <div className="space-y-4">
-        {board}
-        {rules}
-      </div>
-    </PageLayout>
   );
 }
 
@@ -201,16 +184,20 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
       subtitle={'Solo Operations · ' + formatCampaignDate(desk.currentDate)}
       backLink="/gameplay/campaigns"
       backLabel="Campaigns"
-      maxWidth="wide"
       headerContent={
-        <Button variant="ghost" disabled={busy} onClick={reload}>
+        <Button
+          variant="ghost"
+          className="max-sm:quiet-start"
+          disabled={busy}
+          onClick={reload}
+        >
           Refresh Campaign
         </Button>
       }
     >
       <ErrorNotice controller={controller} />
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]">
-        <div className="min-w-0 space-y-5">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]">
+        <div className="min-w-0 space-y-4">
           {earlierReview && (
             <Notice tone="info">
               This is the review saved from your earlier request. Cancel it
@@ -317,7 +304,7 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
           )}
           <SoloRosterPanel desk={desk} />
         </div>
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-4">
           <SoloRulesPanel desk={desk} busy={busy} onSave={submit} />
           <SoloOptionsPanel desk={desk} busy={busy} onSave={submit} />
           <SoloCampaignHistory desk={desk} busy={busy} onOpen={onOpen} />

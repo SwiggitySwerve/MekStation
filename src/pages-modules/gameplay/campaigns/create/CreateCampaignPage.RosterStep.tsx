@@ -56,10 +56,10 @@ export function RosterStep({
     <CampaignPanel
       title="Configure Roster"
       note="Select BattleMechs, vehicles, aircraft, infantry and battle armor and assign pilots for your campaign."
-      className="mx-auto max-w-3xl"
+      className="max-w-3xl"
     >
       <div className="mb-6 space-y-3">
-        <h3 className="text-text-theme-primary text-sm font-medium">
+        <h3 className="text-text-theme-primary text-sm font-semibold">
           Units ({selectedUnits.length})
         </h3>
 
@@ -71,7 +71,7 @@ export function RosterStep({
             {selectedUnits.map((unit) => (
               <li
                 key={unit.id}
-                className="border-border-theme-subtle bg-surface-base/50 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
+                className="bg-surface-raised/40 rounded-control flex flex-wrap items-center justify-between gap-2 px-3 py-2"
                 data-testid={`roster-unit-${unit.id}`}
                 data-unit-ref={unit.unitRef ?? ''}
                 data-unit-source={unit.unitSource ?? ''}
@@ -83,7 +83,7 @@ export function RosterStep({
                       {unit.tonnage}t
                     </Badge>
                   )}
-                  <span className="text-text-theme-primary text-sm font-medium">
+                  <span className="text-text-theme-primary text-sm font-normal">
                     {unit.name}
                   </span>
                 </div>
@@ -113,13 +113,13 @@ export function RosterStep({
             ))}
           </ul>
         ) : (
-          <p className="border-border-theme text-text-theme-secondary rounded-lg border border-dashed px-3 py-4 text-center text-sm">
+          <p className="text-text-theme-secondary py-3 text-sm">
             No units yet. Add a stock template, a catalog unit or a saved design
             below.
           </p>
         )}
 
-        <h3 className="text-text-theme-primary pt-2 text-sm font-medium">
+        <h3 className="text-text-theme-primary pt-2 text-sm font-semibold">
           Stock Templates
         </h3>
         {/* Rows, not choice cards: each press adds another copy. */}
@@ -187,7 +187,7 @@ export function RosterStep({
 
       <div>
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-text-theme-primary text-sm font-medium">
+          <h3 className="text-text-theme-primary text-sm font-semibold">
             Pilots ({selectedPilots.length})
           </h3>
           <Button
@@ -255,7 +255,7 @@ export function RosterStep({
             })}
           </ul>
         ) : (
-          <p className="border-border-theme text-text-theme-secondary rounded-lg border border-dashed px-3 py-4 text-center text-sm">
+          <p className="text-text-theme-secondary py-3 text-sm">
             No pilots yet. Add pilots to crew your units.
           </p>
         )}

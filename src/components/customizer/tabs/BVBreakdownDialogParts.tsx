@@ -36,7 +36,7 @@ export function BreakdownSectionTitle({
 
 /** A horizontal rule between two groups of rows. */
 export function BreakdownDivider(): React.ReactElement {
-  return <div className="border-border-theme-subtle my-3 border-t" />;
+  return <div className="border-edge-box my-3 border-t" />;
 }
 
 /** A label, with an optional note in brackets, and its value at the right. */

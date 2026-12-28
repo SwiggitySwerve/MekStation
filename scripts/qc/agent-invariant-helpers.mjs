@@ -117,7 +117,6 @@ export const ICON_ARTWORK = [
   'src/components/gameplay/CritHitOverlay.tsx',
   'src/components/gameplay/DamageFloater.tsx',
   'src/components/gameplay/DeploymentZonePreview.tsx',
-  'src/components/gameplay/FacingPicker.dial.tsx',
   'src/components/gameplay/FacingPicker.tsx',
   'src/components/gameplay/HexMapDisplay/HexMapDisplay.layers.tsx',
   'src/components/gameplay/HexMapDisplay/HexMapDisplay.mpLegendGlyphs.tsx',

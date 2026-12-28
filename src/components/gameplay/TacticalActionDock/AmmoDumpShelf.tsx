@@ -1,12 +1,19 @@
 /**
- * The ammunition dump orders while the unit chooses its shots. The Orders
- * panel that holds them at other times cannot be opened then, and one button
- * per bin is too many to stand on the board, so they open from one button
- * beside the unit.
+ * The ammunition dump orders, in every phase. One button per bin is too many
+ * to stand on the board, so they open from one button beside the unit.
  */
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+
+/** The menu of a phone shows the bins, not the button that opened them. */
+function showBins(shelf: HTMLDetailsElement): void {
+  const menu = shelf.closest('[data-phone-menu] > div');
+  const bins = shelf.lastElementChild;
+  if (shelf.open && menu && bins)
+    menu.scrollTop +=
+      bins.getBoundingClientRect().top - menu.getBoundingClientRect().top;
+}
 
 export function AmmoDumpShelf({
   children,
@@ -15,17 +22,19 @@ export function AmmoDumpShelf({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <details data-icon-order>
+    <details
+      data-icon-order
+      onToggle={(event) => showBins(event.currentTarget)}
+    >
       <summary
         aria-label="Dump Ammunition"
         title="Dump Ammunition"
-        className="bg-tactical-surface/90 text-tactical-text flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full px-3 text-[13px]"
+        className="text-tactical-text-strong grid size-11 cursor-pointer list-none place-items-center rounded-(--control-radius)"
       >
-        <AppIcon name="trash" size="inline" />
-        {/* A phone drops the words (CompactBattle.module.css). */}
-        <span data-order-words>Dump Ammunition</span>
+        <AppIcon name="trash" className="size-5" />
       </summary>
-      <div className="mt-1 flex max-h-48 max-w-60 flex-col items-start gap-1 overflow-y-auto [&_button]:text-left [&_button]:!whitespace-normal">
+      {/* Five rows of 44px and a part of the sixth, which says that more follow. */}
+      <div className="mt-1 flex max-h-64 max-w-64 flex-col items-start gap-1 overflow-y-auto [&_button]:max-w-full [&_button]:!whitespace-nowrap">
         {children}
       </div>
     </details>

@@ -10,22 +10,19 @@ interface CompendiumLayoutProps {
   children: React.ReactNode;
   /** The search or button of the page, on the right of the title. */
   headerActions?: React.ReactNode;
-  maxWidth?: 'default' | 'wide' | 'full';
+  /** `narrow` is for reading. */
+  maxWidth?: 'default' | 'narrow';
 }
-
-const widths = { default: 'narrow', wide: 'default', full: 'full' } as const;
 
 /** A page of the compendium: the shared page frame with the trail back to the hub. */
 export function CompendiumLayout({
   breadcrumbs = [],
   headerActions,
-  maxWidth = 'default',
   ...page
 }: CompendiumLayoutProps): React.ReactElement {
   return (
     <PageLayout
       {...page}
-      maxWidth={widths[maxWidth]}
       headerContent={headerActions}
       breadcrumbs={
         breadcrumbs.length

@@ -93,10 +93,10 @@ export function DailyBattleAuditFeed({
 
   return (
     <div
-      className="border-border-theme-subtle bg-surface-raised mb-6 rounded-lg border p-4"
+      className="border-edge-box bg-surface-raised rounded-box mb-6 border p-4"
       data-testid="daily-battle-audit-feed"
     >
-      <h3 className="text-text-theme-primary mb-3 text-base font-semibold">
+      <h3 className="text-text-theme-primary text-card mb-3">
         Battle Audit Feed
       </h3>
       {visible.map((entry) => (

@@ -50,9 +50,9 @@ export function LobbyShell({
       >
         Back to games
       </Link>
-      <h1 className="mt-4 text-2xl font-semibold">Peer-to-Peer Lobby</h1>
+      <h1 className="text-page mt-4">Peer-to-Peer Lobby</h1>
       <ModeAvailabilityNotice mode="p2p" />
-      <p className="border-border-theme-subtle bg-surface-deep mt-6 rounded-lg border p-4">
+      <p className="border-edge-box bg-surface-deep rounded-box mt-6 border p-4">
         {children}
       </p>
     </div>

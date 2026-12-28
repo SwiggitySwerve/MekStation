@@ -74,7 +74,7 @@ export function CleanTechLocationContent(
         x={center.x}
         y={pos.y + frontHeight / 2 + 5}
         textAnchor="middle"
-        className="pointer-events-none fill-white font-bold"
+        className="pointer-events-none fill-white font-semibold"
         style={{ fontSize: pos.width < 40 ? '14px' : '18px' }}
       >
         {current}
@@ -150,7 +150,7 @@ export function CleanTechLocationContent(
             x={center.x}
             y={rearY + rearHeight / 2 + 6}
             textAnchor="middle"
-            className="pointer-events-none fill-white font-bold"
+            className="pointer-events-none fill-white font-semibold"
             style={{ fontSize: '14px' }}
           >
             {rear}

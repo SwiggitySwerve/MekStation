@@ -21,13 +21,13 @@ export function GmCampaignLedgerStatusCards({
         <p className="text-text-theme-secondary text-xs uppercase">
           Campaign balance
         </p>
-        <p className="text-text-theme-primary mt-1 text-2xl font-semibold">
+        <p className="text-text-theme-primary text-section mt-1">
           {balanceLabel}
         </p>
       </Card>
       <Card className="p-4" data-testid="gm-ledger-approval-status">
         <p className="text-text-theme-secondary text-xs uppercase">Approval</p>
-        <p className="text-text-theme-primary mt-1 text-lg font-semibold">
+        <p className="text-text-theme-primary text-card mt-1">
           {approvalStatus}
         </p>
       </Card>

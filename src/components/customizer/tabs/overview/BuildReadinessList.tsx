@@ -64,7 +64,7 @@ export function BuildReadinessList({
           {title}
         </Heading>
         <p
-          className="flex flex-wrap items-center gap-x-1.5 text-sm font-medium"
+          className="flex flex-wrap items-center gap-x-2 text-sm font-normal"
           data-testid={`${idPrefix}-summary`}
           data-state={status.state}
         >
@@ -90,9 +90,7 @@ export function BuildReadinessList({
         </p>
       </div>
       {/* The phone card gives its heading block room before the first row. */}
-      <ul
-        className={`divide-border-theme-subtle divide-y ${compact ? 'mt-3' : 'mt-1'}`}
-      >
+      <ul className={`divide-edge-box divide-y ${compact ? 'mt-3' : 'mt-1'}`}>
         {rows.map((row) => {
           const tabLabel = getTabLabel(row.tabId);
           const needsAction = row.severity !== 'ok';
@@ -114,7 +112,7 @@ export function BuildReadinessList({
                 />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-text-theme-primary text-sm font-medium">
+                <p className="text-text-theme-primary text-sm font-normal">
                   <span className="sr-only">
                     {SEVERITY_WORD[row.severity]}:{' '}
                   </span>
@@ -126,7 +124,7 @@ export function BuildReadinessList({
                 </p>
                 {row.detail && !compact && (
                   <p
-                    className={`${BUILD_STATUS_KIND_TEXT_CLASS[row.detailSeverity ?? 'warning']} text-[13px] leading-[18px]`}
+                    className={`${BUILD_STATUS_KIND_TEXT_CLASS[row.detailSeverity ?? 'warning']} text-xs leading-[18px]`}
                   >
                     {row.detail}
                   </p>
@@ -140,7 +138,7 @@ export function BuildReadinessList({
                   type="button"
                   onClick={() => onNavigate(row.tabId)}
                   aria-label={`${row.label}: go to ${tabLabel}`}
-                  className={`hover:border-border-theme hover:bg-surface-raised focus-visible:ring-accent inline-flex min-h-11 w-fit shrink-0 items-center gap-1 rounded border border-transparent bg-transparent !px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${compact ? 'col-start-2 -my-1.5 -ml-2 justify-self-start' : 'col-start-2 -ml-2 justify-self-start sm:-mr-3 sm:ml-0'} ${
+                  className={`hover:border-border-theme-strong hover:bg-surface-raised focus-visible:ring-accent rounded-control inline-flex min-h-11 w-fit shrink-0 items-center gap-1 border border-transparent bg-transparent !px-2 text-sm font-normal transition-colors focus-visible:ring-2 focus-visible:outline-none ${compact ? 'col-start-2 -my-1 -ml-2 justify-self-start' : 'col-start-2 -ml-2 justify-self-start sm:-mr-3 sm:ml-0'} ${
                     needsAction
                       ? 'text-text-theme-primary'
                       : 'text-text-theme-secondary hover:text-text-theme-primary'

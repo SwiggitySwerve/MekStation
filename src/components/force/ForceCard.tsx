@@ -8,7 +8,7 @@
 import Link from 'next/link';
 import React from 'react';
 
-import { Card, Badge } from '@/components/ui';
+import { Badge, Card, cardLinkClasses } from '@/components/ui';
 import {
   IForce,
   ForceType,
@@ -101,11 +101,7 @@ export function ForceCard({
     totalSlots > 0 ? Math.round((readyCount / totalSlots) * 100) : 0;
 
   return (
-    <Card
-      variant="interactive"
-      data-testid={testId}
-      className="relative h-full"
-    >
+    <Card variant="interactive" data-testid={testId} className="h-full">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h3 className="text-text-theme-primary min-w-0 font-semibold [overflow-wrap:anywhere]">
           {href ? (
@@ -116,7 +112,7 @@ export function ForceCard({
               prefetch={false}
               onClick={onOpen}
               aria-label={`${force.name}, ${getForceTypeName(force.forceType)}, ${getStatusLabel(force.status)}`}
-              className="focus-visible:after:ring-accent after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2"
+              className={cardLinkClasses}
             >
               {force.name}
             </Link>
@@ -142,13 +138,13 @@ export function ForceCard({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <div className="flex items-center gap-1">
           <span className="text-text-theme-secondary">BV:</span>
-          <span className="text-accent font-mono font-bold">
+          <span className="text-accent font-mono font-semibold">
             {stats.totalBV.toLocaleString()}
           </span>
         </div>
         <div className="flex items-center gap-1">
           <span className="text-text-theme-secondary">Tonnage:</span>
-          <span className="text-text-theme-primary font-mono font-bold">
+          <span className="text-text-theme-primary font-mono font-semibold">
             {stats.totalTonnage}t
           </span>
         </div>

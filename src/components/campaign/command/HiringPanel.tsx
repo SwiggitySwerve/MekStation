@@ -248,7 +248,7 @@ export function HiringPanel({
         if (members.length === 0) return null;
         return (
           <section key={group} className="space-y-2">
-            <h2 className="text-text-theme-primary text-base font-semibold">
+            <h2 className="text-text-theme-primary text-card">
               {group} ({members.length})
             </h2>
             <ul className="space-y-2">

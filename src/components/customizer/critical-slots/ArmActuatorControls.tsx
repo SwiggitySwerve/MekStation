@@ -57,7 +57,7 @@ export function ArmActuatorControls({
   const refusals = new Set(controls.map(({ refusal }) => refusal));
 
   return (
-    <div className="border-border-theme flex flex-wrap gap-2 border-t p-1">
+    <div className="border-edge-box flex flex-wrap gap-2 border-t p-1">
       {controls.map(({ part, installed, text, refusal }) => (
         <Button
           key={part}

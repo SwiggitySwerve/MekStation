@@ -1,7 +1,6 @@
-import Link from 'next/link';
-
 import type { ChassisTechBase, IChassisEntry } from '@/types/unit/ChassisIndex';
 
+import { PressCard } from '@/components/ui';
 import { Card } from '@/components/ui/Card';
 import { enumWords } from '@/pages-modules/units/unitWords';
 
@@ -42,20 +41,19 @@ export function ChassisDetail({
           </div>
         </dl>
       </Card>
-      <h3 className="text-text-theme-primary mb-2 text-lg font-semibold">
+      <h3 className="text-text-theme-primary text-card mb-2">
         Variants ({chassis.variants.length})
       </h3>
       <p className="text-text-theme-secondary mb-4 text-sm">
         The catalog includes unofficial designs. Check the rules level on each
         variant.
       </p>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {chassis.variants.map((variant) => (
           <li key={variant.unitId}>
-            <Link
-              prefetch={false}
+            <PressCard
               href={`/compendium/units/${encodeURIComponent(variant.unitId)}`}
-              className="border-border-theme-subtle bg-surface-base/50 hover:border-accent focus-visible:ring-accent block h-full rounded-xl border p-4 focus-visible:ring-2"
+              className="block h-full"
             >
               <span className="text-accent font-semibold">
                 {chassis.name} {variant.name}
@@ -70,7 +68,7 @@ export function ChassisDetail({
                   : 'Rules level unspecified'}
                 {variant.role ? ` · ${variant.role}` : ''}
               </span>
-            </Link>
+            </PressCard>
           </li>
         ))}
       </ul>

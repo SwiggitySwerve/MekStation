@@ -40,6 +40,11 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import {
+  BATTLE_KINDS,
+  openUnitSheet,
+} from './addInteractiveCombatCoreUI.smoke.test-helpers';
+
 const OWN = 'unit-player-1';
 const ENEMY = 'unit-opponent-1';
 const SECOND_ENEMY = 'unit-opponent-2';
@@ -103,16 +108,20 @@ function fogSession({
       ...base.currentState,
       phase,
       ...(fogOfWar && {
-        fogView: fogViewOf(
-          {
-            [ENEMY]: {
-              seen: enemyInView,
-              lastKnown: { position: SEEN_AT, facing: Facing.South },
+        fogView: {
+          ...fogViewOf(
+            {
+              [ENEMY]: {
+                seen: enemyInView,
+                lastKnown: { position: SEEN_AT, facing: Facing.South },
+              },
+              ...(secondEnemy && { [SECOND_ENEMY]: { seen: true } }),
             },
-            ...(secondEnemy && { [SECOND_ENEMY]: { seen: true } }),
-          },
-          GameSide.Player,
-        ),
+            GameSide.Player,
+          ),
+          // The view names the acting unit in the phases that have one.
+          activeUnitId: phase === GamePhase.Heat ? null : OWN,
+        },
       }),
       units: {
         [OWN]: {
@@ -196,19 +205,41 @@ function expectNoLiveEnemyState(panel: HTMLElement): void {
   expect(html).not.toMatch(/(^|[^-\d])2,0\b/);
 }
 
-describe('desktop tray with a fogged enemy selected', () => {
-  it('shows the last-known contact instead of live state', () => {
-    renderLayout(fogSession(), ENEMY);
+/** The battle with its turn order, and the sheet the player opens from it. */
+function openSheet(
+  session: IGameSession,
+  selectedUnitId: string,
+  unitId?: string,
+): HTMLElement {
+  useGameplayStore.setState({ session });
+  renderLayout(session, selectedUnitId, interactiveSessionStub(session));
+  return openUnitSheet(unitId);
+}
 
-    const tray = screen.getByTestId('record-sheet-panel');
-    expectNoLiveEnemyState(tray);
-    expect(within(tray).getByText(LAST_KNOWN_LABEL)).toBeInTheDocument();
-    expect(tray).toHaveTextContent(ENEMY_NAME);
-    expect(tray).toHaveTextContent('-2,-3');
-  });
+afterEach(() => {
+  // Unmount before resetting, so the reset re-renders no mounted layout.
+  cleanup();
+  useGameplayStore.getState().reset();
 });
 
-describe('narrow record-sheet drawer with a fogged enemy selected', () => {
+describe('sheet of a fogged enemy on a wide screen', () => {
+  it.each(BATTLE_KINDS)(
+    'shows the last-known contact instead of live state in %s',
+    (_name, kind) => {
+      const sheet = openSheet(kind(fogSession()), ENEMY, ENEMY);
+
+      expectNoLiveEnemyState(
+        within(sheet).getByTestId('tactical-unit-inspector'),
+      );
+      expect(within(sheet).queryByTestId('record-sheet')).toBeNull();
+      expect(within(sheet).getByText(LAST_KNOWN_LABEL)).toBeVisible();
+      expect(sheet).toHaveTextContent(ENEMY_NAME);
+      expect(sheet).toHaveTextContent('-2,-3');
+    },
+  );
+});
+
+describe('sheet of a fogged enemy on a narrow screen', () => {
   const mmFn = window.matchMedia as jest.Mock;
   const originalImpl = mmFn.getMockImplementation();
   const originalInnerWidth = window.innerWidth;
@@ -297,16 +328,21 @@ describe('narrow record-sheet drawer with a fogged enemy selected', () => {
     },
   );
 
-  it('shows the last-known contact instead of the live record sheet', () => {
-    renderLayout(fogSession(), ENEMY);
-    fireEvent.click(screen.getByTestId('record-sheet-drawer-toggle'));
+  it.each(BATTLE_KINDS)(
+    'shows the last-known contact instead of the live record sheet in %s',
+    (_name, kind) => {
+      const sheet = openSheet(kind(fogSession()), ENEMY, ENEMY);
 
-    const drawer = screen.getByTestId('record-sheet-drawer');
-    expectNoLiveEnemyState(drawer);
-    expect(within(drawer).getByText(LAST_KNOWN_LABEL)).toBeInTheDocument();
-    expect(drawer).toHaveTextContent(ENEMY_NAME);
-    expect(drawer).toHaveTextContent('-2,-3');
-  });
+      expect(screen.getByTestId('compact-battle')).toContainElement(sheet);
+      expectNoLiveEnemyState(
+        within(sheet).getByTestId('tactical-unit-inspector'),
+      );
+      expect(within(sheet).queryByTestId('record-sheet')).toBeNull();
+      expect(within(sheet).getByText(LAST_KNOWN_LABEL)).toBeVisible();
+      expect(sheet).toHaveTextContent(ENEMY_NAME);
+      expect(sheet).toHaveTextContent('-2,-3');
+    },
+  );
 });
 
 describe('action dock with a fogged enemy selected', () => {
@@ -368,14 +404,44 @@ describe('a unit the roster does not list (unknown owner)', () => {
     expect(screen.queryByTestId(`unit-token-${UNLISTED}`)).toBeNull();
   });
 
-  it('drives no commands and no record sheet when selected under fog', () => {
+  it('drives no commands when selected under fog', () => {
     renderLayout(fogSession({ withUnlistedUnit: true }), UNLISTED);
 
     expect(standUpDisabledReason()).toHaveTextContent('No unit is active.');
-    const tray = screen.getByTestId('record-sheet-panel');
-    expect(within(tray).queryByTestId('record-sheet')).toBeNull();
-    expect(within(tray).queryByTestId('inspector-target')).toBeNull();
   });
+
+  it.each(BATTLE_KINDS)(
+    'opens no record sheet when selected under fog in %s',
+    (_name, kind) => {
+      // Heat has no acting unit, so the unit button follows the selection.
+      const session = (fogOfWar: boolean) =>
+        kind(
+          fogSession({
+            fogOfWar,
+            withUnlistedUnit: true,
+            phase: GamePhase.Heat,
+          }),
+        );
+      const hidden = session(true);
+      useGameplayStore.setState({ session: hidden });
+      const mounted = renderLayout(
+        hidden,
+        UNLISTED,
+        interactiveSessionStub(hidden),
+      );
+      expect(screen.getByTestId('compact-focus')).toBeVisible();
+      expect(screen.queryByTestId('compact-unit')).toBeNull();
+      fireEvent.click(screen.getByTestId('compact-status'));
+      expect(screen.queryByTestId(`rail-unit-${UNLISTED}`)).toBeNull();
+      expect(screen.queryByTestId('record-sheet')).toBeNull();
+      expect(screen.queryByTestId('inspector-target')).toBeNull();
+      mounted.unmount();
+
+      const open = session(false);
+      renderLayout(open, UNLISTED, interactiveSessionStub(open));
+      expect(screen.getByTestId('compact-unit')).toBeVisible();
+    },
+  );
 
   it('is drawn as before when fog is off', () => {
     renderLayout(fogSession({ fogOfWar: false, withUnlistedUnit: true }), OWN);
@@ -395,12 +461,6 @@ describe('turn rail with a fogged enemy', () => {
   function railToken(unitId: string): HTMLElement {
     return screen.getByTestId(`rail-unit-${unitId}`);
   }
-
-  afterEach(() => {
-    // Unmount before resetting, so the reset re-renders no mounted layout.
-    cleanup();
-    useGameplayStore.getState().reset();
-  });
 
   it.each([
     ['prone', { prone: true }],
@@ -442,38 +502,31 @@ describe('turn rail with a fogged enemy', () => {
   });
 });
 
-describe('controls: full panels where the viewer may see the unit', () => {
-  it('keeps the full record sheet and commands for an own unit under fog', () => {
-    renderLayout(fogSession(), OWN);
+describe.each(BATTLE_KINDS)(
+  'controls: full panels where the viewer may see the unit, in %s',
+  (_name, kind) => {
+    it('keeps the full record sheet and commands for an own unit under fog', () => {
+      const sheet = openSheet(kind(fogSession()), OWN);
 
-    const tray = screen.getByTestId('record-sheet-panel');
-    expect(within(tray).getByTestId('record-sheet')).toBeInTheDocument();
-    expect(within(tray).getByTestId('heat-display')).toBeInTheDocument();
-    expect(within(tray).queryByText(LAST_KNOWN_LABEL)).toBeNull();
-    expect(standUpDisabledReason()).toHaveTextContent(
-      'Unit is not prone or hull-down.',
-    );
-  });
+      expect(within(sheet).getByTestId('record-sheet')).toBeVisible();
+      expect(within(sheet).getByTestId('heat-display')).toBeInTheDocument();
+      expect(within(sheet).queryByText(LAST_KNOWN_LABEL)).toBeNull();
+      expect(standUpDisabledReason()).toHaveTextContent(
+        'Unit is not prone or hull-down.',
+      );
+    });
 
-  it('keeps the target inspector for a visible enemy under fog', () => {
-    renderLayout(fogSession({ enemyInView: true }), ENEMY);
+    it.each([
+      ['a visible enemy under fog', { enemyInView: true }],
+      ['a distant enemy when fog is off', { fogOfWar: false }],
+    ])('keeps the target inspector for %s', (_enemy, options) => {
+      const sheet = openSheet(kind(fogSession(options)), ENEMY, ENEMY);
 
-    const tray = screen.getByTestId('record-sheet-panel');
-    expect(within(tray).getByTestId('inspector-target')).toBeInTheDocument();
-    expect(
-      within(tray).getByTestId('inspector-damage-band'),
-    ).toBeInTheDocument();
-    expect(within(tray).queryByText(LAST_KNOWN_LABEL)).toBeNull();
-  });
-
-  it('keeps the target inspector for a distant enemy when fog is off', () => {
-    renderLayout(fogSession({ fogOfWar: false }), ENEMY);
-
-    const tray = screen.getByTestId('record-sheet-panel');
-    expect(within(tray).getByTestId('inspector-target')).toBeInTheDocument();
-    expect(
-      within(tray).getByTestId('inspector-damage-band'),
-    ).toBeInTheDocument();
-    expect(within(tray).queryByText(LAST_KNOWN_LABEL)).toBeNull();
-  });
-});
+      expect(within(sheet).getByTestId('inspector-target')).toBeVisible();
+      expect(
+        within(sheet).getByTestId('inspector-damage-band'),
+      ).toBeInTheDocument();
+      expect(within(sheet).queryByText(LAST_KNOWN_LABEL)).toBeNull();
+    });
+  },
+);

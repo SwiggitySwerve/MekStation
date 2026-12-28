@@ -227,13 +227,13 @@ export function ResetConfirmationDialog({
               type="button"
               aria-pressed={selectedOption.id === option.id}
               onClick={() => setSelectedOption(option)}
-              className={`w-full rounded-lg border p-4 text-left transition-colors ${
+              className={`rounded-box w-full border p-4 text-left transition-colors ${
                 selectedOption.id === option.id
                   ? 'border-accent bg-accent/10'
-                  : 'border-border-theme hover:border-border-theme-subtle'
+                  : 'border-edge-press hover:border-border-theme-strong'
               }`}
             >
-              <div className="text-text-theme-primary font-medium">
+              <div className="text-text-theme-primary font-normal">
                 {option.title}
               </div>
               <div className="text-text-theme-secondary mt-1 text-sm">
@@ -243,9 +243,9 @@ export function ResetConfirmationDialog({
           ))}
 
           {/* Impact preview */}
-          <div className="border-border-theme-subtle mt-4 grid grid-cols-2 gap-4 border-t pt-4">
+          <div className="border-edge-box mt-4 grid grid-cols-2 gap-4 border-t pt-4">
             <div>
-              <h4 className="mb-2 text-sm font-medium text-red-400">
+              <h4 className="mb-2 text-sm font-semibold text-red-400">
                 What Gets Removed
               </h4>
               <ul className="space-y-1">
@@ -261,7 +261,7 @@ export function ResetConfirmationDialog({
               </ul>
             </div>
             <div>
-              <h4 className="mb-2 text-sm font-medium text-green-400">
+              <h4 className="mb-2 text-sm font-semibold text-green-400">
                 What Gets Preserved
               </h4>
               <ul className="space-y-1">

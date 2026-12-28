@@ -2,6 +2,7 @@ import React from 'react';
 
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import {
+  LOCATION_ROW,
   locationGrid,
   SHEET_DAMAGE_CHIP,
   SHEET_TONE,
@@ -57,7 +58,7 @@ export function LocationStatusRow({
   return (
     <div
       role="row"
-      className={`px-2.5 py-1.5 ${destroyed ? 'bg-[#ff7a66]/[0.06]' : ''}`}
+      className={`${LOCATION_ROW} ${destroyed ? 'bg-[#ff7a66]/[0.06]' : ''}`}
       data-testid={`location-row-${location}`}
     >
       <div

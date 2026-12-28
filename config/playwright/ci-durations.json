@@ -17,6 +17,7 @@
     "armor-capacity.spec.ts": 15598,
     "armor-design-consistency.spec.ts": 11317,
     "attack-intent-composer-journey.spec.ts": 2608,
+    "battle-controls-everywhere.spec.ts": 162100,
     "battle-controls-overlap.spec.ts": 13800,
     "battle-view-3d.spec.ts": 29604,
     "campaign-acquisition-browser.spec.ts": 7200,

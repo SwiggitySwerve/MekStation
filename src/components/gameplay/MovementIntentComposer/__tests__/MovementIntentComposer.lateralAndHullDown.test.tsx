@@ -1,7 +1,7 @@
 /**
  * Focused UI tests for `MovementIntentComposer` rendering of G2 (implicit
- * hull-down exit / prone stand-up cost row, total, Walk/Run affordability, and
- * Forced Run / Lock-In gating).
+ * hull-down exit / prone stand-up in the route price, Walk/Run affordability,
+ * and Forced Run / Lock-In gating).
  *
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
  * - `megamek/src/megamek/common/moves/MoveStep.java:2433-2447, 3177-3186`
@@ -38,6 +38,7 @@ import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import type { IMovementComposerContext } from '../composer.types';
 
 import { MovementIntentComposer } from '../MovementIntentComposer';
+import { routePrices } from './routePrices.test-helpers';
 
 const ORIGIN = { q: 0, r: 0 };
 const N1 = { q: 0, r: -1 };
@@ -99,7 +100,7 @@ function makeComposerContext(
   };
 }
 
-describe('MovementIntentComposer — G2 hull-down exit UI ledger & budget parity', () => {
+describe('MovementIntentComposer — G2 hull-down exit price & budget parity', () => {
   const cap: IMovementCapability = {
     walkMP: 3,
     runMP: 5,
@@ -112,7 +113,7 @@ describe('MovementIntentComposer — G2 hull-down exit UI ledger & budget parity
     useGameplayStore.getState().reset();
   });
 
-  it('shows Exit Hull Down (2 MP), total 5 MP, Walk over by 2, and Forced Run for N1 + 2-hexside final turn', () => {
+  it('prices the hull-down exit (2 MP) with N1 and a 2-hexside final turn: 5 MP, too much for Walk, so Forced Run', () => {
     const hullDownUnit = makeUnit({ hullDown: true, prone: false });
     const leg: ILocomotionLeg = {
       from: { hex: ORIGIN, facingChange: 0 },
@@ -133,25 +134,7 @@ describe('MovementIntentComposer — G2 hull-down exit UI ledger & budget parity
       />,
     );
 
-    expect(
-      screen.getByTestId('ledger-row-implicit-hull-down-exit'),
-    ).toHaveTextContent('Exit Hull Down');
-    expect(
-      screen.getByTestId('ledger-row-implicit-hull-down-exit'),
-    ).toHaveAttribute('data-ledger-row-mp', '2');
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '5 MP',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveAttribute(
-      'data-budget-affordability',
-      'over',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveTextContent(
-      'Walk 3 (over by 2)',
-    );
-    expect(screen.getByTestId('ledger-budget-run')).toHaveTextContent(
-      'Run 5 (0 left)',
-    );
+    expect(routePrices()).toEqual({ run: '5 of 5 MP' });
     expect(screen.queryByTestId('budget-option-walk')).not.toBeInTheDocument();
     expect(screen.getByTestId('budget-forced-badge-run')).toBeInTheDocument();
   });
@@ -192,14 +175,7 @@ describe('MovementIntentComposer — G2 hull-down exit UI ledger & budget parity
       />,
     );
 
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '2 MP',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveTextContent(
-      'Walk 2 (0 left)',
-    );
-    expect(screen.getByTestId('budget-option-walk')).toBeInTheDocument();
-    expect(screen.getByTestId('budget-option-run')).toBeInTheDocument();
+    expect(routePrices()).toEqual({ walk: '2 of 2 MP', run: '2 of 3 MP' });
     expect(
       screen.queryByTestId('budget-forced-badge-run'),
     ).not.toBeInTheDocument();

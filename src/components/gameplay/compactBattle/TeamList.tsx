@@ -15,7 +15,7 @@ import {
   railStatusLabel,
 } from '../TacticalTurnRail/TacticalTurnRail.status';
 import { pilotInName } from '../unitDesignNames';
-import styles from './CompactBattle.module.css';
+import { battleStyles as styles } from './battleStyles';
 import teamStyles from './TeamList.module.css';
 
 interface ITeamListProps {
@@ -110,7 +110,7 @@ export function TeamList({
           <li key={id}>
             <button
               type="button"
-              className={teamStyles.item}
+              className={`${teamStyles.item} ${styles.teamButton}`}
               data-unit-id={id}
               data-side={side}
               tabIndex={id === tabStop ? 0 : -1}

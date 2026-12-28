@@ -177,155 +177,161 @@ export function FlightOrders({
 
   return frame(
     <>
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        {speeds ? (
-          <Field caption="Velocity">
-            <Stepper
-              label="Velocity"
-              className="w-36"
-              value={orders.velocity}
-              min={speeds.min}
-              max={speeds.max}
-              disabled={disabled}
-              onChange={(velocity) => change({ velocity })}
-            />
-          </Field>
-        ) : (
-          <Field caption="Hexes">
-            <Stepper
-              label="Hexes"
-              className="w-36"
-              value={orders.hexes ?? 0}
-              min={0}
-              max={SPHEROID_HEXES}
-              disabled={disabled}
-              onChange={(hexes) => change({ hexes })}
-            />
-          </Field>
-        )}
-        <Field caption="Altitude">
-          <Stepper
-            label="Altitude"
-            className="w-36"
-            value={orders.altitude}
-            min={1}
-            max={MAX_ALTITUDE}
-            disabled={disabled}
-            onChange={(altitude) => change({ altitude })}
-          />
-        </Field>
-        {afterHexes !== undefined && (
-          <div className="flex flex-wrap items-end gap-2">
-            <Field caption="Turn After">
+      <div className="contents" data-flight-options>
+        <div
+          className="flex flex-wrap items-end gap-x-4 gap-y-2"
+          data-flight-settings
+        >
+          {speeds ? (
+            <Field caption="Velocity">
               <Stepper
-                label="Turn After"
+                label="Velocity"
                 className="w-36"
-                value={afterHexes}
-                min={legal[0]}
-                max={legal.at(-1)}
+                value={orders.velocity}
+                min={speeds.min}
+                max={speeds.max}
                 disabled={disabled}
-                onChange={(next) =>
-                  setTurnAt(
-                    (next > afterHexes
-                      ? legal.find((hex) => hex >= next)
-                      : [...legal].reverse().find((hex) => hex <= next)) ??
-                      afterHexes,
-                  )
-                }
+                onChange={(velocity) => change({ velocity })}
               />
             </Field>
-            <div className="flex gap-2">
-              {(['left', 'right'] as const).map((direction) => (
-                <Button
-                  key={direction}
-                  type="button"
+          ) : (
+            <Field caption="Hexes">
+              <Stepper
+                label="Hexes"
+                className="w-36"
+                value={orders.hexes ?? 0}
+                min={0}
+                max={SPHEROID_HEXES}
+                disabled={disabled}
+                onChange={(hexes) => change({ hexes })}
+              />
+            </Field>
+          )}
+          <Field caption="Altitude">
+            <Stepper
+              label="Altitude"
+              className="w-36"
+              value={orders.altitude}
+              min={1}
+              max={MAX_ALTITUDE}
+              disabled={disabled}
+              onChange={(altitude) => change({ altitude })}
+            />
+          </Field>
+          {afterHexes !== undefined && (
+            <div className="flex flex-wrap items-end gap-2">
+              <Field caption="Turn After">
+                <Stepper
+                  label="Turn After"
+                  className="w-36"
+                  value={afterHexes}
+                  min={legal[0]}
+                  max={legal.at(-1)}
+                  disabled={disabled}
+                  onChange={(next) =>
+                    setTurnAt(
+                      (next > afterHexes
+                        ? legal.find((hex) => hex >= next)
+                        : [...legal].reverse().find((hex) => hex <= next)) ??
+                        afterHexes,
+                    )
+                  }
+                />
+              </Field>
+              <div className="flex gap-2" data-flight-turns>
+                {(['left', 'right'] as const).map((direction) => (
+                  <Button
+                    key={direction}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() =>
+                      change({
+                        turns: [...orders.turns, { afterHexes, direction }],
+                      })
+                    }
+                  >
+                    {direction === 'left' ? 'Turn Left' : 'Turn Right'}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {orders.turns.length > 0 && (
+          <ul aria-label="Ordered Turns" className="flex flex-wrap gap-2">
+            {orders.turns.map((turn, index) => (
+              <li
+                key={index}
+                className="border-tactical-border flex items-center gap-1 rounded-md border pl-2"
+              >
+                {turn.direction === 'left' ? 'Left' : 'Right'} after{' '}
+                {plural(turn.afterHexes, 'hex', 'hexes')}
+                <IconButton
+                  icon="close"
+                  label={`Remove Turn ${index + 1}`}
                   disabled={disabled}
                   onClick={() =>
                     change({
-                      turns: [...orders.turns, { afterHexes, direction }],
+                      turns: orders.turns.filter((_, at) => at !== index),
                     })
                   }
-                >
-                  {direction === 'left' ? 'Turn Left' : 'Turn Right'}
-                </Button>
-              ))}
-            </div>
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {orders.entry && (
+          <div className="flex flex-wrap gap-2">
+            <Select
+              label="Entry Hex"
+              disabled={disabled}
+              value={`${orders.entry.position.q},${orders.entry.position.r}`}
+              options={entries.map(({ position: { q, r } }) => ({
+                value: `${q},${r}`,
+                label: `${q}, ${r}`,
+              }))}
+              onChange={(event) => {
+                const next = entries.find(
+                  ({ position: { q, r } }) =>
+                    `${q},${r}` === event.target.value,
+                );
+                const held = orders.entry?.facing;
+                const facing =
+                  held !== undefined && next?.facings.includes(held)
+                    ? held
+                    : next?.facings[0];
+                if (next && facing !== undefined)
+                  change({ entry: { position: next.position, facing } });
+              }}
+            />
+            <Select
+              label="Entry Facing"
+              disabled={disabled}
+              value={String(orders.entry.facing)}
+              options={(entry?.facings ?? []).map((facing) => ({
+                value: String(facing),
+                label: FACING_LABELS[facing],
+              }))}
+              onChange={(event) => {
+                const facing = entry?.facings.find(
+                  (each) => String(each) === event.target.value,
+                );
+                if (entry && facing !== undefined)
+                  change({ entry: { position: entry.position, facing } });
+              }}
+            />
           </div>
         )}
+
+        <BombLoads
+          unit={unit}
+          orders={orders}
+          disabled={disabled}
+          onChange={change}
+        />
       </div>
-
-      {orders.turns.length > 0 && (
-        <ul aria-label="Ordered Turns" className="flex flex-wrap gap-2">
-          {orders.turns.map((turn, index) => (
-            <li
-              key={index}
-              className="border-tactical-border flex items-center gap-1 rounded-md border pl-2"
-            >
-              {turn.direction === 'left' ? 'Left' : 'Right'} after{' '}
-              {plural(turn.afterHexes, 'hex', 'hexes')}
-              <IconButton
-                icon="close"
-                label={`Remove Turn ${index + 1}`}
-                disabled={disabled}
-                onClick={() =>
-                  change({
-                    turns: orders.turns.filter((_, at) => at !== index),
-                  })
-                }
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {orders.entry && (
-        <div className="flex flex-wrap gap-2">
-          <Select
-            label="Entry Hex"
-            disabled={disabled}
-            value={`${orders.entry.position.q},${orders.entry.position.r}`}
-            options={entries.map(({ position: { q, r } }) => ({
-              value: `${q},${r}`,
-              label: `${q}, ${r}`,
-            }))}
-            onChange={(event) => {
-              const next = entries.find(
-                ({ position: { q, r } }) => `${q},${r}` === event.target.value,
-              );
-              const held = orders.entry?.facing;
-              const facing =
-                held !== undefined && next?.facings.includes(held)
-                  ? held
-                  : next?.facings[0];
-              if (next && facing !== undefined)
-                change({ entry: { position: next.position, facing } });
-            }}
-          />
-          <Select
-            label="Entry Facing"
-            disabled={disabled}
-            value={String(orders.entry.facing)}
-            options={(entry?.facings ?? []).map((facing) => ({
-              value: String(facing),
-              label: FACING_LABELS[facing],
-            }))}
-            onChange={(event) => {
-              const facing = entry?.facings.find(
-                (each) => String(each) === event.target.value,
-              );
-              if (entry && facing !== undefined)
-                change({ entry: { position: entry.position, facing } });
-            }}
-          />
-        </div>
-      )}
-
-      <BombLoads
-        unit={unit}
-        orders={orders}
-        disabled={disabled}
-        onChange={change}
-      />
 
       {plan.ok ? (
         <>
@@ -343,7 +349,7 @@ export function FlightOrders({
         <Notice>{plan.reason}.</Notice>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-flight-actions>
         <Button
           type="button"
           variant="primary"

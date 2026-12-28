@@ -22,6 +22,7 @@ import type { IBattleMission } from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
+import type { IMovementUsed } from '../overlays/waypointBadge';
 import type { WaypointLayerProps } from '../overlays/WaypointLayer';
 import type { IMovementTrace } from '../turnSequence/movementTraceModel';
 import type { IOverlayLayerAvailability } from './HexMapDisplay.optionalLayers';
@@ -114,9 +115,10 @@ export interface HexMapDisplayProps {
   boardOverride?: (context: MapBoardOverrideContext) => ReactNode;
   /** Refit an untouched camera when a new order changes the visible map area. */
   defaultFrameKey?: string | null;
-  /** Scripted boards only need the camera. Embedded boards can opt in
-   * to edge controls only when the full rail fits. */
-  edgeControls?: boolean | 'camera' | 'wide';
+  /** What an earlier move of this turn used of every price on the map. */
+  movementUsed?: IMovementUsed;
+  /** Scripted boards only need the camera. */
+  edgeControls?: boolean | 'camera';
   view3dToggle?: MapView3dToggleState;
   projectionMode?: MapProjectionMode;
   showCoordinates?: boolean;

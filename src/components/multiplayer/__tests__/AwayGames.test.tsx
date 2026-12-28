@@ -264,7 +264,7 @@ it.each(['following', 'needs-code'] as const)(
     games = [{ ...game, state }];
     render(<AwayGames />);
     const host = await screen.findByText(/Host at 192.168.1.20/);
-    expect(host.closest('.text-base')).not.toBeNull();
+    expect(host.closest('.text-sm')).not.toBeNull();
     if (state === 'needs-code')
       expect(
         screen.getByText(/Ask the host for a new invitation code/),
@@ -942,7 +942,7 @@ it('leads with the word then offers another request when approval is unconfirmed
     });
     const saved = screen.getByRole('list', { name: 'Games You Joined' });
     expect(word).toAppearBefore(saved);
-    expect(word).toHaveClass('block', 'text-3xl', 'text-accent');
+    expect(word).toHaveClass('block', 'text-page', 'text-accent');
     expect(screen.getByText('Check Word')).toAppearBefore(word);
     expect(word).toHaveTextContent(/^Cedar$/);
     expect(screen.getByRole('status')).toHaveTextContent(

@@ -115,19 +115,38 @@ function hosted(battle: ICampaignBattle, side = GameSide.Player) {
         : battle.deployment.opponentAdapted,
   };
 }
+function phoneEquipment() {
+  fireEvent.click(screen.getByTestId('compact-menu'));
+  fireEvent.click(screen.getByTestId('battle-equipment'));
+  expect(screen.getByTestId('compact-panel')).toHaveAttribute(
+    'data-battle-panel',
+    'equipment',
+  );
+}
+/** The torso comes first at every size. */
+function lockTorso() {
+  expect(screen.queryByTestId('attack-weapon-palette')).toBeNull();
+  expect(screen.getByTestId('attack-twist-control')).toBeVisible();
+  fireEvent.click(screen.getByTestId('lock-facing'));
+  expect(screen.queryByTestId('attack-twist-control')).toBeNull();
+}
 function aim() {
-  fireEvent.click(screen.getByTestId('weapon-wheel-grip'));
-  const gun = screen
-    .getAllByTestId(/^weapon-toggle-/)
-    .find((b) => b.hasAttribute('data-current'))!;
-  const id = gun.getAttribute('data-testid')!.slice('weapon-toggle-'.length);
-  fireEvent.click(gun);
-  const list = screen.getByTestId('compact-targets');
-  const target = within(list).getByRole('button', { name: /Target 1,/ });
-  fireEvent.click(target);
+  const phone = !!screen.queryByTestId('compact-round-bar');
+  lockTorso();
+  // Every weapon that reaches the picked enemy is ordered with it.
+  fireEvent.click(
+    within(screen.getByTestId('compact-targets')).getByRole('button', {
+      name: /Target 1,/,
+    }),
+  );
+  if (phone) fireEvent.click(screen.getByTestId('shot-details'));
   expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
-  expect(screen.getByTestId('volley-fire-button')).toBeEnabled();
-  return id;
+  if (phone) fireEvent.click(screen.getByTestId('compact-menu'));
+  const fire = screen.getByTestId('volley-fire-button');
+  expect(fire).toBeEnabled();
+  const count = Number(fire.textContent);
+  expect(count).toBeGreaterThan(0);
+  return count;
 }
 function openSeatDetails(label: 'Campaign' | 'Match Details') {
   fireEvent.click(screen.getByTestId('compact-menu'));
@@ -146,43 +165,68 @@ it.each([390, 1440])(
     render(<NetworkedGameSurface {...peer} />);
     const pass = () =>
       screen.queryByRole('button', { name: 'Pass Activation' });
-    const orders = screen.getByTestId('compact-orders');
-    expect(orders).toHaveAccessibleName(/Plot or stay/);
-    expect(orders).toHaveTextContent(phone ? /Move or Hold$/ : /Move$/);
-    expect(orders.querySelector('[data-icon-name="route"]')).toBeVisible();
-    expect(orders).toHaveClass('startMove', 'primaryMove');
+    // A phone opens the speeds; a wide board only says the step aloud.
+    const orders = screen.getByTestId(
+      phone ? 'compact-orders' : 'movement-step',
+    );
+    // The pad is there at once: nobody has to find it.
+    for (const name of [
+      'Step forward',
+      'Step backward',
+      'Turn left',
+      'Turn right',
+    ])
+      expect(screen.getByRole('button', { name })).toBeVisible();
+    expect(orders).toHaveTextContent(/Plot or stay/);
+    expect(orders).toHaveAttribute('data-move-step', 'plot-or-stay');
+    if (phone) {
+      expect(orders).toHaveAccessibleName(/Plot or stay/);
+      expect(orders).toHaveTextContent(/Move or Hold$/);
+      expect(
+        orders.querySelector('[data-icon-name="chevrons-right"]'),
+      ).toBeVisible();
+      expect(orders).toHaveClass('primaryMove');
+      expect(screen.getByTestId('compact-system-orders')).not.toBeVisible();
+      phoneEquipment();
+    }
     expect(screen.getByRole('button', { name: 'Shut Down' })).toBeEnabled();
+    if (phone) fireEvent.click(screen.getByTestId('compact-menu'));
     expect(pass()).toBeNull();
     const closed = () =>
       screen.queryByTestId('compact-hold')?.querySelector('button');
     if (phone) expect(closed()).toBeUndefined();
     else {
-      // The closed row of a wide board has the same order as the tools.
-      expect(closed()).toHaveTextContent('Hold');
+      expect(screen.queryByTestId('compact-orders')).toBeNull();
+      expect(closed()).toBeVisible();
       expect(closed()).toHaveAttribute(
         'title',
         expect.stringMatching(/^Hold Position · \S/),
       );
     }
-    fireEvent.click(orders);
-    expect(closed()).toBeUndefined();
     if (phone) {
+      fireEvent.click(orders);
+      // The same Hold as on a wide board, once the orders are open.
+      expect(closed()).toBeVisible();
       expect(orders).not.toHaveClass('primaryMove');
       // The quick tools hold Hold, so this button only names Move.
       expect(orders).toHaveTextContent(/Move$/);
-      // Turning folds the tools away again.
-      fireEvent.click(screen.getByTestId('facing-picker-trigger'));
+      // The pad stood here first. It makes room for the tools and comes back.
+      const pad = screen.getByTestId('facing-picker-trigger');
+      expect(pad).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(pad);
+      expect(pad).toHaveAttribute('aria-expanded', 'true');
       expect(orders).toHaveTextContent(/Move or Hold$/);
-      fireEvent.click(screen.getByTestId('facing-picker-trigger'));
+      fireEvent.click(orders);
+      expect(pad).toHaveAttribute('aria-expanded', 'false');
     }
     // Passing would leave the same unit behind, so only Hold is offered.
     expect(pass()).toBeNull();
     const hold = screen.getByRole('button', {
       name: 'Hold Position (lock in as Stationary)',
     });
-    expect(screen.getByText('End Move Here').parentElement).toContainElement(
-      hold,
-    );
+    expect(screen.getByTestId('compact-hold')).toContainElement(hold);
+    // Staying means one thing for this unit, so no words stand at the button.
+    expect(screen.queryByText(/End Move Here|^Lands$|^Stays Up$/)).toBeNull();
     // Neutral until it is chosen: only Move has the colour of the next step.
     expect(hold).toHaveAttribute('data-lock-tone', 'secondary');
     expect(hold).toHaveClass('text-tactical-text-strong');
@@ -204,7 +248,203 @@ it.each([390, 1440])(
   },
 );
 
-it('sends Hold, not Pass, from the closed row of a wide board', () => {
+const battlePanel = () =>
+  screen.getByTestId('compact-panel').getAttribute('data-battle-panel');
+
+describe.each([390, 1440])('taking back a drafted order at %i px', (width) => {
+  const undo = () => screen.queryByRole('button', { name: 'Undo last step' });
+  const hexes = () => screen.queryAllByTestId(/^waypoint-marker-/).length;
+  const hullDown = () =>
+    screen.getByTestId('posture-action-HULL_DOWN').getAttribute('aria-pressed');
+  const start = () => {
+    size(width, 844);
+    const peer = hosted(reach(GamePhase.Movement));
+    render(<NetworkedGameSurface {...peer} />);
+    const { q, r } = peer.mirrorSession.currentState.units[playerId].position;
+    return { peer, hex: (n: number) => `hex-${q}-${r - n}` };
+  };
+
+  it('takes the last posture first, then each hex, and is gone with the draft', () => {
+    const { peer, hex } = start();
+    expect(undo()).toBeNull();
+    fireEvent.click(screen.getByTestId(hex(1)));
+    fireEvent.click(screen.getByTestId(hex(2)));
+    if (width === 390) fireEvent.click(screen.getByTestId('compact-orders'));
+    expect(hexes()).toBe(2);
+    expect(hullDown()).toBe('false');
+    fireEvent.click(screen.getByTestId('posture-action-HULL_DOWN'));
+    expect(hexes()).toBe(2);
+    expect(hullDown()).toBe('true');
+
+    expect(undo()).toBe(screen.getByTestId('undo-step'));
+    expect(undo()).toBeVisible();
+    // A picture without words, away from the pad that made the draft.
+    expect(undo()).toHaveTextContent(/^$/);
+    expect(undo()).toHaveAttribute('title', 'Undo last step');
+    expect(screen.getByTestId('facing-picker-overlay')).not.toContainElement(
+      undo(),
+    );
+    fireEvent.click(undo()!);
+    expect(hexes()).toBe(2);
+    expect(hullDown()).toBe('false');
+    fireEvent.click(undo()!);
+    expect(hexes()).toBe(1);
+    fireEvent.click(undo()!);
+    expect(hexes()).toBe(0);
+    expect(undo()).toBeNull();
+    expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+  });
+
+  it('takes back a hex drafted after a posture before that posture', () => {
+    const { hex } = start();
+    fireEvent.click(screen.getByTestId(hex(1)));
+    if (width === 390) fireEvent.click(screen.getByTestId('compact-orders'));
+    fireEvent.click(screen.getByTestId('posture-action-HULL_DOWN'));
+    fireEvent.click(screen.getByTestId(hex(2)));
+    const drafted = () => [hexes(), hullDown()];
+    expect(drafted()).toEqual([2, 'true']);
+    fireEvent.click(undo()!);
+    expect(drafted()).toEqual([1, 'true']);
+    fireEvent.click(undo()!);
+    expect(drafted()).toEqual([1, 'false']);
+    fireEvent.click(undo()!);
+    expect(drafted()).toEqual([0, 'false']);
+    expect(undo()).toBeNull();
+  });
+
+  it('leaves out a posture its own button took back', () => {
+    const { hex } = start();
+    fireEvent.click(screen.getByTestId(hex(1)));
+    if (width === 390) fireEvent.click(screen.getByTestId('compact-orders'));
+    const posture = () => screen.getByTestId('posture-action-HULL_DOWN');
+    fireEvent.click(posture());
+    expect(hullDown()).toBe('true');
+    fireEvent.click(posture());
+    expect(hullDown()).toBe('false');
+    expect(hexes()).toBe(1);
+    fireEvent.click(undo()!);
+    expect(hexes()).toBe(0);
+    expect(undo()).toBeNull();
+  });
+
+  it('takes back a turn in place', () => {
+    const { peer } = start();
+    const facing = () =>
+      screen.getByTestId('facing-picker-trigger').getAttribute('aria-label');
+    const before = facing();
+    fireEvent.click(screen.getByRole('button', { name: 'Turn right' }));
+    expect(facing()).not.toBe(before);
+    fireEvent.click(undo()!);
+    expect(facing()).toBe(before);
+    expect(undo()).toBeNull();
+    expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+  });
+});
+
+it('keeps speeds and postures on a wide board from the first hex to Lock In', async () => {
+  size(1440, 900);
+  const peer = hosted(reach(GamePhase.Movement));
+  render(<NetworkedGameSurface {...peer} />);
+  const { q, r } = peer.mirrorSession.currentState.units[playerId].position;
+  const posture = () => screen.getByTestId('posture-action-HULL_DOWN');
+  const walk = () => screen.getByTestId('budget-option-walk');
+  const step = () =>
+    screen.getByTestId('movement-step').getAttribute('data-move-step');
+  const stands = () => {
+    expect(screen.queryByTestId('compact-orders')).toBeNull();
+    expect(battlePanel()).toBe('orders');
+    expect(posture()).toBeVisible();
+    // They are no opened panel: nothing else on the board gives way.
+    expect(screen.getByTestId('desktop-battle')).not.toHaveAttribute(
+      'data-panel',
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(battlePanel()).toBe('orders');
+    expect(posture()).toBeVisible();
+  };
+  expect(step()).toBe('plot-or-stay');
+  stands();
+  fireEvent.click(screen.getByTestId('hex-' + q + '-' + (r - 1)));
+  expect(step()).toBe('choose-mode');
+  stands();
+  expect(walk()).toBeVisible();
+  fireEvent.click(walk());
+  expect(step()).toBe('lock-in');
+  stands();
+  expect(walk()).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByTestId('movement-step')).toHaveTextContent(
+    /Edit route and facing/,
+  );
+
+  // Another panel takes their place, and gives it back however it closes.
+  const openers = [
+    ['compact-map', 'map'],
+    ['compact-menu', 'menu'],
+    ['compact-unit', 'unit'],
+  ] as const;
+  for (const [opener, name] of openers)
+    for (const close of ['Escape', 'opener']) {
+      fireEvent.click(screen.getByTestId(opener));
+      expect(battlePanel()).toBe(name);
+      expect(posture()).not.toBeVisible();
+      expect(walk()).not.toBeVisible();
+      // The commit stands outside the panel and stays.
+      expect(screen.getByTestId('movement-lock-in-btn')).toBeVisible();
+      if (close === 'Escape') fireEvent.keyDown(window, { key: 'Escape' });
+      else fireEvent.click(screen.getByTestId(opener));
+      expect(battlePanel()).toBe('orders');
+      expect(posture()).toBeVisible();
+      expect(walk()).toHaveAttribute('aria-pressed', 'true');
+    }
+  expect(peer.onSendGameIntent).not.toHaveBeenCalled();
+});
+
+it('gives the speeds back to their button once a wide board becomes a phone', () => {
+  size(1440, 900);
+  render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+  expect(battlePanel()).toBe('orders');
+  size(390, 844);
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  expect(battlePanel()).toBeNull();
+  expect(screen.getByTestId('posture-action-HULL_DOWN')).not.toBeVisible();
+  fireEvent.click(screen.getByTestId('compact-orders'));
+  expect(screen.getByTestId('posture-action-HULL_DOWN')).toBeVisible();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(battlePanel()).toBeNull();
+});
+
+it.each([390, 1440])(
+  'opens the movement key and the map key from the View tools at %i px',
+  async (width) => {
+    size(width, 844);
+    render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
+    await act(async () => {});
+    const key = () => screen.queryByRole('button', { name: 'Map Key' });
+    // Neither lies over the board or among the movement tools.
+    expect(key()).toBeNull();
+    expect(screen.queryByTestId('mp-legend')).toBeNull();
+    if (width === 390) fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByTestId('compact-map'));
+    await act(async () => {});
+    const panel = screen.getByTestId('compact-panel');
+    expect(panel).toHaveAttribute('data-map-section', 'View');
+    expect(panel).toContainElement(key());
+    expect(key()).toBeVisible();
+    if (key()!.getAttribute('aria-expanded') === 'false')
+      fireEvent.click(key()!);
+    expect(panel).toContainElement(screen.getByTestId('mp-legend'));
+    expect(screen.getByTestId('mp-legend-walk')).toBeVisible();
+    expect(screen.getByTestId('mp-legend-walk')).toHaveTextContent(/Walk \d/);
+    // The other sections of the same tool have their own contents.
+    fireEvent.click(screen.getByTestId('compact-terrain'));
+    expect(key()).toBeNull();
+    expect(screen.queryByTestId('mp-legend')).toBeNull();
+  },
+);
+
+it('sends Hold, not Pass, from the row of a wide board', () => {
   size(1440, 900);
   const peer = hosted(reach(GamePhase.Movement));
   render(<NetworkedGameSurface {...peer} />);
@@ -247,6 +487,7 @@ it('offers a stuck unit only Pass and says why', () => {
 it('explains the zones, letters and + marks that stand on the map', async () => {
   render(<NetworkedGameSurface {...hosted(reach(GamePhase.Movement))} />);
   await act(async () => {});
+  phoneEquipment();
   const words = within(screen.getByRole('list', { name: 'Map Marks' }))
     .getAllByRole('listitem')
     .map((item) => item.textContent?.trim());
@@ -370,9 +611,9 @@ it('reviews hosted Eject and Concede beside the sender, never over the map', () 
   const concede = details.getByTestId('concede-button');
   fireEvent.click(concede);
   const review = details.getByRole('group', { name: 'Concede Match?' });
-  const movement = screen.getByTestId('compact-orders');
-  expect(movement).toBeEnabled();
-  expect(movement).not.toHaveClass('primaryMove');
+  // The move underneath stays open to the player.
+  expect(screen.getByRole('button', { name: /^Hold Position/ })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Step forward' })).toBeVisible();
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(within(review).getByTestId('concede-button-cancel')).toHaveFocus();
   fireEvent.click(details.getByTestId('concede-button-cancel'));
@@ -414,16 +655,23 @@ it.each([
     />,
   );
   fireEvent.click(screen.getByTestId('unit-token-' + playerId));
+  expect(screen.getByRole('tab', { name: 'Armor' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(screen.getByTestId('pilot-name')).not.toBeVisible();
+  fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+  expect(screen.getByTestId('pilot-name')).toBeVisible();
   expect(screen.getByTestId('record-sheet')).toHaveTextContent(expected);
 });
 
-it('uses the live wheel for the solo player and saves only the explicitly fired mount', () => {
+it('uses the live wheel for the solo player and saves only the explicitly fired volley', () => {
   const battle = reach(GamePhase.WeaponAttack);
   const props = solo(battle);
   const originalStore = useGameplayStore.getState();
   render(<SoloBattleBoard {...props} />);
   expect(screen.getByTestId('compact-battle')).toBeVisible();
-  const weapon = aim();
+  const count = aim();
   expect(props.onAction).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId('volley-fire-button'));
   expect(props.onAction).toHaveBeenCalledTimes(1);
@@ -432,7 +680,7 @@ it('uses the live wheel for the solo player and saves only the explicitly fired 
     kind: 'Attack',
     attackerId: playerId,
     targetId: opponentId,
-    weaponIds: [weapon],
+    weaponIds: Array(count).fill(expect.any(String)),
   });
   expect(useGameplayStore.getState()).toBe(originalStore);
   const accepted = resolveCampaignAction(battle, order, GameSide.Player);
@@ -447,6 +695,31 @@ it('uses the live wheel for the solo player and saves only the explicitly fired 
       recoverCampaignBattle(JSON.parse(JSON.stringify(saved))),
     ),
   ).toEqual(saved);
+});
+it('keeps the weapon menu and its orders after a wide screen with a chosen target becomes a phone', () => {
+  size(1380, 860);
+  render(<SoloBattleBoard {...solo(reach(GamePhase.WeaponAttack))} />);
+  lockTorso();
+  fireEvent.click(
+    within(screen.getByTestId('compact-targets')).getByRole('button', {
+      name: /Target 1,/,
+    }),
+  );
+  size(390, 844);
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  expect(screen.getByTestId('compact-round-bar')).toBeVisible();
+  expect(screen.queryByTestId('lock-facing')).toBeNull();
+  expect(screen.getByTestId('weapon-types')).toBeVisible();
+  const fire = screen.getByTestId('volley-fire-button');
+  const orders = fire.textContent;
+  // Going back lets go of the target, never of the facing already in use.
+  fireEvent.click(screen.getByTestId('attack-focused-target'));
+  expect(screen.queryByTestId('lock-facing')).toBeNull();
+  expect(screen.getByTestId('compact-targets')).toBeVisible();
+  expect(fire.textContent).toBe(orders);
+  expect(fire).toBeEnabled();
 });
 it('closes history and tools at a server pause, restoring the menu and draft on resume', () => {
   size(1380, 860);
@@ -494,7 +767,7 @@ it.each([390, 1380])(
     const { q, r } = battle.session.currentState.units[playerId].position;
     const view = render(<NetworkedGameSurface {...props} />);
     fireEvent.click(screen.getByTestId('hex-' + q + '-' + (r - 1)));
-    fireEvent.click(screen.getByTestId('compact-orders'));
+    if (width === 390) fireEvent.click(screen.getByTestId('compact-orders'));
     fireEvent.click(screen.getByTestId('budget-option-walk'));
     const lock = () => screen.getByTestId('movement-lock-in-btn');
     expect(lock()).toBeEnabled();
@@ -544,11 +817,11 @@ it('retains a priced shot while the campaign is busy, then clears it for the nex
   const battle = reach(GamePhase.WeaponAttack);
   const props = solo(battle);
   const view = render(<SoloBattleBoard {...props} />);
-  aim();
+  const count = aim();
   view.rerender(<SoloBattleBoard {...props} busy />);
   const fire = screen.getByTestId('volley-fire-button');
   expect(fire).toBeVisible();
-  expect(fire).toHaveTextContent('Fire 1');
+  expect(fire).toHaveTextContent(String(count));
   expect(fire).toBeDisabled();
   expect(fire).toHaveAccessibleDescription(/Waiting for the campaign/);
   fireEvent.click(fire);
@@ -631,12 +904,12 @@ it.each(['syncing', 'blocked'] as const)(
   },
 );
 
-it('sends an individual hosted shot once, waits for authority and preserves the draft on refusal', () => {
+it('sends a hosted volley once, waits for authority and preserves the draft on refusal', () => {
   const battle = reach(GamePhase.WeaponAttack);
   const props = hosted(battle);
   const before = JSON.stringify(battle.session);
   const view = render(<NetworkedGameSurface {...props} />);
-  const weapon = aim();
+  const count = aim();
   expect(props.onSendGameIntent).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId('volley-fire-button'));
   expect(props.onSendGameIntent).toHaveBeenCalledTimes(1);
@@ -650,7 +923,7 @@ it('sends an individual hosted shot once, waits for authority and preserves the 
     kind: 'Attack',
     attackerId: playerId,
     targetId: opponentId,
-    weaponIds: [weapon],
+    weaponIds: Array(count).fill(expect.any(String)),
   });
   expect(JSON.stringify(battle.session)).toBe(before);
   view.rerender(
@@ -659,7 +932,9 @@ it('sends an individual hosted shot once, waits for authority and preserves the 
       intentError={{ code: 'refused', reason: 'Adjust order' }}
     />,
   );
-  expect(screen.getByTestId('volley-fire-button')).toHaveTextContent('Fire 1');
+  expect(screen.getByTestId('volley-fire-button')).toHaveTextContent(
+    String(count),
+  );
   expect(screen.getByText(/Adjust order/)).toBeVisible();
 });
 it.each(['solo', 'host', 'guest'])(
@@ -725,7 +1000,7 @@ it('keeps campaign opponent steps separate from hosted waiting and never lets ob
     screen.queryByRole('button', { name: /resolve enemy activation/i }),
   ).toBeNull();
   view.rerender(<NetworkedGameSurface {...props} spectator />);
-  expect(screen.queryByTestId('weapon-wheel-grip')).toBeNull();
+  expect(screen.queryByTestId('attack-weapon-palette')).toBeNull();
   expect(screen.queryByTestId('movement-intent-composer')).toBeNull();
   expect(props.onSendGameIntent).not.toHaveBeenCalled();
 });
@@ -767,11 +1042,18 @@ it.each([
       watching,
     );
     expect(watching.closest('button')).toBeNull();
-    expect(screen.getByText('Rotate Map')).toBeVisible();
+    expect(screen.queryByText(/^Rotate( Map)?$/)).toBeNull();
+    for (const direction of ['left', 'right']) {
+      const arrow = screen.getByTestId('projection-rotate-' + direction);
+      expect(arrow).toHaveAccessibleName(
+        new RegExp('Rotate .* camera ' + direction),
+      );
+      expect(arrow).toHaveTextContent(/^$/);
+    }
     for (const order of [
       'compact-orders',
       'compact-pass',
-      'weapon-wheel-grip',
+      'attack-weapon-palette',
       'sp-advance-phase-button',
       'networked-action-bar',
     ])
@@ -823,15 +1105,8 @@ it('shows the same firing wheel, edge tools and roster on the full desktop in bo
     if (mode === 'hosted')
       view.rerender(<NetworkedGameSurface {...hosted(battle)} />);
     expect(screen.getByTestId('desktop-battle')).toBeVisible();
-    expect(screen.getByTestId('weapon-wheel-grip')).toBeVisible();
-    expect(screen.getByTestId('attack-twist-control')).toBeVisible();
-    expect(screen.getByTestId('volley-fire-button')).toBeDisabled();
     expect(screen.getByTestId('compact-terrain')).toBeVisible();
     expect(screen.getByTestId('compact-targeting')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Hold Fire' })).toBeEnabled();
-    expect(
-      screen.queryByRole('button', { name: 'Pass Activation' }),
-    ).toBeNull();
     fireEvent.click(screen.getByTestId('compact-focus'));
     expect(screen.getByTestId('compact-panel')).toHaveAttribute(
       'data-battle-panel',
@@ -841,6 +1116,14 @@ it('shows the same firing wheel, edge tools and roster on the full desktop in bo
     fireEvent.click(screen.getByTestId('compact-menu'));
     expect(screen.getByTestId('battle-layout-toggle')).toBeVisible();
     fireEvent.click(screen.getByTestId('compact-menu'));
+    lockTorso();
+    expect(screen.getByTestId('attack-weapon-palette')).toBeVisible();
+    expect(screen.getByTestId('volley-fire-button')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hold Fire' })).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Pass Activation' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit facing' }));
     aim();
   }
 });
@@ -902,6 +1185,8 @@ it.each(['solo', 'hosted'])(
         <NetworkedGameSurface {...peer} />
       ),
     );
+    // Before the torso is locked: nothing has to be chosen to hold fire.
+    expect(screen.getByTestId('lock-facing')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Hold Fire' }));
     const expected = { kind: 'Pass', unitId: playerId };
     if (mode === 'solo') {
@@ -923,7 +1208,7 @@ it('does not substitute a wildcard attack when the hosted design is unavailable'
   const props = hosted(reach(GamePhase.WeaponAttack));
   render(<NetworkedGameSurface {...props} playerAdapted={[]} />);
   expect(screen.getByText(/Unit data unavailable/)).toBeVisible();
-  expect(screen.queryByTestId('weapon-wheel-grip')).toBeNull();
+  expect(screen.queryByTestId('attack-weapon-palette')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
   expect(props.onSendGameIntent).toHaveBeenCalledTimes(1);
   expect(
@@ -933,6 +1218,33 @@ it('does not substitute a wildcard attack when the hosted design is unavailable'
       )[0] as import('@/types/gameplay').IGameIntent,
     ),
   ).toEqual({ kind: 'Pass', unitId: playerId });
+});
+
+it.each([
+  { turns: true as const, says: 'You can pass this activation.' },
+  { turns: undefined, says: 'You can end this phase.' },
+])('says what the button does while unit data is missing: $says', (match) => {
+  const props = hosted(reach(GamePhase.WeaponAttack));
+  const session = {
+    ...props.mirrorSession,
+    currentState: {
+      ...props.mirrorSession.currentState,
+      sequencedTurns: match.turns,
+    },
+  };
+  render(
+    <NetworkedGameSurface
+      {...props}
+      mirrorSession={session}
+      playerAdapted={[]}
+    />,
+  );
+  expect(screen.getByText(/Unit data unavailable/)).toHaveTextContent(
+    `Unit data unavailable. ${match.says}`,
+  );
+  expect(
+    screen.queryAllByRole('button', { name: 'Pass Activation' }),
+  ).toHaveLength(match.turns ? 1 : 0);
 });
 
 it('centers the map on the unit whose turn it is only when that setting is on', async () => {

@@ -18,7 +18,7 @@ export function VersionHistoryOutcome({
   return (
     <p
       role="status"
-      className="mb-6 rounded-xl border-2 border-emerald-500/70 bg-emerald-600/10 p-4 font-semibold text-emerald-400"
+      className="rounded-box mb-6 border-2 border-emerald-500/70 bg-emerald-600/10 p-4 font-semibold text-emerald-400"
     >
       {message}
     </p>
@@ -55,7 +55,7 @@ export function VersionHistoryViewNotice({
   return (
     <div
       data-testid="version-view-notice"
-      className="mb-6 flex flex-col gap-3 rounded-xl border-2 border-amber-500/70 bg-amber-500/10 p-4 [overflow-wrap:anywhere]"
+      className="rounded-box mb-6 flex flex-col gap-3 border-2 border-amber-500/70 bg-amber-500/10 p-4 [overflow-wrap:anywhere]"
     >
       <p role="status" className="text-text-theme-primary font-semibold">
         {message}
@@ -70,7 +70,7 @@ export function VersionHistoryViewNotice({
         <Link
           href={currentHref}
           prefetch={false}
-          className="border-border-theme text-text-theme-primary hover:border-accent focus-visible:ring-accent inline-flex min-h-11 items-center justify-center rounded-lg border px-3 text-sm font-medium focus-visible:ring-2"
+          className="border-edge-press text-text-theme-primary hover:border-accent focus-visible:ring-accent rounded-control inline-flex min-h-11 items-center justify-center border px-3 text-sm font-normal focus-visible:ring-2"
         >
           Back To Current Version
         </Link>

@@ -71,7 +71,7 @@ export function ActivityLogCard({
         <>
           <nav
             role="tablist"
-            className="border-border-theme -mb-px flex flex-wrap gap-1 border-b"
+            className="border-edge-box -mb-px flex flex-wrap gap-1 border-b"
           >
             {activityCategoriesFor(rows).map((cat) => (
               <button

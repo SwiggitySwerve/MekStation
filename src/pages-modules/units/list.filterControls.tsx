@@ -100,7 +100,7 @@ export function FilterPanel({
   onClearFilters,
 }: FilterPanelProps): React.ReactElement {
   return (
-    <div className="bg-surface-base/40 border-border-theme-subtle/50 animate-fadeIn mb-4 rounded-lg border p-3">
+    <div className="bg-surface-base/40 border-edge-box animate-fadeIn rounded-control mb-4 border p-3">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Select
           value={filters.unitType}
@@ -136,7 +136,11 @@ export function FilterPanel({
         />
       </div>
       {hasActiveFilters && (
-        <Button variant="ghost" className="mt-2" onClick={onClearFilters}>
+        <Button
+          variant="ghost"
+          className="quiet-start mt-2"
+          onClick={onClearFilters}
+        >
           Clear All
         </Button>
       )}

@@ -326,7 +326,7 @@ function CampaignStarmap({
       </div>
 
       <div
-        className="border-border-theme h-[60vh] w-full overflow-hidden rounded border sm:h-[600px]"
+        className="border-edge-box rounded-control h-[60vh] w-full overflow-hidden border sm:h-[600px]"
         data-testid="starmap-container"
       >
         <StarmapDisplay

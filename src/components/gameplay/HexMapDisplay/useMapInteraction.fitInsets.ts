@@ -95,10 +95,13 @@ function relativeFrame(
   };
 }
 
-/** A finished roster or inspector sits outside the map. Like the notices
- * inside it, the panel displaces labels without fitting the camera. */
+/** Phone tools, finished rosters and inspectors are siblings of the map.
+ * Displace labels around them without moving the player's camera. */
 function labelOverlays(root: Element) {
-  const scope = root.closest('[data-battle-root][data-finished]') ?? root;
+  const scope =
+    root.closest(
+      '[data-battle-root]:is([data-finished], [data-phone-battle])',
+    ) ?? root;
   return scope.querySelectorAll(LABEL_INSET_SELECTOR);
 }
 
@@ -120,6 +123,32 @@ function finishedDetails(root: Element) {
     ?.querySelector(':scope > [data-battle-panel="details"]');
 }
 
+/** Only an explicitly focused unit's own record may move the default view.
+ * Ordinary flyouts stay over the existing map and a manual camera stays put. */
+function focusedRecord(root: Element) {
+  return root
+    .closest('[data-battle-root][data-map-focus-inset]')
+    ?.querySelector(':scope > [data-battle-panel="unit"]');
+}
+
+/** Melee and flight orders must leave the units visible on every screen.
+ * Only the phone's calculation drawer replaces the aiming column. */
+function mapOrderPanel(root: Element) {
+  const battle = root.closest('[data-battle-root]');
+  switch (battle?.getAttribute('data-panel')) {
+    case 'volley':
+      return battle.hasAttribute('data-phone-battle')
+        ? battle.querySelector(':scope > [data-battle-panel="volley"]')
+        : null;
+    case 'orders':
+      return battle.querySelector(
+        ':scope > [data-battle-panel="orders"]:has([data-testid="physical-attack-panel"], [data-testid="flight-orders"])',
+      );
+    default:
+      return null;
+  }
+}
+
 function playerDetails(root: Element) {
   const panel = finishedDetails(root);
   if (!panel) return null;
@@ -138,7 +167,13 @@ interface IFitViewport {
 /** A concession can replace the live order controls with floating Details.
  * Fit around the sheet when it covers the field. A dock outside the map
  * takes no space. Include the result when a phone turns with Details open. */
-export function measureFitFrame(root: ParentNode, viewport: IFitViewport) {
+export function measureFitFrame(
+  root: ParentNode,
+  viewport: IFitViewport,
+): {
+  insets: ViewportFrame[];
+  refitDetails: boolean;
+} {
   const { width = 0, height = 0 } = viewport;
   const details = root instanceof Element && playerDetails(root);
   const includeResult =
@@ -150,13 +185,16 @@ export function measureFitFrame(root: ParentNode, viewport: IFitViewport) {
   const insets = Array.from(root.querySelectorAll(selector))
     .flatMap((el) => insetElements(el, 'fit'))
     .map((el) => relativeFrame(el, viewport));
-  if (details) {
-    const sheet = relativeFrame(details, viewport);
+  const panel =
+    details ||
+    (root instanceof Element && (focusedRecord(root) ?? mapOrderPanel(root)));
+  if (panel) {
+    const sheet = relativeFrame(panel, viewport);
     if (intersectsViewport(sheet, width, height)) insets.push(sheet);
   }
   // A dock also moves the rotation buttons up. Keep their new positions
   // even though the dock itself is already outside the map viewport.
-  return { insets, refitDetails: !!details };
+  return { insets, refitDetails: !!panel };
 }
 
 export function measureFitInsets(
@@ -191,12 +229,17 @@ export function observeFitInsets(
     const battle = root.closest('[data-battle-root]');
     if (battle) {
       children?.observe(battle, {
-        attributeFilter: battle.hasAttribute('data-finished')
-          ? ['data-finished', 'data-panel', 'data-battle-root']
-          : ['data-finished'],
+        attributeFilter: [
+          'data-battle-root',
+          'data-finished',
+          'data-phone-battle',
+          'data-map-focus-inset',
+          'data-panel',
+        ],
       });
     }
-    const details = finishedDetails(root);
+    const details =
+      finishedDetails(root) ?? focusedRecord(root) ?? mapOrderPanel(root);
     if (details) sizes?.observe(details);
     for (const overlay of labelOverlays(root)) {
       const group = overlay.getAttribute('data-map-label-inset') === 'group';

@@ -109,7 +109,7 @@ export function KeyMomentMarkers({
           type="button"
           data-testid={`key-moment-marker-${moment.id}`}
           data-event-type={moment.type}
-          className={`pointer-events-auto absolute top-0 h-full w-2 cursor-pointer rounded-sm transition-all duration-150 ${
+          className={`rounded-control pointer-events-auto absolute top-0 h-full w-2 cursor-pointer transition-all duration-150 ${
             MARKER_COLOR[moment.type]
           } opacity-80 hover:scale-110 hover:opacity-100`}
           style={{

@@ -43,12 +43,12 @@ function ConfiguredNeonOperatorDiagram(
 
   return (
     <div
-      className={`bg-surface-deep rounded-lg border border-cyan-900/50 p-4 ${className}`}
+      className={`bg-surface-deep rounded-box border border-cyan-900/50 p-4 ${className}`}
     >
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h3
-            className="text-lg font-semibold text-cyan-400"
+            className="text-card text-cyan-400"
             style={{ textShadow: '0 0 10px rgba(34, 211, 238, 0.5)' }}
           >
             ARMOR STATUS

@@ -35,10 +35,10 @@ function RegardBar({ regard }: { regard: number }): React.ReactElement {
   const width = `${(Math.min(60, Math.abs(regard)) / 60) * 50}%`;
   return (
     <div
-      className="bg-surface-deep relative h-2 w-full overflow-hidden rounded"
+      className="bg-surface-deep rounded-tag relative h-2 w-full overflow-hidden"
       aria-hidden="true"
     >
-      <span className="bg-border-theme absolute inset-y-0 left-1/2 w-px" />
+      <span className="bg-edge-box absolute inset-y-0 left-1/2 w-px" />
       <span
         className={`absolute inset-y-0 ${
           regard < 0 ? 'right-1/2 bg-red-500' : 'left-1/2 bg-emerald-500'

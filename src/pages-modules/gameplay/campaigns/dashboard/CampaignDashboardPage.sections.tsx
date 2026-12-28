@@ -36,7 +36,6 @@ export function CampaignNotFoundState({
     <PageLayout
       title="Campaign Not Found"
       subtitle="The requested campaign could not be found"
-      maxWidth="wide"
       backLink="/gameplay/campaigns"
       backLabel="Back to Campaigns"
     >
@@ -88,7 +87,7 @@ export function CampaignHeaderContent({
     <div className="flex flex-wrap items-center gap-4 max-sm:w-full max-sm:justify-between max-sm:gap-2">
       <div className="sm:text-right">
         <p className="text-text-theme-secondary text-sm">Current Date</p>
-        <p className="text-text-theme-primary text-lg font-semibold max-sm:text-base">
+        <p className="text-text-theme-primary text-card">
           <time
             dateTime={currentDate.toISOString().slice(0, 10)}
             data-testid="day-advance-current-date"

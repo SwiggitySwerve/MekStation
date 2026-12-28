@@ -307,12 +307,12 @@ export function UnitEditorWithRouting({
           issues={validation.result}
         />
         {!phonePreview && (
-          <div className="bg-surface-base border-border-theme shrink-0 border-b">
+          <div className="bg-surface-base border-edge-box shrink-0 border-b">
             <UnitInfoBanner stats={unitStats} compact status={mobileStatus} />
           </div>
         )}
         <div
-          className={`${workbenchStyles.sectionBar} bg-surface-base border-border-theme flex h-[45px] shrink-0 items-center gap-1 border-b px-1 sm:pl-0`}
+          className={`${workbenchStyles.sectionBar} bg-surface-base border-edge-box flex h-[45px] shrink-0 items-center gap-1 border-b px-1 sm:pl-0`}
           data-testid="customizer-section-bar"
         >
           <CustomizerTabs
@@ -331,7 +331,7 @@ export function UnitEditorWithRouting({
             </div>
           )}
           <UnitEditStatusSlot
-            className={`${workbenchStyles.editStatusSlot} border-border-theme shrink-0 md:border-l md:pl-2`}
+            className={`${workbenchStyles.editStatusSlot} border-edge-box shrink-0 md:border-l md:pl-2`}
           />
           {!isMobile && (
             <div className={workbenchStyles.statusControl}>

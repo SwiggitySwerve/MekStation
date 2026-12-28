@@ -98,8 +98,8 @@ function ModifierDisplay(): React.ReactElement {
 
   return (
     <Card>
-      <div className="border-border-theme border-b p-4">
-        <h3 className="text-text-theme-primary font-medium">
+      <div className="border-edge-box border-b p-4">
+        <h3 className="text-text-theme-primary font-semibold">
           Battle Modifiers
         </h3>
       </div>
@@ -107,17 +107,17 @@ function ModifierDisplay(): React.ReactElement {
         {modifiers.map((modifier) => (
           <div
             key={modifier.id}
-            className={`rounded p-3 ${
+            className={`rounded-control p-3 ${
               modifier.effect === 'positive'
                 ? 'border border-emerald-700/50 bg-emerald-900/30'
                 : modifier.effect === 'negative'
                   ? 'border border-red-700/50 bg-red-900/30'
-                  : 'border-border-theme bg-surface-base border'
+                  : 'border-edge-box bg-surface-base border'
             }`}
           >
             <div className="flex items-start gap-2">
               <div
-                className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded ${
+                className={`rounded-tag mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center ${
                   modifier.effect === 'positive'
                     ? 'bg-emerald-500/20 text-emerald-400'
                     : modifier.effect === 'negative'
@@ -134,7 +134,7 @@ function ModifierDisplay(): React.ReactElement {
                 )}
               </div>
               <div>
-                <p className="text-text-theme-primary text-sm font-medium">
+                <p className="text-text-theme-primary text-sm font-normal">
                   {modifier.name}
                 </p>
                 <p className="text-text-theme-muted mt-0.5 text-xs">
@@ -200,7 +200,7 @@ export function QuickGameReview(): React.ReactElement {
   return (
     <div className="mx-auto max-w-4xl p-4">
       <div className="mb-6">
-        <h2 className="text-text-theme-primary mb-2 text-xl font-semibold">
+        <h2 className="text-text-theme-primary text-section mb-2">
           Review Scenario
         </h2>
         <p className="text-text-theme-muted text-sm">
@@ -213,13 +213,13 @@ export function QuickGameReview(): React.ReactElement {
         <div className="p-6">
           <div className="mb-4 flex items-start justify-between">
             <div>
-              <h3 className="text-text-theme-primary text-lg font-semibold">
+              <h3 className="text-text-theme-primary text-card">
                 {scenario.template.name}
               </h3>
             </div>
             <div className="text-right">
               <p className="text-text-theme-muted text-xs">Turn Limit</p>
-              <p className="text-text-theme-primary font-medium">
+              <p className="text-text-theme-primary font-normal">
                 {scenario.turnLimit === 0
                   ? 'Unlimited'
                   : plural(scenario.turnLimit, 'turn')}
@@ -291,8 +291,8 @@ export function QuickGameReview(): React.ReactElement {
 
       {/* Victory conditions */}
       <Card className="mb-6">
-        <div className="border-border-theme border-b p-4">
-          <h3 className="text-text-theme-primary font-medium">
+        <div className="border-edge-box border-b p-4">
+          <h3 className="text-text-theme-primary font-semibold">
             Victory Conditions
           </h3>
         </div>

@@ -62,7 +62,7 @@ function renderList(options: readonly IPhysicalAttackOption[]): void {
 }
 
 describe('PhysicalAttackOptionList TN copy', () => {
-  it('shows a blocked TN instead of "Infinity" for non-finite rows, keeping the reason', () => {
+  it('explains a blocked attack once without a fictitious roll', () => {
     renderList([
       makeOption({
         attackType: 'kick',
@@ -73,15 +73,29 @@ describe('PhysicalAttackOptionList TN copy', () => {
     ]);
     const row = screen.getByTestId('physical-attack-option-kick-rightLeg');
     expect(row.textContent).not.toMatch(/infinity/i);
-    expect(row.textContent).toMatch(/TN blocked/);
+    expect(row).not.toHaveTextContent(/TN blocked/);
+    expect(row).not.toHaveClass('opacity-60');
     expect(row.textContent).toMatch(/Hip actuator destroyed/);
     expect(row.closest('li')?.getAttribute('aria-label')).not.toMatch(
       /infinity/i,
     );
-    expect(row.closest('li')?.getAttribute('aria-label')).toMatch(
-      /TN blocked.*disabled: Hip actuator destroyed/,
+    expect(row.closest('li')).toHaveAccessibleName(
+      /disabled: Hip actuator destroyed/,
     );
     expect(within(row).getByRole('button', { name: /Declare/ })).toBeDisabled();
+  });
+
+  it('keeps direct declarations available without highlighting competing actions', () => {
+    renderList([
+      makeOption({ finalToHit: 6 }),
+      makeOption({ finalToHit: 9, limb: 'rightArm' }),
+    ]);
+    const choices = screen.getAllByRole('button', { name: /^Declare/ });
+    expect(choices).toHaveLength(2);
+    for (const choice of choices) {
+      expect(choice).toBeEnabled();
+      expect(choice).not.toHaveClass('bg-accent');
+    }
   });
 
   it('keeps the real TN and damage for eligible rows', () => {

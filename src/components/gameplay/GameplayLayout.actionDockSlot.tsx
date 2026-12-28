@@ -16,13 +16,11 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 
-import { ActionBar } from './ActionBar';
 import {
   AttackIntentComposer,
   type IAttackComposerContext,
 } from './AttackIntentComposer';
 import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
-import { GmToolsLink } from './compactBattle/GmToolsLink';
 import { FlightOrders } from './FlightOrders/FlightOrders';
 import { unitToFly, unitToMove } from './FlightOrders/flightOrders.model';
 import { TakeOffButtons } from './FlightOrders/RunwayOrders';
@@ -101,11 +99,11 @@ export function GameplayActionDockSlot({
   // An aircraft in flight takes flight orders where the composer stands.
   const board = serverBattle?.source ?? interactiveSession;
   const flier =
-    board && isPlayerTurn && !(surface && shellMode === 'gm')
+    board && isPlayerTurn && shellMode !== 'gm'
       ? unitToFly(board.getSession(), selectedUnit?.id, playerSide, draft)
       : null;
   const mover =
-    board && isPlayerTurn && !flier && !(surface && shellMode === 'gm')
+    board && isPlayerTurn && !flier && shellMode !== 'gm'
       ? unitToMove(board.getSession(), selectedUnit?.id, playerSide)
       : null;
   const takeOffOrder = (
@@ -190,30 +188,8 @@ export function GameplayActionDockSlot({
           pendingUnitCount,
           phaseAdvanceLabel,
         })}
-        trailingActions={
-          surface ? undefined : shellMode === 'gm' ? (
-            <>
-              <div className="shrink-0 whitespace-nowrap max-lg:order-first max-lg:w-full">
-                <GmToolsLink />
-              </div>
-              {trailing}
-            </>
-          ) : (
-            trailing
-          )
-        }
       />
-      {surface && shellMode === 'gm' && <GmToolsLink />}
-      {surface && <BattleOutlet into="menu">{trailing}</BattleOutlet>}
-      <div className="hidden" data-testid="legacy-action-bar-mount">
-        <ActionBar
-          phase={actionContext.phase}
-          canUndo={false}
-          canAct={isPlayerTurn && commandGate?.available !== false}
-          enterOwnedByRail={hasPhaseAdvanceControl}
-          onAction={onAction}
-        />
-      </div>
+      <BattleOutlet into="menu">{trailing}</BattleOutlet>
     </>
   );
 }

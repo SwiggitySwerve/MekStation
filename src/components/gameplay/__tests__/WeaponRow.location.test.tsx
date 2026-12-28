@@ -80,20 +80,39 @@ describe('recordSheetWeaponLocationLabels', () => {
   );
 });
 
+it.each([
+  [1200, false, 'text-tactical-text'],
+  [301, false, 'text-tactical-text'],
+  [300, true, 'text-tactical-primary'],
+  [0, true, 'text-tactical-danger'],
+] as const)(
+  'keeps %i rounds and the correct warning with the mount',
+  (remaining, low, color) => {
+    render(
+      <WeaponRow
+        weapon={{
+          ...weapon('left_arm'),
+          ammoRemaining: remaining,
+          ammoMax: 1200,
+        }}
+      />,
+    );
+    const count = screen.getByTestId('weapon-ammo-w');
+    expect(count).toHaveTextContent(`Ammo ${remaining}/1200`);
+    expect(count).toHaveAttribute('data-ammo-low', String(low));
+    expect(count).toHaveClass(color);
+  },
+);
+
 describe('WeaponRow location cell', () => {
-  it('shows a code with the full name for assistive tech in both layouts', () => {
+  it('shares one code and full accessible name across both layouts', () => {
     render(<WeaponRow weapon={weapon('right_arm')} />);
-    for (const testId of ['weapon-location-w', 'weapon-location-w-mobile']) {
-      const cell = screen.getByTestId(testId);
-      expect(cell).toHaveAttribute('data-location', 'right_arm');
-      expect(cell).toHaveAttribute('title', 'Right Arm');
-      expect(cell).not.toHaveTextContent('right_arm');
-      expect(within(cell).getByText('RA')).toHaveAttribute(
-        'aria-hidden',
-        'true',
-      );
-      expect(within(cell).getByText('Right Arm')).toHaveClass('sr-only');
-    }
+    const cell = screen.getByTestId(/^weapon-location-/);
+    expect(cell).toHaveAttribute('data-location', 'right_arm');
+    expect(cell).toHaveAttribute('title', 'Right Arm');
+    expect(cell).not.toHaveTextContent('right_arm');
+    expect(within(cell).getByText('RA')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(cell).getByText('Right Arm')).toHaveClass('sr-only');
   });
 
   it('labels quad legs from the quad placement', () => {
@@ -104,14 +123,14 @@ describe('WeaponRow location cell', () => {
     expect(within(cell).getByText('Front Left Leg')).toHaveClass('sr-only');
   });
 
-  it('keeps a long unknown vehicle location whole, truncated only visually', () => {
+  it('keeps the whole unknown vehicle location available without hovering', () => {
     const location = 'Rear Left Sponson Turret';
     render(<WeaponRow weapon={weapon(location)} />);
     const cell = screen.getByTestId('weapon-location-w');
     expect(cell).toHaveTextContent(location);
     expect(cell).toHaveAttribute('title', location);
     expect(cell).toHaveAttribute('data-location', location);
-    expect(cell).toHaveClass('truncate');
+    expect(cell).not.toHaveClass('truncate');
     expect(within(cell).queryByText(location)).not.toHaveAttribute(
       'aria-hidden',
     );

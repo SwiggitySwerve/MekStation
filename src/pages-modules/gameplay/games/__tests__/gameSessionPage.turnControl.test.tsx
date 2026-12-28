@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
@@ -192,18 +193,12 @@ it('advances a completed physical activation queue to Heat in one press', async 
   useGameplayStore.getState().selectUnit('warhammer');
   render(<GameSessionPage />);
   await waitFor(() => expect(battle.getState().activationIndex).toBe(1));
-  expect(screen.getByTestId('sp-advance-phase-button')).toBeDisabled();
-  const tray = screen.getByTestId('record-sheet-panel');
-  expect(tray).toContainElement(
+  // The unit that has to act stands where the phase button comes back.
+  expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
+  fireEvent.click(screen.getByTestId('compact-orders'));
+  expect(screen.getByTestId('compact-panel')).toContainElement(
     screen.getByTestId('physical-attack-skip-button'),
   );
-  expect(tray).toContainElement(screen.getByTestId('record-sheet-unit-name'));
-  expect(
-    screen
-      .getByTestId('physical-attack-skip-button')
-      .compareDocumentPosition(screen.getByTestId('record-sheet-unit-name')) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
   fireEvent.click(screen.getByTestId('physical-attack-skip-button'));
   await waitFor(() => expect(battle.getState().activationIndex).toBe(3));
   expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
@@ -222,6 +217,7 @@ it('keeps the physical phase in place through animation-only parent recompositio
   useGameplayStore.getState().selectUnit('warhammer');
   render(<GameSessionPage />);
   await waitFor(() => expect(battle.getState().activationIndex).toBe(1));
+  fireEvent.click(screen.getByTestId('compact-orders'));
   fireEvent.click(screen.getByTestId('physical-attack-skip-button'));
   await waitFor(() => expect(battle.getState().activationIndex).toBe(3));
   expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
@@ -283,27 +279,40 @@ it('advances the real battle by exactly one phase per press', async () => {
   nativeConfirm.mockRestore();
 });
 
-it('retains the legacy hit-chance card using the authoritative target projection', async () => {
+it('shows the odds of the real target projection, not a number passed in', async () => {
   const battle = await createBattle();
   battle.advancePhase();
+  // The opponent shoots first.
+  battle.applyVolley('stinger-stg-3r', []);
   useGameplayStore.getState().setInteractiveSession(battle);
   useGameplayStore.getState().selectUnit('warhammer');
-  useGameplayStore.getState().selectAttackTarget('stinger-stg-3r');
+  useGameplayStore.setState({
+    interactivePhase: InteractivePhase.SelectTarget,
+    validTargetIds: ['stinger-stg-3r'],
+  });
   const store = useGameplayStore.getState();
   render(
     <GameplayLayout
       session={battle.getSession()}
       selectedUnitId="warhammer"
-      onUnitSelect={() => {}}
+      onUnitSelect={(id) => id && store.handleInteractiveTokenClick(id)}
       onAction={() => {}}
-      isPlayerTurn={false}
+      isPlayerTurn
       unitWeapons={store.unitWeapons}
       interactiveSession={battle}
-      interactivePhase={InteractivePhase.SelectWeapons}
+      interactivePhase={InteractivePhase.SelectTarget}
       hitChance={58}
     />,
   );
-  expect(screen.getByTestId('hit-chance-panel')).toHaveTextContent('72%');
+  fireEvent.click(screen.getByTestId('lock-facing'));
+  fireEvent.click(
+    within(screen.getByTestId('compact-targets')).getByRole('button', {
+      name: /stin-3r/,
+    }),
+  );
+  const odds = screen.getAllByTestId(/^weapon-chance-/);
+  expect(odds.map((chance) => chance.textContent)).toContain('72%');
+  expect(screen.queryByText('58%')).toBeNull();
 });
 
 it('hands the active mover the map automatically, previews the chosen gait and retains its locked route', async () => {

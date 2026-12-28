@@ -144,7 +144,7 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
     }
   }
   return (
-    <div className="border-border-theme-subtle mt-4 border-t pt-4 text-sm">
+    <div className="border-edge-box mt-4 border-t pt-4 text-sm">
       <Button
         disabled={busy}
         aria-expanded={open}

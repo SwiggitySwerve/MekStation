@@ -161,7 +161,7 @@ export function RecordSheetPreviewZoomControls({
           id={id}
           role="menu"
           aria-label="Sheet size"
-          className="bg-surface-base border-border-theme absolute top-full right-11 left-11 z-50 mt-1 min-w-40 rounded-md border p-1 shadow-xl max-sm:right-auto max-sm:left-0"
+          className="bg-surface-base border-edge-box rounded-control absolute top-full right-11 left-11 z-50 mt-1 min-w-40 border p-1 shadow-xl max-sm:right-auto max-sm:left-0"
           onKeyDown={(event) => {
             const items = Array.from(
               event.currentTarget.querySelectorAll<HTMLButtonElement>(
@@ -195,7 +195,7 @@ export function RecordSheetPreviewZoomControls({
               role="menuitemradio"
               aria-checked={mode === option.mode}
               tabIndex={-1}
-              className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded px-3! text-left text-sm! focus-visible:outline-2 aria-checked:font-semibold"
+              className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent rounded-tag flex min-h-11 w-full items-center justify-between gap-2 px-3! text-left text-sm! focus-visible:outline-2 aria-checked:font-semibold"
               onClick={() => {
                 option.action();
                 setOpen(false);

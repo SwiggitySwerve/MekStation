@@ -30,7 +30,7 @@ const COLUMNS: readonly DataColumn<IChassisEntry>[] = [
           prefetch={false}
           href={{ pathname: '/compendium/chassis', query: { chassis: id } }}
           shallow
-          className="text-text-theme-primary hover:text-accent flex items-center text-sm font-medium transition-colors pointer-coarse:min-h-11"
+          className="text-text-theme-primary hover:text-accent flex items-center text-sm font-normal transition-colors pointer-coarse:min-h-11"
         >
           {name}
         </Link>

@@ -15,7 +15,7 @@ import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.act
 import {
   networkedMoverContext,
   previewNetworkedMove,
-} from '@/lib/multiplayer/hostedMovementPlan';
+} from '@/lib/multiplayer/__tests__/hostedMovementPlan.test-helpers';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import {
   GameEventType,

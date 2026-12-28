@@ -63,9 +63,9 @@ const REFUSAL_MESSAGES: Readonly<Record<CoopMissionRefusalReason, string>> = {
 };
 
 const panelClass =
-  'border-border-theme-subtle bg-surface-raised/40 mb-6 rounded-lg border p-4';
+  'border-edge-box bg-surface-raised/40 mb-6 rounded-box border p-4';
 const linkClass =
-  'text-sm font-medium text-emerald-400 underline-offset-2 hover:underline';
+  'text-sm font-normal text-emerald-400 underline-offset-2 hover:underline';
 
 interface IRejoinLinksProps {
   readonly campaignId: string | null;
@@ -168,12 +168,12 @@ function CoopMissionTacticalSession({
     [session.mirrorEvents],
   );
   // Built-ins bound to campaign copies are adapted from those copies, read
-  // with this player's bearer; the list is fetched only once an
-  // alternating mirror exists for the planner to use it.
+  // with this player's bearer; the list is fetched only once a mirror
+  // exists for the planner to use it.
   const assigned = useCoopAssignedCatalogUnits({
     matchId,
     wireToken: credential.wireToken,
-    enabled: session.mirrorSession?.currentState.sequencedTurns === true,
+    enabled: session.mirrorSession !== null,
     fetchImpl,
   });
   const roster = useHostedBattleRoster({

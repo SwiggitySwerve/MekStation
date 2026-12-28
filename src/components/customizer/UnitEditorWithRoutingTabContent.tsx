@@ -79,7 +79,7 @@ function PlaceholderTab({ name }: { name: string }) {
   return (
     <div className="flex flex-1 items-center justify-center p-8">
       <div className="text-text-theme-secondary text-center">
-        <h3 className="mb-2 text-xl font-bold">{name}</h3>
+        <h3 className="text-section mb-2">{name}</h3>
         <p className="text-sm">This section is under development</p>
       </div>
     </div>

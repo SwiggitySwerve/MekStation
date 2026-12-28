@@ -312,8 +312,20 @@ export async function expectOnlyHostCanConcede(guest: Page): Promise<void> {
   await expect(guest.getByTestId('concede-button')).toHaveCount(0);
 }
 
+/** A host who only watches has their controls behind a button on the board. */
+export async function openGameMasterTools(host: Page): Promise<void> {
+  const side = host.getByTestId('networked-surface-side');
+  // A new activation closes the panel, so it may take a second click.
+  await expect(async () => {
+    if (await side.isVisible()) return;
+    await host.getByTestId('compact-details-action').click({ timeout: 2_000 });
+    await expect(side).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 /** The host concedes from the battle page. */
 export async function concede(host: Page, timeout?: number): Promise<void> {
+  await openGameMasterTools(host);
   await host.getByTestId('concede-button').click({ timeout });
   await host.getByTestId('concede-button-confirm').click({ timeout });
 }

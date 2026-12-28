@@ -21,7 +21,11 @@ export const SHEET_TONE = {
   orange: 'text-tactical-warning',
 } as const;
 
-/** Small-caps section and column label. */
+/** Readable column names shared by the armor and weapon tables. */
+export const SHEET_COLUMN_LABEL =
+  'text-xs leading-[1.25] font-semibold text-tactical-text-secondary';
+
+/** Small-caps section label. */
 export const SHEET_LABEL =
   'text-[10px] font-semibold tracking-[0.12em] uppercase text-tactical-text-muted';
 
@@ -37,7 +41,10 @@ export const SHEET_DAMAGE_CHIP =
  * and structure columns so every number lines up down the table.
  */
 export const LOCATION_GRID =
-  'grid grid-cols-[minmax(0,1fr)_3.25rem_3.25rem_4.75rem] items-baseline gap-x-2';
+  'grid grid-cols-[minmax(0,1fr)_3.25rem_3.25rem_4.75rem] items-baseline gap-x-2 @max-[20rem]/armor:grid-cols-[minmax(0,1fr)_2.625rem_2.5rem_4.25rem] @max-[20rem]/armor:gap-x-1';
+
+/** The heading and every armor row use the same inset in a narrow rail. */
+export const LOCATION_ROW = 'px-2.5 py-1.5 @max-[20rem]/armor:px-1';
 
 /** The same row for a unit with no rear armor column. */
 export const LOCATION_GRID_NO_REAR =

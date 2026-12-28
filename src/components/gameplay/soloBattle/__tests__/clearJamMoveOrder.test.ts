@@ -4,14 +4,12 @@
  */
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { GamePhase, MovementType } from '@/types/gameplay';
+import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
+import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import { MovementTraversalCommands } from '../../TacticalActionDock/commands/movementTraversalCommands';
-import {
-  previewMoveOrder,
-  reachableDestinations,
-} from '../soloBattleBoard.model';
 
 const ARGUS = 'battlemechs/4-clan-invasion/advanced/Argus AGS-4D';
 
@@ -29,29 +27,25 @@ it('offers a unit clearing a jam a walk, and refuses a run in plain words', () =
     runMP: battle.attacker.runMP,
     jumpMP: 0,
   };
-  const capabilities = new Map([['attacker', raw]]);
   const to = { q: unit.position.q, r: unit.position.r + 1 };
-  const preview = (type: MovementType.Walk | MovementType.Run) =>
-    previewMoveOrder(
-      session,
-      capabilities,
-      'attacker',
+  const grid = createRecoveredGridFromSession(session);
+  const capability = resolveRuntimeMovementCapability(unit, raw)!;
+  // The planner on the battle screen asks this same check before it locks in.
+  const check = (movementType: MovementType.Walk | MovementType.Run) =>
+    validateCommittedMovement({
+      grid,
+      unit: { ...unit, facing: 3 },
       to,
-      unit.facing,
-      type,
-      createRecoveredGridFromSession(session),
-      true,
-    );
+      facing: 3,
+      movementType,
+      capability,
+    }).valid;
 
-  expect(preview(MovementType.Walk).kind).toBe('accepted');
-  expect(preview(MovementType.Run).kind).toBe('refused');
+  expect(check(MovementType.Walk)).toBe(true);
+  expect(check(MovementType.Run)).toBe(false);
   expect(
-    reachableDestinations(
-      session,
-      capabilities,
-      'attacker',
-      MovementType.Run,
-      createRecoveredGridFromSession(session),
+    deriveReachableHexes(unit, MovementType.Run, grid, raw).filter(
+      ({ reachable }) => reachable,
     ),
   ).toEqual([]);
 

@@ -47,7 +47,7 @@ function WoundsCard({
               className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
                 i < wounds
                   ? 'border-red-500 bg-red-600'
-                  : 'border-border-theme-subtle bg-surface-raised/30'
+                  : 'border-edge-box bg-surface-raised/30'
               }`}
             >
               {i < wounds && (
@@ -56,7 +56,7 @@ function WoundsCard({
             </div>
           ))}
         </div>
-        <span className="font-medium text-red-400">{wounds}/6 wounds</span>
+        <span className="font-normal text-red-400">{wounds}/6 wounds</span>
       </div>
       <p className="text-text-theme-secondary mt-3 text-xs">
         Skill penalty: +{wounds} to all skill checks

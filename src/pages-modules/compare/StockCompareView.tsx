@@ -121,7 +121,6 @@ export function StockCompareView(): React.ReactElement {
           onChange={(e) => setSearchTerm(e.target.value)}
           disabled={full}
           aria-describedby={full ? hintId : undefined}
-          variant="large"
           aria-label="Search units to compare"
         />
 

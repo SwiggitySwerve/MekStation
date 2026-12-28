@@ -27,8 +27,8 @@ import type {
 
 import { calculateMovement } from '@/engine/adapters/CompendiumAdapter.movement';
 import { deriveHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
+import { networkedMoverContext } from '@/lib/multiplayer/__tests__/hostedMovementPlan.test-helpers';
 import { hostedOpeningUnits } from '@/lib/multiplayer/hostedMovementCapabilities';
-import { networkedMoverContext } from '@/lib/multiplayer/hostedMovementPlan';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
 import { VehicleLocation } from '@/types/construction/UnitLocation';

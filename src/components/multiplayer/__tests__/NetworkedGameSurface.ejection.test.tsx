@@ -90,9 +90,7 @@ describe('networked ejection eligibility', () => {
       <NetworkedActionBar
         session={session}
         ownership={deriveTurnOwnership(session, GameSide.Player)}
-        selectedUnitId="p2"
-        selectedHex={null}
-        targetUnitId={null}
+        pickedUnitId="p2"
         paused={false}
         onSendIntent={jest.fn()}
       />,
@@ -113,73 +111,43 @@ describe('networked ejection eligibility', () => {
   });
 
   it.each([
-    [GamePhase.Movement, 'declare-movement-button'],
-    [GamePhase.WeaponAttack, 'declare-attack-button'],
-    [GamePhase.PhysicalAttack, 'declare-physical-button'],
-  ] as const)(
-    'disables unit actions for a retained ejected selection in %s',
-    (phase, actionButton) => {
-      const session = ejectedSession(phase);
-      const onSendIntent = jest.fn();
-      const props = {
-        session,
-        ownership: deriveTurnOwnership(session, GameSide.Player),
-        selectedUnitId: 'p1',
-        selectedHex: { q: 1, r: 0 },
-        targetUnitId: 'o1',
-        paused: false,
-        onSendIntent,
-      };
-      const view = render(<NetworkedActionBar {...props} />);
-      expect(screen.getByTestId(actionButton)).toBeDisabled();
-      expect(screen.getByTestId('eject-button')).toBeDisabled();
-      fireEvent.click(screen.getByTestId(actionButton));
-      expect(onSendIntent).not.toHaveBeenCalled();
-      // Phase progression is independent of the inspected selection.
-      expect(screen.getByTestId('advance-phase-button')).toBeEnabled();
+    GamePhase.Movement,
+    GamePhase.WeaponAttack,
+    GamePhase.PhysicalAttack,
+  ])('offers no second ejection of a unit that has left, in %s', (phase) => {
+    const session = ejectedSession(phase);
+    const props = {
+      session,
+      ownership: deriveTurnOwnership(session, GameSide.Player),
+      paused: false,
+      onSendIntent: jest.fn(),
+    };
+    const view = render(<NetworkedActionBar {...props} pickedUnitId="p1" />);
+    expect(screen.getByTestId('eject-button')).toBeDisabled();
+    view.rerender(<NetworkedActionBar {...props} pickedUnitId="p2" />);
+    expect(screen.getByTestId('eject-button')).toBeEnabled();
+  });
 
-      view.rerender(<NetworkedActionBar {...props} selectedUnitId="p2" />);
-      expect(screen.getByTestId(actionButton)).toBeEnabled();
-      fireEvent.click(screen.getByTestId(actionButton));
-      expect(onSendIntent).toHaveBeenCalledTimes(1);
-    },
-  );
-});
-
-describe('unit orders with everything selected', () => {
-  function selected(phase: GamePhase, paused: boolean) {
+  it.each([
+    [GamePhase.Movement, true],
+    [GamePhase.WeaponAttack, true],
+    [GamePhase.PhysicalAttack, true],
+    [GamePhase.End, false],
+  ] as const)('cannot eject in %s (paused: %s)', (phase, paused) => {
     const session = ejectedSession(phase);
     const onSendIntent = jest.fn();
     render(
       <NetworkedActionBar
         session={session}
         ownership={deriveTurnOwnership(session, GameSide.Player)}
-        selectedUnitId="p2"
-        selectedHex={{ q: 1, r: 0 }}
-        targetUnitId="o1"
+        pickedUnitId="p2"
         paused={paused}
         onSendIntent={onSendIntent}
       />,
     );
-    return onSendIntent;
-  }
-
-  it.each([
-    [GamePhase.Movement, 'declare-movement-button'],
-    [GamePhase.WeaponAttack, 'declare-attack-button'],
-    [GamePhase.PhysicalAttack, 'declare-physical-button'],
-  ] as const)('sends nothing in %s while the match is paused', (phase, id) => {
-    const onSendIntent = selected(phase, true);
-    for (const button of [id, 'eject-button']) {
-      expect(screen.getByTestId(button)).toBeDisabled();
-      fireEvent.click(screen.getByTestId(button));
-    }
+    const eject = screen.getByTestId('eject-button');
+    expect(eject).toBeDisabled();
+    fireEvent.click(eject);
     expect(onSendIntent).not.toHaveBeenCalled();
-  });
-
-  it('cannot eject in a phase where no side acts', () => {
-    selected(GamePhase.End, false);
-    expect(screen.getByTestId('advance-phase-button')).toBeEnabled();
-    expect(screen.getByTestId('eject-button')).toBeDisabled();
   });
 });

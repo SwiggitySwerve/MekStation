@@ -60,7 +60,7 @@ export function OverviewOmniControls({
 
   return (
     <div
-      className="border-border-theme-subtle bg-surface-deep/35 flex flex-wrap items-center gap-x-1 gap-y-2 rounded border px-3 py-1"
+      className="border-edge-box bg-surface-deep/35 rounded-control flex flex-wrap items-center gap-x-1 gap-y-2 border px-3 py-1"
       data-testid="omnimech-section"
     >
       <Checkbox

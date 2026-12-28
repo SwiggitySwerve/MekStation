@@ -62,7 +62,7 @@ export function GlobalLoadoutTrayAllocationSection({
 
   return (
     <section
-      className={`border-border-theme border-b transition-colors ${
+      className={`border-edge-box border-b transition-colors ${
         isDragOver ? 'ring-accent bg-accent/10 ring-2 ring-inset' : ''
       }`}
       onDragOver={handleDragOver}
@@ -77,7 +77,7 @@ export function GlobalLoadoutTrayAllocationSection({
         className={`${isQuiet ? trayStyles.sectionRowQuiet : trayStyles.sectionRow} focus-visible:ring-text-theme-primary focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset`}
       >
         <span
-          className={`${trayStyles.text.primary} min-w-0 truncate font-medium ${
+          className={`${trayStyles.text.primary} min-w-0 truncate font-normal ${
             isDragOver ? 'text-accent' : titleColor
           }`}
         >

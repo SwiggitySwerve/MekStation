@@ -119,35 +119,35 @@ export function VictoryScreen({
         const kind = state ? unitStatusKind(state) : 'operational';
         return <UnitEndSign code={kind} word={UNIT_STATUS_LABEL[kind]} />;
       },
-      className: '@min-[34rem]:text-right font-medium',
+      className: '@min-[34rem]:text-right font-normal',
     },
   ];
 
   return (
     <BattleSidesProvider units={session.units}>
       <div
-        className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
+        className="bg-surface-deep min-h-screen px-4 py-6 sm:px-6"
         data-testid="victory-screen"
       >
         <div className="mx-auto max-w-5xl">
           {/* Outcome banner */}
           <div className="mb-8 text-center">
             <h1
-              className={`text-6xl font-black tracking-tight ${outcomeColorClass}`}
+              className={`text-page tracking-tight ${outcomeColorClass}`}
               data-testid="victory-outcome"
               data-outcome={outcome}
             >
               {outcomeLabel}
             </h1>
             <p
-              className="text-text-theme-secondary mt-3 text-lg"
+              className="text-text-theme-secondary mt-3 text-sm"
               data-testid="victory-reason"
             >
               <KindSign
                 kind={battleEndKind(reasonText, report.reason, outcome)}
                 word=""
               />
-              <span className="ml-1.5">{reasonText}</span>
+              <span className="ml-1">{reasonText}</span>
               {winnerName && (
                 <>
                   {' '}
@@ -173,7 +173,7 @@ export function VictoryScreen({
 
           {/* Per-unit summary table */}
           <div
-            className="bg-surface-base border-border-theme-subtle overflow-hidden rounded-lg border"
+            className="bg-surface-base border-edge-box rounded-box overflow-hidden border"
             data-testid="victory-unit-summary"
           >
             <DataTable
@@ -195,7 +195,7 @@ export function VictoryScreen({
             post-battle review page where the outcome is applied to the
             campaign and the contract closes out. The link back
             stays available as a secondary action. */}
-          <div className="mt-10 flex flex-col items-center gap-3">
+          <div className="mt-8 flex flex-col items-center gap-3">
             {reviewHref ? (
               <Link
                 prefetch={false}

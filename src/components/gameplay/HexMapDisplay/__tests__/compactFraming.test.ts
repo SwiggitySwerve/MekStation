@@ -83,6 +83,42 @@ it('uses the space above and below a centre-right weapon wheel while leaving roo
     ).toBe(false);
   }
 });
+it('keeps the board readable round the directional pad of a small phone', () => {
+  // 320 by 480: the pad fills the lower right corner, not a whole column.
+  const size = { width: 320, height: 480 };
+  const pad = { x: 180, y: 296, width: 136, height: 136 };
+  const cells = [
+    { q: 0, r: -4 },
+    { q: 0, r: 3 },
+  ];
+  const input = {
+    hexes: cells,
+    viewport: size,
+    viewBox,
+    layers,
+    insets: [
+      { x: 44, y: 14, width: 232, height: 24 },
+      { x: 4, y: 432, width: 312, height: 44 },
+      pad,
+    ],
+  };
+  const beside = fitBoardCamera(input, 'adaptive')!;
+  const fit = fitBoardCamera({ ...input, around: true }, 'adaptive')!;
+  expect(fit.target.zoom).toBeGreaterThan(beside.target.zoom * 1.2);
+  const k = Math.min(size.width / viewBox.width, size.height / viewBox.height);
+  for (const hex of cells) {
+    const p = projectMapPoint(
+      hexToPixel(hex.q, hex.r),
+      'tabletop',
+      fit.rotation,
+    );
+    const x = size.width / 2 + (p.x * fit.target.zoom + fit.target.pan.x) * k;
+    const y = size.height / 2 + (p.y * fit.target.zoom + fit.target.pan.y) * k;
+    const underPad =
+      x > pad.x && x < pad.x + pad.width && y > pad.y && y < pad.y + pad.height;
+    expect(underPad).toBe(false);
+  }
+});
 it('spends the long axis of a wide phone on the units, leaving their hexes clear', () => {
   const fit = fitBoardCamera(landscape, 'adaptive')!;
   expect([1, 5]).toContain(fit.rotation);

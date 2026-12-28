@@ -1,7 +1,7 @@
 /**
  * A tap on one battle control must never meet another. Two people play; the
  * guest's phone is measured closed, with the movement tools or Match Details
- * open, and while the host asks whether they are still there.
+ * open, with a move drafted, and while the host asks whether they are still there.
  */
 import {
   expect,
@@ -19,6 +19,13 @@ import {
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
 import {
+  controlOverlaps,
+  expectClearBoard,
+  expectUndoClear,
+  showPad,
+  showUnitActions,
+} from './helpers/mobileBattle';
+import {
   battleAdvance,
   closeBattlePanel,
   openBattleDetails,
@@ -29,6 +36,7 @@ const PASSWORD = 'OverlapPassword123!';
 const SIZES = [
   [320, 568],
   [340, 720],
+  [360, 640],
   [360, 800],
   [390, 844],
   [568, 320],
@@ -67,76 +75,34 @@ async function createDuel(request: APIRequestContext): Promise<string> {
   return ((await created.json()) as { roomCode: string }).roomCode;
 }
 
-/** Each pair of controls, or of the map key and a control, that share a spot. */
-const overlaps = (page: Page): Promise<string[]> =>
-  page.evaluate(async () => {
-    // The key looks again a tenth of a second after the board rests.
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const root = document.querySelector('[data-battle-root]')!;
-    // Match Details is a solid sheet: a tap never reaches what it covers.
-    const sheet = root.querySelector('[data-battle-panel="details"]');
-    const parts = [
-      ...document.querySelectorAll<HTMLElement>(
-        'button, a[href], summary, [data-testid="map-mark-key"]',
-      ),
-    ]
-      .filter((part) =>
-        part.checkVisibility({
-          visibilityProperty: true,
-          opacityProperty: true,
-        }),
-      )
-      .map((part) => {
-        // Only what a scrolling panel shows of its buttons can be tapped.
-        let { left, top, right, bottom } = part.getBoundingClientRect();
-        for (
-          let box = part.parentElement;
-          box && root.contains(box);
-          box = box.parentElement
-        ) {
-          if (getComputedStyle(box).overflowY === 'visible') continue;
-          const clip = box.getBoundingClientRect();
-          left = Math.max(left, clip.left);
-          top = Math.max(top, clip.top);
-          right = Math.min(right, clip.right);
-          bottom = Math.min(bottom, clip.bottom);
-        }
-        const name =
-          part.dataset.testid ??
-          part.getAttribute('aria-label') ??
-          part.textContent!.trim();
-        return {
-          name,
-          sheet: !!sheet?.contains(part),
-          left,
-          top,
-          right,
-          bottom,
-        };
-      })
-      .filter((part) => part.right > part.left && part.bottom > part.top);
-    return parts.flatMap((a, index) =>
-      parts.slice(index + 1).flatMap((b) => {
-        const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-        const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-        return across > 0.5 && down > 0.5 && a.sheet === b.sheet
-          ? [
-              `${a.name} and ${b.name}: ${Math.round(across)} x ${Math.round(down)}`,
-            ]
-          : [];
-      }),
-    );
-  });
-
-async function measure(page: Page, state: string, orders = false) {
+async function measure(page: Page, state: string, equipment = false) {
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
     const at = `${state} at ${width} x ${height}`;
-    expect.soft(await overlaps(page), at).toEqual([]);
-    if (orders)
-      await expect
-        .soft(page.getByRole('button', { name: 'Shut Down' }), at)
-        .toBeInViewport({ ratio: 1 });
+    expect.soft(await controlOverlaps(page), at).toEqual([]);
+    if (state !== 'Match Details') await expectClearBoard(page, state);
+    if (state === 'I Am Here') {
+      // Every pointer or key event answers this question. Stay hands-off
+      // while testing each size, then acknowledge it once on the last one.
+      await expect(
+        page.getByRole('button', { name: 'I Am Here' }),
+        at,
+      ).toBeInViewport({ ratio: 1 });
+    }
+    if (state.startsWith('Drafted')) await expectUndoClear(page, state);
+    if (equipment) {
+      const shutdown = page.getByRole('button', { name: 'Shut Down' });
+      await expect(shutdown, at).toBeHidden();
+      await showUnitActions(page);
+      await expect(shutdown, at).toBeInViewport({ ratio: 1 });
+      await shutdown.click({ trial: true });
+      expect
+        .soft(await controlOverlaps(page), at + ' with equipment')
+        .toEqual([]);
+      await expectClearBoard(page, state + ' with equipment');
+      await closeBattlePanel(page);
+      await expect(shutdown, at).toBeHidden();
+    }
   }
 }
 
@@ -144,6 +110,7 @@ test('no battle control lies over another on a phone', async ({
   browser,
   request,
 }) => {
+  test.setTimeout(120_000);
   const ids: string[] = [];
   const pages = await Promise.all(
     [0, 1].map(async () =>
@@ -187,8 +154,24 @@ test('no battle control lies over another on a phone', async ({
 
     await measure(cal, 'Closed', true);
     await openOrders(cal);
+    await expect(cal.locator('[data-posture-action]')).not.toHaveCount(0);
     await measure(cal, 'Movement tools');
     await closeBattlePanel(cal);
+
+    // With a hex drafted, Undo and then Lock In join the bottom row.
+    await showPad(cal);
+    await cal.getByRole('button', { name: 'Step forward' }).tap();
+    await measure(cal, 'Drafted with the pad open');
+    await openOrders(cal);
+    await measure(cal, 'Drafted with the speeds open');
+    await cal.locator('[data-budget-mode]').first().tap();
+    await expect(cal.getByTestId('movement-lock-in-btn')).toBeEnabled();
+    await measure(cal, 'Drafted with a speed chosen');
+    await closeBattlePanel(cal);
+    await measure(cal, 'Drafted with the speeds closed');
+    await cal.getByTestId('undo-step').tap();
+    await expect(cal.getByTestId('undo-step')).toHaveCount(0);
+
     await openBattleDetails(cal, 'Match Details');
     await measure(cal, 'Match Details');
     await closeBattlePanel(cal);
@@ -197,7 +180,7 @@ test('no battle control lies over another on a phone', async ({
     await dana.getByRole('button', { name: 'Check on Cal' }).click();
     const here = cal.getByRole('button', { name: 'I Am Here' });
     await expect(here).toBeVisible({ timeout: 20_000 });
-    await measure(cal, 'I Am Here', true);
+    await measure(cal, 'I Am Here');
     await here.click();
     await expect(here).toHaveCount(0);
   } finally {

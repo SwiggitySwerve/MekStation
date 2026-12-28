@@ -123,7 +123,7 @@ function unitColumns(
       // On a phone it stands right, so the values of a list compare at a glance.
       className: 'w-16 whitespace-nowrap @max-[34rem]:ml-auto',
       cell: (unit) => (
-        <span className="text-accent font-medium">
+        <span className="text-accent font-normal">
           {unit.bv?.toLocaleString() ?? (bvPending ? 'Pending' : '—')}
         </span>
       ),
@@ -176,7 +176,7 @@ function UnitDetailLink({
       href={href}
       className="group flex items-center pointer-coarse:min-h-11"
     >
-      <span className="text-text-theme-primary group-hover:text-accent text-sm font-medium transition-colors @min-[34rem]:whitespace-nowrap">
+      <span className="text-text-theme-primary group-hover:text-accent text-sm font-normal transition-colors @min-[34rem]:whitespace-nowrap">
         {fullChassis(unit)}
       </span>
     </Link>

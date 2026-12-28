@@ -64,7 +64,7 @@ function SignBadge(
     <button
       type="button"
       onClick={() => setNamed(!named)}
-      className={`focus-visible:ring-accent inline-flex cursor-pointer items-center rounded p-0 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-9 ${
+      className={`focus-visible:ring-accent rounded-control inline-flex cursor-pointer items-center p-0 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-9 ${
         named
           ? '[&_.relative]:inline-flex [&_.relative]:items-center [&_.relative]:gap-1 [&_.sr-only]:not-sr-only'
           : ''

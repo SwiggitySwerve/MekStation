@@ -95,7 +95,7 @@ function WinProbabilityBar({
       role="img"
       aria-label={buildBarAriaLabel(result)}
       data-testid="win-probability-bar"
-      className="border-border-theme flex h-10 w-full overflow-hidden rounded-md border"
+      className="border-edge-box rounded-control flex h-10 w-full overflow-hidden border"
     >
       <div
         className="flex items-center justify-center bg-blue-600 text-xs font-semibold text-white"

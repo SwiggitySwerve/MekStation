@@ -117,7 +117,7 @@ export function PriceGroupCell({
   return (
     <div role="cell" className="min-w-0" onFocus={onEdit}>
       <div className="flex items-center gap-1">
-        <span className="text-text-theme-secondary w-[5.5rem] shrink-0 text-xs font-medium @[52rem]:hidden">
+        <span className="text-text-theme-secondary w-[5.5rem] shrink-0 text-xs font-normal @[52rem]:hidden">
           {column}
         </span>
         <div className="w-[4.5rem] shrink-0">

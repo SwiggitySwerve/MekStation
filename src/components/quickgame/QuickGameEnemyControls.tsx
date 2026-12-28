@@ -24,7 +24,7 @@ function EraControl({
   return (
     <div>
       <label
-        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        className="text-text-theme-secondary mb-2 block text-sm font-normal"
         htmlFor="quick-game-era"
       >
         Era
@@ -53,7 +53,7 @@ function FactionControl({
   return (
     <div>
       <label
-        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        className="text-text-theme-secondary mb-2 block text-sm font-normal"
         htmlFor="quick-game-enemy-faction"
       >
         Enemy Faction

@@ -73,10 +73,8 @@ export function CompletedGame({
       data-testid="game-completed"
     >
       <div className="max-w-lg px-4 text-center">
-        <div className={`mb-4 text-6xl font-bold ${winnerColor}`}>
-          {winnerText}
-        </div>
-        <p className="text-text-theme-secondary mb-8 text-lg">
+        <div className={`text-page mb-4 ${winnerColor}`}>{winnerText}</div>
+        <p className="text-text-theme-secondary mb-8 text-sm">
           {victoryReasonLabel(reason as IPostBattleReport['reason'], result)}
         </p>
 
@@ -117,7 +115,7 @@ export function CompletedGame({
           </div>
         </div>
 
-        <div className="border-border-theme mt-8 border-t pt-8">
+        <div className="border-edge-box mt-8 border-t pt-8">
           <Link
             prefetch={false}
             href={`/audit/timeline?gameId=${gameId}`}

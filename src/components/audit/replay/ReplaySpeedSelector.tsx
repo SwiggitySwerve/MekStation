@@ -128,7 +128,7 @@ export function ReplaySpeedSelector({
         ref={buttonRef}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
-        className={`bg-surface-raised/60 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme touch-target flex items-center justify-center rounded-lg border py-2 ${compact ? 'gap-1 px-2 sm:gap-2 sm:px-3' : 'gap-2 px-3'} transition-all duration-150 ${isOpen ? 'ring-accent/30 border-border-theme ring-2' : ''} `}
+        className={`bg-surface-raised/60 border-edge-press hover:bg-surface-raised hover:border-border-theme-strong touch-target rounded-control flex items-center justify-center border py-2 ${compact ? 'gap-1 px-2 sm:gap-2 sm:px-3' : 'gap-2 px-3'} transition-all duration-150 ${isOpen ? 'ring-accent/30 border-edge-press ring-2' : ''} `}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`Playback Speed: ${formatSpeed(speed)}`}
@@ -151,7 +151,7 @@ export function ReplaySpeedSelector({
       {isOpen && (
         <div
           ref={dropdownRef}
-          className={`bg-surface-raised/95 border-border-theme animate-in fade-in absolute z-50 min-w-[120px] ${menuPositionClass} rounded-lg border py-1 shadow-xl backdrop-blur-md duration-150`}
+          className={`bg-surface-raised/95 border-edge-box animate-in fade-in absolute z-50 min-w-[120px] ${menuPositionClass} rounded-control border py-1 shadow-xl backdrop-blur-md duration-150`}
           role="listbox"
           aria-label="Select Playback Speed"
         >

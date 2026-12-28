@@ -212,7 +212,7 @@ export function JsonlFileLoader({
     return (
       <div
         data-testid="jsonl-loader-status"
-        className="border-border-theme-subtle bg-surface-raised flex items-center justify-between gap-3 rounded-lg border px-3 py-2"
+        className="border-edge-box bg-surface-raised rounded-control flex items-center justify-between gap-3 border px-3 py-2"
       >
         <div className="text-text-theme-secondary min-w-0 text-sm">
           <div className="truncate" title={uploadedFilename}>
@@ -258,12 +258,12 @@ export function JsonlFileLoader({
             handlePickClick();
           }
         }}
-        className={`border-border-theme-subtle bg-surface-raised hover:border-accent flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors ${
+        className={`border-edge-press bg-surface-raised hover:border-accent rounded-control flex cursor-pointer flex-col items-center justify-center gap-1 border-2 border-dashed px-4 py-6 text-center transition-colors ${
           isDragging ? 'border-accent bg-accent/10' : ''
         }`}
         aria-label="Drop a .jsonl event-log file or click to browse"
       >
-        <p className="text-text-theme-primary text-sm font-medium">
+        <p className="text-text-theme-primary text-sm font-normal">
           Drop a .jsonl event-log file
         </p>
         <p className="text-text-theme-muted text-xs">or click to browse</p>

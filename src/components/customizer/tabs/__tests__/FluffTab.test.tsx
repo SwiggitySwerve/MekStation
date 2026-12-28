@@ -270,7 +270,7 @@ describe('FluffTab', () => {
 
     const add = screen.getByRole('button', { name: 'Add System' });
     expect(add).toBeDisabled();
-    expect(add).toHaveClass('border-border-theme-strong/60');
+    expect(add).toHaveClass('border-edge-press');
     // The shared disabled look (solid border, never dashed, no fill, dimmed
     // secondary text), read from the one shared definition.
     expect(add).toHaveClass('border', ...disabledButtonClasses.split(' '));

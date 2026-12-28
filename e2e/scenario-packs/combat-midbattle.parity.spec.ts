@@ -21,6 +21,7 @@ import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { closeBattleRoster, openBattleRoster } from '../helpers/battleRail';
 import { loadEncounterPack } from '../helpers/scenarioPackLoading';
 import { getManifestEntry } from './manifest';
 
@@ -192,9 +193,11 @@ test.describe(
       });
 
       await expect(page.getByTestId('game-error')).toHaveCount(0);
-      await expect(page.getByTestId('tactical-turn-rail')).toBeVisible({
+      await expect(page.getByTestId('compact-status')).toBeVisible({
         timeout: 20_000,
       });
+      await openBattleRoster(page);
+      await closeBattleRoster(page);
 
       const snapshot = await readCombatMidbattleSnapshot(
         page,

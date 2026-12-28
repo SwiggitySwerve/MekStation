@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { Card } from '@/components/ui';
+import { AreaTile, Card, PressCard } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   isModeDisabled,
@@ -44,8 +44,8 @@ export function ModeSelection({
       networked1v1DisabledReason !== '');
   return (
     <Card data-testid="mode-selection">
-      <div className="p-6">
-        <h2 className="text-text-theme-primary mb-2 text-lg font-medium">
+      <div>
+        <h2 className="text-text-theme-primary text-card mb-2">
           Choose Battle Mode
         </h2>
         <p className="text-text-theme-muted mb-6 text-sm">
@@ -53,65 +53,61 @@ export function ModeSelection({
         </p>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-          <button
+          <PressCard
             onClick={onAutoResolve}
             disabled={isResolving || isSaving}
-            className="group border-border-theme-subtle hover:border-accent rounded-lg border-2 p-6 text-left transition-all hover:bg-cyan-500/5 disabled:cursor-wait disabled:opacity-60"
+            className="disabled:cursor-wait disabled:opacity-60"
             data-testid="auto-resolve-btn"
           >
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-500/20">
-              {isResolving ? (
-                <AppIcon name="loader" className="animate-spin text-cyan-400" />
-              ) : (
-                <AppIcon name="quick" className="text-cyan-400" />
-              )}
-            </div>
-            <h3 className="text-text-theme-primary mb-1 font-medium">
+            {isResolving ? (
+              <div className="mb-3 p-2">
+                <AppIcon name="loader" className="animate-spin" />
+              </div>
+            ) : (
+              <AreaTile area="quick" className="mb-3" />
+            )}
+            <h3 className="text-text-theme-primary mb-1 font-semibold">
               {isResolving ? 'Resolving Battle...' : 'Auto-Resolve Battle'}
             </h3>
             <p className="text-text-theme-muted text-sm">
               Simulate the entire battle instantly. The engine resolves all
               combat rounds and shows you the results.
             </p>
-          </button>
+          </PressCard>
 
-          <button
+          <PressCard
             onClick={onInteractive}
             disabled={isResolving || isSaving}
-            className="group border-border-theme-subtle rounded-lg border-2 p-6 text-left transition-all hover:border-amber-500/50 hover:bg-amber-500/5 disabled:cursor-wait disabled:opacity-60"
+            className="disabled:cursor-wait disabled:opacity-60"
             data-testid="play-manually-btn"
           >
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/20">
-              <AppIcon name="gameplay" className="text-amber-400" />
-            </div>
-            <h3 className="text-text-theme-primary mb-1 font-medium">
+            <AreaTile area="gameplay" className="mb-3" />
+            <h3 className="text-text-theme-primary mb-1 font-semibold">
               Play Manually
             </h3>
             <p className="text-text-theme-muted text-sm">
               Take command and make tactical decisions each turn. Move units,
               choose targets, and manage heat.
             </p>
-          </button>
+          </PressCard>
 
-          <button
+          <PressCard
             onClick={onSpectate}
             disabled={isResolving || isSaving}
-            className="group border-border-theme-subtle rounded-lg border-2 p-6 text-left transition-all hover:border-emerald-500/50 hover:bg-emerald-500/5 disabled:cursor-wait disabled:opacity-60"
+            className="disabled:cursor-wait disabled:opacity-60"
             data-testid="simulate-battle-btn"
           >
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/20">
-              <AppIcon name="eye" className="text-emerald-400" />
-            </div>
-            <h3 className="text-text-theme-primary mb-1 font-medium">
+            <AreaTile area="spectate" className="mb-3" />
+            <h3 className="text-text-theme-primary mb-1 font-semibold">
               Simulate Battle
             </h3>
             <p className="text-text-theme-muted text-sm">
               Watch AI control both sides. Playback controls let you pause,
               step, and adjust speed.
             </p>
-          </button>
+          </PressCard>
 
-          <button
+          <PressCard
             onClick={onNetworked1v1}
             aria-describedby={modeDisabled ? reasonId : undefined}
             disabled={networkedDisabled}
@@ -122,14 +118,12 @@ export function ModeSelection({
                   ? networked1v1DisabledReason
                   : 'Open a peer-to-peer 1v1 lobby'
             }
-            className="group border-border-theme-subtle rounded-lg border-2 p-6 text-left transition-all hover:border-fuchsia-500/50 hover:bg-fuchsia-500/5 disabled:cursor-not-allowed disabled:opacity-60"
+            className="disabled:cursor-not-allowed disabled:opacity-60"
             data-testid="networked-1v1-btn"
             aria-disabled={networkedDisabled}
           >
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-fuchsia-500/20">
-              <AppIcon name="players" className="text-fuchsia-400" />
-            </div>
-            <h3 className="text-text-theme-primary mb-1 font-medium">
+            <AreaTile area="multiplayer" className="mb-3" />
+            <h3 className="text-text-theme-primary mb-1 font-semibold">
               Networked 1v1 <ModeAvailabilityNotice mode="p2p" compact />
             </h3>
             <ModeAvailabilityNotice mode="p2p" sentenceId={reasonId} />
@@ -137,7 +131,7 @@ export function ModeSelection({
               {networked1v1DisabledReason ??
                 'Open a peer-to-peer lobby to choose units.'}
             </p>
-          </button>
+          </PressCard>
         </div>
       </div>
     </Card>

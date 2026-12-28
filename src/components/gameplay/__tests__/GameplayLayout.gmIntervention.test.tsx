@@ -134,15 +134,19 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
     );
   });
 
-  it('leads back from the tools to the battle', () => {
+  it('has one way out of the tools: the way back is in the battle menu', () => {
     mockRoute = {
       pathname: '/gameplay/games/[id]',
       query: { id: 'battle-1', mode: 'gm' },
     };
     renderLayout({ session: H.createDemoSession(), shellMode: 'gm' });
-    expect(
-      screen.getByRole('link', { name: 'Close Game Master Tools' }),
-    ).toHaveAttribute('href', '/gameplay/games/battle-1');
+    const way = { name: 'Close Game Master Tools' };
+    expect(screen.queryByRole('link', way)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Battle menu' }));
+    expect(screen.getByRole('link', way)).toHaveAttribute(
+      'href',
+      '/gameplay/games/battle-1',
+    );
   });
 
   const width = window.innerWidth;
@@ -152,24 +156,6 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       writable: true,
       value,
     });
-
-  describe('on a phone', () => {
-    beforeEach(() => resize(390));
-    afterEach(() => resize(width));
-
-    it('leaves the minimap off in the older layout, where it would cover the map', () => {
-      resize(width);
-      const wide = renderLayout({
-        session: H.createDemoSession(),
-        shellMode: 'gm',
-      });
-      expect(screen.getByTestId('minimap')).toBeInTheDocument();
-      wide.unmount();
-      resize(390);
-      renderLayout({ session: H.createDemoSession(), shellMode: 'gm' });
-      expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
-    });
-  });
 
   describe.each([
     ['a phone', 390, 'compact-battle'],
@@ -223,76 +209,101 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       expect(drawn()).toEqual([]);
     });
 
-    it('opens the tools over the battle, without the orders of the unit', () => {
-      const demo = H.createDemoSession();
-      const session = {
-        ...demo,
-        currentState: {
-          ...demo.currentState,
-          phase: GamePhase.WeaponAttack,
-          sequencedTurns: true as const,
-        },
-      };
-      const preview = jest.fn(() => makePreview());
-      const onUnitSelect = jest.fn();
+    it('leaves the minimap off until it is asked for, as it would cover the map', () => {
+      const session = H.createDemoSession();
       renderLayout({
         session,
         interactiveSession: H.createInteractiveSessionStub(session),
-        selectedUnitId: 'unit-player-1',
-        onUnitSelect,
+        shellMode: 'gm',
+      });
+      expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('compact-map'));
+      fireEvent.click(screen.getByRole('button', { name: 'Show minimap' }));
+      expect(screen.getByTestId('minimap')).toBeInTheDocument();
+    });
+
+    it.each(H.BATTLE_KINDS)(
+      'opens the tools over %s, without the orders of the unit',
+      (_name, kind) => {
+        const demo = H.createDemoSession();
+        const session = kind({
+          ...demo,
+          currentState: {
+            ...demo.currentState,
+            phase: GamePhase.WeaponAttack,
+          },
+        });
+        const preview = jest.fn(() => makePreview());
+        const onUnitSelect = jest.fn();
+        renderLayout({
+          session,
+          interactiveSession: H.createInteractiveSessionStub(session),
+          selectedUnitId: 'unit-player-1',
+          onUnitSelect,
+          shellMode: 'gm',
+          gmIntervention: { preview, approve: jest.fn() },
+        });
+        const panel = screen.getByTestId('compact-panel');
+        if (battle === 'compact-battle') {
+          // A phone keeps its map: the tools wait behind their button.
+          expect(panel).not.toBeVisible();
+          fireEvent.click(screen.getByTestId('compact-orders'));
+        }
+        expect(panel).toHaveAttribute('data-battle-panel', 'orders');
+        expect(
+          within(panel).getByRole('heading', { name: 'Game Master Tools' }),
+        ).toBeVisible();
+        expect(
+          within(panel)
+            .getAllByRole('button')
+            .flatMap((button) => button.dataset.commandId ?? []),
+        ).toEqual(
+          expect.not.arrayContaining([expect.not.stringMatching(/^gm\./)]),
+        );
+        // The title says whose tools they are, so no button repeats it.
+        const damage = screen.getByTestId('command-btn-gm.set-damage');
+        expect(damage).toHaveTextContent(/^Set Damage$/);
+        expect(damage).toHaveAccessibleName('Set Damage (GM)');
+        // A tap picks the unit to correct and leaves the player's selection.
+        fireEvent.click(screen.getByTestId('unit-token-unit-opponent-1'));
+        expect(onUnitSelect).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByTestId('command-btn-gm.set-damage'));
+        expect(preview).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            ctx: expect.objectContaining({ selectedUnitId: 'unit-opponent-1' }),
+          }),
+        );
+        // Closed, they open again from the corner, in every phase.
+        fireEvent.click(screen.getByTestId('compact-panel-close'));
+        expect(panel).not.toBeVisible();
+        fireEvent.click(screen.getByTestId('compact-orders'));
+        expect(panel).toBeVisible();
+      },
+    );
+  });
+
+  it.each(H.BATTLE_KINDS)(
+    'corrects any selected unit of %s, also one whose turn it is not',
+    (_name, kind) => {
+      const preview = jest.fn(() => makePreview());
+      const demo = H.createDemoSession();
+      const session = kind({
+        ...demo,
+        currentState: { ...demo.currentState, phase: GamePhase.Movement },
+      });
+      renderLayout({
+        session,
+        interactiveSession: H.createInteractiveSessionStub(session),
+        selectedUnitId: 'unit-opponent-1',
         shellMode: 'gm',
         gmIntervention: { preview, approve: jest.fn() },
       });
-      const panel = screen.getByTestId('compact-panel');
-      expect(panel).toHaveAttribute('data-battle-panel', 'orders');
-      expect(
-        within(panel).getByRole('heading', { name: 'Game Master Tools' }),
-      ).toBeVisible();
-      expect(
-        within(panel)
-          .getAllByRole('button')
-          .flatMap((button) => button.dataset.commandId ?? []),
-      ).toEqual(
-        expect.not.arrayContaining([expect.not.stringMatching(/^gm\./)]),
-      );
-      // The title says whose tools they are, so no button repeats it.
-      const damage = screen.getByTestId('command-btn-gm.set-damage');
-      expect(damage).toHaveTextContent(/^Set Damage$/);
-      expect(damage).toHaveAccessibleName('Set Damage (GM)');
-      // A tap picks the unit to correct and leaves the player's selection.
-      fireEvent.click(screen.getByTestId('unit-token-unit-opponent-1'));
-      expect(onUnitSelect).not.toHaveBeenCalled();
       fireEvent.click(screen.getByTestId('command-btn-gm.set-damage'));
       expect(preview).toHaveBeenLastCalledWith(
         expect.objectContaining({
           ctx: expect.objectContaining({ selectedUnitId: 'unit-opponent-1' }),
         }),
       );
-      // Closed, they open again from the corner, in every phase.
-      fireEvent.click(screen.getByTestId('compact-panel-close'));
-      expect(panel).not.toBeVisible();
-      fireEvent.click(screen.getByTestId('compact-orders'));
-      expect(panel).toBeVisible();
-    });
-  });
-
-  it('corrects any selected unit, also one whose turn it is not', () => {
-    const preview = jest.fn(() => makePreview());
-    const session = H.createDemoSession();
-    renderLayout({
-      session: {
-        ...session,
-        currentState: { ...session.currentState, sequencedTurns: true },
-      },
-      selectedUnitId: 'unit-opponent-1',
-      shellMode: 'gm',
-      gmIntervention: { preview, approve: jest.fn() },
-    });
-    fireEvent.click(screen.getByTestId('command-btn-gm.set-damage'));
-    expect(preview).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        ctx: expect.objectContaining({ selectedUnitId: 'unit-opponent-1' }),
-      }),
-    );
-  });
+    },
+  );
 });

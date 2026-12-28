@@ -143,7 +143,7 @@ export function PostBattleReviewScreen({
   const home = encounterHome(campaignId);
   return (
     <div
-      className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
+      className="bg-surface-deep min-h-screen px-4 py-6 sm:px-6"
       data-testid="post-battle-review-screen"
     >
       <div className="mx-auto max-w-6xl">
@@ -212,7 +212,7 @@ export function PostBattleReviewScreen({
           </Notice>
         )}
 
-        <div className="mt-10 flex flex-col items-center gap-3">
+        <div className="mt-8 flex flex-col items-center gap-3">
           <Button
             variant="primary"
             size="lg"

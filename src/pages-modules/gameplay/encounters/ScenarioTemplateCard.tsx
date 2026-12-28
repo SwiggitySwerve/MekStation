@@ -60,7 +60,7 @@ export function ScenarioTemplateCard({
       <div className="p-4">
         <div className="flex items-start justify-between">
           <div>
-            <h3 className="text-accent text-sm font-medium">
+            <h3 className="text-accent text-sm font-semibold">
               Scenario: {template.name}
             </h3>
             <p className="text-text-theme-muted mt-1 text-sm">

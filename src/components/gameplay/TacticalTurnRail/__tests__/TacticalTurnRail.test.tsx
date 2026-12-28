@@ -150,7 +150,7 @@ describe('TacticalTurnRail force framing', () => {
     },
   );
 
-  it.each(['gm', 'replay', 'spectator'] as const)(
+  it.each(['gm', 'spectator'] as const)(
     'uses fixed force labels in %s mode',
     (shellMode) => {
       renderRail({ shellMode, playerSide: GameSide.Opponent });

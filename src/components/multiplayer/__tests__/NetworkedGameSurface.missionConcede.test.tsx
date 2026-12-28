@@ -18,6 +18,7 @@ import {
 } from '@/utils/gameplay/turnSequence';
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
+import { openMatchDetails } from './matchDetails.test-support';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -124,8 +125,7 @@ const CONCEDED = expect.objectContaining({
 describe('conceding a co-op mission', () => {
   it("lets the host concede while a teammate's unit is active", () => {
     const send = show('pid_host', GameSide.Player);
-    fireEvent.click(screen.getByTestId('compact-menu'));
-    fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
+    openMatchDetails();
     expect(screen.getByTestId('concede-button')).toBeEnabled();
     concede();
     expect(send).toHaveBeenCalledWith(CONCEDED);
@@ -140,17 +140,20 @@ describe('conceding a co-op mission', () => {
         ['player-2', 'pid_guest'],
       ]),
     );
+    openMatchDetails();
     concede();
     expect(send).toHaveBeenCalledWith(CONCEDED);
   });
 
   it('closes it while the connection is gone', () => {
     show('pid_host', undefined, OWNERS, 'error');
+    openMatchDetails();
     expect(screen.getByTestId('concede-button')).toBeDisabled();
   });
 
   it('gives somebody else who watches no such control', () => {
     show('pid_other', undefined);
+    openMatchDetails();
     expect(screen.queryByTestId('concede-button')).toBeNull();
   });
 });

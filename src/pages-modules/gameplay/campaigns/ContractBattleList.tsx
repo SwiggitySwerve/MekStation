@@ -71,7 +71,7 @@ export function ContractBattleList({
 
   return (
     <section
-      className="border-border-theme mt-4 border-t pt-3"
+      className="border-edge-box mt-4 border-t pt-3"
       data-testid={`contract-battles-${contract.id}`}
     >
       <h4 className="text-text-theme-primary font-semibold">Battles Offered</h4>
@@ -90,7 +90,7 @@ export function ContractBattleList({
             <li
               key={battle.id}
               data-testid={`contract-battle-${battle.id}`}
-              className="bg-surface-raised/40 rounded-lg p-3"
+              className="bg-surface-raised/40 rounded-control p-3"
             >
               <p className="text-text-theme-primary text-sm font-semibold">
                 {name.value}

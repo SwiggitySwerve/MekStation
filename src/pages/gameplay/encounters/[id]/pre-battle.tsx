@@ -553,7 +553,7 @@ export default function PreBattlePage(): React.ReactElement {
 
         <Card className="mb-6">
           <div className="p-4">
-            <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
+            <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
               Scenario Rules
             </h3>
             {isContractBattle && (
@@ -576,7 +576,7 @@ export default function PreBattlePage(): React.ReactElement {
         )}
         {offersSkirmish && (
           <div className="mb-6" data-testid="skirmish-launcher-section">
-            <h2 className="text-text-theme-primary mb-3 text-lg font-medium">
+            <h2 className="text-text-theme-primary text-card mb-3">
               Skirmish Setup
             </h2>
             <p className="text-text-theme-muted mb-4 text-sm">

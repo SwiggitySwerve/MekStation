@@ -148,7 +148,7 @@ export function CatalogPicker({
   }
 
   return (
-    <div className="border-border-theme-subtle border-t pt-4">
+    <div className="border-edge-box border-t pt-4">
       <CatalogControls {...controls} />
       {family === 'battlemechs' && (
         <Checkbox
@@ -380,7 +380,7 @@ function CatalogUnitRow({
         type="button"
         disabled={disabled}
         onClick={() => onAdd(toSelection(entry))}
-        className="bg-surface-base border-border-theme-subtle hover:bg-surface-raised flex w-full items-center justify-between rounded border px-3 py-2 text-left text-sm transition-colors pointer-coarse:min-h-11"
+        className="bg-surface-base border-edge-press hover:bg-surface-raised rounded-control flex w-full items-center justify-between border px-3 py-2 text-left text-sm transition-colors pointer-coarse:min-h-11"
         data-testid={`${side}-catalog-${formatUnitReference(entry.id, entry.family)}`}
         aria-label={`${action} ${entry.chassis} ${entry.variant}`}
       >
@@ -388,7 +388,7 @@ function CatalogUnitRow({
           <ModelThumbnail asset={asset} className="mr-2 size-12 shrink-0" />
         )}
         <span className="min-w-0 flex-1">
-          <span className="text-text-theme-primary font-medium">
+          <span className="text-text-theme-primary font-normal">
             {fullChassis(entry)} {entry.variant}
           </span>
           <span className="text-text-theme-muted ml-2 text-xs">
@@ -401,7 +401,7 @@ function CatalogUnitRow({
         </span>
         <span className="text-text-theme-muted flex shrink-0 items-center gap-2 text-xs">
           {available && (
-            <span className="rounded border border-cyan-400/30 px-1 py-0.5 text-cyan-400">
+            <span className="rounded-tag border border-cyan-400/30 px-1 py-0.5 text-cyan-400">
               3D
             </span>
           )}

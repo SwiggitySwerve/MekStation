@@ -161,13 +161,13 @@ function UnitSaveLinesView({
     );
   return (
     <span data-save-lines className="flex min-w-0 flex-col gap-0.5 text-sm">
-      <span className="text-text-theme-primary inline-flex min-w-0 items-center gap-1 font-medium">
+      <span className="text-text-theme-primary inline-flex min-w-0 items-center gap-1 font-normal">
         {settled && <SettledCheck />}
         <span className="min-w-0 truncate">{first}</span>
       </span>
       {second && (
         <span
-          className={`text-text-theme-secondary min-w-0 truncate ${settled ? 'pl-[18px]' : ''}`}
+          className={`text-text-theme-secondary min-w-0 truncate ${settled ? 'pl-[16px]' : ''}`}
         >
           {second}
         </span>
@@ -198,7 +198,7 @@ export function UnitSaveLabel({
   if (isMobile) return null;
   if (state.failed)
     return (
-      <span className={`min-w-0 text-[13px] leading-5 ${className}`}>
+      <span className={`min-w-0 text-xs leading-5 ${className}`}>
         <UnitSaveLinesView
           unitId={unitId}
           unitType={unitType}
@@ -215,7 +215,7 @@ export function UnitSaveLabel({
       title={saveStateTitle(state)}
       // 1px down: at 13px the caps otherwise render a pixel above the Save
       // label's 14px caps, so both now share the button's midline.
-      className={`relative top-px max-w-56 min-w-0 text-[13px] leading-5 ${className}`}
+      className={`relative top-px max-w-56 min-w-0 text-xs leading-5 ${className}`}
     >
       <UnitSaveLinesView
         unitId={unitId}
@@ -324,7 +324,7 @@ export function UnitSaveSummary({
     <span
       data-testid="unit-save-summary"
       title={saveStateTitle(state)}
-      className={`inline-flex min-w-0 items-center gap-1 text-[13px] leading-5 ${className}`}
+      className={`inline-flex min-w-0 items-center gap-1 text-xs leading-5 ${className}`}
     >
       <UnitSaveLinesView
         unitId={unitId}
@@ -359,7 +359,7 @@ export function UnitSaveDetails({
         state={state}
         layout="panel"
       />
-      <span className="text-text-theme-secondary text-[0.8125rem] leading-[1.125rem]">
+      <span className="text-text-theme-secondary text-xs leading-[1.125rem]">
         {SAVE_STATE_EXPLANATION}
       </span>
     </div>

@@ -1,0 +1,219 @@
+.heading {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.heading:has(.watching) {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.controls .heading .watching {
+  min-height: 0;
+  border: 0;
+  box-shadow: none;
+  border-radius: 4px;
+  background: var(--tactical-surface);
+  padding: 2px 8px;
+  pointer-events: none;
+}
+/* The result of a finished battle stands on glass of its own. */
+.pill {
+  composes: glass from './BattleButton.module.css';
+}
+/* During play the bar is one flat 28px line at every size: the round and
+   phase, the count of units left and, on a phone, the menu. The controls keep
+   their 44px targets centred on it. The line is a part of its own, because
+   glass on the row would hold the tool rail, which stands on the board. */
+.controls .row.turnRow {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content max-content;
+  grid-template-rows: 28px;
+  justify-content: center;
+  align-items: center;
+  align-self: center;
+  flex: none;
+  width: max-content;
+  max-width: 100%;
+  gap: 0;
+  margin-block: 2px 8px;
+}
+.plate {
+  composes: glass from './BattleButton.module.css';
+}
+.turnRow > .plate {
+  grid-area: 1 / 1 / 2 / -1;
+  height: 28px;
+  z-index: -1;
+  border-radius: var(--control-radius);
+}
+.turnRow > .heading {
+  grid-area: 1 / 1;
+  position: relative;
+}
+.turnRow > .pendingSlot {
+  grid-area: 1 / 2;
+}
+.turnRow > .phoneMenu {
+  grid-area: 1 / 3;
+}
+/* The menu stands in the bar only where there is no tool rail to clear, and
+   there the bar is lower, so that its targets stay inside the board. */
+.controls .row.turnRow:has(> .phoneMenu) {
+  padding-inline: 0;
+  margin-block: 8px 0;
+}
+.controls .row .status,
+.controls .row .pending {
+  min-height: 44px;
+  border: 0;
+  text-shadow: 0 1px 3px #0008;
+  padding: 4px 8px;
+}
+.controls .row .status {
+  text-align: left;
+  max-width: 16rem;
+  min-width: 0;
+  gap: 4px;
+}
+.controls .status > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.controls .status small {
+  color: var(--tactical-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+.controls .status strong {
+  font-size: 12px;
+  line-height: 14px;
+}
+/* The result of a finished battle is a heading, not a line of the bar. */
+.controls .status.pill strong {
+  font-size: 14px;
+  line-height: 1.15;
+}
+/* Keep the result of a finished battle together on one line. */
+.controls .status :is(.roundNumber, strong) {
+  display: inline;
+}
+.controls .status .livePhase {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+.phaseInfo {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.controls .livePhase .roundNumber {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  border-right: 1px solid var(--tactical-border-strong);
+  padding-right: 8px;
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 650;
+  color: var(--tactical-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.livePhase b {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pendingSlot {
+  display: flex;
+  flex: none;
+}
+.controls .row .pending {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: auto;
+  color: var(--tactical-text);
+  font-size: 12px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.pending strong {
+  color: var(--tactical-warning);
+}
+.pendingSlot::before,
+.turnRow > .phoneMenu::before {
+  content: '';
+  align-self: center;
+  width: 1px;
+  height: 14px;
+  background: var(--tactical-border-strong);
+}
+.phoneMenu {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  color: var(--tactical-text-strong);
+}
+.controls .row.turnRow :is(.status, .pending, .phoneMenu button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  margin: 0;
+  padding: 0 8px;
+  gap: 4px;
+  background: none;
+  border: none;
+  border-radius: var(--control-radius);
+  box-shadow: none;
+  backdrop-filter: none;
+  font-size: 12px;
+  pointer-events: auto;
+}
+.controls .row.turnRow button:is([aria-expanded='true'], :active) {
+  color: var(--tactical-primary);
+}
+.controls .row.turnRow .heading .watching {
+  position: absolute;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+}
+/* Every pixel of the line is 44px of covered board, and a small board keeps
+   at least 70% clear: there its parts close up. */
+@container battle (width < 580px) or (height < 580px) {
+  .controls .row.turnRow :is(.status, .pending) {
+    padding-inline: 4px;
+  }
+  .controls .row.turnRow .livePhase {
+    gap: 4px;
+  }
+  .controls .row.turnRow .livePhase .roundNumber {
+    padding-right: 4px;
+    letter-spacing: 0;
+  }
+}
+@container battle (orientation:portrait) {
+  .battle[data-panel='menu'] .status {
+    visibility: visible;
+  }
+}
+@container battle (orientation: landscape) and (height < 570px) and (width < 768px) {
+  /* Short landscapes put four camera tools on each side of the heading.
+   The phase and count share the remaining space as they do in portrait. */
+  .battle[data-shooting]:not([data-panel])
+    .controls
+    .row:first-child:not(:has(> .phoneMenu)) {
+    padding-inline: calc(4 * var(--tool-step) + 4px);
+  }
+}

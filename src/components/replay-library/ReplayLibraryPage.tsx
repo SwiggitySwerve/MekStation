@@ -276,7 +276,6 @@ function ReplayViewerLayout({
     <PageLayout
       title={replayTitle(viewer.entry)}
       subtitle={`Battle of ${formatAuditTimestamp(viewer.entry.createdAt)}`}
-      maxWidth="wide"
       onBack={onBackToList}
       backLabel="Back to Library"
       backTestId="back-to-library"
@@ -342,11 +341,7 @@ function ReplayLibraryListView({
   readonly onWatch: (entry: IReplayManifestEntry) => void;
 }): React.ReactElement {
   return (
-    <PageLayout
-      title="Replay Library"
-      subtitle="Watch a finished battle again"
-      maxWidth="wide"
-    >
+    <PageLayout title="Replay Library" subtitle="Watch a finished battle again">
       {missing && (
         <Notice tone="warning" data-testid="replay-missing">
           This replay is not in the library. It may have been deleted.

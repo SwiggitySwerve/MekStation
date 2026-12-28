@@ -30,6 +30,7 @@ import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import type { INetworkedGameSurfaceProps } from '../NetworkedGameSurface';
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
+import { openMatchDetails } from './matchDetails.test-support';
 
 const RECORD = hostedFogBattle('fog-match');
 const endOf = (record: readonly IGameEvent[]): number =>
@@ -328,6 +329,7 @@ describe('the page of a co-op mission with hidden information', () => {
         {...over}
       />,
     );
+    openMatchDetails();
     return reveal;
   }
 

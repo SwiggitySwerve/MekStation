@@ -115,7 +115,7 @@ export function VehicleChecksDialog({
               })}
             </dl>
             {result.isComplete && (
-              <p className="border-border-theme-subtle mt-2 border-t pt-2 text-right text-sm font-medium tabular-nums">
+              <p className="border-edge-box mt-2 border-t pt-2 text-right text-sm font-normal tabular-nums">
                 {weightTitle}
               </p>
             )}

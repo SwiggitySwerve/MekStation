@@ -140,7 +140,7 @@ function NeonSplitLocationContent({
         x={centerX}
         y={pos.y + 11}
         textAnchor="middle"
-        className="pointer-events-none fill-white/70 font-medium"
+        className="pointer-events-none fill-white/70 font-normal"
         style={{ fontSize: '7px', textShadow: `0 0 5px ${frontColor}` }}
       >
         {label} FRONT
@@ -157,7 +157,7 @@ function NeonSplitLocationContent({
         x={centerX}
         y={sections.frontCenterY + 8}
         textAnchor="middle"
-        className="pointer-events-none fill-white font-bold"
+        className="pointer-events-none fill-white font-semibold"
         style={{ fontSize: '14px', textShadow: `0 0 10px ${frontColor}` }}
       >
         {current}
@@ -176,7 +176,7 @@ function NeonSplitLocationContent({
         x={centerX}
         y={sections.dividerY + 10}
         textAnchor="middle"
-        className="pointer-events-none fill-white/70 font-medium"
+        className="pointer-events-none fill-white/70 font-normal"
         style={{ fontSize: '7px', textShadow: `0 0 5px ${rearColor}` }}
       >
         REAR
@@ -193,7 +193,7 @@ function NeonSplitLocationContent({
         x={centerX}
         y={sections.rearCenterY + 5}
         textAnchor="middle"
-        className="pointer-events-none fill-white font-bold"
+        className="pointer-events-none fill-white font-semibold"
         style={{ fontSize: '12px', textShadow: `0 0 10px ${rearColor}` }}
       >
         {rear}
@@ -227,7 +227,7 @@ function NeonSingleLocationContent({
         x={centerX}
         y={pos.y + 12}
         textAnchor="middle"
-        className="pointer-events-none fill-white/70 font-medium"
+        className="pointer-events-none fill-white/70 font-normal"
         style={{ fontSize: '8px', textShadow: `0 0 5px ${glowColor}` }}
       >
         {label}
@@ -244,7 +244,7 @@ function NeonSingleLocationContent({
         x={centerX}
         y={pos.y + pos.height / 2 + 8}
         textAnchor="middle"
-        className="pointer-events-none fill-white font-bold"
+        className="pointer-events-none fill-white font-semibold"
         style={{
           fontSize: pos.width < 40 ? '12px' : '16px',
           textShadow: `0 0 10px ${glowColor}`,

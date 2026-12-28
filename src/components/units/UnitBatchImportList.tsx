@@ -56,12 +56,9 @@ const BatchLineItem = memo(function BatchLineItem({
     ...(line.warnings ?? []),
   ];
   return (
-    <li
-      aria-labelledby={nameId}
-      className="border-border-theme-subtle space-y-2 rounded-lg border p-3"
-    >
+    <li aria-labelledby={nameId} className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span id={nameId} className="min-w-0 font-medium break-words">
+        <span id={nameId} className="min-w-0 font-normal break-words">
           {line.name}
         </span>
         <Badge variant={issues ? 'orange' : badge.variant} size="sm">
@@ -76,7 +73,7 @@ const BatchLineItem = memo(function BatchLineItem({
         </p>
       )}
       {notes.length > 0 && (
-        <ul className="text-text-theme-secondary list-disc space-y-1 pl-5 text-sm">
+        <ul className="text-text-theme-secondary list-disc space-y-1 pl-4 text-sm">
           {notes.map((note, index) => (
             <li key={`${index}-${note}`} className="break-words">
               {note}
@@ -163,7 +160,7 @@ export function UnitBatchImportList({
         {running ? 'Importing. ' : ''}
         {summarize(lines, started)}
       </p>
-      <ul aria-label="Units to import" className="space-y-2">
+      <ul aria-label="Units to import" className="divided">
         {lines.map((line) => (
           <BatchLineItem
             key={line.key}

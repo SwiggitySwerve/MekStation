@@ -9,6 +9,14 @@ export const generalGlyphs = {
       <path d="M15 2v6h5M8 12h9M8 16h7" />
     </>
   ),
+  /** Two swatches, each with its words. */
+  'map-key': <path d="M3 4h5v5H3ZM3 15h5v5H3ZM12 6.5h9M12 17.5h9" />,
+  notebook: (
+    <>
+      <rect x="5" y="2" width="16" height="20" rx="2" />
+      <path d="M2 7h6M2 12h6M2 17h6M12 7h5M12 12h5" />
+    </>
+  ),
   add: <path d="M12 2v20M2 12h20" />,
   remove: <path d="M2 12h20" />,
   close: <path d="m5 5 14 14M19 5 5 19" />,

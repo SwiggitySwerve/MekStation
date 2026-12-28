@@ -17,7 +17,7 @@ export type ControlTone = 'idle' | 'layer-active' | 'view-active';
  * map cannot hold it.
  */
 export const TOOLBAR_PANEL_CLASS =
-  'absolute right-2 bottom-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-xl border border-tactical-border bg-tactical-surface/92 p-1 text-tactical-text-secondary shadow-lg shadow-black/40 backdrop-blur-sm lg:right-3 lg:bottom-3 lg:mr-[var(--tactical-tray-width,0px)] lg:max-h-[calc(100%-1.5rem)] lg:max-w-none lg:flex-col lg:items-stretch lg:overflow-y-auto';
+  'absolute right-2 bottom-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-control border border-tactical-border bg-tactical-surface/92 p-1 text-tactical-text-secondary shadow-lg shadow-black/40 backdrop-blur-sm lg:right-3 lg:bottom-3 lg:mr-[var(--tactical-tray-width,0px)] lg:max-h-[calc(100%-1.5rem)] lg:max-w-none lg:flex-col lg:items-stretch lg:overflow-y-auto';
 
 /** Pack the six layer icons into two rows so Reset fits on short maps. */
 const GROUP_BASE =
@@ -61,7 +61,7 @@ export function controlButtonClass(
   extra: string = '',
 ): string {
   return [
-    'flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-lg px-2 max-lg:px-[8px]! text-xs font-medium transition-colors',
+    'flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-control px-2 max-lg:px-[8px]! text-xs font-medium transition-colors',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary/70',
     TONE_CLASS[tone],
     extra,

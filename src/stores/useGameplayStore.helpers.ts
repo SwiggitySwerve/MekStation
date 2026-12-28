@@ -161,11 +161,7 @@ export function advanceInteractivePhaseLogic(
 ): void {
   const state = get();
   if (!interactiveSession || !state.session) return;
-  if (
-    state.session.currentState.sequencedTurns &&
-    !canAdvancePhase(interactiveSession.getSession())
-  )
-    return;
+  if (!canAdvancePhase(interactiveSession.getSession())) return;
   if (shouldWaitForAnimations()) {
     waitForAnimationQueueDrain(() =>
       advanceInteractivePhaseLogic(interactiveSession, get, set),
@@ -444,11 +440,7 @@ export function skipPhaseLogic(
   set: SetFn,
 ): void {
   if (!interactiveSession) return;
-  if (
-    get().session?.currentState.sequencedTurns &&
-    !canAdvancePhase(interactiveSession.getSession())
-  )
-    return;
+  if (!canAdvancePhase(interactiveSession.getSession())) return;
 
   if (shouldWaitForAnimations()) {
     waitForAnimationQueueDrain(() =>

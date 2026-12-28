@@ -47,7 +47,7 @@ export function FieldLabel({
   variant?: 'plain' | 'section';
 }): React.ReactElement {
   return (
-    <div className="mb-1.5">
+    <div className="mb-1">
       <label
         className={variant === 'section' ? cs.text.subsection : cs.text.label}
         htmlFor={htmlFor}
@@ -116,7 +116,7 @@ export const SIDE_LABEL_ROW =
  */
 const REMOVE_BUTTON = [
   'text-text-theme-muted focus-visible:text-text-theme-primary focus-visible:ring-accent',
-  'absolute top-0 right-0 flex h-11 w-11 items-center justify-center rounded-r transition-[opacity,color,background-color]',
+  'absolute top-0 right-0 flex h-11 w-11 items-center justify-center rounded-r-control transition-[opacity,color,background-color]',
   'hover:bg-red-950 hover:text-white focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none',
   '[@media(hover:hover)_and_(pointer:fine)]:opacity-0',
   '[@media(hover:hover)_and_(pointer:fine)]:group-focus-within/row:opacity-100',

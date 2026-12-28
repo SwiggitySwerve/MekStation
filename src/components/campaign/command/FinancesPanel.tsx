@@ -77,7 +77,7 @@ function BalanceSummary({
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <CampaignPanel title="Current Balance" data-testid="finances-balance">
         <p
-          className={`text-2xl font-semibold ${
+          className={`text-section ${
             balance.isNegative() ? 'text-red-400' : 'text-text-theme-primary'
           }`}
         >
@@ -89,7 +89,7 @@ function BalanceSummary({
         title="Average Daily Cost"
         data-testid="finances-daily-cost"
       >
-        <p className="text-text-theme-primary text-2xl font-semibold">
+        <p className="text-text-theme-primary text-section">
           {new Money(dailyCost.total).format()}
         </p>
         {dailyCost.perDay.length > 0 && <CostList costs={dailyCost.perDay} />}
@@ -259,9 +259,7 @@ export function FinancesPanel({
       <BalanceSummary balance={balance} dailyCost={dailyCost} />
 
       <section className="space-y-2">
-        <h2 className="text-text-theme-primary text-base font-semibold">
-          Outstanding Loans
-        </h2>
+        <h2 className="text-text-theme-primary text-card">Outstanding Loans</h2>
         <OutstandingLoans
           loans={activeLoans}
           balance={balance}

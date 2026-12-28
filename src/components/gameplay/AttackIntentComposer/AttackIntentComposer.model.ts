@@ -170,6 +170,40 @@ function listedWeaponStats(weapon: IWeaponStatus): IListedWeaponStats | null {
   return { heat, damage, ranges };
 }
 
+/** An MML fired indirectly reaches farther than with the missiles it has now. */
+export function reachesFartherIndirectly(
+  { id, name }: IWeaponStatus,
+  unit: IUnitGameState,
+): boolean {
+  return (
+    isMultiMissileLauncher(id, name) &&
+    !mmlOutOfIndirectRounds(id, name, usableAmmo(unit))
+  );
+}
+
+/** Why a weapon may not fire together with the rest of the draft, if so. */
+export function volleyBlockedReason(
+  intent: IAttackIntentState,
+  { attackerId, session, unit, weapons }: IAttackComposerContext,
+): (weaponId: string) => string | undefined {
+  if (!unit || !session) return () => undefined;
+  const volley = {
+    optionalRules: session.config?.optionalRules,
+    declaredWeaponIds: composedWeaponIds(
+      intent,
+      session,
+      attackerId ?? unit.id,
+    ),
+    roster: weapons,
+  };
+  return (weaponId) =>
+    volleyFireBlockedReason(
+      unit,
+      weapons.find(({ id }) => id === weaponId) ?? {},
+      volley,
+    );
+}
+
 interface IWeaponPaletteRowBuildContext {
   readonly turrets: readonly ITurretControl[];
   readonly intent: IAttackIntentState;
@@ -353,33 +387,16 @@ export function buildWeaponPaletteRows(
           minimumRangeApplies: true,
         })
       : [];
-  // An MML fired indirectly reaches farther than with the missiles it has now.
   const lobbed = context.weapons
-    .filter(
-      (weapon) =>
-        isMultiMissileLauncher(weapon.id, weapon.name) &&
-        !mmlOutOfIndirectRounds(weapon.id, weapon.name, usableAmmo(unit)),
-    )
+    .filter((weapon) => reachesFartherIndirectly(weapon, unit))
     .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
-  const proneFire = {
-    optionalRules: session.config?.optionalRules,
-    declaredWeaponIds: composedWeaponIds(
-      intent,
-      session,
-      context.attackerId ?? unit.id,
-    ),
-    roster: context.weapons,
-  };
+  const together = volleyBlockedReason(intent, context);
   const legalityByWeaponId = new Map(
     [
       ...inReach(context.weapons),
       ...inReach(lobbed).filter((option) => option.available),
     ].map((option) => {
-      const prone = volleyFireBlockedReason(
-        unit,
-        context.weapons.find(({ id }) => id === option.weaponId) ?? {},
-        proneFire,
-      );
+      const prone = together(option.weaponId);
       return [
         option.weaponId,
         prone ? { ...option, available: false, blockedReason: prone } : option,
@@ -589,21 +606,6 @@ export function buildResolverGroupLines(
 }
 
 /** The focused working target, named for the band's target readout. */
-export interface IFocusedTargetReadout {
-  readonly targetId: string;
-  readonly targetName: string;
-}
-
-/** Name the focused working target; `null` until the player picks one. */
-export function buildFocusedTargetReadout(
-  intent: IAttackIntentState,
-  context: IAttackComposerContext,
-): IFocusedTargetReadout | null {
-  const targetId = intent.focusedTargetId;
-  if (targetId === null) return null;
-  return { targetId, targetName: unitName(context, targetId) ?? targetId };
-}
-
 /**
  * Fire enablement (spec: disabled-with-hint until >=1 LEGAL assignment):
  * at least one assignment must be legal against ITS OWN target under the

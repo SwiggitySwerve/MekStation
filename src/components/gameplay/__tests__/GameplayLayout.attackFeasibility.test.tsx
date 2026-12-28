@@ -41,6 +41,8 @@ import {
 } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import { BATTLE_KINDS } from './addInteractiveCombatCoreUI.smoke.test-helpers';
+
 function status(
   id: string,
   overrides: Partial<IWeaponStatus> = {},
@@ -247,26 +249,31 @@ describe('GameplayLayout attack-infeasible markers', () => {
     ).toHaveTextContent(SAME_HEX);
   });
 
-  it('marks the working target before assignment even when the legacy plan is empty', () => {
-    const game = weaponPhase(UnitType.BATTLEMECH, UnitType.BATTLEMECH, origin, {
-      q: 0,
-      r: -2,
-    });
-    renderLayout(game, [status('w1')]);
-    expect(screen.queryByTestId('tabletop-label-target-marker')).toBeNull();
-    act(() => useGameplayStore.getState().focusAttackTarget('target'));
-    const marker = screen.getByTestId('tabletop-label-target-marker');
-    expect(marker.closest('[data-testid="tabletop-label"]')).toHaveAttribute(
-      'data-unit-id',
-      'target',
-    );
-    expect(useGameplayStore.getState().attackPlan.targetUnitId).toBeNull();
-    expect(useGameplayStore.getState().attackIntent.assignments).toHaveLength(
-      0,
-    );
-    act(() => useGameplayStore.getState().focusAttackTarget(null));
-    expect(screen.queryByTestId('tabletop-label-target-marker')).toBeNull();
-  });
+  it.each(BATTLE_KINDS)(
+    'marks the working target of %s before assignment even when the legacy plan is empty',
+    (_name, kind) => {
+      const game = kind(
+        weaponPhase(UnitType.BATTLEMECH, UnitType.BATTLEMECH, origin, {
+          q: 0,
+          r: -2,
+        }),
+      );
+      renderLayout(game, [status('w1')]);
+      expect(screen.queryByTestId('compact-target-reticle')).toBeNull();
+      act(() => useGameplayStore.getState().focusAttackTarget('target'));
+      const marker = screen.getByTestId('compact-target-reticle');
+      expect(marker).toHaveAttribute(
+        'data-hex',
+        coordToKey(game.currentState.units.target.position),
+      );
+      expect(useGameplayStore.getState().attackPlan.targetUnitId).toBeNull();
+      expect(useGameplayStore.getState().attackIntent.assignments).toHaveLength(
+        0,
+      );
+      act(() => useGameplayStore.getState().focusAttackTarget(null));
+      expect(screen.queryByTestId('compact-target-reticle')).toBeNull();
+    },
+  );
 
   it('hands the docked composer the viewer tokens under fog', () => {
     // An enemy three hexes ahead behind two heavy woods hexes: hidden from
@@ -293,8 +300,14 @@ describe('GameplayLayout attack-infeasible markers', () => {
     });
     renderLayout(game, [status('w1')], grid);
     expect(screen.queryByTestId('unit-token-target')).toBeNull();
-    expect(screen.getByTestId('weapon-toggle-w1')).toBeDisabled();
-    expect(screen.queryByTestId('tabletop-label-target-marker')).toBeNull();
+    // The menu neither lists the hidden enemy nor offers a shot at it.
+    expect(screen.getByTestId('attack-weapon-palette')).toHaveAttribute(
+      'data-wheel-side',
+      'enemies',
+    );
+    expect(document.querySelector('[data-target-unit]')).toBeNull();
+    expect(screen.getByTestId('volley-fire-button')).toBeDisabled();
+    expect(screen.queryByTestId('compact-target-reticle')).toBeNull();
   });
 });
 

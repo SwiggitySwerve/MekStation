@@ -11,6 +11,7 @@ import {
   SearchField,
   StatList,
   StatRow,
+  PressCard,
 } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
@@ -56,45 +57,44 @@ export default function CompendiumPage(): React.ReactElement {
       data-testid="compendium-hub"
     >
       <section
-        className="mb-6 grid gap-3 sm:grid-cols-3 sm:gap-4"
+        className="mb-6 grid gap-4 sm:grid-cols-3"
         data-testid="compendium-units-section"
       >
         {CATALOGS.map((catalog) => (
-          <Link
-            prefetch={false}
+          <PressCard
             key={catalog.href}
             href={catalog.href}
             data-testid={catalog.testId}
-            className="group bg-surface-base/40 border-border-theme-subtle hover:border-accent focus-visible:ring-accent flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors focus-visible:ring-2 focus-visible:outline-none sm:block sm:p-5"
+            className="flex items-center gap-3 sm:block"
           >
             <AppIcon
               name={catalog.icon}
               className="text-accent shrink-0 sm:mb-3"
             />
             <div className="min-w-0">
-              <h2 className="text-text-theme-primary group-hover:text-accent text-lg font-semibold">
+              <h2 className="text-text-theme-primary group-hover:text-accent text-card">
                 {catalog.title}
               </h2>
               <p className="text-text-theme-secondary text-sm sm:mt-1">
                 {catalog.description}
               </p>
             </div>
-          </Link>
+          </PressCard>
         ))}
       </section>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <section
           className="lg:col-span-2"
           data-testid="compendium-rules-section"
         >
-          <Card>
+          <Card className="h-full">
             <div className="mb-4 flex items-center justify-between gap-3">
               <CardSection title="Construction Rules" />
               <Link
                 prefetch={false}
                 href="/compendium/rules"
-                className="text-accent focus-visible:ring-accent flex min-h-11 items-center gap-1 rounded text-sm focus-visible:ring-2 md:pointer-fine:min-h-8"
+                className="text-accent focus-visible:ring-accent rounded-control flex min-h-11 items-center gap-1 text-sm focus-visible:ring-2 md:pointer-fine:min-h-8"
               >
                 View All
                 <AppIcon name="arrow-right" size="inline" />
@@ -115,7 +115,7 @@ export default function CompendiumPage(): React.ReactElement {
                     prefetch={false}
                     key={section.id}
                     href={`/compendium/rules#${section.id}`}
-                    className="border-border-theme-subtle text-text-theme-secondary hover:border-accent hover:text-text-theme-primary focus-visible:ring-accent flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm transition-colors focus-visible:ring-2"
+                    className="border-edge-press bg-surface-base text-text-theme-secondary hover:border-accent hover:text-text-theme-primary focus-visible:ring-accent rounded-control flex min-h-11 items-center gap-2 border px-3 text-sm transition-colors focus-visible:ring-2"
                     data-testid={`rule-category-${section.id}`}
                   >
                     {section.icon}
@@ -138,7 +138,7 @@ export default function CompendiumPage(): React.ReactElement {
         </section>
 
         <div data-testid="compendium-quick-reference">
-          <CardSection asCard title="Quick Reference">
+          <CardSection asCard title="Quick Reference" className="h-full">
             <StatList>
               <StatRow label="Total Critical Slots" value="78" />
               <StatRow label="Min Heat Sinks" value="10" />

@@ -53,7 +53,7 @@ const ROLES = [
  * width, the remainder (never under 20rem) for role and manufacturing.
  */
 const PAGE_GRID =
-  'grid grid-cols-1 items-start gap-5 max-w-[calc(75ch+2.125rem)] @[64rem]:max-w-none @[64rem]:grid-cols-[minmax(0,calc(75ch+2.125rem))_minmax(20rem,1fr)] @[64rem]:gap-6';
+  'grid grid-cols-1 items-start gap-4 max-w-[calc(75ch+2.125rem)] @[64rem]:max-w-none @[64rem]:grid-cols-[minmax(0,calc(75ch+2.125rem))_minmax(20rem,1fr)] @[64rem]:gap-6';
 
 /** Controlled role and lore form shared across unit types. */
 export function FluffTab({
@@ -82,7 +82,7 @@ export function FluffTab({
   return (
     <div
       ref={rootRef}
-      className={`@container flex flex-col gap-5 p-4 ${className}`}
+      className={`@container flex flex-col gap-4 p-4 ${className}`}
     >
       {isReadOnly && (
         <Notice tone="info">

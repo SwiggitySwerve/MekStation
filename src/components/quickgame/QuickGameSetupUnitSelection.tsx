@@ -112,7 +112,7 @@ export function UnitSelectionStep(): React.ReactElement {
   return (
     <div className="mx-auto max-w-4xl p-4">
       <div className="mb-6">
-        <h2 className="text-text-theme-primary mb-2 text-xl font-semibold">
+        <h2 className="text-text-theme-primary text-section mb-2">
           Select Your Units
         </h2>
         <p className="text-text-theme-muted text-sm">
@@ -122,11 +122,13 @@ export function UnitSelectionStep(): React.ReactElement {
       </div>
 
       <Card className="mb-6">
-        <div className="border-border-theme border-b p-4">
+        <div className="border-edge-box border-b p-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-text-theme-primary font-medium">Your Force</h3>
+            <h3 className="text-text-theme-primary font-semibold">
+              Your Force
+            </h3>
             <div className="text-text-theme-muted text-sm">
-              <span className="font-medium text-cyan-400">
+              <span className="font-normal text-cyan-400">
                 {game?.playerForce.totalBV.toLocaleString()}
               </span>{' '}
               BV
@@ -146,10 +148,10 @@ export function UnitSelectionStep(): React.ReactElement {
               {playerUnits.map((unit) => (
                 <div
                   key={unit.instanceId}
-                  className="bg-surface-base flex flex-wrap items-center justify-between gap-2 rounded-lg p-3"
+                  className="bg-surface-base rounded-control flex flex-wrap items-center justify-between gap-2 p-3"
                 >
                   <div className="min-w-0 flex-[1_1_12rem]">
-                    <p className="text-text-theme-primary font-medium">
+                    <p className="text-text-theme-primary font-normal">
                       {unit.name}
                     </p>
                     <div className="text-text-theme-muted mt-1 flex items-center gap-4 text-xs">
@@ -202,9 +204,9 @@ export function UnitSelectionStep(): React.ReactElement {
       </Card>
 
       <Card className="mb-6">
-        <div className="border-border-theme border-b p-4">
+        <div className="border-edge-box border-b p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-text-theme-primary font-medium">
+            <h3 className="text-text-theme-primary font-semibold">
               {browse ? 'Units with 3D models' : 'Available Units'}
             </h3>
             <Button type="button" size="sm" onClick={() => setBrowse(!browse)}>
@@ -229,10 +231,10 @@ export function UnitSelectionStep(): React.ReactElement {
               <button
                 key={unit.sourceUnitId}
                 onClick={() => addUnit(unit)}
-                className="hover:bg-surface-raised border-border-theme bg-surface-base flex items-center justify-between rounded-lg border p-3 text-left transition-colors hover:border-cyan-500/50"
+                className="hover:bg-surface-raised border-edge-press bg-surface-base rounded-control flex items-center justify-between border p-3 text-left transition-colors hover:border-cyan-500/50"
               >
                 <div>
-                  <p className="text-text-theme-primary text-sm font-medium">
+                  <p className="text-text-theme-primary text-sm font-normal">
                     {unit.name}
                   </p>
                   <div className="text-text-theme-muted mt-1 flex items-center gap-3 text-xs">
@@ -250,7 +252,7 @@ export function UnitSelectionStep(): React.ReactElement {
               return (
                 open.length > 0 && (
                   <section key={title} className="col-span-full">
-                    <h4 className="text-text-theme-primary mb-2 text-sm font-medium">
+                    <h4 className="text-text-theme-primary mb-2 text-sm font-semibold">
                       {title}
                     </h4>
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -260,10 +262,10 @@ export function UnitSelectionStep(): React.ReactElement {
                           onClick={() =>
                             void handleAddDesign(unit.reference, 'stock')
                           }
-                          className="hover:bg-surface-raised border-border-theme bg-surface-base flex items-center justify-between rounded-lg border p-3 text-left transition-colors hover:border-cyan-500/50"
+                          className="hover:bg-surface-raised border-edge-press bg-surface-base rounded-control flex items-center justify-between border p-3 text-left transition-colors hover:border-cyan-500/50"
                         >
                           <div>
-                            <p className="text-text-theme-primary text-sm font-medium">
+                            <p className="text-text-theme-primary text-sm font-normal">
                               {unit.name}
                             </p>
                             <p className="text-text-theme-muted mt-1 text-xs">

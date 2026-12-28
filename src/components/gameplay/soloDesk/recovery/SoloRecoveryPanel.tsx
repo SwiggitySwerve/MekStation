@@ -161,7 +161,7 @@ export function SoloRecoveryPanel({
                 </Button>
                 {selected.blocked && (
                   <p id={blockedId} className="text-sm text-red-400">
-                    <span className="font-medium">
+                    <span className="font-normal">
                       This order can&apos;t be placed.
                     </span>{' '}
                     <span>{selected.blocked}</span>

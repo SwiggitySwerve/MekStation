@@ -179,7 +179,7 @@ export function SalvageAcceptancePanel({
           <span className="text-text-theme-secondary text-sm">
             Accepted salvage value ({acceptedCount} of {salvageBay.length})
           </span>
-          <span className="text-accent font-mono text-lg font-semibold">
+          <span className="text-accent text-card font-mono">
             {formatCBills(acceptedTotal)}
           </span>
         </div>

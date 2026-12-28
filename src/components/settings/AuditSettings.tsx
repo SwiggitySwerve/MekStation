@@ -31,13 +31,13 @@ export function AuditSettings(): React.ReactElement {
           prefetch={false}
           key={href}
           href={href}
-          className="bg-surface-raised/50 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme group flex items-center gap-3 rounded-lg border p-4 transition-all"
+          className="bg-surface-raised/50 border-edge-press hover:bg-surface-raised hover:border-border-theme-strong group rounded-box flex items-center gap-3 border p-4 transition-all"
         >
-          <div className="bg-accent/20 text-accent group-hover:bg-accent group-hover:text-on-accent flex h-10 w-10 items-center justify-center rounded-lg transition-colors">
+          <div className="bg-accent/20 text-accent group-hover:bg-accent group-hover:text-on-accent rounded-control flex h-10 w-10 items-center justify-center transition-colors">
             <AppIcon name={icon} />
           </div>
           <div>
-            <div className="text-text-theme-primary group-hover:text-accent text-sm font-medium transition-colors">
+            <div className="text-text-theme-primary group-hover:text-accent text-sm font-normal transition-colors">
               {title}
             </div>
             <div className="text-text-theme-secondary text-xs">{text}</div>

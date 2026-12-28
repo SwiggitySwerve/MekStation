@@ -17,7 +17,6 @@ import { GameStatus } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
-import { UnitInspector } from '../../soloBattle/SoloBattlePanels';
 import { SoloBattleReview } from '../SoloBattleReview';
 import { UnitReportTable } from '../SoloBattleReview.sections';
 import { reviewUnitRows } from '../soloReviewModel';
@@ -478,20 +477,5 @@ describe('pilots, crews and units with neither', () => {
       undefined,
     ]);
     expect(rows.map((row) => row.heat)).toEqual([base.heat, null, null]);
-  });
-
-  it('gives the live inspector no pilot row for a squad', () => {
-    render(
-      <UnitInspector
-        session={{ ...finished, currentState: mixed, units: roster }}
-        names={{}}
-        unitId={squad.id}
-        mine
-        movement={undefined}
-      />,
-    );
-    expect(screen.getByText('Armor')).toBeInTheDocument();
-    expect(screen.queryByText('Pilot Wounds')).not.toBeInTheDocument();
-    expect(screen.queryByText('Crew')).not.toBeInTheDocument();
   });
 });

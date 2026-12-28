@@ -17,7 +17,7 @@ import React, { useId } from 'react';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
-import { Notice } from '@/components/ui';
+import { Notice, choiceClasses } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 
@@ -130,14 +130,10 @@ export function CoopParticipationPicker({
               disabled={disabled}
               aria-describedby={disabled ? noForceId : undefined}
               onClick={() => onChange(option.choice)}
-              className={
-                selected
-                  ? 'flex w-full flex-col rounded-lg border border-sky-500/60 bg-sky-600/20 p-3 text-left'
-                  : 'border-border-theme bg-surface-base/60 hover:border-border-theme flex w-full flex-col rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60'
-              }
+              className={`rounded-control flex w-full flex-col p-3 text-left disabled:cursor-not-allowed disabled:opacity-60 ${choiceClasses(selected)}`}
             >
               <span
-                className={`flex w-full items-center justify-between gap-2 text-sm font-semibold ${selected ? 'text-sky-200' : disabled ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
+                className={`flex w-full items-center justify-between gap-2 text-sm font-semibold ${selected ? 'text-accent' : disabled ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
               >
                 {option.label}
                 <AppIcon name={selected ? 'check' : 'circle'} />

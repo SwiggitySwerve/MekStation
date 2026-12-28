@@ -28,7 +28,7 @@ export function BuildStatusChip({
     <button
       type="button"
       aria-haspopup="dialog"
-      className={`focus-visible:outline-text-theme-primary hover:bg-surface-raised flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border px-2! text-[0.8125rem] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px] md:flex-1 md:justify-start md:px-3! ${BUILD_STATE_TINT_CLASS[pendingText ? 'warning' : summary.state]} ${className}`}
+      className={`focus-visible:outline-text-theme-primary hover:bg-surface-raised rounded-control flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 border px-2! text-xs font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px] md:flex-1 md:justify-start md:px-3! ${BUILD_STATE_TINT_CLASS[pendingText ? 'warning' : summary.state]} ${className}`}
       {...button}
     >
       {pendingText ? (

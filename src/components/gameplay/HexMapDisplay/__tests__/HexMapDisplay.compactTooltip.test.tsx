@@ -119,6 +119,25 @@ describe('MapHtmlOverlays compact tabletop tooltip', () => {
     );
   });
 
+  it('says how much of the price an earlier move of this turn had used', () => {
+    const movement = runInfo();
+    const reading = (used?: { mp: number; by: string }) => {
+      const { unmount } = renderOverlays({
+        compactTabletop: true,
+        hoverMovementInfo: movement,
+        hoverTerrainInfo: PAVEMENT,
+        movementUsed: used,
+      });
+      const text = screen.getByTestId('hex-movement-tooltip').textContent;
+      unmount();
+      return text;
+    };
+    expect(reading({ mp: 2, by: 'the move over the mine' })).toContain(
+      '2 MP of it went to the move over the mine',
+    );
+    expect(reading()).not.toContain('went to');
+  });
+
   it('shows a concise reachable movement reading without developer prose or duplicates', () => {
     const movement = runInfo();
     const projection = buildTacticalMapHexProjection({

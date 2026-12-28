@@ -64,7 +64,7 @@ export function GlobalLoadoutTrayEquipmentItem({
           onClick={onSelect}
           aria-label={view.selectAccessibleName}
           aria-pressed={isSelected}
-          className="focus-visible:ring-text-theme-primary flex min-h-11 min-w-0 flex-1 items-center rounded-l-md !py-0 !pr-0 !pl-4 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+          className="focus-visible:ring-text-theme-primary rounded-l-control flex min-h-11 min-w-0 flex-1 items-center !py-0 !pr-0 !pl-4 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
         >
           <EquipmentItemSummary item={item} displayName={view.displayName} />
         </button>
@@ -79,7 +79,7 @@ export function GlobalLoadoutTrayEquipmentItem({
             aria-controls={actionsOpen ? actionsId : undefined}
             aria-label={`${actionsOpen ? 'Hide' : 'Show'} actions for ${view.actionsAccessibleName}`}
             title={actionsOpen ? 'Hide actions' : 'Show actions'}
-            className="focus-visible:ring-text-theme-primary hover:bg-surface-raised flex h-full min-h-11 w-11 items-center justify-center rounded-r-md !p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+            className="focus-visible:ring-text-theme-primary hover:bg-surface-raised rounded-r-control flex h-full min-h-11 w-11 items-center justify-center !p-0 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
           >
             <AppIcon
               name="chevron-down"
@@ -94,7 +94,7 @@ export function GlobalLoadoutTrayEquipmentItem({
       {actionsOpen && (
         <div
           id={actionsId}
-          className="border-border-theme-subtle/50 flex justify-end border-t px-1 py-1"
+          className="border-edge-box flex justify-end border-t px-1 py-1"
         >
           <EquipmentRemoveControl
             isRemovable={item.isRemovable}

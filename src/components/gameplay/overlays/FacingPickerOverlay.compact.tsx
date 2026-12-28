@@ -1,10 +1,10 @@
 /**
- * Facing control for the shared battle surface. Closed, it is one
- * transparent 44px bubble whose hex, map-north tick and arrow follow the
- * board's camera step and foreshortening. Open, Turn left and Turn right
- * bubbles grow to its left while the trigger stays rightmost. Escape and a
- * second tap close back onto the trigger; ArrowLeft / ArrowRight turn.
- * The host portals and positions the root; it stays in flow.
+ * The directional pad of the shared battle surface. Up and down walk one hex
+ * ahead or back, left and right turn the unit, and
+ * the middle shows the facing: its hex, map-north tick and arrow
+ * follow the board's camera step and foreshortening. Pressing it folds the pad
+ * to that one 44px button. The arrow keys work the pad while it has focus, and
+ * Escape folds it. The host portals and positions the root; it stays in flow.
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
 
@@ -12,11 +12,13 @@ import type { Facing } from '@/types/gameplay';
 
 import { FACING_LABELS } from '@/components/gameplay/FacingPicker.model';
 import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import {
   rotateFacingClockwise,
   rotateFacingCounterClockwise,
 } from '@/utils/gameplay/unitPosition';
+
+import type { IMovementSteps } from '../battleMovement/useIntentComposerMap';
 
 import { CompactFacingGlyphIcon } from './CompactFacingGlyphIcon';
 
@@ -29,18 +31,56 @@ export interface CompactFacingBubbleProps {
   readonly onCancel?: () => void;
   readonly selected: Facing;
   readonly onSelect: (facing: Facing) => void;
+  readonly steps?: IMovementSteps;
   /** Host-owned open state; a bare fixture may omit both. */
   readonly turning?: boolean;
   readonly toggleTurning?: () => void;
 }
 
 const ROOT_CLASS =
-  'pointer-events-auto relative flex w-max items-center gap-px text-xs font-semibold';
+  'relative w-max text-xs font-semibold [&>button]:pointer-events-auto';
+
+/** A cross of 44px squares. The board shows, and takes taps, in the corners. */
+const PAD_CLASS = 'pointer-events-none grid grid-cols-[repeat(3,44px)] gap-0.5';
 
 const BUBBLE_CLASS =
-  'grid size-11 shrink-0 place-items-center rounded-full bg-transparent p-0! text-tactical-text-strong ring-1 ring-inset ring-tactical-border-strong/50 transition-colors hover:ring-tactical-text-strong/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary/80';
+  'grid size-11 shrink-0 touch-manipulation place-items-center p-0! text-tactical-text-strong';
 
-const OPEN_CLASS = 'ring-tactical-primary/80';
+function PadButton({
+  name,
+  icon,
+  place,
+  testId,
+  mirrored = false,
+  blocked = false,
+  onPress,
+}: {
+  readonly name: string;
+  readonly icon: AppIconName;
+  readonly place: string;
+  readonly testId?: string;
+  readonly mirrored?: boolean;
+  /** It keeps the keyboard's place, so the pad stays under the player's hand. */
+  readonly blocked?: boolean;
+  readonly onPress: () => void;
+}): React.ReactElement {
+  return (
+    <button
+      type="button"
+      className={`${BUBBLE_CLASS} ${place} ${blocked ? 'cursor-not-allowed' : ''}`}
+      aria-label={name}
+      title={blocked ? `${name}: no room or movement left` : name}
+      aria-disabled={blocked || undefined}
+      data-testid={testId}
+      onClick={blocked ? undefined : onPress}
+    >
+      <AppIcon
+        name={icon}
+        className={`size-6 ${mirrored ? '-scale-x-100' : ''} ${blocked ? 'opacity-35' : ''}`}
+      />
+    </button>
+  );
+}
 
 export function CompactFacingBubble({
   anchorKey,
@@ -49,6 +89,7 @@ export function CompactFacingBubble({
   onCancel,
   selected,
   onSelect,
+  steps,
   turning: hostTurning,
   toggleTurning: hostToggle,
 }: CompactFacingBubbleProps): React.ReactElement {
@@ -84,11 +125,16 @@ export function CompactFacingBubble({
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const press = {
+      ArrowLeft: turnLeft,
+      ArrowRight: turnRight,
+      ArrowUp: steps && (() => steps.take('forward')),
+      ArrowDown: steps && (() => steps.take('backward')),
+    }[e.key];
+    if (press) {
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === 'ArrowLeft') turnLeft();
-      else turnRight();
+      press();
       return;
     }
     if (e.key === 'Escape' && turning) {
@@ -103,7 +149,7 @@ export function CompactFacingBubble({
 
   return (
     <div
-      className={ROOT_CLASS}
+      className={`${ROOT_CLASS} ${turning ? PAD_CLASS : 'flex'}`}
       role="group"
       aria-label={label}
       data-testid="facing-picker-overlay"
@@ -117,7 +163,7 @@ export function CompactFacingBubble({
     >
       {note && (
         <span
-          className="text-tactical-text-strong bg-tactical-surface/90 absolute right-0 bottom-full mb-1 flex items-center rounded-lg pl-2.5 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0"
+          className="text-tactical-text-strong bg-tactical-surface/90 pointer-events-auto absolute right-0 bottom-full mb-1 flex items-center rounded-lg pl-2.5 leading-4 whitespace-nowrap [@container_battle_(orientation:portrait)]:right-full [@container_battle_(orientation:portrait)]:bottom-0 [@container_battle_(orientation:portrait)]:mr-1 [@container_battle_(orientation:portrait)]:mb-0"
           data-testid="prone-turn-note"
         >
           <span role="status">
@@ -143,9 +189,9 @@ export function CompactFacingBubble({
       <button
         ref={triggerRef}
         type="button"
-        className={`${BUBBLE_CLASS} order-last ${turning ? OPEN_CLASS : ''}`}
+        className={`${BUBBLE_CLASS} ${turning ? 'col-start-2 row-start-2' : ''}`}
         aria-label={name}
-        title={name}
+        title={`${name}. ${turning ? 'Click to fold the pad' : 'Click to open the pad'}`}
         aria-expanded={turning}
         aria-controls={turning ? turnsId : undefined}
         data-testid="facing-picker-trigger"
@@ -157,25 +203,44 @@ export function CompactFacingBubble({
         />
       </button>
       {turning && (
-        <div id={turnsId} className="flex items-center gap-px">
-          <button
-            type="button"
-            className={BUBBLE_CLASS}
-            aria-label="Turn left"
-            title="Turn left"
-            onClick={turnLeft}
-          >
-            <AppIcon name="undo" className="size-5" />
-          </button>
-          <button
-            type="button"
-            className={BUBBLE_CLASS}
-            aria-label="Turn right"
-            title="Turn right"
-            onClick={turnRight}
-          >
-            <AppIcon name="redo" className="size-5" />
-          </button>
+        <div
+          id={turnsId}
+          className="contents [&>button]:pointer-events-auto"
+          data-testid="direction-pad"
+        >
+          {steps && (
+            <>
+              <PadButton
+                name="Step forward"
+                icon="arrow-up"
+                testId="step-forward"
+                place="col-start-2 row-start-1"
+                blocked={!steps.can.forward}
+                onPress={() => steps.take('forward')}
+              />
+              <PadButton
+                name="Step backward"
+                icon="arrow-down"
+                testId="step-backward"
+                place="col-start-2 row-start-3"
+                blocked={!steps.can.backward}
+                onPress={() => steps.take('backward')}
+              />
+            </>
+          )}
+          <PadButton
+            name="Turn left"
+            icon="turn"
+            mirrored
+            place="col-start-1 row-start-2"
+            onPress={turnLeft}
+          />
+          <PadButton
+            name="Turn right"
+            icon="turn"
+            place="col-start-3 row-start-2"
+            onPress={turnRight}
+          />
         </div>
       )}
     </div>

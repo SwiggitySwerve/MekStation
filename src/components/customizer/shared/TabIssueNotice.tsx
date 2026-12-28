@@ -20,7 +20,7 @@ import { focusIssueTarget, type IssueTarget } from './tabIssueTargets';
 
 /** A quiet in-sentence link: dotted underline, solid on hover or focus. */
 const HINT_LINK =
-  'text-text-theme-primary hover:text-accent focus-visible:ring-accent rounded !p-0 underline decoration-dotted underline-offset-4 transition-colors hover:decoration-solid focus-visible:ring-2 focus-visible:outline-none [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center';
+  'text-text-theme-primary hover:text-accent focus-visible:ring-accent rounded-control !p-0 underline decoration-dotted underline-offset-4 transition-colors hover:decoration-solid focus-visible:ring-2 focus-visible:outline-none [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center';
 
 /** The fix text, with the words that name its section turned into a link. */
 function HintText({
@@ -71,7 +71,7 @@ export function TabIssueNotice({
       aria-label="Issues on this tab"
       data-testid="tab-issue-notice"
       data-severity={notice.severity}
-      className={`bg-surface-base border-border-theme-subtle flex shrink-0 flex-wrap items-center gap-x-3 border-b py-1 pr-1 pl-3 sm:pl-4 ${repeatedOnPhone ? 'max-sm:hidden' : ''} ${className}`}
+      className={`bg-surface-base border-edge-box flex shrink-0 flex-wrap items-center gap-x-3 border-b py-1 pr-1 pl-3 sm:pl-4 ${repeatedOnPhone ? 'max-sm:hidden' : ''} ${className}`}
     >
       <p className="flex min-w-0 flex-1 basis-60 items-start gap-2 text-sm leading-5">
         <span className="mt-0.5 flex shrink-0">
@@ -79,7 +79,7 @@ export function TabIssueNotice({
         </span>
         <span className="min-w-0">
           <span
-            className={`${BUILD_STATUS_KIND_TEXT_CLASS[notice.severity]} font-medium max-sm:line-clamp-2`}
+            className={`${BUILD_STATUS_KIND_TEXT_CLASS[notice.severity]} font-normal max-sm:line-clamp-2`}
             role="note"
             title={notice.summary}
             data-testid="tab-issue-notice-summary"
@@ -100,7 +100,7 @@ export function TabIssueNotice({
       <button
         type="button"
         onClick={onShowAll}
-        className="text-text-theme-primary hover:border-border-theme hover:bg-surface-raised focus-visible:ring-accent inline-flex min-h-11 shrink-0 items-center rounded border border-transparent bg-transparent !px-2 text-sm font-medium underline underline-offset-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="text-text-theme-primary hover:border-border-theme-strong hover:bg-surface-raised focus-visible:ring-accent rounded-control inline-flex min-h-11 shrink-0 items-center border border-transparent bg-transparent !px-2 text-sm font-normal underline underline-offset-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         Show All Issues
       </button>

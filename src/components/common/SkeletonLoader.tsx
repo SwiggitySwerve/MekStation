@@ -11,10 +11,10 @@ export const SkeletonInput: React.FC<{
   width?: string;
 }> = ({ className = '', width = 'w-full' }) => (
   <div
-    className={`${width} bg-surface-raised/50 border-border-theme/50 animate-pulse rounded border px-2 py-1 ${className}`}
+    className={`${width} bg-surface-raised/50 border-edge-box rounded-tag animate-pulse border px-2 py-1 ${className}`}
     style={{ height: '32px' }} // Match actual input height
   >
-    <div className="bg-border-theme/50 mt-1 h-4 rounded"></div>
+    <div className="bg-border-theme/50 rounded-tag mt-1 h-4"></div>
   </div>
 );
 
@@ -24,10 +24,10 @@ export const SkeletonSelect: React.FC<{
   width?: string;
 }> = ({ className = '', width = 'w-full' }) => (
   <div
-    className={`${width} bg-surface-raised/50 border-border-theme/50 animate-pulse rounded border px-2 py-1 ${className}`}
+    className={`${width} bg-surface-raised/50 border-edge-box rounded-tag animate-pulse border px-2 py-1 ${className}`}
     style={{ height: '32px' }}
   >
-    <div className="bg-border-theme/50 mt-1 h-4 rounded"></div>
+    <div className="bg-border-theme/50 rounded-tag mt-1 h-4"></div>
   </div>
 );
 
@@ -37,10 +37,10 @@ export const SkeletonText: React.FC<{ className?: string; width?: string }> = ({
   width = 'w-16',
 }) => (
   <div
-    className={`${width} bg-surface-raised/50 border-border-theme/50 animate-pulse rounded border px-2 py-1 ${className}`}
+    className={`${width} bg-surface-raised/50 border-edge-box rounded-tag animate-pulse border px-2 py-1 ${className}`}
     style={{ height: '32px' }}
   >
-    <div className="bg-border-theme/50 mt-1 h-4 rounded"></div>
+    <div className="bg-border-theme/50 rounded-tag mt-1 h-4"></div>
   </div>
 );
 
@@ -51,9 +51,9 @@ export const SkeletonFormSection: React.FC<{
   className?: string;
 }> = ({ title, children, className = '' }) => (
   <div
-    className={`bg-surface-base border-border-theme-subtle rounded-lg border p-4 ${className}`}
+    className={`bg-surface-base border-edge-box rounded-box border p-4 ${className}`}
   >
-    <h3 className="text-text-theme-primary mb-3 text-sm font-medium">
+    <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
       {title}
     </h3>
     {children}

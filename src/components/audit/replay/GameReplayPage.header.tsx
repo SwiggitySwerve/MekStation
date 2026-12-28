@@ -30,7 +30,7 @@ export function ReplayBattleRules({
 }): React.ReactElement {
   return (
     <div
-      className="border-border-theme-subtle bg-surface-base border-b px-4 py-2"
+      className="border-edge-box bg-surface-base border-b px-4 py-2"
       data-testid="replay-battle-rules"
     >
       {battleRules.kind === 'unreadable' ? (
@@ -64,27 +64,27 @@ export function ReplayHeader({
 }: ReplayHeaderProps): React.ReactElement {
   return (
     <div
-      className="bg-surface-base/85 lg:bg-surface-base border-border-theme-subtle flex h-12 flex-shrink-0 items-center justify-between gap-1 border-b pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] backdrop-blur-sm sm:gap-3 sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] lg:h-14"
+      className="bg-surface-base/85 lg:bg-surface-base border-edge-box flex h-12 flex-shrink-0 items-center justify-between gap-1 border-b pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] backdrop-blur-sm sm:gap-3 sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] lg:h-14"
       data-testid="replay-header"
     >
       <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-4">
         <Link
           href={gameId ? `/gameplay/games/${gameId}` : '/gameplay/games'}
-          className="text-text-theme-secondary hover:text-text-theme-primary touch-target flex flex-shrink-0 items-center justify-center rounded-lg transition-colors"
+          className="text-text-theme-secondary hover:text-text-theme-primary touch-target rounded-control flex flex-shrink-0 items-center justify-center transition-colors"
           aria-label="Back to Game Details"
         >
           <AppIcon name="arrow-left" />
         </Link>
         <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-4">
           <h1
-            className="text-text-theme-primary truncate text-base leading-tight font-semibold sm:text-lg"
+            className="text-text-theme-primary text-card truncate leading-tight"
             data-testid="replay-title"
           >
             Game Replay
           </h1>
           {replaySourceLabel !== null && (
             <span
-              className="bg-accent/20 text-accent hidden flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap sm:inline"
+              className="bg-accent/20 text-accent hidden flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-normal whitespace-nowrap sm:inline"
               data-testid="replay-loaded-source"
             >
               {replaySourceLabel}
@@ -109,7 +109,7 @@ export function ReplayHeader({
         <button
           type="button"
           onClick={onToggleKeyboardHelp}
-          className={`touch-target flex items-center justify-center rounded-lg transition-colors ${
+          className={`touch-target rounded-control flex items-center justify-center transition-colors ${
             showKeyboardHelp
               ? 'bg-accent/20 text-accent'
               : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised'
@@ -124,7 +124,7 @@ export function ReplayHeader({
           <button
             type="button"
             onClick={onOpenDetails}
-            className={`touch-target flex items-center justify-center rounded-lg transition-colors ${
+            className={`touch-target rounded-control flex items-center justify-center transition-colors ${
               detailsOpen
                 ? 'bg-accent/20 text-accent'
                 : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised'

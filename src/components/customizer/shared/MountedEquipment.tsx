@@ -108,7 +108,7 @@ export function MountedEquipmentRow<Location extends string>({
   const rowName = equipmentRowName(name, twin);
   return (
     <li
-      className="bg-surface-raised/50 border-border-theme-subtle flex flex-wrap items-center gap-2 rounded border px-2 py-1"
+      className="bg-surface-raised/50 border-edge-box rounded-tag flex flex-wrap items-center gap-2 border px-2 py-1"
       data-testid={testIds?.row}
     >
       {/* On a phone the whole name has a line of its own above the controls. */}

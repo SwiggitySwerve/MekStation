@@ -72,7 +72,7 @@ export function SavedDesignPicker({
               : `${plural(open.length, 'saved design')} ready`;
   return (
     <div className="mb-4">
-      <h3 className="text-text-theme-primary mb-2 text-sm font-medium">
+      <h3 className="text-text-theme-primary mb-2 text-sm font-semibold">
         Saved Designs
       </h3>
       <p className="text-text-theme-muted mb-2 text-xs" role="status">
@@ -104,14 +104,14 @@ export function SavedDesignPicker({
                   option.year,
                 )
               }
-              className="border-border-theme-subtle bg-surface-deep hover:border-accent/50 flex items-center gap-3 rounded-lg border p-3 text-left"
+              className="border-edge-press bg-surface-deep hover:border-accent/50 rounded-control flex items-center gap-3 border p-3 text-left"
             >
               {option.tonnage > 0 && (
-                <span className="text-accent text-sm font-bold">
+                <span className="text-accent text-sm font-semibold">
                   {option.tonnage}t
                 </span>
               )}
-              <span className="text-text-theme-primary text-sm font-medium">
+              <span className="text-text-theme-primary text-sm font-normal">
                 {option.name}
               </span>
             </button>

@@ -201,14 +201,14 @@ function Toast({
     <div
       role="alert"
       aria-live="polite"
-      className={`grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border px-4 py-3 shadow-lg sm:max-w-[400px] sm:min-w-[min(280px,100%)] ${styles.bg} ${styles.border} transform transition-all duration-200 ease-out ${isExiting ? 'translate-x-4 opacity-0' : 'translate-x-0 opacity-100'} `}
+      className={`rounded-control grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 border px-4 py-3 shadow-lg sm:max-w-[400px] sm:min-w-[min(280px,100%)] ${styles.bg} ${styles.border} transform transition-all duration-200 ease-out ${isExiting ? 'translate-x-4 opacity-0' : 'translate-x-0 opacity-100'} `}
     >
       {/* Icon */}
       <div className={`flex-shrink-0 ${styles.icon}`}>{icon}</div>
 
       {/* Message */}
       <div
-        className={`min-w-0 text-sm font-medium [overflow-wrap:anywhere] ${styles.text}`}
+        className={`min-w-0 text-sm font-normal [overflow-wrap:anywhere] ${styles.text}`}
       >
         {config.message}
       </div>
@@ -221,7 +221,7 @@ function Toast({
             config.action?.onClick();
             handleDismiss();
           }}
-          className={`col-span-2 col-start-2 row-start-2 mt-1 -mb-2 min-h-11 min-w-0 justify-self-start rounded px-0 text-left text-sm font-medium underline underline-offset-2 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-current ${styles.text}`}
+          className={`rounded-control col-span-2 col-start-2 row-start-2 mt-1 -mb-2 min-h-11 min-w-0 justify-self-start px-0 text-left text-sm font-normal underline underline-offset-2 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-current ${styles.text}`}
         >
           {config.action.label}
         </button>
@@ -232,7 +232,7 @@ function Toast({
       <button
         type="button"
         onClick={handleDismiss}
-        className={`col-start-3 row-start-1 -my-2.5 -mr-2.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded p-0 transition-colors hover:bg-white/10 ${styles.text}`}
+        className={`rounded-control col-start-3 row-start-1 -my-2 -mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center p-0 transition-colors hover:bg-white/10 ${styles.text}`}
         aria-label="Dismiss notification"
       >
         <AppIcon name="close" size="inline" />

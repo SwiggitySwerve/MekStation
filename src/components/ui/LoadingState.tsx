@@ -53,7 +53,7 @@ export function LoadingCards({
       {Array.from({ length: count }, (_, index) => (
         <div
           key={index}
-          className="bg-surface-base/50 border-border-theme-subtle h-32 rounded-xl border"
+          className="bg-surface-base/50 border-edge-box rounded-box h-32 border"
         />
       ))}
     </div>

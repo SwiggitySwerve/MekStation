@@ -24,10 +24,11 @@ export function CampaignWizardActions({
   const isReviewStep = currentStep === stepCount - 1;
 
   return (
-    <div className="mx-auto flex max-w-3xl justify-between">
+    <div className="flex max-w-3xl justify-between">
       <Button
         type="button"
         variant="ghost"
+        className="quiet-start"
         onClick={isFirstStep ? onCancel : onBack}
         data-testid={isFirstStep ? 'wizard-cancel-btn' : 'wizard-back-btn'}
       >

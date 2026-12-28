@@ -43,10 +43,10 @@ function StatTile({
       role="group"
       aria-label={ariaLabel ?? label}
       data-testid={testId}
-      className="border-border-theme-subtle bg-surface-deep/35 min-w-0 rounded border px-3 py-2"
+      className="border-edge-box min-w-0 border-l pl-3"
     >
       <p className={cs.text.subsection}>{label}</p>
-      <p className="mt-0.5 text-xl leading-tight font-semibold tabular-nums">
+      <p className="text-section mt-0.5 leading-tight tabular-nums">
         {children}
       </p>
       <p className={`${cs.text.secondary} tabular-nums`}>{caption}</p>
@@ -116,7 +116,7 @@ export function BuildSummaryCard({
       className={`${cs.panel.main} @container`}
       data-testid="overview-build-summary"
     >
-      <div className="border-border-theme mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b pb-3">
+      <div className="border-edge-box mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b pb-3">
         <h3 id="overview-build-summary-title" className={cs.text.cardTitle}>
           Build Summary
         </h3>
@@ -134,7 +134,7 @@ export function BuildSummaryCard({
         <TonnageBreakdownBar breakdown={breakdown} />
         <InstalledMassDetails installedMass={calculations.installedMass} />
 
-        <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
           {/* Numbers only: the Heat readiness row says what running hot means. */}
           <StatTile
             label="Heat"
@@ -198,7 +198,7 @@ export function BuildSummaryCard({
           </StatTile>
         </div>
 
-        <div className="border-border-theme border-t pt-3">
+        <div className="border-edge-box border-t pt-3">
           <BuildReadinessList
             rows={readiness.rows}
             status={readiness.status}

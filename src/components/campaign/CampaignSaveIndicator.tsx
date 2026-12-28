@@ -62,7 +62,7 @@ export function CampaignSaveIndicator({
         <Link
           prefetch={false}
           href={campaignSaveHref(campaignId)}
-          className={`text-text-theme-secondary focus-visible:ring-accent flex items-center gap-2 rounded text-sm focus-visible:ring-2 focus-visible:outline-none ${className}`}
+          className={`text-text-theme-secondary focus-visible:ring-accent rounded-control flex items-center gap-2 text-sm focus-visible:ring-2 focus-visible:outline-none ${className}`}
           aria-label={`Campaign save: ${status.label}. ${status.unsentDetail ?? ''} View save details.`}
         >
           {readOnly && status.unsentDetail ? (
@@ -72,7 +72,7 @@ export function CampaignSaveIndicator({
                 size="inline"
                 className="text-amber-400"
               />
-              <span className="text-text-theme-primary font-medium">
+              <span className="text-text-theme-primary font-normal">
                 {conflict ? 'Conflict · Edits Unsent' : status.label}
               </span>
               <span className="text-accent underline underline-offset-2">
@@ -107,7 +107,7 @@ export function RepairSaveSummary({
   if (!readOnly || !status?.unsentDetail) return null;
   return (
     <HostOnly evenDamaged>
-      <div className="border-border-theme-subtle mt-3 border-t pt-2 text-base">
+      <div className="border-edge-box mt-3 border-t pt-2 text-sm">
         <p>
           {conflict && <strong>Save conflict. </strong>}
           Unsent edits are only in this browser.{' '}
@@ -129,7 +129,7 @@ export function RepairSaveSummary({
         <Link
           prefetch={false}
           href={campaignSaveHref(campaignId)}
-          className="focus-visible:ring-accent inline-flex min-h-11 items-center rounded text-sky-400 underline underline-offset-2 focus-visible:ring-2 md:pointer-fine:min-h-8"
+          className="focus-visible:ring-accent rounded-control inline-flex min-h-11 items-center text-sky-400 underline underline-offset-2 focus-visible:ring-2 md:pointer-fine:min-h-8"
         >
           {conflict ? 'Compare Saves' : 'View Save Details'}
         </Link>

@@ -72,7 +72,7 @@ export function MobileBottomNav(): ReactElement {
   return (
     <nav
       // One layer below dialogs and the full-screen menu, which cover it.
-      className={`bg-surface-base border-border-theme-subtle fixed right-0 bottom-0 left-0 z-40 border-t md:hidden ${isUnitCustomizer ? 'max-sm:hidden' : ''}`}
+      className={`bg-surface-base border-edge-box fixed right-0 bottom-0 left-0 z-40 border-t md:hidden ${isUnitCustomizer ? 'max-sm:hidden' : ''}`}
       data-menu-avoid
       role="navigation"
       aria-label="Mobile navigation"
@@ -88,7 +88,7 @@ export function MobileBottomNav(): ReactElement {
               prefetch={false}
               key={item.href}
               href={item.href}
-              className={`relative flex min-h-[56px] min-w-0 flex-col items-center justify-center py-[6px] transition-colors duration-150 ${
+              className={`relative flex min-h-[56px] min-w-0 flex-col items-center justify-center py-[4px] transition-colors duration-150 ${
                 active
                   ? 'text-accent'
                   : 'text-text-theme-secondary active:text-text-theme-primary'
@@ -101,7 +101,7 @@ export function MobileBottomNav(): ReactElement {
               <div className="mb-[4px] grid size-[24px] place-items-center">
                 {item.icon}
               </div>
-              <span className="flex max-w-full flex-col items-center text-center text-[10px] leading-tight font-medium [overflow-wrap:anywhere] whitespace-normal">
+              <span className="flex max-w-full flex-col items-center text-center text-xs leading-tight font-normal [overflow-wrap:anywhere] whitespace-normal">
                 {item.label}
                 {item.href === '/multiplayer' && (
                   <ModeAvailabilityNotice mode="hosted" compact inlineBadge />

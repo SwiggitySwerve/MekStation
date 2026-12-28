@@ -191,7 +191,7 @@ function IdentityCard({
       aria-labelledby="overview-identity-title"
       className={`${cs.panel.main} @container`}
     >
-      <div className="border-border-theme mb-4 flex flex-col gap-1 border-b pb-3 @sm:flex-row @sm:items-baseline @sm:justify-between">
+      <div className="border-edge-box mb-4 flex flex-col gap-1 border-b pb-3 @sm:flex-row @sm:items-baseline @sm:justify-between">
         <h3 id="overview-identity-title" className={cs.text.cardTitle}>
           Identity
         </h3>

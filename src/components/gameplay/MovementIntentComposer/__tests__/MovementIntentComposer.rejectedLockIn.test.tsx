@@ -29,6 +29,7 @@ import {
 import type { IMovementComposerContext } from '../composer.types';
 
 import { MovementIntentComposer } from '../MovementIntentComposer';
+import { routePrices } from './routePrices.test-helpers';
 
 const DECLINED =
   'Move declined. Your draft is kept. Adjust the route and try again.';
@@ -119,10 +120,12 @@ describe('MovementIntentComposer rejected Lock-In feedback', () => {
     expect(screen.queryByText(/choose a budget/i)).not.toBeInTheDocument();
     // No coordinates or engine detail leak into the notice.
     expect(feedback.textContent).not.toMatch(/\d/);
-    // Draft survives in the ledger.
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '2 MP',
+    // The draft survives: its order is still chosen and priced.
+    expect(screen.getByTestId('posture-action-STAND_UP')).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
+    expect(routePrices()).toMatchObject({ run: '2 of 3 MP' });
   });
 
   it('says nothing about a decline when the order is accepted', () => {
@@ -160,7 +163,7 @@ describe('MovementIntentComposer rejected Lock-In feedback', () => {
     composeAndLockIn();
     expect(screen.getByText(DECLINED)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId('ledger-row-remove-0'));
+    fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));
     expect(screen.queryByText(DECLINED)).not.toBeInTheDocument();
   });
 

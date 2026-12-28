@@ -110,10 +110,10 @@ export function InstallPrompt({
     <div
       className={`animate-slide-up fixed right-4 bottom-4 left-4 z-50 md:right-4 md:left-auto md:w-96 ${className}`.trim()}
     >
-      <div className="bg-surface-base rounded-lg border-2 border-red-500 p-4 shadow-lg">
+      <div className="bg-surface-base rounded-box border-2 border-red-500 p-4 shadow-lg">
         <div className="flex items-start gap-4">
           {/* Icon */}
-          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-red-500">
+          <div className="rounded-control flex h-12 w-12 flex-shrink-0 items-center justify-center bg-red-500">
             <AppIcon
               name="download"
               size="control"
@@ -123,7 +123,7 @@ export function InstallPrompt({
 
           {/* Content */}
           <div className="min-w-0 flex-1">
-            <h3 className="text-text-theme-primary mb-1 text-lg font-semibold">
+            <h3 className="text-text-theme-primary text-card mb-1">
               Install MekStation
             </h3>
             <p className="text-text-theme-secondary mb-3 text-sm">
@@ -135,13 +135,13 @@ export function InstallPrompt({
             <div className="flex gap-2">
               <button
                 onClick={handleInstall}
-                className="min-h-[44px] min-w-[44px] flex-1 rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-600"
+                className="rounded-control min-h-[44px] min-w-[44px] flex-1 bg-red-500 px-4 py-2 text-sm font-normal text-white transition-colors hover:bg-red-600"
               >
                 Install
               </button>
               <button
                 onClick={handleDismiss}
-                className="bg-surface-raised text-text-theme-secondary hover:bg-surface-raised min-h-[44px] min-w-[44px] rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+                className="bg-surface-raised text-text-theme-secondary hover:bg-surface-raised rounded-control min-h-[44px] min-w-[44px] px-4 py-2 text-sm font-normal transition-colors"
                 aria-label="Not now"
               >
                 Not Now

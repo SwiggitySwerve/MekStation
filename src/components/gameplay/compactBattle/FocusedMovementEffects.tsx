@@ -52,7 +52,7 @@ function readouts(effects: IFocusedMovementEffects): readonly IReadout[] {
     },
     {
       effect: 'fire',
-      icon: <AppIcon name="encounter" size="inline" />,
+      icon: <AppIcon name="aim" size="inline" />,
       text: sprinting ? 'No Attacks' : signed(attackerToHitModifier),
       label: sprinting
         ? 'No attacks'

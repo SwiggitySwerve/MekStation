@@ -222,6 +222,23 @@ function targetChips(model: ICoverShotModel): IChip[] {
   return chips;
 }
 
+function targetRows(
+  model: ICoverShotModel,
+  place: ReturnType<typeof useShotPlacement>['place'],
+) {
+  const roll = targetChips(model);
+  if (!roll.length) return [];
+  const placeRoll = (chips: readonly IChip[]) => ({
+    chips,
+    offset: place(model.target, rowWidth(chips), 'roll'),
+  });
+  const row = placeRoll(roll);
+  // Between the key and another unit the roll may fit alone. Give it
+  // priority, then try the other badges in the remaining gaps.
+  if (row.offset || roll.length === 1) return [row];
+  return roll.map((chip) => placeRoll([chip]));
+}
+
 function coverChip(cover: ICoverShotCoverBadge): IChip {
   return {
     testId: 'cover-shot-preview-cover',
@@ -292,13 +309,8 @@ export function CoverShotPreview({
       ? model.cover
       : undefined;
   const cover = blocker ? [coverChip(blocker)] : [];
-  const roll = model.kind === 'shot' ? targetChips(model) : [];
-  // Give the wider roll first choice of a gap. A smaller cover chip has
-  // more ways to fit beside it, with a leader back to the shielding hex.
-  const rollOffset =
-    model.kind === 'shot' && roll.length
-      ? place(model.target, rowWidth(roll), 'roll')
-      : undefined;
+  // Give the wider roll first choice of a gap before placing the blocker.
+  const rows = model.kind === 'shot' ? targetRows(model, place) : [];
 
   return (
     <g
@@ -324,12 +336,15 @@ export function CoverShotPreview({
               chips={cover}
             />
           )}
-          <AnchoredRow
-            projection={projection}
-            hex={model.target}
-            offset={rollOffset}
-            chips={roll}
-          />
+          {rows.map(({ chips, offset }) => (
+            <AnchoredRow
+              key={chips[0].testId}
+              projection={projection}
+              hex={model.target}
+              offset={offset}
+              chips={chips}
+            />
+          ))}
         </>
       )}
     </g>

@@ -38,7 +38,7 @@ export function VariantDiagramContainer({
 }: VariantDiagramContainerProps): React.ReactElement {
   return (
     <div
-      className={`${style.containerBg} rounded-lg border ${style.containerBorder} p-4 ${className}`}
+      className={`${style.containerBg} rounded-control border ${style.containerBorder} p-4 ${className}`}
     >
       <VariantDiagramHeader style={style} title={title} />
       {children}

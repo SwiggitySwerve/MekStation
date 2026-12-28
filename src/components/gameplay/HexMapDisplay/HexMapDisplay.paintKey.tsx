@@ -7,6 +7,7 @@ import React, { useId, useLayoutEffect, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { mapKeyEntries, type IMapKeyEntry } from './mapPaintEntries';
 import { hexPath } from './renderHelpers';
 import { useMapFillStrengths } from './useMapFillStrengths';
@@ -138,6 +139,7 @@ export function MapPaintKey({
   readonly movementKey?: React.ReactNode;
 }): React.ReactElement | null {
   const painted = usePaintedMarks(svgRef, readPaintedIds).split(' ');
+  const battle = useBattleSurface();
   const strengths = useMapFillStrengths();
   const [chosen, setOpen] = choice;
   const open = chosen ?? (!startsFolded && !isNarrowMap(viewportWidth));
@@ -160,36 +162,54 @@ export function MapPaintKey({
       aria-label="Map Key"
       data-testid="map-paint-key"
       data-paint-key
+      data-map-label-inset={(!battle && !inMovementLegend) || undefined}
       className={`text-text-theme-secondary pointer-events-none flex flex-col items-start gap-0.5 text-[11px] leading-tight ${
-        inMovementLegend
-          ? 'basis-full'
-          : 'bg-surface-base/85 absolute bottom-20 left-2 max-w-[calc(100%-12rem)] rounded px-1.5 py-1 shadow lg:bottom-2'
+        battle
+          ? ''
+          : inMovementLegend
+            ? 'basis-full'
+            : 'bg-surface-base/85 rounded-tag absolute bottom-20 left-2 max-w-[calc(100%-12rem)] px-2 py-1 shadow lg:bottom-2'
       }`}
     >
       <button
         type="button"
-        className="text-text-theme-primary focus-visible:ring-tactical-primary pointer-events-auto rounded px-1 py-0.5 font-semibold focus-visible:ring-2 focus-visible:outline-none"
+        className="text-text-theme-primary focus-visible:ring-tactical-primary rounded-tag pointer-events-auto px-1 py-0.5 font-semibold focus-visible:ring-2 focus-visible:outline-none"
+        aria-label="Map Key"
+        title="Map Key"
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
       >
-        Map Key{' '}
-        <AppIcon name={open ? 'chevron-down' : 'chevron-right'} size="inline" />
+        {battle ? (
+          <AppIcon name="map-key" className="size-5" />
+        ) : (
+          <span>
+            Map Key{' '}
+            <AppIcon
+              name={open ? 'chevron-down' : 'chevron-right'}
+              size="inline"
+            />
+          </span>
+        )}
       </button>
-      {open && movementKey}
-      <ul
-        id={listId}
-        hidden={!open}
-        className={open ? 'flex flex-wrap items-center gap-x-2 gap-y-0.5' : ''}
-      >
-        {open &&
-          entries.map((entry) => (
-            <li key={entry.id} className="flex items-center gap-1">
-              <Swatch entry={entry} />
-              <span>{entry.label}</span>
-            </li>
-          ))}
-      </ul>
+      <div data-key-body hidden={!open} className="flex flex-col gap-0.5">
+        {open && movementKey}
+        <ul
+          id={listId}
+          hidden={!open}
+          className={
+            open ? 'flex flex-wrap items-center gap-x-2 gap-y-0.5' : ''
+          }
+        >
+          {open &&
+            entries.map((entry) => (
+              <li key={entry.id} className="flex items-center gap-1">
+                <Swatch entry={entry} />
+                <span>{entry.label}</span>
+              </li>
+            ))}
+        </ul>
+      </div>
     </div>
   );
 }

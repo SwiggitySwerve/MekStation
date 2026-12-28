@@ -1,6 +1,6 @@
 /**
- * The player's own battle: an Atlas AS7-D (walk 3) is told to walk backwards,
- * sent to a hex behind it, and still faces its enemy after Lock In.
+ * The player's own battle: an Atlas AS7-D (walk 3) steps back with the
+ * directional pad and still faces its enemy after Lock In.
  */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -95,19 +95,21 @@ function open() {
   return { battle, plan: () => plan, behind };
 }
 
-const toggle = () => screen.getByRole('button', { name: 'Walk Backwards' });
+const back = (plan: () => Planning) => act(() => plan().steps.take('backward'));
 const modes = (plan: Planning) =>
   plan.budgetOptions?.filter((b) => b.affordable).map((b) => b.mode);
 
 describe('ordering a walk backwards', () => {
   it('backs the unit away without turning it', () => {
     const { battle, plan, behind } = open();
-    fireEvent.click(toggle());
-    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
-    expect(plan().finalFacing).toBe(Facing.North);
-
-    act(() => plan().handleHexClick(behind(3)));
-    expect(plan().finalFacing).toBe(Facing.North);
+    for (const hexes of [1, 2, 3]) {
+      expect(plan().steps.can.backward).toBe(true);
+      back(plan);
+      expect(plan().lastWaypointHex).toEqual(behind(hexes));
+      expect(plan().finalFacing).toBe(Facing.North);
+    }
+    // Walk 3 is spent, and nobody runs backwards.
+    expect(plan().steps.can.backward).toBe(false);
     expect(modes(plan())).toEqual(['walk']);
 
     fireEvent.click(screen.getByTestId('budget-option-walk'));
@@ -129,8 +131,8 @@ describe('ordering a walk backwards', () => {
 
   it('ends on the facing picked on the map', () => {
     const { battle, plan, behind } = open();
-    fireEvent.click(toggle());
-    act(() => plan().handleHexClick(behind(2)));
+    back(plan);
+    back(plan);
     act(() => plan().handleFacingSelect(Facing.Northwest));
     expect(plan().finalFacing).toBe(Facing.Northwest);
     fireEvent.click(screen.getByTestId('budget-option-walk'));
@@ -145,10 +147,8 @@ describe('ordering a walk backwards', () => {
 
   it('backs out one hex and walks on as one move', () => {
     const { battle, plan, behind } = open();
-    fireEvent.click(toggle());
-    act(() => plan().handleHexClick(behind(1)));
-    fireEvent.click(toggle());
-    // The backward leg stays and the unit still faces its enemy.
+    back(plan);
+    // A tap on the map walks ahead again. The backward leg stays and the unit still faces its enemy.
     expect(plan().composedLegs).toHaveLength(1);
     expect(plan().finalFacing).toBe(Facing.North);
 

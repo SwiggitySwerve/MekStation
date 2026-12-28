@@ -16,7 +16,7 @@ export function ArmorAllocationCard({
         {Object.entries(armor.allocation).map(([location, value]) => (
           <div
             key={location}
-            className="bg-surface-raised/30 flex flex-col justify-between rounded-lg p-2 text-center"
+            className="bg-surface-raised/30 rounded-control flex flex-col justify-between p-2 text-center"
           >
             <div className="text-text-theme-secondary mb-1 text-xs">
               {enumWords(location)}

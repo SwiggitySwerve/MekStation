@@ -154,11 +154,11 @@ function PilotCard({
         type="button"
         disabled={isUnavailable}
         onClick={() => onSelect(pilot.id)}
-        className="border-border-theme-subtle bg-surface-base/30 enabled:hover:border-border-theme enabled:hover:bg-surface-base/50 flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left"
+        className="border-edge-press bg-surface-base/30 enabled:hover:border-border-theme-strong enabled:hover:bg-surface-base/50 rounded-control flex w-full items-center justify-between gap-3 border p-3 text-left"
       >
         <span>
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-text-theme-primary font-medium">
+            <span className="text-text-theme-primary font-normal">
               {pilot.callsign || pilot.name}
             </span>
             {pilot.callsign && (

@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, choiceClasses } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   PilotExperienceLevel,
@@ -39,12 +39,12 @@ export function SkillSlider({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-text-theme-primary text-sm font-medium">
+        <span className="text-text-theme-primary text-sm font-normal">
           {label}
         </span>
         <div className="flex items-center gap-2">
           <span
-            className={`text-2xl font-bold tabular-nums ${skillTextClass(value)}`}
+            className={`text-section tabular-nums ${skillTextClass(value)}`}
           >
             {value}
           </span>
@@ -60,7 +60,7 @@ export function SkillSlider({
           max={MAX_SKILL_VALUE}
           value={value}
           onChange={(e) => onChange(parseInt(e.target.value))}
-          className="bg-surface-raised [&::-webkit-slider-thumb]:bg-accent [&::-webkit-slider-thumb]:shadow-accent/30 [&::-moz-range-thumb]:bg-accent h-2 w-full cursor-pointer appearance-none rounded-lg [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:hover:scale-110"
+          className="bg-surface-raised [&::-webkit-slider-thumb]:bg-accent [&::-webkit-slider-thumb]:shadow-accent/30 [&::-moz-range-thumb]:bg-accent rounded-control h-2 w-full cursor-pointer appearance-none [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:hover:scale-110"
         />
 
         <div className="mt-1 flex justify-between px-2">
@@ -83,7 +83,7 @@ export function SkillSlider({
       {nextCost && value > MIN_SKILL_VALUE && (
         <p className="text-text-theme-secondary text-xs">
           Cost to improve:{' '}
-          <span className="text-accent font-medium">{nextCost} XP</span>
+          <span className="text-accent font-normal">{nextCost} XP</span>
         </p>
       )}
     </div>
@@ -117,11 +117,7 @@ function TemplateSelector({
             type="button"
             aria-pressed={isSelected}
             onClick={() => onChange(level)}
-            className={`flex flex-col items-start rounded-lg border-2 p-4 text-left ${
-              isSelected
-                ? 'border-accent bg-accent/10'
-                : 'border-border-theme-subtle bg-surface-raised/30 hover:border-border-theme'
-            }`}
+            className={`rounded-box flex flex-col items-start p-4 text-left ${choiceClasses(isSelected)}`}
           >
             <div className="mb-2 flex w-full items-center justify-between">
               <h4
@@ -129,7 +125,7 @@ function TemplateSelector({
               >
                 {template.name}
               </h4>
-              <span className="text-accent font-bold tabular-nums">
+              <span className="text-accent font-semibold tabular-nums">
                 {getPilotRating(template.skills)}
               </span>
             </div>
@@ -162,9 +158,9 @@ export function PointCost({
   if (pointCost <= 0) return null;
 
   return (
-    <p className="text-text-theme-secondary border-border-theme-subtle border-t pt-3 text-center text-sm">
+    <p className="text-text-theme-secondary border-edge-box border-t pt-3 text-center text-sm">
       Total XP Investment:{' '}
-      <span className="text-accent font-bold">{pointCost}</span>
+      <span className="text-accent font-semibold">{pointCost}</span>
     </p>
   );
 }

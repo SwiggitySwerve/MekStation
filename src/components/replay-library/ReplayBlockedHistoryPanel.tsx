@@ -59,7 +59,7 @@ export function ReplayBlockedHistoryPanel({
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="text-text-theme-primary focus-visible:ring-accent rounded text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+          className="text-text-theme-primary focus-visible:ring-accent rounded-tag text-card outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
         >
           Replay blocked — unsupported history
         </h2>
@@ -92,8 +92,8 @@ export function ReplayBlockedHistoryPanel({
           <dd className="font-mono break-all">{blocked.sourceDigest}</dd>
         </dl>
 
-        <div className="rounded-lg border border-red-700 bg-red-950/40 px-3 py-2">
-          <p className="mb-1 text-sm font-medium text-red-300">
+        <div className="rounded-control border border-red-700 bg-red-950/40 px-3 py-2">
+          <p className="mb-1 text-sm font-normal text-red-300">
             Blocked Events
           </p>
           <ul
@@ -115,7 +115,7 @@ export function ReplayBlockedHistoryPanel({
         </div>
 
         <div className="text-text-theme-secondary text-sm">
-          <p className="text-text-theme-primary mb-1 font-medium">
+          <p className="text-text-theme-primary mb-1 font-normal">
             What You Can Do
           </p>
           <ul className="list-inside list-disc space-y-0.5">

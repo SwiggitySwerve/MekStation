@@ -1,0 +1,94 @@
+.identity,
+.footer {
+  flex: none;
+  min-width: 0;
+}
+.identity:empty,
+.footer:empty,
+.identity:not(:empty) + h2 {
+  display: none;
+}
+.identity {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--tactical-text);
+  line-height: 1.15;
+}
+.identity h2 {
+  overflow-wrap: anywhere;
+}
+.identity [data-testid='record-sheet-side-badge'] {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.identity .names {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 8px;
+  box-shadow: inset 0 0 0 1px var(--tactical-border-strong);
+  border-radius: var(--control-radius);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tactical-text-strong);
+}
+.identity .names[aria-pressed='false'] svg {
+  visibility: hidden;
+}
+.identity .names[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px currentColor;
+  color: var(--tactical-primary);
+  background: var(--tactical-surface-raised);
+}
+.footer .tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--tactical-border);
+  border-bottom: 0;
+  background: none;
+}
+.tabs > [role='tab'] {
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 4px;
+  color: var(--tactical-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.tabs > [aria-selected='true'] {
+  background: var(--tactical-surface-raised);
+  color: var(--tactical-primary);
+  border-color: currentColor;
+}
+.tabs > button:hover,
+.identity .names:hover {
+  background: var(--tactical-surface-raised);
+}
+.content [data-testid='weapons-section'],
+.content [data-testid='armor-structure-section'] {
+  margin-block: 0;
+}
+.content [data-weapon-headings] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--tactical-surface-raised);
+}
+@media (min-width: 768px) and (pointer: fine) {
+  .footer .tabs > [role='tab'],
+  .identity button.names {
+    min-height: 32px;
+  }
+}
+@container battle (height < 620px) {
+  .content [data-armor-table] [role='row'] {
+    padding-block: 2px;
+    line-height: 1.2;
+  }
+  .content [data-testid='weapons-section'] [role='row'] {
+    padding-block: 2px;
+  }
+}

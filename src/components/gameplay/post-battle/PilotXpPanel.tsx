@@ -126,11 +126,11 @@ function PersonRow({
 
   return (
     <li
-      className="border-border-theme-subtle flex items-center justify-between border-b py-3 last:border-b-0"
+      className="border-edge-box flex items-center justify-between border-b py-3 last:border-b-0"
       data-testid={`pilot-row-${rowId}`}
     >
       <div>
-        <div className="text-text-theme-primary font-medium">{name}</div>
+        <div className="text-text-theme-primary font-normal">{name}</div>
         {seat && (
           <div className="text-text-theme-secondary text-xs">{seat}</div>
         )}
@@ -199,7 +199,7 @@ export function PilotXpPanel({
             No pilots to update.
           </p>
         ) : (
-          <ul className="divide-border-theme-subtle">
+          <ul className="divide-edge-box">
             {playerDeltas.map((delta) => (
               <UnitRows
                 key={delta.unitId}

@@ -53,7 +53,6 @@ export default function ChassisPage(): React.ReactElement {
           : 'BattleMech chassis, alternate names and canonical variants.'
       }
       breadcrumbs={breadcrumbs}
-      maxWidth="wide"
     >
       <Head>
         <title>{`${selected ? `${selected.name} · ` : ''}Chassis Index | MekStation`}</title>

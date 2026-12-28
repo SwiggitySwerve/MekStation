@@ -17,13 +17,6 @@ import { BREAKPOINTS } from '@/constants/layout';
 import { TACTICAL_MIN_HEIGHT_PX } from '@/types/gameplay/TacticalViewportInterfaces';
 
 // ---------------------------------------------------------------------------
-// Resize debounce
-// ---------------------------------------------------------------------------
-
-/** Debounce delay for resize listener — mirrors useDeviceType.ts pattern. */
-const RESIZE_DEBOUNCE_MS = 150;
-
-// ---------------------------------------------------------------------------
 // Breakpoint resolution helpers
 // ---------------------------------------------------------------------------
 
@@ -66,10 +59,8 @@ function currentBreakpoint(): TacticalBreakpoint {
 // ---------------------------------------------------------------------------
 
 /**
- * Returns the active tactical HUD breakpoint.
- *
- * It updates on every debounced `resize` event, so consumers can adapt their
- * rendering without running independent media queries.
+ * Apply a new breakpoint with the resize. A delayed swap can shorten an
+ * already scrolled roster and hide its last row. React skips unchanged tiers.
  */
 export function useTacticalViewport(): {
   readonly breakpoint: TacticalBreakpoint;
@@ -80,22 +71,10 @@ export function useTacticalViewport(): {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Trigger an immediate measurement to replace the lazy-init value.
-    setBreakpoint(currentBreakpoint());
-
-    let timeoutId: ReturnType<typeof setTimeout>;
-    const handleResize = () => {
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        setBreakpoint(currentBreakpoint());
-      }, RESIZE_DEBOUNCE_MS);
-    };
-
+    const handleResize = () => setBreakpoint(currentBreakpoint());
     window.addEventListener('resize', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      clearTimeout(timeoutId);
-    };
+    handleResize();
+    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   return { breakpoint };

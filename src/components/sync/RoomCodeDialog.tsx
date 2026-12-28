@@ -73,9 +73,9 @@ function TabButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-medium transition-all ${
+      className={`rounded-control flex-1 px-4 py-2 text-sm font-normal transition-all ${
         active
-          ? 'bg-surface-raised text-text-theme-primary border-border-theme border'
+          ? 'bg-surface-raised text-text-theme-primary border-edge-press border'
           : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-base/50'
       } ${disabled ? 'cursor-not-allowed opacity-50' : ''} `}
     >
@@ -122,7 +122,7 @@ function RoomCodeDisplay({
         Room Code
       </p>
       <div className="flex items-center gap-3">
-        <span className="font-mono text-3xl font-bold tracking-[0.3em] text-cyan-400">
+        <span className="text-page font-mono tracking-[0.3em] text-cyan-400">
           {formattedCode}
         </span>
         <IconButton
@@ -232,8 +232,8 @@ export function RoomCodeDialog({
         <div className="space-y-6">
           <RoomCodeDisplay roomCode={currentRoomCode} />
 
-          <div className="border-border-theme-subtle border-t pt-4">
-            <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
+          <div className="border-edge-box border-t pt-4">
+            <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
               Connected Peers
             </h3>
             <PeerList
@@ -252,7 +252,7 @@ export function RoomCodeDialog({
         /* Disconnected state - show tabs */
         <div className="space-y-6">
           {/* Tab buttons */}
-          <div className="bg-surface-base/50 border-border-theme-subtle flex gap-2 rounded-xl border p-1">
+          <div className="bg-surface-base/50 border-edge-box rounded-box flex gap-2 border p-1">
             <TabButton
               active={activeTab === 'create'}
               onClick={() => setActiveTab('create')}
@@ -309,7 +309,7 @@ export function RoomCodeDialog({
                 value={joinCode}
                 onChange={handleJoinCodeChange}
                 accent="cyan"
-                className="text-center font-mono text-lg tracking-wider"
+                className="text-card text-center font-mono tracking-wider"
               />
               <Input
                 type="password"

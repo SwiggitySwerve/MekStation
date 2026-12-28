@@ -6,10 +6,17 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { Facing, GamePhase, GameSide, TokenUnitType } from '@/types/gameplay';
+import {
+  Facing,
+  GamePhase,
+  GameSide,
+  GameStatus,
+  TokenUnitType,
+} from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
 import type { IBattleSurface } from '../BattleSurface';
+import type { IBattlePanels } from '../useBattlePanels';
 
 import { movementDecision } from '../../MovementIntentComposer/movementDecision';
 import { BattleControls } from '../BattleControls';
@@ -94,6 +101,16 @@ function surface(desktop: boolean, focusUnit = jest.fn()): IBattleSurface {
   } as unknown as IBattleSurface;
 }
 
+const panels = () =>
+  ({
+    surface: { panel: null, standing: false, phone: false },
+    show: jest.fn(),
+    setCommit: jest.fn(),
+    setFacing: jest.fn(),
+    setChecks: jest.fn(),
+    setPosture: jest.fn(),
+  }) as unknown as IBattlePanels;
+
 function within(
   desktop: boolean,
   node: React.ReactNode,
@@ -112,19 +129,15 @@ it.each([false])(
     const show = jest.fn();
     within(
       desktop,
-      <BattleTopControls
-        view={view()}
-        panel={null}
-        show={show}
-        history={null}
-      />,
+      <BattleTopControls view={view()} panel={null} show={show} />,
     );
     const status = screen.getByTestId('compact-status');
     expect(status).toHaveAttribute('aria-controls', 'compact-battle-panel');
-    expect(status).toHaveTextContent('Cripple 50% · 15 Turns');
-    expect(screen.getByTestId('battle-goal')).toHaveAttribute(
-      'title',
-      expect.stringMatching(/A side loses once 50% of its units are crippled/),
+    // The goal takes no room on the bar: it is in the title and the open list.
+    expect(status).not.toHaveTextContent('Cripple');
+    expect(screen.queryByTestId('battle-goal')).toBeNull();
+    expect(status.title).toMatch(
+      /^Move your unit\nGoal: Cripple 50%\s·\s15\sTurns$/,
     );
     for (const id of [
       'compact-menu',
@@ -135,6 +148,49 @@ it.each([false])(
       expect(screen.getByTestId(id)).toBeInTheDocument();
     fireEvent.click(status);
     expect(show).toHaveBeenCalledWith('roster', status);
+  },
+);
+
+it('keeps the map focus target on the board when layer controls move into the menu', () => {
+  const tools = render(<div />).container;
+  tools.hidden = true;
+  const top = (phone: boolean) => (
+    <BattleSurface.Provider value={{ ...surface(false), phone, tools }}>
+      <BattleTopControls view={view(phone)} panel={null} show={jest.fn()} />
+    </BattleSurface.Provider>
+  );
+  const { rerender } = render(top(false));
+  const trigger = () =>
+    Array.from(document.querySelectorAll('[data-map-panel-trigger]'));
+  expect(trigger()).toEqual([screen.getByTestId('compact-map')]);
+  rerender(top(true));
+  expect(screen.getByTestId('compact-map')).not.toBeVisible();
+  expect(trigger()).toEqual([screen.getByTestId('compact-menu')]);
+  rerender(top(false));
+  expect(trigger()).toEqual([screen.getByTestId('compact-map')]);
+});
+
+it.each([false, true])(
+  'words, names and marks the turn bar the same way, phone=%s',
+  (phone) => {
+    const bar = (panel: 'menu' | null) => (
+      <BattleSurface.Provider value={{ ...surface(false), phone }}>
+        <BattleTopControls view={view(phone)} panel={panel} show={jest.fn()} />
+      </BattleSurface.Provider>
+    );
+    const { rerender } = render(bar(null));
+    expect(screen.getByTestId('compact-pending')).toHaveTextContent(/^1 Left$/);
+    const status = screen.getByTestId('compact-status');
+    expect(status).toHaveAccessibleName('Round 2 Movement, Turn Order');
+    expect(status.querySelector('[data-icon-name]')).toBeNull();
+    const menu = () =>
+      screen
+        .getByTestId('compact-menu')
+        .querySelector('[data-icon-name]')!
+        .getAttribute('data-icon-name');
+    expect(menu()).toBe('menu');
+    rerender(bar('menu'));
+    expect(menu()).toBe('menu');
   },
 );
 
@@ -151,19 +207,14 @@ describe('the count of units left to act', () => {
     };
   };
   const top = (shown: IGameplayLayoutViewProps) => (
-    <BattleTopControls
-      view={shown}
-      panel={null}
-      show={jest.fn()}
-      history={null}
-    />
+    <BattleTopControls view={shown} panel={null} show={jest.fn()} />
   );
 
   it('goes to the unit that acts now, then on through the units the viewer knows', () => {
     const shown = pendingView(['a', 'e', 'b']);
     within(true, top(shown));
     const count = screen.getByTestId('compact-pending');
-    expect(count).toHaveTextContent('3 Units Left');
+    expect(count).toHaveTextContent('3 Left');
     expect(count).toHaveAccessibleName('3 left to act. Show Blackjack BJ-1');
     fireEvent.click(count);
     // The enemy is counted, but its place is unknown: it is never named.
@@ -189,9 +240,7 @@ describe('the count of units left to act', () => {
 
   it('only counts when no waiting unit can be shown, and goes when none waits', () => {
     const hidden = within(true, top(pendingView(['e'], 'e')));
-    expect(screen.getByTestId('compact-pending')).toHaveTextContent(
-      '1 Unit Left',
-    );
+    expect(screen.getByTestId('compact-pending')).toHaveTextContent('1 Left');
     expect(screen.getByTestId('compact-pending')).toBeDisabled();
     expect(screen.getByTestId('compact-pending')).toHaveAccessibleName(
       '1 left to act',
@@ -200,6 +249,43 @@ describe('the count of units left to act', () => {
     within(true, top(pendingView([])));
     expect(screen.queryByTestId('compact-pending')).toBeNull();
   });
+});
+
+it('adds how the mission stands to the title, and no goal once the battle is over', () => {
+  const live = view();
+  const shown = (state: object) =>
+    ({
+      ...live,
+      session: {
+        ...live.session,
+        currentState: { ...live.session.currentState, ...state },
+      },
+    }) as unknown as IGameplayLayoutViewProps;
+  const mission = {
+    mission: { kind: 'base', attacker: 'player', crippledAtStart: [] },
+    objectives: {
+      '0,0': {
+        controlSide: 'player',
+        holdProgress: 1,
+        holdTurnsRequired: 2,
+      },
+    },
+  };
+  const bar = (state: object) => (
+    <BattleSurface.Provider value={surface(true)}>
+      <BattleTopControls view={shown(state)} panel={null} show={jest.fn()} />
+    </BattleSurface.Provider>
+  );
+  const { rerender } = render(bar(mission));
+  const status = () => screen.getByTestId('compact-status');
+  expect(status().title.split('\n')).toEqual([
+    'Move your unit',
+    expect.stringMatching(/^Goal: Take the Base/),
+    'You Hold It 1/2',
+  ]);
+  expect(status()).not.toHaveTextContent(/Base|Hold/);
+  rerender(bar({ ...mission, status: GameStatus.Completed }));
+  expect(status().title).toBe('Move your unit');
 });
 
 it('gives a wide name pill the full name, adjacent cycling and the team roster', () => {
@@ -212,9 +298,9 @@ it('gives a wide name pill the full name, adjacent cycling and the team roster',
   );
   const pill = screen.getByTestId('compact-focus');
   expect(pill).toHaveTextContent('Atlas AS7-D');
-  expect(screen.getByTestId('compact-unit')).toHaveAccessibleName(
-    'Inspect Atlas AS7-D',
-  );
+  const sheet = screen.getByTestId('compact-unit');
+  expect(sheet).toHaveAccessibleName('Inspect Atlas AS7-D');
+  expect(sheet.querySelector('[data-icon-name="notebook"]')).not.toBeNull();
   const previous = screen.getByRole('button', { name: 'Previous ally' });
   const next = screen.getByRole('button', { name: 'Next ally' });
   expect(previous.nextElementSibling).toBe(next);
@@ -267,6 +353,25 @@ it.each([false, true])(
   },
 );
 
+it('builds the side of the player the same on a phone, under a tap for the roster', () => {
+  const shown = view(true, true);
+  render(
+    <BattleSurface.Provider value={{ ...surface(false), phone: true }}>
+      <BattleUnitChip
+        view={{ ...shown, selectedUnitId: 'a' }}
+        panel={null}
+        show={jest.fn()}
+      />
+    </BattleSurface.Provider>,
+  );
+  const roster = screen.getByTestId('compact-focus');
+  expect(roster).toHaveAccessibleDescription('You · Alpha');
+  const label = screen.getByText('You · Alpha');
+  expect(label.closest('button')).toBeNull();
+  expect(label.closest('[data-map-fit-inset]')).not.toBeNull();
+  expect(screen.getAllByRole('button')).toEqual([roster]);
+});
+
 it('leaves one roster opener in the unit corner when there is no unit to inspect', () => {
   const show = jest.fn();
   const initial = view();
@@ -286,15 +391,17 @@ it('leaves one roster opener in the unit corner when there is no unit to inspect
 });
 
 it('keeps the phone pill short and leaves the record sheet to the roster', () => {
-  within(
-    false,
-    <BattleUnitChip view={view(true)} panel={null} show={jest.fn()} />,
+  render(
+    <BattleSurface.Provider value={{ ...surface(false), phone: true }}>
+      <BattleUnitChip view={view(true)} panel={null} show={jest.fn()} />
+    </BattleSurface.Provider>,
   );
   expect(screen.getByTestId('compact-focus')).not.toHaveTextContent(
     'Atlas AS7-D',
   );
   expect(screen.queryByTestId('compact-unit')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Previous ally' })).toBeVisible();
+  // A phone swipes the pill for the next unit.
+  expect(screen.queryByRole('button', { name: 'Previous ally' })).toBeNull();
 });
 
 it.each([
@@ -309,11 +416,10 @@ it.each([
       <BattleControls
         view={view()}
         choosing={false}
-        panel={null}
-        show={jest.fn()}
-        history={null}
+        panels={panels()}
+        dock={null}
+        direct={false}
         passOnly={undefined}
-        passBeside={desktop}
         passControl={{
           unitName: 'Atlas',
           disabled: false,
@@ -321,7 +427,6 @@ it.each([
           stay: 'hold',
         }}
         decision={null}
-        facingHost={jest.fn()}
         setFeedback={jest.fn()}
         setSystems={jest.fn()}
         stepsFolded={false}
@@ -343,12 +448,10 @@ it('says which of its two orders lands a flying WiGE vehicle', () => {
     <BattleControls
       view={view()}
       choosing={false}
-      panel={null}
-      show={jest.fn()}
-      history={null}
+      panels={panels()}
+      dock={null}
+      direct={false}
       passOnly={undefined}
-      passBeside
-      holdHost={jest.fn()}
       passControl={{
         unitName: 'Pegasus',
         disabled: false,
@@ -356,7 +459,6 @@ it('says which of its two orders lands a flying WiGE vehicle', () => {
         stay: 'both',
       }}
       decision={movementDecision(0, [], null)}
-      facingHost={jest.fn()}
       setFeedback={jest.fn()}
       setSystems={jest.fn()}
       stepsFolded={false}
@@ -412,7 +514,12 @@ it('matches the viewed Atlas to its public map side and counts only visible team
     );
     return (
       <BattleSurface.Provider
-        value={{ ...surface(false), serverMode: 'hosted', focusedId }}
+        value={{
+          ...surface(false),
+          phone: true,
+          serverMode: 'hosted',
+          focusedId,
+        }}
       >
         <BattleUnitChip
           view={{

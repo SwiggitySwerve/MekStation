@@ -9,13 +9,16 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FOCUS_RING } from '@/components/gameplay/AttackIntentComposer/composer.theme';
 import { AppIcon } from '@/components/ui/AppIcon';
 
+import type { IBattleControlsProps } from './PlayableBattle';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
+import { BattleLayoutToggle } from './BattleLayoutToggle';
 import {
   BATTLE_MENU_ITEM as ITEM,
   GAMES_ROUTE,
   GmToolsLink,
 } from './GmToolsLink';
+import mapStyles from './MapTools.module.css';
 
 export interface IBattleMenuProps {
   readonly additionalActions?: React.ReactNode;
@@ -27,7 +30,7 @@ export interface IBattleMenuProps {
 const FULLSCREEN_REFUSED =
   'Fullscreen is not available here. The battle still fits this screen.';
 
-const DANGER_ITEM = `border-tactical-danger bg-tactical-danger/15 text-tactical-text-strong hover:bg-tactical-danger/25 min-h-11 w-full cursor-pointer rounded-md border px-3 text-left text-sm font-semibold transition-colors ${FOCUS_RING}`;
+const DANGER_ITEM = `border-tactical-danger bg-tactical-danger/15 text-tactical-text-strong hover:bg-tactical-danger/25 min-h-11 w-full cursor-pointer rounded-control border px-3 text-left text-sm font-semibold transition-colors ${FOCUS_RING}`;
 
 export function BattleFullscreenButton({
   fullscreen,
@@ -165,7 +168,7 @@ function LeaveLocalBattle({
     <div
       role="group"
       aria-labelledby={confirmTitleId}
-      className="border-tactical-border-strong flex flex-col gap-2 rounded-md border p-2"
+      className="border-tactical-border-strong rounded-control flex flex-col gap-2 border p-2"
     >
       <p
         id={confirmTitleId}
@@ -208,5 +211,47 @@ function LeaveLocalBattle({
     >
       <AppIcon name="arrow-left" className="inline-block size-4" />
     </button>
+  );
+}
+
+/** Shared home for navigation, history and hosted actions at every width. */
+export function BattleMenuPanel({
+  game,
+  panels,
+}: IBattleControlsProps): React.ReactElement {
+  const { view, fullscreen } = game;
+  const { controls } = view;
+  const { surface, openHelp } = panels;
+  const { panel } = surface;
+  return (
+    <div hidden={panel !== 'menu'} className={mapStyles.actions}>
+      {/* Filled where the map tools fold into this menu; empty otherwise. */}
+      <div ref={panels.setTools} className={mapStyles.phoneTools} />
+      <BattleMenu
+        additionalActions={
+          view.serverBattle && (
+            <button
+              type="button"
+              className="rounded-control min-h-11 px-3 text-left"
+              aria-label={view.serverBattle.detailsLabel}
+              title={view.serverBattle.detailsLabel}
+              onClick={(event) => panels.show('details', event.currentTarget)}
+            >
+              <AppIcon name="document" className="inline-block size-4" />
+            </button>
+          )
+        }
+        fullscreen={fullscreen}
+        open={panel === 'menu'}
+        onHelp={openHelp}
+      />
+      {controls.battleLayout && (
+        <BattleLayoutToggle control={controls.battleLayout} />
+      )}
+      {/* Keep the dialog owner mounted while the toolbar changes sides.
+              Its search, focus and scroll position belong to the battle. */}
+      <div className={mapStyles.history}>{game.history}</div>
+      <div className={mapStyles.danger} ref={panels.setMenu} />
+    </div>
   );
 }

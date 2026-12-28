@@ -49,12 +49,6 @@ export interface MinimapDotModel {
 
 interface MinimapDotsProps {
   readonly dots: readonly MinimapDotModel[];
-  readonly onHoverUnit?: (unitId: string | null) => void;
-}
-
-interface MinimapTooltipProps {
-  readonly dots: readonly MinimapDotModel[];
-  readonly hoveredUnitId: string | null;
 }
 
 function dotRadiusForUnitType(unitType: TokenUnitType | undefined): number {
@@ -82,7 +76,7 @@ function dotColorForSide(side: GameSide): string {
 /** A contact the viewer no longer sees is named only by its side. */
 const CONTACT_NAME = 'Contact';
 
-function tooltipText(dot: MinimapDotModel, sides: readonly GameSide[]): string {
+function dotName(dot: MinimapDotModel, sides: readonly GameSide[]): string {
   const contact = dot.fogStatus !== 'visible' ? ' (last known)' : '';
   return `${dot.name} — ${sideName(dot.side, sides)}${contact}`;
 }
@@ -124,10 +118,7 @@ export function buildMinimapDots(
   });
 }
 
-export function MinimapDots({
-  dots,
-  onHoverUnit,
-}: MinimapDotsProps): React.ReactElement {
+export function MinimapDots({ dots }: MinimapDotsProps): React.ReactElement {
   const sides = useBattleSides();
   return (
     <g data-testid="minimap-dots">
@@ -155,35 +146,12 @@ export function MinimapDots({
             data-testid={`minimap-dot-${dot.unitId}`}
             data-fog-status={dot.fogStatus}
             data-side={dot.side}
-            aria-label={!onHoverUnit ? tooltipText(dot, sides) : undefined}
-            onMouseEnter={() => onHoverUnit?.(dot.unitId)}
-            onMouseLeave={() => onHoverUnit?.(null)}
+            aria-label={dotName(dot, sides)}
             style={{ cursor: 'pointer' }}
-          >
-            {onHoverUnit && <title>{tooltipText(dot, sides)}</title>}
-          </circle>
+          />
         );
       })}
     </g>
-  );
-}
-
-export function MinimapTooltip({
-  dots,
-  hoveredUnitId,
-}: MinimapTooltipProps): React.ReactElement | null {
-  const sides = useBattleSides();
-  const dot = dots.find((item) => item.unitId === hoveredUnitId);
-  if (!dot) return null;
-
-  return (
-    <div
-      className="border-tactical-border bg-tactical-surface/95 text-tactical-text pointer-events-none absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded border px-1.5 py-0.5 text-[10px] font-medium shadow"
-      data-testid="minimap-tooltip"
-      role="tooltip"
-    >
-      {tooltipText(dot, sides)}
-    </div>
   );
 }
 

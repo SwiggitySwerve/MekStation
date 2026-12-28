@@ -299,7 +299,20 @@ describe('C15 composer context lifecycle', () => {
     'clears drafts after %s publishes a new phase',
     (action) => {
       const session = prepareDraft(GamePhase.Movement);
-      let snapshot = session.getSession();
+      const drafted = session.getSession();
+      // The phase only advances once every unit has acted.
+      let snapshot: IGameSession = {
+        ...drafted,
+        currentState: {
+          ...drafted.currentState,
+          units: Object.fromEntries(
+            Object.entries(drafted.currentState.units).map(([id, unit]) => [
+              id,
+              { ...unit, lockState: LockState.Locked },
+            ]),
+          ),
+        },
+      };
       session.getSession = () => snapshot;
       session.getState = () => snapshot.currentState;
       session.advancePhase = () => {
@@ -530,7 +543,9 @@ describe('tactical turn cleanup', () => {
   it.each(['advanceInteractivePhase', 'skipPhase'] as const)(
     '%s can wait again after the previous queue was reset',
     (action) => {
-      const { session, calls } = buildMovementAnimationSession();
+      const { session, calls } = buildMovementAnimationSession(
+        LockState.Locked,
+      );
       useGameplayStore.setState({
         session: session.getSession(),
         interactiveSession: session,
@@ -784,7 +799,7 @@ describe('useGameplayStore — combat-phase planning actions', () => {
   });
 });
 
-function buildMovementAnimationSession(): {
+function buildMovementAnimationSession(lockState = LockState.Planning): {
   session: InteractiveSession;
   calls: { advancePhase: number };
 } {
@@ -834,7 +849,7 @@ function buildMovementAnimationSession(): {
           pilotWounds: 0,
           pilotConscious: true,
           destroyed: false,
-          lockState: LockState.Planning,
+          lockState,
         },
       },
       turnEvents: [],

@@ -40,7 +40,7 @@ export function MekStationBrand({
 }): React.ReactElement {
   return (
     <span
-      className={`text-text-theme-primary items-center gap-[6px] ${editor ? 'hidden md:flex' : 'flex'}`}
+      className={`text-text-theme-primary items-center gap-[8px] ${editor ? 'hidden md:flex' : 'flex'}`}
     >
       <Image
         src="/icons/icon-128x128.png"

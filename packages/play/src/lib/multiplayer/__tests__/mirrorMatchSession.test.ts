@@ -199,6 +199,50 @@ describe('buildMirrorSession', () => {
     );
   });
 
+  // An older match has no turns by unit, and its late declarations would leave
+  // both players waiting for each other.
+  it('keeps an acted unit closed when its declaration arrives late in a match without turns', () => {
+    const movement = advancePhase(
+      rollInitiative(
+        startGame(
+          createGameSession(createConfig(), createUnits()),
+          GameSide.Player,
+        ),
+        GameSide.Player,
+      ),
+    );
+    const mover = 'player-1';
+    const from = movement.currentState.units[mover].position;
+    const to = { q: from.q + 1, r: from.r };
+    const draft = declareMovement(
+      movement,
+      mover,
+      from,
+      to,
+      Facing.Northeast,
+      MovementType.Walk,
+      1,
+      1,
+      [from, to],
+    );
+    const locked = lockMovement(draft, mover);
+    const delivered = [
+      ...movement.events,
+      locked.events.at(-1)!,
+      draft.events.at(-1)!,
+    ].map((event, sequence) => ({ ...event, sequence }));
+    const received = buildMirrorSession(delivered)!;
+    expect(received.currentState.sequencedTurns).toBeFalsy();
+    expect(received.currentState.units[mover]).toEqual(
+      locked.currentState.units[mover],
+    );
+    expect(getActivePhaseUnitId(received)).toBe('opponent-1');
+    // A replay still folds its own recorded order.
+    expect(
+      getActivePhaseUnitId(hydrateGameSessionFromEvents(locked.id, delivered)),
+    ).toBe(mover);
+  });
+
   it('keeps the next phase open when the last route arrives after the phase change', () => {
     const opening = createGameSession(createConfig(), createUnits(), {
       sequencedTurns: true,

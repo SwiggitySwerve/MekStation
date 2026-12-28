@@ -181,7 +181,7 @@ test.describe('Hex Grid Components @ui @components @hex-grid', () => {
       .toBeGreaterThan(0);
     // Plotting drafts the move. It commits nothing until the player locks in.
     expect((await readBattleDraft(page)).events).toBe(eventCount);
-    await expect(page.getByTestId('compact-orders')).not.toHaveAttribute(
+    await expect(page.getByTestId('movement-step')).not.toHaveAttribute(
       'data-move-step',
       'plot-or-stay',
     );
@@ -235,6 +235,8 @@ test.describe('Record Sheet Display @ui @components @record-sheet', () => {
     const sinks = page
       .getByTestId('record-sheet-panel')
       .getByTestId('record-sheet-heat-sinks');
+    await expect(sinks).toBeHidden();
+    await battlePanel(page).getByRole('tab', { name: 'Details' }).click();
     await sinks.scrollIntoViewIfNeeded();
     await expect(sinks).toBeVisible();
     // A real count for the loaded design, not an empty placeholder.
@@ -258,6 +260,8 @@ test.describe('Action Bar Components @ui @components @action-bar', () => {
     await advance.click({ trial: true });
     // No unit owes an order yet, so Orders and Pass stay off the board.
     await expect(page.getByTestId('compact-orders')).toHaveCount(0);
+    await expect(page.getByTestId('movement-step')).toHaveCount(0);
+    await expect(page.locator('[data-battle-panel="orders"]')).toHaveCount(0);
     await expect(page.getByTestId('compact-pass')).toHaveCount(0);
     await expectSharedDesktopBattle(page);
   });

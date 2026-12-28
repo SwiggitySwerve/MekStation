@@ -45,7 +45,7 @@ export function CustomizerAppMenu({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
-        className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 min-w-11 items-center justify-center gap-2 rounded !px-2 !py-0 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent rounded-control flex min-h-11 min-w-11 items-center justify-center gap-2 !px-2 !py-0 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <AppIcon name="menu" size="toolbar" />
         <MekStationBrand editor />
@@ -54,7 +54,7 @@ export function CustomizerAppMenu({
         <div
           ref={panel}
           id={id}
-          className="bg-surface-base border-border-theme absolute top-full left-0 z-50 mt-1 max-h-[75dvh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border p-2 shadow-xl"
+          className="bg-surface-base border-edge-box rounded-control absolute top-full left-0 z-50 mt-1 max-h-[75dvh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto border p-2 shadow-xl"
         >
           <nav
             aria-label="Application navigation"
@@ -63,16 +63,13 @@ export function CustomizerAppMenu({
             <Link
               prefetch={false}
               href="/"
-              className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 items-center rounded px-3 text-sm focus-visible:outline-2"
+              className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent rounded-control flex min-h-11 items-center px-3 text-sm focus-visible:outline-2"
             >
               Dashboard
             </Link>
             {groups.map((group) => (
-              <div
-                key={group.label}
-                className="border-border-theme border-t py-1"
-              >
-                <p className="text-text-theme-secondary px-3 py-1 text-[10px] font-semibold tracking-wider uppercase">
+              <div key={group.label} className="border-edge-box border-t py-1">
+                <p className="text-text-theme-secondary px-3 py-1 text-xs font-semibold tracking-wider uppercase">
                   {group.label}
                 </p>
                 {group.items.map((item) => (
@@ -80,7 +77,7 @@ export function CustomizerAppMenu({
                     prefetch={false}
                     key={item.href}
                     href={item.href}
-                    className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 items-center gap-3 rounded px-3 text-sm focus-visible:outline-2"
+                    className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent rounded-control flex min-h-11 items-center gap-3 px-3 text-sm focus-visible:outline-2"
                   >
                     <span className="h-5 w-5" aria-hidden="true">
                       {item.icon}
@@ -93,7 +90,7 @@ export function CustomizerAppMenu({
             <Link
               prefetch={false}
               href="/settings"
-              className="border-border-theme text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 items-center rounded border-t px-3 text-sm focus-visible:outline-2"
+              className="border-edge-box text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent rounded-control flex min-h-11 items-center border-t px-3 text-sm focus-visible:outline-2"
             >
               Settings
             </Link>
@@ -101,7 +98,7 @@ export function CustomizerAppMenu({
               href={PROJECT_REPOSITORY_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 items-center rounded px-3 text-sm focus-visible:outline-2"
+              className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent rounded-control flex min-h-11 items-center px-3 text-sm focus-visible:outline-2"
             >
               GitHub
             </a>

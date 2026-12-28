@@ -153,11 +153,9 @@ export function buildPosturePaletteEntries({
         ? `Needs ${mpCost} MP; only ${bestRemainingMp} MP remains.`
         : undefined;
 
-    const shortcut = postureShortcutFor(descriptor.action);
     entries.push({
       action: descriptor.action,
-      label: shortcut.label,
-      hotkey: shortcut.key,
+      label: postureShortcutFor(descriptor.action).label,
       mpCost,
       disabled,
       disabledReason,

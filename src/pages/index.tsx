@@ -2,11 +2,9 @@
  * MekStation - Home Dashboard
  * Central navigation hub with quick access to all sections.
  */
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { PageLayout } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { type Area, AreaTile, PageLayout, PressCard } from '@/components/ui';
 import { multiplayerPreviewLabel } from '@/lib/multiplayer/modeAvailability';
 
 interface ICatalogCounts {
@@ -18,8 +16,7 @@ interface NavigationCard {
   href: string;
   title: string;
   description: React.ReactNode;
-  icon: React.ReactNode;
-  accent: string;
+  area: Area;
 }
 
 async function fetchCount(url: string): Promise<number> {
@@ -68,43 +65,37 @@ export default function HomePage(): React.ReactElement {
       href: '/gameplay',
       title: 'Gameplay',
       description: `Start quick games, campaigns, encounters, and multiplayer${multiplayerLabel ? ` (${multiplayerLabel})` : ''}`,
-      accent: 'from-rose-600 to-red-700',
-      icon: <AppIcon name="gameplay" size="feature" />,
+      area: 'gameplay',
     },
     {
       href: '/compendium',
       title: 'Compendium',
       description: compendiumDescription(counts),
-      accent: 'from-amber-600 to-orange-700',
-      icon: <AppIcon name="book" size="feature" />,
+      area: 'compendium',
     },
     {
       href: '/units',
       title: 'My Units',
       description: 'Your custom unit creations and variants',
-      accent: 'from-emerald-600 to-teal-700',
-      icon: <AppIcon name="mech" size="feature" />,
+      area: 'units',
     },
     {
       href: '/customizer',
       title: 'Unit Builder',
       description: 'Build and modify your own custom BattleMech variants',
-      accent: 'from-cyan-600 to-blue-700',
-      icon: <AppIcon name="customizer" size="feature" />,
+      area: 'customizer',
     },
     {
       href: '/compare',
       title: 'Compare',
       description: 'Compare multiple units side-by-side',
-      accent: 'from-violet-600 to-purple-700',
-      icon: <AppIcon name="compare" size="feature" />,
+      area: 'compare',
     },
     {
       href: '/onboarding',
       title: 'Onboarding',
       description: 'Learn the core flow and glossary before your first fight',
-      accent: 'from-sky-600 to-indigo-700',
-      icon: <AppIcon name="help" size="feature" />,
+      area: 'onboarding',
     },
   ];
 
@@ -112,30 +103,24 @@ export default function HomePage(): React.ReactElement {
     <PageLayout
       title="MekStation"
       subtitle="Build BattleMechs by TechManual rules, then play them."
-      maxWidth="narrow"
     >
       <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
           <li key={card.href}>
-            <Link
-              prefetch={false}
+            <PressCard
               href={card.href}
-              className="group bg-surface-base/40 border-border-theme-subtle hover:border-accent focus-visible:ring-accent flex h-full items-start gap-4 rounded-xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              className="flex h-full items-start gap-4"
             >
-              <span
-                className={`rounded-xl bg-gradient-to-br p-3 ${card.accent} text-white`}
-              >
-                {card.icon}
-              </span>
+              <AreaTile area={card.area} size="feature" />
               <span className="flex-1">
-                <h2 className="text-text-theme-primary group-hover:text-accent text-lg font-semibold transition-colors">
+                <h2 className="text-text-theme-primary group-hover:text-accent text-card transition-colors">
                   {card.title}
                 </h2>
                 <p className="text-text-theme-secondary mt-1 text-sm">
                   {card.description}
                 </p>
               </span>
-            </Link>
+            </PressCard>
           </li>
         ))}
       </ul>

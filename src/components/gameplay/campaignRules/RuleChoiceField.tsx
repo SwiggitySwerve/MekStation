@@ -23,7 +23,7 @@ export interface IRuleChoiceFieldProps {
 }
 
 const radioLabelClass =
-  'border-border-theme-subtle has-[:checked]:border-accent has-[:checked]:bg-accent-muted/30 has-[:focus-visible]:ring-text-theme-primary text-text-theme-primary flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-70 has-[:focus-visible]:ring-2';
+  'border-edge-press has-[:checked]:border-accent has-[:checked]:bg-accent-muted/30 has-[:focus-visible]:ring-text-theme-primary text-text-theme-primary flex min-h-[44px] cursor-pointer items-center gap-2 rounded-control border px-3 text-sm has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-70 has-[:focus-visible]:ring-2';
 
 export function RuleChoiceField({
   ruleKey,
@@ -48,13 +48,13 @@ export function RuleChoiceField({
 
   return (
     <div
-      className={`rounded-lg border p-3 ${invalid ? 'border-red-500/70' : changed ? 'border-accent/60' : 'border-border-theme-subtle'}`}
+      className={`rounded-control border p-3 ${invalid ? 'border-red-500/70' : changed ? 'border-accent/60' : 'border-edge-box'}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p
             id={`${id}-label`}
-            className="text-text-theme-primary text-sm font-medium"
+            className="text-text-theme-primary text-sm font-normal"
           >
             {definition.label}
           </p>
@@ -106,7 +106,7 @@ export function RuleChoiceField({
       {changed && (
         <p
           id={`${id}-changed`}
-          className="text-accent mt-2 text-xs font-medium"
+          className="text-accent mt-2 text-xs font-normal"
         >
           Changed from {formatRuleValue(definition.defaultValue)}
         </p>

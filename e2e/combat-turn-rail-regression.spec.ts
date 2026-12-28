@@ -5,6 +5,7 @@ import {
   expectReadableRoster,
   openBattleRoster,
 } from './helpers/battleRail';
+import { expectClearBoard } from './helpers/mobileBattle';
 import {
   battleAdvance,
   battleMenu,
@@ -25,9 +26,6 @@ const DEMO_OPPONENT_UNIT = 'unit-opponent-1';
 const EDGE_CONTROLS = [
   'compact-status',
   'compact-menu',
-  'compact-map',
-  'compact-terrain',
-  'compact-targeting',
   'compact-focus',
 ] as const;
 
@@ -125,7 +123,7 @@ async function seedBattleMorale(page: Page, longest = false): Promise<void> {
 /**
  * Every floating control is wholly on screen: the edge controls keep a 44px
  * touch target, take the pointer at their centre and never overlap, and the
- * camera buttons stay on the map. The page itself never scrolls.
+ * camera buttons stay available from View. The page itself never scrolls.
  */
 async function expectMobileChromeContained(page: Page): Promise<void> {
   const controls = page.getByTestId('compact-controls');
@@ -161,11 +159,16 @@ async function expectMobileChromeContained(page: Page): Promise<void> {
   }, EDGE_CONTROLS);
   expect(overlaps).toEqual([]);
   const lens = page.getByTestId('compact-lens');
+  await expect(lens).toBeHidden();
+  await expectClearBoard(page, 'Battle controls');
+  await mapTools(page, 'View');
+  await expectClearBoard(page, 'Camera');
   for (const id of ['zoom-in-btn', 'zoom-out-btn', 'reset-view-btn']) {
     const button = lens.getByTestId(id);
     await expect(button, id).toBeInViewport({ ratio: 1 });
     await expectCenterUnoccluded(button);
   }
+  await closeBattlePanel(page);
   const overflow = await page.evaluate(() => ({
     x: document.documentElement.scrollWidth - window.innerWidth,
     y: document.documentElement.scrollHeight - window.innerHeight,
@@ -210,8 +213,8 @@ async function expectOverlayControlsReachable(page: Page): Promise<void> {
 }
 
 /**
- * The phase pill carries the round and the stage without clipping either.
- * The camera turns, zoom and reset stay on the map, and the optional
+ * The phase bar carries the round and the stage without clipping either.
+ * The camera turns stay on the map, and the optional
  * overview stays small and clear of every unit label.
  */
 async function expectNarrowRailAndOverview(page: Page): Promise<void> {
@@ -229,20 +232,14 @@ async function expectNarrowRailAndOverview(page: Page): Promise<void> {
   }
   expect(
     await pill.evaluate((el) => el.scrollWidth - el.clientWidth),
-    'phase pill',
+    'phase bar',
   ).toBeLessThanOrEqual(1);
   // The pill and the tool column share the top edge without touching.
   const left = await pill.boundingBox();
   const right = await battleMenu(page).boundingBox();
-  if (!left || !right) throw new Error('Expected a measured phase pill');
+  if (!left || !right) throw new Error('Expected a measured phase bar');
   expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1);
-  for (const id of [
-    'projection-rotate-left',
-    'projection-rotate-right',
-    'zoom-in-btn',
-    'zoom-out-btn',
-    'reset-view-btn',
-  ]) {
+  for (const id of ['projection-rotate-left', 'projection-rotate-right']) {
     const button = page.getByTestId(id);
     await expect(button).toBeInViewport({ ratio: 1 });
     await expectCenterUnoccluded(button);
@@ -503,8 +500,12 @@ async function expectMobileCommandFraming(page: Page): Promise<void> {
   );
   expect(overflow).toBeLessThanOrEqual(1);
   const reset = page.getByTestId('reset-view-btn');
+  await expect(reset).toBeHidden();
+  await mapTools(page, 'View');
   await expect(reset).toBeInViewport({ ratio: 1 });
   await expectCenterUnoccluded(reset);
+  await closeBattlePanel(page);
+  await expectCenterUnoccluded(phaseCommand);
 }
 
 async function expectCenterUnoccluded(locator: Locator): Promise<void> {
@@ -596,7 +597,7 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await expect(layer).toHaveAttribute('data-projection-mode', 'tabletop');
     await closeBattlePanel(page);
     await expectNarrowRailAndOverview(page);
-    // Ordinary phones keep a wider edge, which moves the phase pill down.
+    // Ordinary phones keep a wider edge, which moves the phase bar down.
     for (const width of [360, 390, 430]) {
       await page.setViewportSize({ ...ADVERSARIAL_MOBILE_VIEWPORT, width });
       await expect(page.getByTestId('minimap-svg')).toBeVisible();
@@ -624,7 +625,7 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await expect(railCells(page, 'opposing')).toHaveCount(1);
     await expect(page.getByTestId('rail-force-unassigned')).toHaveCount(0);
     await expect(page.getByText(/Swipe/)).toHaveCount(0);
-    // The phase and round live on the pill, never in a second header row.
+    // The phase and round share the bar, never in a second header row.
     await expect(
       battlePanel(page).getByTestId('rail-header-status'),
     ).toHaveCount(0);
@@ -876,7 +877,7 @@ test.describe('touch battle header', () => {
         await expectCenterUnoccluded(cell);
       }
     }
-    // The phase pill that opened the turn order also closes it.
+    // The phase bar that opened the turn order also closes it.
     await battlePhase(page).tap();
     await expect(panel).toBeHidden();
     await expect(battlePhase(page)).toBeFocused();

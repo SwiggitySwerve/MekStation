@@ -1,5 +1,6 @@
 import type { PhysicalAttackIntent } from '@/components/gameplay/PhysicalAttackPanel';
 import type { IGmTacticalInterventionSurface } from '@/components/gameplay/TacticalActionDock';
+import type { AppIconName } from '@/components/ui/AppIcon';
 import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
   Facing,
@@ -26,6 +27,7 @@ import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterf
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
+import type { IMovementSteps } from './battleMovement/useIntentComposerMap';
 import type { LobbySideNames } from './sideLook';
 
 /**
@@ -48,6 +50,8 @@ export interface IntentComposerMapProps {
   readonly onPopLastWaypoint: () => void;
   /** Draft a turn at the unit's current hex or the final waypoint. */
   readonly onFacingSelect: (facing: Facing) => void;
+  /** One hex forward or backward from the end of the draft. */
+  readonly steps?: IMovementSteps;
 }
 
 /** What one hovered hex adds to the map and the dock (perf P2). */
@@ -81,6 +85,8 @@ export interface IServerBattleControls {
   /** The lobby's names for the sides, to say who won. */
   readonly sideNames?: LobbySideNames;
   readonly paused?: boolean;
+  /** The player is asked whether they are there. That comes before orders. */
+  readonly answering?: boolean;
   /** Where the game master last went back to, for the battle log. */
   readonly wentBackTo?: IWentBackTo | null;
   /** Stands in the orders' place for somebody who only watches. */
@@ -97,6 +103,19 @@ export interface IServerBattleControls {
   >;
   readonly tonnageByUnit: ReadonlyMap<string, number>;
   readonly advance?: import('./TacticalTurnRail').PhaseAdvanceControlProps;
+  /**
+   * Set while the player picks which of their units acts, in a match from
+   * before units took turns. No unit can pass there.
+   */
+  readonly freeOrder?: {
+    readonly unitId: string | null;
+    readonly open: readonly string[];
+    readonly endPhase: {
+      readonly label: string;
+      readonly icon: AppIconName;
+      readonly run: () => void;
+    };
+  };
   /** Why the acting unit has no equipment data here; it can only pass. */
   readonly missingProfile?: 'loading' | 'unavailable';
 }
@@ -105,7 +124,7 @@ export interface GameplayLayoutProps {
   readonly serverBattle?: IServerBattleControls;
   /** Game session data */
   session: IGameSession;
-  /** Phase-specific orders shown above the selected unit on desktop. */
+  /** Phase-specific orders, shown in the orders panel. */
   readonly planningPanel?: React.ReactNode;
   /** Currently selected unit ID */
   selectedUnitId: string | null;
@@ -135,7 +154,7 @@ export interface GameplayLayoutProps {
   /**
    * Per `add-interactive-combat-core-ui` § 8: SPA projection per
    * unit. Keyed by unit id → list of SPA summaries. Missing key is
-   * treated as an empty list (renders "No SPAs" placeholder).
+   * treated as an empty list (shows “None” in Special Pilot Abilities).
    */
   unitSpas?: Record<string, readonly IPilotSpaSummary[]>;
   /** Interactive mode phase (if in interactive mode) */
@@ -163,7 +182,7 @@ export interface GameplayLayoutProps {
   /**
    * Tactical command shell rendering mode (Wave 7.1 PR-C).
    *
-   * Default 'combat' for live play; pass 'replay' from the replay route,
+   * Default 'combat' for live play;
    * 'gm' for referee mode, 'spectator' for a hosted match somebody watches.
    * The watched AI battle renders through `SpectatorView`, not this layout.
    */

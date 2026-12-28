@@ -36,7 +36,7 @@ Quick Game, solo campaign and hosted player seats use the same controls. The map
 - Open **Battle menu** at the **upper right** for history, Help and actions such as leaving the battle. Hosted match and campaign details appear here when available. In a local desktop battle, **Show site navigation** brings back the site header without losing your draft.
 - Use the **upper left** controls to zoom, reset the view or enter fullscreen when your browser supports it. A mouse wheel over the map zooms. Drag to pan and pinch to zoom on touchscreens.
 - The arrows at the **bottom center** turn the board around the point you’re looking at. On Tabletop and isometric maps, each press turns the board by one hex side.
-- Choose the Mech name at the **bottom left** to open the team roster. Choose an ally to focus the camera and choose the same ally again to return to the battlefield. Use the paired arrows or swipe the name to cycle through allies. The acting unit and its draft stay the same. Use the Mech icon to inspect the named unit or **Record** in the roster on phones.
+- Choose the Mech name at the **bottom left** to open the team roster. Choose an ally to focus the camera and choose the same ally again to return to the battlefield. Use the paired arrows or swipe the name to cycle through allies. The acting unit and its draft stay the same. Use the notebook icon to inspect the named unit. It stands beside the name, or in the team roster on phones.
 - Use the **bottom right** to set up and commit your order or advance the stage. The stage can advance once every unit has acted, and one press or `Enter` does it. Passing an activation leaves the rest of your team free to act.
 
 ### Map Controls
@@ -61,7 +61,7 @@ You can combine layers without changing your order. On a wide map, use the pin t
 | Flag           | Objectives and who controls them, when available.                                                               |
 | Radio waves    | Sensor coverage, when available.                                                                                |
 
-The map key and movement cost breakdown are under **Orders**. Open **More movement options** to see them.
+During movement, the key to the map and its movement costs is in **Map**. On a phone it is there in every phase. On a larger screen it stands on the map outside movement.
 
 ### Battle History
 
@@ -80,7 +80,7 @@ Press `?` or choose **Help** in the Battle menu to see every shortcut.
 
 ## In Portrait
 
-The ally arrows sit side by side under the Mech name. Movement options open upward along the edge so you can still tap the map. Rotate the device to use a wider view without losing the route or volley you are planning.
+The ally arrows sit side by side under the Mech name. Movement speeds open upward along the edge so you can still tap the map. Rotate the device to use a wider view without losing the route or volley you are planning.
 
 ## Turn Order
 
@@ -96,17 +96,21 @@ The two shaded areas show where you can walk or run. The dark lines show where m
 
 A running turn on pavement can require a piloting roll, even if you only change your final facing there. Review the warning before you lock in the order.
 
-Before you plot anything, **Hold Position** keeps the unit where it is with no movement heat. A unit that cannot move has **Pass** there instead. A WiGE in the air has both: **Hold Position** lands it and **Pass** keeps it up. On a wide screen this order stands beside **Move**. A route, facing change or posture gives you a draft to review before you commit.
+Before you plot anything, **Hold Position** keeps the unit where it is with no movement heat. A unit that cannot move has **Pass** there instead. A WiGE in the air has both: **Hold Position** lands it and **Pass** keeps it up. On a wide screen the pause icon under the pad is **Hold Position**. On a phone or tablet, open the speed button at the bottom right to find it. A route, facing change or posture gives you a draft to review before you commit.
 
-Choose the route arrow at the bottom right to see which speeds fit your route. One chevron means Walk, two mean Run and two pointing up mean Jump. Choose a speed to see MP spent and available, heat, defense and the modifier to your own shots. A triangle opens the piloting checks. The ellipsis opens cost, posture, unit actions and the map key.
+On a wide screen the speeds appear at the bottom right as soon as you plan something. On a phone or tablet, tap the speed button at the bottom right to open them. One chevron means Walk, two mean Run and two pointing up mean Jump. The number is the movement you have at that speed. Choose a speed to see MP spent and available, heat, defense and the modifier to your own shots. A triangle opens the piloting checks.
 
-Open the facing hex and use **Turn left** or **Turn right** to change direction. The gold checkmark locks in the movement order. You can review and edit the route until then.
+The pad at the bottom right steers the unit. Up steps one hex forward, down steps one hex backward and the curved arrows turn. A step back keeps the unit facing its enemy, and it can only walk that turn. A dimmed arrow means there is no room or no movement left that way. Tap the middle of the pad to fold it and again to open it. On a phone the pad makes room while you pick a speed. With the keyboard, focus the pad and use the arrow keys.
 
-**To run, turn, run again and aim**, tap the first waypoint. Open the fan and choose Run. Use the curved arrows to turn, then tap the next hex to extend the route. Turn again at the endpoint to set the firing angle. Check that Run still fits and tap the checkmark once. All legs and turns spend one movement budget. Tap the last waypoint to remove a leg.
+**Undo last step** is in the bottom row, left of the checkmark. It takes back the last hex, turn in place or posture. It appears only while something is planned. The gold checkmark locks in the movement order. You can review and edit the route until then.
+
+**To run, turn, run again and aim**, tap the first waypoint. Choose Run, on a phone or tablet behind the speed button. Use the curved arrows on the pad to turn, then tap the next hex to extend the route. Turn again at the endpoint to set the firing angle. Check that Run still fits and tap the checkmark once. All legs and turns spend one movement budget. Tap the last waypoint to remove a leg.
 
 **To check sight before shooting**, tap the crosshair, then the eye. Yellow marks clear sight, dotted yellow marks partial sight and uncolored terrain is blocked. The area starts at your unit and follows the last waypoint. Turning in place changes the firing arc, so turn on the wedge to see which visible hexes are ahead. A visible target can still be outside your weapon’s arc or range. The shooting phase checks the shot.
 
-Postures such as standing up, going prone, **Hull Down** and **Evade** are in **Orders** and appear only where they are legal. **Evade** (`V`) makes the unit harder to hit and builds more heat than running. An evading unit cannot shoot or make a melee attack that turn. If it gets a melee activation, choose **Pass**.
+Postures such as standing up, going prone, **Hull Down** and **Evade** stand with the speeds. On a wide screen they are always in view during the move. On a phone or tablet they open with the speed button. Each is a picture and appears only where it is legal. Point at one, or use a screen reader, for its name and price. **Evade** (`V`) makes the unit harder to hit and builds more heat than running. An evading unit cannot shoot or make a melee attack that turn. If it gets a melee activation, choose **Pass**.
+
+Other orders for the unit, such as **Shut Down**, stand above its name at the bottom left in every phase. On a phone they are under **Unit actions** in the Battle menu. The trash can is **Dump Ammunition**: while a unit moves, shoots or fights hand to hand, it opens one button for each ammunition bin. An order that needs a second answer asks for it in the same place.
 
 ## Early Melee
 
@@ -116,11 +120,11 @@ Charge and Death From Above are available only in this step. If you pass, the un
 
 ## Shooting
 
-1. Choose left, straight ahead or right on the three torso hexes. Your choice stays locked relative to the legs as the camera turns. You can change it until you fire.
-2. Open the weapon wheel on the right. Tap a weapon, drag and release, or scroll and click. Hover to preview a weapon. With the wheel focused, use `↑` and `↓` to browse or `Home` and `End` to jump to the first or last available weapon. Press `Enter` or `Space` to choose, or `Esc` to cancel the preview.
-3. Tap a visible enemy or its number in the list on the left. The list ranks targets by chance to hit. Swipe or scroll over the target name to compare targets. Read the roll, range, modifiers and expected damage along the edge. **Help** explains the symbols.
-4. Tap **+** to add the next available weapon. To aim several weapons together, tap the current weapon before aiming and pick another. To split fire, select a different weapon and tap a second target. **Undo** removes the most recent assignment.
-5. Check the projected heat and choose **Fire** to send the volley. With no shots assigned, choose the pause icon to **Hold Fire** for this unit. Sides alternate declarations. All declared shots resolve together when shooting locks.
+1. Choose left, straight ahead or right on the three torso hexes, then press the lock. The direction stays relative to the legs as the camera turns. **Edit facing** brings the choice back until you fire. A changed direction clears the shots, and asks first.
+2. The wheel on the right lists the enemies you can hit from there: the name, the distance in hexes and how many weapons reach. Tap one in the list or on the map.
+3. The wheel turns over to your weapons, with that enemy at the top. Every free weapon that reaches it is already switched on. Each row is one type of weapon: **−** takes one away, **+** adds one, and between them you see how many of those in reach are aimed here and their chance to hit. If the weapons of a type differ, **−** takes the worst chance first and **+** the best. A type that cannot hit stands last, with the reason in its tooltip.
+4. To split fire, tap the enemy at the top. The list comes back and your orders stay. Choose a second enemy and tap **+** to move weapons to it. The chances include the penalty for a second target. **Undo** takes back the last step. Tap a weapon to read its roll, range, modifiers and expected damage; on a phone they are behind the **i**. There you also choose the firing mode, an aimed shot and other settings. **Help** explains the symbols.
+5. Check the projected heat and press the check mark to **Fire**. It shows how many weapons fire. With no shots assigned, the crossed-out gun is **Hold Fire** for this unit. Sides alternate declarations. All declared shots resolve together when shooting locks.
 
 After shooting locks, choose the shot count to open **Shooting Results**. It shows the roll and the details visible to you, including the weapon, target, damage, hit location and any unit destroyed. Use **Previous** and **Next** to step through the volley. If shooting ends a local battle, the results screen keeps the final volley. In a hosted match, the round button shows the outcome and the shot count stays on the board until the room closes.
 

@@ -88,7 +88,7 @@ export function ServicePanel({
     pilot || !serving ? undefined : staffTraining(entry, campaign.options);
 
   return (
-    <div className="space-y-5 p-4 text-sm" data-testid="service-panel">
+    <div className="space-y-4 p-4 text-sm" data-testid="service-panel">
       <Notice>{error}</Notice>
       <Group title="Duty">
         <StatList className="space-y-1">

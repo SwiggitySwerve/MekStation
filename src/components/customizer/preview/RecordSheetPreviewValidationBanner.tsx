@@ -49,10 +49,10 @@ export function RecordSheetPreviewValidationBanner({
       aria-haspopup="dialog"
       aria-label={`Review issues. ${title}. ${summary.panelHeading}`}
       onClick={onReview}
-      className="bg-surface-raised/80 border-border-theme-subtle text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 w-full shrink-0 items-center gap-2 border-b !px-3 !py-1 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+      className="bg-surface-raised/80 border-edge-box text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 w-full shrink-0 items-center gap-2 border-b !px-3 !py-1 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
     >
       <BuildStateIcon state={summary.state} />
-      <span className="min-w-0 flex-1 truncate font-medium" title={title}>
+      <span className="min-w-0 flex-1 truncate font-normal" title={title}>
         {title}
       </span>
       <span className="shrink-0 underline underline-offset-2">

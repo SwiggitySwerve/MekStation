@@ -236,15 +236,13 @@ export class ErrorBoundary extends Component<
 
       // CRITICAL: Default error UI with dark theme tokens
       return (
-        <div className="error-boundary bg-surface-raised m-4 rounded-lg border border-red-500/40 p-6">
+        <div className="error-boundary bg-surface-raised rounded-box m-4 border border-red-500/40 p-6">
           <div className="mb-4 flex items-center">
             <div className="flex-shrink-0">
               <AppIcon name="warning" size="feature" className="text-red-400" />
             </div>
             <div className="ml-3">
-              <h3 className="text-lg font-medium text-red-400">
-                Something went wrong
-              </h3>
+              <h3 className="text-card text-red-400">Something went wrong</h3>
               <p className="text-text-theme-secondary text-sm">
                 Error ID: {this.state.errorId}
               </p>
@@ -300,9 +298,10 @@ export class ErrorBoundary extends Component<
           {process.env.NODE_ENV === 'development' && this.state.error && (
             <Disclosure
               title="Show Error Details (Development)"
-              className="border-border-theme mt-4 rounded border"
+              frame="box"
+              className="mt-4"
             >
-              <pre className="bg-surface-base border-border-theme max-h-40 overflow-auto rounded border p-3 text-xs text-red-400">
+              <pre className="bg-surface-base border-edge-box rounded-control max-h-40 overflow-auto border p-3 text-xs text-red-400">
                 {this.state.error.stack}
               </pre>
             </Disclosure>

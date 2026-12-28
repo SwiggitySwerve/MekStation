@@ -90,7 +90,6 @@ function fitBoardInBox(
 export function compactInsetPlacement(
   bounds: IWorldBounds,
   host?: { readonly width: number; readonly height: number },
-  phaseBandWidth: number = COMPACT_PHASE_BAND_WIDTH,
 ): ICompactInsetPlacement | null {
   if (!host || host.width <= 0 || host.height <= 0) {
     return {
@@ -108,7 +107,7 @@ export function compactInsetPlacement(
   const rightLimit = host.width - COMPACT_RAIL_WIDTH - COMPACT_INSET_GAP;
   if (COMPACT_INSET_LEFT + frame.width > rightLimit) return null;
 
-  const phaseLeft = host.width / 2 - phaseBandWidth / 2;
+  const phaseLeft = host.width / 2 - COMPACT_PHASE_BAND_WIDTH / 2;
   const belowPhase =
     COMPACT_INSET_LEFT + frame.width + COMPACT_INSET_GAP > phaseLeft;
   const top = belowPhase

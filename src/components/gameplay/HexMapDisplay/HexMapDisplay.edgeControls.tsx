@@ -37,7 +37,7 @@ import {
 } from './HexMapDisplay.viewControls';
 
 const DESKTOP_SURFACE_CLASS =
-  'rounded-xl border border-tactical-border bg-tactical-surface/92 text-tactical-text-secondary shadow-lg shadow-black/40 backdrop-blur-sm';
+  'rounded-control border border-tactical-border bg-tactical-surface/92 text-tactical-text-secondary shadow-lg shadow-black/40 backdrop-blur-sm';
 
 /** The cluster's top and bottom edges inside the map (12px each). */
 const CLUSTER_EDGES_PX = 24;

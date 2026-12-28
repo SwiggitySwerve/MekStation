@@ -91,21 +91,21 @@ function MatchReportHeader({
   return (
     <div className="mb-8 text-center">
       <h1
-        className={`text-5xl font-black tracking-tight ${outcome.color}`}
+        className={`text-page tracking-tight ${outcome.color}`}
         data-testid="match-report-outcome"
         data-outcome={report.winner}
       >
         {outcome.label}
       </h1>
       <p
-        className="text-text-theme-secondary mt-3 text-lg"
+        className="text-text-theme-secondary mt-3 text-sm"
         data-testid="match-report-reason"
       >
         <KindSign
           kind={battleEndKind(reasonText, report.reason, outcome.result)}
           word=""
         />
-        <span className="ml-1.5">{reasonText}</span>
+        <span className="ml-1">{reasonText}</span>
         {winnerName && (
           <>
             {' '}
@@ -164,7 +164,7 @@ function UnitSummaryTable({
 
   return (
     <div
-      className="bg-surface-base border-border-theme-subtle overflow-hidden rounded-lg border"
+      className="bg-surface-base border-edge-box rounded-control overflow-hidden border"
       data-testid="match-report-units"
     >
       <DataTable
@@ -200,7 +200,7 @@ function EventLogSection({
       <button
         type="button"
         onClick={onToggle}
-        className="hover:bg-surface-raised border-border-theme bg-surface-base text-text-theme-primary flex w-full items-center justify-between rounded-lg border px-4 py-3 text-left text-sm font-medium"
+        className="hover:bg-surface-raised border-edge-press bg-surface-base text-text-theme-primary rounded-control flex w-full items-center justify-between border px-4 py-3 text-left text-sm font-normal"
         data-testid="match-report-log-toggle"
         aria-expanded={eventLogOpen}
       >
@@ -217,7 +217,7 @@ function EventLogSection({
       {eventLogOpen ? (
         // Positioned, or the rows' hidden words would stretch the page.
         <div
-          className="border-border-theme bg-surface-deep relative mt-2 max-h-[400px] overflow-y-auto rounded-lg border p-2"
+          className="border-edge-box bg-surface-deep rounded-control relative mt-2 max-h-[400px] overflow-y-auto border p-2"
           data-testid="match-report-log"
         >
           <ReportEventLog report={report} />
@@ -247,10 +247,10 @@ function MatchReportFooter({
 }): React.ReactElement {
   const home = encounterHome(campaignId);
   return (
-    <div className="mt-10 flex flex-col items-center justify-center gap-3">
+    <div className="mt-8 flex flex-col items-center justify-center gap-3">
       <Link
         href={home.backLink}
-        className="bg-accent text-on-accent hover:bg-accent-hover inline-flex min-h-[44px] items-center rounded-lg px-6 py-3 text-base font-medium"
+        className="bg-accent text-on-accent hover:bg-accent-hover rounded-control inline-flex min-h-[44px] items-center px-6 py-3 text-sm font-normal"
         data-testid="match-report-back"
       >
         {home.backLabel}
@@ -329,7 +329,7 @@ export default function MatchReportPage(): React.ReactElement {
           <title>Match Report - MekStation</title>
         </Head>
         <div
-          className="bg-surface-deep min-h-screen px-2 py-10 sm:px-6"
+          className="bg-surface-deep min-h-screen px-4 py-6 sm:px-6"
           data-testid="match-report"
         >
           <div className="mx-auto max-w-5xl">

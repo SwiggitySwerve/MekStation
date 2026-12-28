@@ -143,7 +143,7 @@ const AMMO_DUMP_COMMAND = `${SWITCH_EQUIPMENT_COMMAND}.${ammoDumpOrderId('')}`;
 
 /**
  * One order for each ammunition bin: too many to stand on the board. They sit
- * in the Orders panel, or in `AmmoDumpShelf` while the unit chooses its shots.
+ * in `AmmoDumpShelf`, behind one button beside the unit.
  */
 export const isAmmoDumpCommand = ({ id }: ITacticalCommand): boolean =>
   id.startsWith(AMMO_DUMP_COMMAND);

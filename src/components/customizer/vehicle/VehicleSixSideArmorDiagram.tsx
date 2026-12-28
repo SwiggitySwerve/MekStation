@@ -42,7 +42,7 @@ export function VehicleSixSideArmorDiagram({
               className="fill-surface-raised stroke-cyan-400"
             />
             <foreignObject x={x - 30} y={y - 8} width="60" height="16">
-              <div className="text-text-theme-primary flex h-full items-center justify-center text-[9px]">
+              <div className="text-text-theme-primary flex h-full items-center justify-center text-xs">
                 <span data-testid="six-side-label">{label}</span>
               </div>
             </foreignObject>
@@ -50,7 +50,7 @@ export function VehicleSixSideArmorDiagram({
               x={x}
               y={valueY}
               textAnchor="middle"
-              className="fill-cyan-400 text-[10px]"
+              className="fill-cyan-400 text-xs"
             >
               {allocation[location] ?? 0}
             </text>

@@ -422,7 +422,7 @@ export function CampaignCoopRouteSurface(
       return (
         <div
           data-testid="campaign-coop-route-surface-guest-dashboard-banner"
-          className="mb-6 rounded-lg border border-sky-700 bg-sky-900/30 p-4 text-sm text-sky-200"
+          className="rounded-box mb-6 border border-sky-700 bg-sky-900/30 p-4 text-sm text-sky-200"
         >
           {guestLifecycle && (
             <CampaignSyncStateBanner posture={guestLifecycle} />

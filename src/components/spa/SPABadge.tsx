@@ -82,7 +82,7 @@ export function SPABadge({
       data-testid={`spa-badge-${spa.id}`}
       data-category={spa.category}
       tabIndex={withTooltip ? 0 : -1}
-      className="border-border-theme-subtle bg-surface-raised/40 text-text-theme-primary focus:ring-accent/40 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium focus:ring-2 focus:outline-none"
+      className="border-edge-box bg-surface-raised/40 text-text-theme-primary focus:ring-accent/40 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-normal focus:ring-2 focus:outline-none"
     >
       <span
         aria-label={`Category: ${categoryLabel}`}

@@ -23,10 +23,10 @@ import {
   attackPassLabel,
   attackPassReason,
 } from '../turnSequence/turnPresentation';
-import { BattleControls, passStandsInRow } from './BattleControls';
+import { BattleControls } from './BattleControls';
 import { BattlePanelContent } from './BattlePanelContent';
-import { BattleSurface } from './BattleSurface';
-import styles from './CompactBattle.module.css';
+import { battleStyles as styles } from './battleStyles';
+import { BattleSurface, useBattleSurface } from './BattleSurface';
 import { MapMenuProvider } from './MapMenu';
 import { useBattlePanels, type IBattlePanels } from './useBattlePanels';
 import { useBattleShots } from './useBattleShots';
@@ -55,6 +55,7 @@ function BattleRoster({
   const { view } = game;
   const { session, playerSide } = view;
   const { canFocus, focusUnit, inspect } = panels.surface;
+  const shooting = useBattleSurface()?.shooting;
   const selectFromRoster = (id: string | null) => {
     if (!id) return;
     if (view.shellMode === 'gm') {
@@ -66,13 +67,13 @@ function BattleRoster({
       session.currentState.status === GameStatus.Active &&
       session.currentState.phase === GamePhase.WeaponAttack &&
       session.currentState.units[id]?.side !== playerSide
-    )
-      view.onUnitSelect(id);
-    else inspect(id);
+    ) {
+      if (shooting?.facingStep?.pending) inspect(id);
+      else view.onUnitSelect(id);
+    } else inspect(id);
   };
   return (
     <GameplayTopBand
-      rosterOnly
       projection={view.phaseQueueProjection}
       session={session}
       shellMode={view.shellMode}
@@ -85,15 +86,12 @@ function BattleRoster({
           ? inspect
           : undefined
       }
-      isNarrow={false}
-      drawerOpen={false}
-      onToggleDrawer={view.onToggleDrawer}
     />
   );
 }
 
 export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
-  const { view, board, history, turnBar, choosing } = game;
+  const { view, board, turnBar, choosing } = game;
   const {
     compact,
     controls,
@@ -103,7 +101,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   } = view;
   useBattleViewport(!controls.battleLayout?.showNavigation);
   const panels = useBattlePanels(view, choosing);
-  const shots = useBattleShots(view);
+  const shots = useBattleShots(view, panels.surface.phone);
   const summaryId = useId();
   const centerOnActive = useTacticalSettingsStore(
     (settings) => settings.centerOnActiveUnit,
@@ -124,7 +122,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const [news, setNews] = useState<HTMLDivElement | null>(null);
   const [systems, setSystems] = useState<HTMLDivElement | null>(null);
   const [stepsFolded, setStepsFolded] = useState(false);
-  const { surface, show, setCommit } = panels;
+  const { surface, show } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
   const finished = currentState.status === GameStatus.Completed;
@@ -158,26 +156,6 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     )
       dismiss();
   }, [panel, decision?.rollCount, loggedShot, dismiss]);
-  const toolsOpen = panel === 'orders' && !surface.turning;
-  const staying = decision?.nextStep === 'plot-or-stay';
-  const stay = decision ? game.passControl?.stay : undefined;
-  // The movement tools own Hold. A wide board shows it while they are closed.
-  const holdBeside =
-    !compact &&
-    !choosing &&
-    staying &&
-    !toolsOpen &&
-    (stay === 'hold' || stay === 'both');
-  const passBeside =
-    !!game.passControl &&
-    passStandsInRow({
-      view,
-      desktop: !compact,
-      choosing,
-      shooting: !!shots.shooting,
-      passOnly: !!passReason,
-      holds: stay === 'hold' || (stay === 'both' && !staying),
-    });
   const roster = <BattleRoster game={game} panels={panels} />;
   const hud = (
     <>
@@ -196,7 +174,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         {view.serverBattle?.missingProfile && (
           <p
             role="status"
-            className="bg-tactical-surface text-tactical-text flex items-center gap-2 rounded-md p-2 text-sm"
+            className="bg-tactical-surface text-tactical-text rounded-control flex items-center gap-2 p-2 text-sm"
           >
             {view.serverBattle.missingProfile === 'loading' ? (
               <>
@@ -208,28 +186,30 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
                 <span>Loading unit data</span>
               </>
             ) : (
-              'Unit data unavailable. You can pass this activation.'
+              <span>
+                Unit data unavailable.
+                {game.passControl &&
+                  (game.passControl.endsPhase
+                    ? ' You can end this phase.'
+                    : ' You can pass this activation.')}
+              </span>
             )}
           </p>
         )}
         <div ref={setNews} className={styles.news} />
       </div>
       <BattleControls
-        facingHost={panels.setFacing}
-        history={history}
+        view={view}
+        panels={panels}
+        dock={game.dock}
+        choosing={choosing}
         decision={decision}
-        commitHost={direct ? setCommit : undefined}
+        direct={direct}
+        passOnly={passReason ? attackPassLabel(passReason) : undefined}
+        passControl={game.passControl}
         setFeedback={setFeedback}
         setSystems={setSystems}
         stepsFolded={stepsFolded}
-        passOnly={passReason ? attackPassLabel(passReason) : undefined}
-        passBeside={passBeside}
-        holdHost={holdBeside ? setCommit : undefined}
-        passControl={game.passControl}
-        view={view}
-        choosing={choosing}
-        panel={panel}
-        show={show}
       />
     </>
   );
@@ -237,6 +217,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     <BattleSurface.Provider
       value={{
         ...surface,
+        dismissPanel: dismiss,
         dismissDetails: panel === 'details' ? dismiss : undefined,
         ...shots,
         hud,
@@ -251,7 +232,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         commandGate: view.commandGate,
         fullscreen: game.fullscreen,
         directSummaryId: direct ? summaryId : undefined,
-        holdFor: holdBeside ? game.passControl?.unitName : undefined,
+        holdFor: decision ? game.passControl?.unitName : undefined,
         feedback: !panel ? feedback : null,
         news,
         systems,
@@ -264,13 +245,19 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       <div
         className={styles.battle}
         data-battle-root={compact ? 'compact' : 'desktop'}
+        data-phone-battle={surface.phone || undefined}
         data-finished={finished || undefined}
         data-testid={compact ? 'compact-battle' : 'desktop-battle'}
         data-focus-unit={focusedId ?? undefined}
+        data-map-focus-inset={
+          (!finished &&
+            panel === 'unit' &&
+            focusedId &&
+            focusedId === panels.selected) ||
+          undefined
+        }
         data-panel={panel ?? undefined}
         data-turning={surface.turning || undefined}
-        data-compact-ready={direct || undefined}
-        data-pass-beside={passBeside || undefined}
         data-asking={panels.asking || undefined}
         data-fullscreen-available={game.fullscreen.supported || undefined}
         data-shooting={shots.shooting ? true : undefined}
@@ -301,8 +288,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           <BattlePanelContent
             game={game}
             panels={panels}
-            commitOutside={direct || holdBeside}
-            moveStep={decision?.nextStep}
+            moving={!!decision}
             passReason={passReason}
             roster={roster}
           />

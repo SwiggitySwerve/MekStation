@@ -4,8 +4,8 @@
  * capability).
  *
  * The composer is the SOLE movement-composition surface on the tactical HUD
- * (Single Movement Authority): it hosts the Posture Palette, the Cost Ledger,
- * and the Budget Resolver, and it reads the `movementIntent` store slice + the
+ * (Single Movement Authority): it hosts the Posture Palette and the Budget
+ * Resolver, and it reads the `movementIntent` store slice + the
  * phase-1 derived selectors (`selectBudgetOptions` etc.). Every MP / heat /
  * to-hit value it renders originates from `movement-system` code paths via
  * those selectors — there is NO UI-local movement math in this component tree.
@@ -34,7 +34,7 @@ import type {
  * selected unit; the container renders nothing in that case.
  */
 export interface IMovementComposerContext {
-  /** Includes blocked modes so the ledger can explain the map's verdict. */
+  /** The map's verdict on every mode, the blocked ones too. */
   readonly budgetOptions?: readonly IBudgetOption[];
   /** The reach the map draws for this draft. */
   readonly reach?: readonly IMovementRangeHex[];
@@ -81,12 +81,11 @@ export interface IMovementComposerContext {
  * current state gets no entry (spec: "illegal-for-state actions not
  * offered"). `disabledReason` is set when the action is
  * offered but blocked (either illegal at commit time, or Live-Intersection
- * unaffordable), and drives the non-color-only disabled encoding.
+ * unaffordable).
  */
 export interface IPosturePaletteEntry {
   readonly action: PostureActionType;
   readonly label: string;
-  readonly hotkey?: string;
   /** Rules-derived MP cost (from `movement-system` posture-cost helpers). */
   readonly mpCost: number;
   /** `true` when offered but blocked (illegal-at-commit or unaffordable). */

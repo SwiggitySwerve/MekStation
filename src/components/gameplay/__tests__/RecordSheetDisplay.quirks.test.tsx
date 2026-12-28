@@ -1,5 +1,5 @@
 /** A battle's record sheet names the quirks the unit's state holds. */
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
@@ -39,6 +39,12 @@ function sheet(optionalRules: readonly string[]) {
 it('names the quirks of the unit and of its weapons, good and bad', () => {
   sheet([]);
 
+  const disclosure = screen.getByText('Quirks').closest('summary')!;
+  expect(disclosure).toBeVisible();
+  expect(disclosure.parentElement).not.toHaveAttribute('open');
+  expect(screen.getByText('Prototype')).not.toBeVisible();
+  fireEvent.click(disclosure);
+  expect(screen.getByText('Prototype')).toBeVisible();
   const prototype = screen.getByText('Prototype').closest('li')!;
   expect(prototype).toHaveAttribute('data-tone', 'Bad');
   expect(prototype).toHaveTextContent('+2 on critical hit rolls against it');

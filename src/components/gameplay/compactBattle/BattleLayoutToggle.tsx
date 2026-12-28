@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useTacticalViewport } from '@/hooks/gameplay/useTacticalViewport';
 
-import styles from './CompactBattle.module.css';
+import { battleStyles as styles } from './battleStyles';
 
 export interface IBattleLayoutToggle {
   readonly showNavigation: boolean;
@@ -20,10 +20,7 @@ interface IBattlePresentation {
   readonly battleLayout: IBattleLayoutToggle | undefined;
 }
 
-export function useBattlePresentation(
-  sessionId: string,
-  enabled: boolean,
-): IBattlePresentation {
+export function useBattlePresentation(sessionId: string): IBattlePresentation {
   const { breakpoint } = useTacticalViewport();
   const phoneLayout =
     breakpoint === 'phone' || breakpoint === 'constrained-height';
@@ -34,16 +31,14 @@ export function useBattlePresentation(
   );
   const showNavigation = navigationSession === sessionId;
   return {
-    compact: enabled && constrained,
+    compact: constrained,
     phoneLayout,
-    battleLayout:
-      enabled && !constrained
-        ? {
-            showNavigation,
-            toggle: () =>
-              setNavigationSession(showNavigation ? null : sessionId),
-          }
-        : undefined,
+    battleLayout: constrained
+      ? undefined
+      : {
+          showNavigation,
+          toggle: () => setNavigationSession(showNavigation ? null : sessionId),
+        },
   };
 }
 

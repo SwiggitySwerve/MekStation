@@ -142,7 +142,7 @@ export function PreviewToolbar({
     <div className="flex min-w-0 items-center gap-2">
       <label
         htmlFor={id}
-        className="text-text-theme-secondary text-[0.8125rem] font-medium"
+        className="text-text-theme-secondary text-xs font-normal"
       >
         {phone ? 'Size' : 'Paper'}
       </label>
@@ -206,7 +206,7 @@ export function PreviewToolbar({
 
   return (
     <div
-      className={`preview-toolbar border-border-theme-subtle bg-surface-raised/40 flex shrink-0 flex-wrap items-center gap-1 border-b p-2 max-sm:[--spacing:4px] sm:mx-[max(1rem,calc((100%_-_var(--preview-sheet-width))_/_2))] sm:mt-4 sm:mb-3 sm:gap-3 sm:rounded-lg sm:border sm:px-4 sm:py-3 max-sm:[&_button]:!py-0 ${className}`}
+      className={`preview-toolbar border-edge-box bg-surface-raised/40 sm:rounded-control flex shrink-0 flex-wrap items-center gap-1 border-b p-2 max-sm:[--spacing:4px] sm:mx-[max(1rem,calc((100%_-_var(--preview-sheet-width))_/_2))] sm:mt-4 sm:mb-3 sm:gap-3 sm:border sm:px-4 sm:py-3 max-sm:[&_button]:!py-0 ${className}`}
       style={
         sheetWidth
           ? ({
@@ -228,12 +228,12 @@ export function PreviewToolbar({
           <div
             role="radiogroup"
             aria-label="Preview mode"
-            className="border-border-theme-subtle bg-surface-deep mr-auto flex min-w-0 flex-wrap rounded-md border p-0.5"
+            className="border-edge-box bg-surface-deep rounded-control mr-auto flex min-w-0 flex-wrap border p-0.5"
           >
             {(['quick', 'paper'] as const).map((view) => (
               <label
                 key={view}
-                className={`has-[:focus-visible]:outline-accent relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded px-2 text-[0.8125rem] leading-tight font-medium has-[:focus-visible]:outline-2 ${phoneView === view ? 'bg-surface-raised text-text-theme-primary shadow-sm' : 'text-text-theme-secondary'}`}
+                className={`has-[:focus-visible]:outline-accent rounded-tag relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center px-2 text-xs leading-tight font-normal has-[:focus-visible]:outline-2 ${phoneView === view ? 'bg-surface-raised text-text-theme-primary shadow-sm' : 'text-text-theme-secondary'}`}
               >
                 <input
                   type="radio"
@@ -286,7 +286,7 @@ export function PreviewToolbar({
                 {zoomControls}
               </div>
               {pageCount && (
-                <span className="text-text-theme-secondary px-1 text-[0.8125rem] tabular-nums">
+                <span className="text-text-theme-secondary px-1 text-xs tabular-nums">
                   {pageCount}
                 </span>
               )}
@@ -301,7 +301,7 @@ export function PreviewToolbar({
           {pageCount && (
             <p
               data-testid="preview-sheet-caption"
-              className="text-text-theme-secondary m-0 hidden text-[0.8125rem] whitespace-nowrap tabular-nums sm:block"
+              className="text-text-theme-secondary m-0 hidden text-xs whitespace-nowrap tabular-nums sm:block"
             >
               {pageCount}
             </p>

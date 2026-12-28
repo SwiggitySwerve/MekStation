@@ -26,7 +26,7 @@ export const RARITY_SORT_ORDER: Record<AwardRarity, number> = {
 export function getRarityBorder(rarity: AwardRarity): string {
   switch (rarity) {
     case AwardRarity.Common:
-      return 'border-border-theme-strong/50 hover:border-border-theme-strong';
+      return 'border-edge-box hover:border-border-theme-strong';
     case AwardRarity.Uncommon:
       return 'border-emerald-500/50 hover:border-emerald-400';
     case AwardRarity.Rare:
@@ -79,7 +79,7 @@ export function getRarityBadgeVariant(
 export function getRarityRingColor(rarity: AwardRarity): string {
   switch (rarity) {
     case AwardRarity.Common:
-      return 'ring-border-theme/30';
+      return 'ring-edge-box';
     case AwardRarity.Uncommon:
       return 'ring-emerald-500/30';
     case AwardRarity.Rare:
@@ -113,7 +113,7 @@ export function getRarityGlowClass(rarity: AwardRarity): string {
 export function getRarityBorderClass(rarity: AwardRarity): string {
   switch (rarity) {
     case AwardRarity.Common:
-      return 'border-border-theme-strong/30';
+      return 'border-edge-box';
     case AwardRarity.Uncommon:
       return 'border-emerald-500/40';
     case AwardRarity.Rare:

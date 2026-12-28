@@ -48,7 +48,7 @@ export function CatalogSection({
 
   return (
     <div>
-      <h3 className="text-text-theme-primary mb-2 text-sm font-medium">
+      <h3 className="text-text-theme-primary mb-2 text-sm font-semibold">
         Unit Catalog
       </h3>
       <CatalogControls

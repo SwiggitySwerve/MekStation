@@ -647,3 +647,84 @@ describe('useGameMovementPlanning hover projection, environment, and live capabi
     });
   });
 });
+
+describe('useIntentComposerMap steps', () => {
+  beforeEach(() => {
+    useGameplayStore.setState({
+      movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
+    });
+  });
+
+  const plan = (board: IHexGrid = grid, mover = capability) =>
+    renderHook(() =>
+      useIntentComposerMap({
+        active: true,
+        unitId: unit.id,
+        unit,
+        capability: mover,
+        grid: board,
+        environmentalConditions: undefined,
+        optionalRules: [],
+      }),
+    ).result;
+  const total = () =>
+    selectLedgerTotalMp(useGameplayStore.getState().movementIntent);
+
+  it('walks ahead of the drafted facing, and Undo takes one hex back', () => {
+    const map = plan();
+    act(() => map.current.handleFacingSelect(Facing.Northeast));
+    act(() => map.current.steps.take('forward'));
+    expect(map.current.lastWaypointHex).toEqual({ q: 1, r: -1 });
+    expect(map.current.finalFacing).toBe(Facing.Northeast);
+    expect(total()).toBe(2);
+    act(() => map.current.steps.take('forward'));
+    expect(map.current.lastWaypointHex).toEqual({ q: 2, r: -2 });
+    expect(total()).toBe(3);
+    act(() => map.current.handleBackspace());
+    expect(map.current.lastWaypointHex).toEqual({ q: 1, r: -1 });
+    expect(map.current.finalFacing).toBe(Facing.Northeast);
+    expect(total()).toBe(2);
+  });
+
+  it('backs away from the drafted facing and leaves the map walking ahead', () => {
+    const map = plan();
+    act(() => map.current.handleFacingSelect(Facing.Northeast));
+    act(() => map.current.steps.take('backward'));
+    expect(map.current.lastWaypointHex).toEqual({ q: -1, r: 1 });
+    expect(map.current.finalFacing).toBe(Facing.Northeast);
+    expect(total()).toBe(2);
+    const { movementIntent } = useGameplayStore.getState();
+    expect(movementIntent.backward ?? false).toBe(false);
+    expect(map.current.composedLegs.map((leg) => leg.backward)).toEqual([true]);
+  });
+
+  it('refuses a hex it could only reach the long way round', () => {
+    // Four levels straight up, or two and two over the slope beside it.
+    const hill = setHex(
+      setHex(grid, { q: 0, r: -1 }, 'clear', 4),
+      { q: 1, r: -1 },
+      'clear',
+      2,
+    );
+    const map = plan(hill, { walkMP: 12, runMP: 18, jumpMP: 0 });
+    act(() => {
+      map.current.handleComposerHexClick({ q: 0, r: -1 });
+    });
+    expect(map.current.composedLegs[0].path).toHaveLength(2);
+    act(() => map.current.handleBackspace());
+    expect(map.current.steps.can).toEqual({ forward: false, backward: true });
+    act(() => map.current.steps.take('forward'));
+    expect(map.current.composedLegs).toHaveLength(0);
+  });
+
+  it('stops when the movement is spent, and never runs backwards', () => {
+    const map = plan(grid, { walkMP: 1, runMP: 2, jumpMP: 0 });
+    act(() => map.current.steps.take('backward'));
+    expect(map.current.steps.can.backward).toBe(false);
+    act(() => map.current.handleBackspace());
+    act(() => map.current.steps.take('forward'));
+    expect(map.current.steps.can.forward).toBe(true);
+    act(() => map.current.steps.take('forward'));
+    expect(map.current.steps.can.forward).toBe(false);
+  });
+});

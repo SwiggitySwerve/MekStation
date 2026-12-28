@@ -110,8 +110,8 @@ function SalvageFacts({ item }: { item: ISalvageCandidate }): ReactElement {
 
 function SalvageDetails({ report }: { report: ISalvageReport }): ReactElement {
   return (
-    <details className="text-text-theme-secondary pl-7 text-[13px]">
-      <summary className="text-accent min-h-6 cursor-pointer py-1 font-medium pointer-coarse:min-h-11 pointer-coarse:py-3">
+    <details className="text-text-theme-secondary pl-6 text-xs">
+      <summary className="text-accent min-h-6 cursor-pointer py-1 font-normal pointer-coarse:min-h-11 pointer-coarse:py-3">
         Salvage · {plural(report.candidates.length, 'item')}
       </summary>
       <p>
@@ -157,7 +157,7 @@ export function SoloCampaignHistory({
           Company Finances
         </h2>
         <p
-          className="text-text-theme-primary my-3 text-xl font-semibold tabular-nums"
+          className="text-text-theme-primary text-section my-3 tabular-nums"
           data-testid="campaign-balance"
         >
           {formatCBills(desk.balance)}
@@ -197,7 +197,7 @@ export function SoloCampaignHistory({
             No completed missions yet.
           </p>
         )}
-        <ol className="divide-border-theme divide-y">
+        <ol className="divide-edge-box divide-y">
           {finished.map((mission) => {
             const matchId = mission.gameSessionId;
             const receipt = matchId ? receipts.get(matchId) : undefined;
@@ -244,7 +244,7 @@ export function SoloCampaignHistory({
                         aria-label={'Replay ' + mission.name}
                         title="Replay Battle"
                         onClick={() => onOpen(receipt.matchId)}
-                        className={`text-accent hover:bg-surface-raised focus-visible:ring-accent flex min-h-6! min-w-8 items-center justify-center rounded p-0! focus-visible:ring-2 pointer-coarse:min-h-11! pointer-coarse:min-w-11 ${disabledButtonClasses}`}
+                        className={`text-accent hover:bg-surface-raised focus-visible:ring-accent rounded-control flex min-h-6! min-w-8 items-center justify-center p-0! focus-visible:ring-2 pointer-coarse:min-h-11! pointer-coarse:min-w-11 ${disabledButtonClasses}`}
                       >
                         <AppIcon name="replay" />
                       </button>

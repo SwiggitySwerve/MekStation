@@ -88,7 +88,7 @@ it('reserves the painted parts of a grouped order instead of the empty corner of
   ]);
 });
 
-it('clears the finished roster and each notice, leaving the transparent gap for names', () => {
+it('clears phone panels, the finished roster and notices, leaving the gap for names', () => {
   const battle = document.createElement('div');
   battle.dataset.battleRoot = '';
   battle.innerHTML = `
@@ -116,7 +116,12 @@ it('clears the finished roster and each notice, leaving the transparent gap for 
         height,
       }) as DOMRect;
   });
-  // Live games keep their in-map scope. Finishing adds the panel outside it.
+  // The desktop menu is separate. A live phone flyout and a finished
+  // roster both share space with the labels, without moving the camera.
+  battle.dataset.phoneBattle = 'true';
+  expect(measureLabelInsets(map, viewport, [])).toEqual(boxes);
+  expect(measureFitInsets(map, viewport)).toEqual([]);
+  delete battle.dataset.phoneBattle;
   expect(measureLabelInsets(map, viewport, [])).toEqual(boxes.slice(0, 2));
   battle.dataset.finished = 'true';
   expect(measureLabelInsets(map, viewport, [])).toEqual(boxes);
@@ -191,6 +196,81 @@ it('fits the upper unit below the measured result on a phone shortened by Close 
   });
   battle.dataset.panel = 'roster';
   expect(measureFitInsets(root, viewport)).toEqual(controls.slice(0, 2));
+});
+
+it('keeps the phone weapon column reserved when rotating with the shot calculation open', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.dataset.phoneBattle = 'true';
+  battle.innerHTML =
+    '<div id="map"></div><section data-battle-panel="volley"></section>';
+  const root = battle.querySelector('#map')!;
+  const panel = battle.querySelector('section')!;
+  const viewport = { left: 0, top: 0, width: 320, height: 568 };
+  const column = { x: 162, y: 182, width: 154, height: 204 };
+  panel.getBoundingClientRect = () =>
+    ({ ...column, left: column.x, top: column.y }) as DOMRect;
+  battle.dataset.panel = 'volley';
+  expect(measureFitFrame(root, viewport)).toEqual({
+    insets: [column],
+    refitDetails: true,
+  });
+  expect(
+    measureLabelInsets(root, viewport, measureFitInsets(root, viewport)),
+  ).toEqual([column]);
+  delete battle.dataset.phoneBattle;
+  expect(measureFitInsets(root, viewport)).toEqual([]);
+  battle.dataset.phoneBattle = 'true';
+  battle.dataset.panel = 'map';
+  expect(measureFitFrame(root, viewport)).toEqual({
+    insets: [],
+    refitDetails: false,
+  });
+});
+
+it.each(['physical-attack-panel', 'flight-orders'])(
+  'reserves %s on narrow and wide boards without reframing other menus',
+  (ordersId) => {
+    const battle = document.createElement('div');
+    battle.dataset.battleRoot = 'compact';
+    battle.dataset.phoneBattle = 'true';
+    battle.dataset.panel = 'orders';
+    battle.innerHTML = `<div id="map"></div><section data-battle-panel="orders"><div data-testid="${ordersId}"></div></section>`;
+    const root = battle.querySelector('#map')!;
+    const panel = battle.querySelector('section')!;
+    const viewport = { left: 0, top: 0, width: 480, height: 320 };
+    const orders = { x: 228, y: 158, width: 244, height: 100 };
+    panel.getBoundingClientRect = () =>
+      ({ ...orders, left: orders.x, top: orders.y }) as DOMRect;
+    expect(measureFitFrame(root, viewport)).toEqual({
+      insets: [orders],
+      refitDetails: true,
+    });
+    delete battle.dataset.phoneBattle;
+    battle.dataset.battleRoot = 'desktop';
+    expect(measureFitInsets(root, viewport)).toEqual([orders]);
+    panel.replaceChildren();
+    expect(measureFitInsets(root, viewport)).toEqual([]);
+  },
+);
+
+it('reserves an inspected unit sheet only while it belongs to the focused camera', () => {
+  const battle = document.createElement('div');
+  battle.dataset.battleRoot = 'compact';
+  battle.innerHTML =
+    '<div id="map"></div><section data-battle-panel="unit"></section>';
+  const map = battle.querySelector('#map')!;
+  const sheet = battle.querySelector('section')!;
+  const viewport = { left: 10, top: 20, width: 320, height: 568 };
+  sheet.getBoundingClientRect = () => new DOMRect(14, 246, 312, 284);
+  expect(measureFitInsets(map, viewport)).toEqual([]);
+  battle.dataset.mapFocusInset = 'true';
+  expect(measureFitFrame(map, viewport)).toEqual({
+    insets: [{ x: 4, y: 226, width: 312, height: 284 }],
+    refitDetails: true,
+  });
+  delete battle.dataset.mapFocusInset;
+  expect(measureFitInsets(map, viewport)).toEqual([]);
 });
 
 it('reserves a finished phone Details sheet only where it covers the field', () => {

@@ -42,8 +42,8 @@ export function CompareSearchResults({
   }
 
   return (
-    <div className="bg-surface-base border-border-theme mt-2 max-h-[45dvh] overflow-y-auto rounded-xl border">
-      <ul className="divide-border-theme/50 divide-y">
+    <div className="bg-surface-base border-edge-box rounded-box mt-2 max-h-[45dvh] overflow-y-auto border">
+      <ul className="divide-edge-box divide-y">
         {filteredCatalog.map((unit) => {
           const isLoading = loadingUnits.has(unit.id);
           const isAdded = selectedUnits.some((u) => u.id === unit.id);
@@ -58,7 +58,7 @@ export function CompareSearchResults({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 [overflow-wrap:anywhere]">
-                    <div className="text-text-theme-primary font-medium">
+                    <div className="text-text-theme-primary font-normal">
                       {unit.name}
                     </div>
                     <div className="text-text-theme-secondary text-sm">
@@ -186,14 +186,14 @@ function ComparisonTable({
 }: ComparisonGridProps): React.ReactElement {
   return (
     <div
-      className="bg-surface-base/30 border-border-theme-subtle overflow-hidden rounded-xl border [overflow-wrap:anywhere] md:p-6"
+      className="bg-surface-base/30 border-edge-box rounded-box overflow-hidden border [overflow-wrap:anywhere] md:p-6"
       style={{ '--units': selectedUnits.length } as React.CSSProperties}
     >
-      <table className="block w-full text-sm md:table md:table-fixed md:text-base">
+      <table className="block w-full text-sm md:table md:table-fixed">
         <thead className="bg-surface-base block md:table-header-group">
           <tr className={ROW_CLASSES}>
             <th
-              className={`${CELL_CLASSES} text-text-theme-secondary font-medium max-md:hidden md:w-40`}
+              className={`${CELL_CLASSES} text-text-theme-secondary font-normal max-md:hidden md:w-40`}
             >
               Stat
             </th>
@@ -217,7 +217,7 @@ function ComparisonTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-border-theme/50 block divide-y md:table-row-group">
+        <tbody className="divide-edge-box block divide-y md:table-row-group">
           {COMPARE_ROWS.map((row) => (
             <tr key={row.label} className={ROW_CLASSES}>
               <th

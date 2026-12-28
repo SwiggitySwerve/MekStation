@@ -157,11 +157,11 @@ function ProgressItem({
   const strokeWidth = getRarityStrokeWidth(award.rarity);
 
   return (
-    <div className="bg-surface-raised border-border-theme-subtle rounded-xl border p-4">
+    <div className="bg-surface-raised border-edge-box rounded-box border p-4">
       <div className="flex items-start gap-4">
         {/* Icon */}
         <div
-          className={`bg-surface-deep border-border-theme-subtle flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border-2 ${rarityColor} `}
+          className={`bg-surface-deep border-edge-box flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border-2 ${rarityColor} `}
         >
           <IconComponent size={24} strokeWidth={strokeWidth} />
         </div>
@@ -169,10 +169,12 @@ function ProgressItem({
         {/* Content */}
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center justify-between">
-            <h4 className="text-text-theme-primary truncate text-sm font-bold">
+            <h4 className="text-text-theme-primary truncate text-sm font-semibold">
               {award.name}
             </h4>
-            <span className={`text-sm font-bold tabular-nums ${rarityColor}`}>
+            <span
+              className={`text-sm font-semibold tabular-nums ${rarityColor}`}
+            >
               {current}/{required}
             </span>
           </div>
@@ -247,10 +249,10 @@ export function AwardProgress({
   return (
     <Card className={className}>
       {/* Header */}
-      <div className="border-border-theme-subtle mb-4 flex items-center justify-between border-b pb-3">
+      <div className="border-edge-box mb-4 flex items-center justify-between border-b pb-3">
         {/* Career-wide: every campaign battle, while awards are granted on
             per-campaign tallies (ruling P6). */}
-        <h3 className="text-text-theme-primary text-lg font-bold">
+        <h3 className="text-text-theme-primary text-card">
           Career Award Progress
         </h3>
         <span className="text-text-theme-muted text-xs">

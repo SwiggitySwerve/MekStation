@@ -8,6 +8,11 @@ interface DisclosureProps {
   /** Only when the page itself opens or closes it. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * `line` for a part of a box, `box` when it stands by itself. Without it: a
+   * line, or what `className` draws.
+   */
+  frame?: 'line' | 'box';
   className?: string;
   'data-testid'?: string;
 }
@@ -18,19 +23,24 @@ export function Disclosure({
   children,
   open,
   onOpenChange,
-  className = 'border-border-theme-subtle rounded border',
+  frame,
+  className,
   'data-testid': testId,
 }: DisclosureProps): React.ReactElement {
+  const line = frame === 'line' || (!frame && className === undefined);
+  const side = line ? '' : 'px-3';
   return (
     <details
       open={open}
       onToggle={
         onOpenChange && ((event) => onOpenChange(event.currentTarget.open))
       }
-      className={className}
+      className={`${line ? 'border-edge-box border-t' : frame === 'box' ? 'border-edge-box rounded-control border' : ''} ${className ?? ''}`}
       data-testid={testId}
     >
-      <summary className="text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-accent flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 rounded px-3 py-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+      <summary
+        className={`text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-accent rounded-control flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 py-1 text-sm font-normal transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden ${side}`}
+      >
         {title}
         <AppIcon
           name="chevron-down"
@@ -38,7 +48,7 @@ export function Disclosure({
           className="transition-transform [[open]>summary>&]:rotate-180"
         />
       </summary>
-      <div className="px-3 pt-1 pb-3">{children}</div>
+      <div className={`pt-1 pb-3 ${side}`}>{children}</div>
     </details>
   );
 }

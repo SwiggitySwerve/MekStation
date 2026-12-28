@@ -138,7 +138,7 @@ export function TurnCountHistogram({
   if (successfulRuns < 2) {
     return (
       <div
-        className={`border-border-theme bg-surface-deep/40 text-text-theme-secondary rounded-md border p-4 text-sm ${className}`}
+        className={`text-text-theme-secondary text-sm ${className}`}
         data-testid="turn-count-histogram-empty"
       >
         Not enough data
@@ -159,7 +159,7 @@ export function TurnCountHistogram({
       data-testid="turn-count-histogram"
     >
       <div
-        className="border-border-theme bg-surface-deep/40 relative h-32 w-full overflow-hidden rounded-md border"
+        className="bg-surface-deep/40 rounded-control relative h-32 w-full overflow-hidden"
         role="img"
         aria-label={`Turn count distribution: mean ${stats.mean.toFixed(1)}, median ${stats.median.toFixed(1)}, range ${stats.min}-${stats.max}`}
       >
@@ -180,7 +180,7 @@ export function TurnCountHistogram({
             return (
               <div
                 key={`${bucket.start}-${i}`}
-                className="flex-1 rounded-sm bg-blue-500/70"
+                className="rounded-tag flex-1 bg-blue-500/70"
                 style={{ height: `${heightPct}%` }}
                 title={`Turns ${bucket.start}-${bucket.end - 1}: ${bucket.count}`}
                 data-testid={`turn-count-bar-${i}`}
@@ -215,7 +215,7 @@ export function TurnCountHistogram({
           style={{ left: `${p90Pct}%`, transform: 'translateX(-50%)' }}
           data-testid="turn-count-p90-marker"
         >
-          <span className="rounded bg-purple-600 px-1 py-0.5 text-[10px] font-semibold text-white">
+          <span className="rounded-tag bg-purple-600 px-1 py-0.5 text-xs font-semibold text-white">
             p90
           </span>
         </div>

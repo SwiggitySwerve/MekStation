@@ -12,15 +12,22 @@ import {
   compactMovementChip,
   type IChipView,
 } from '@/components/gameplay/HexMapDisplay/HexCell.compactMovementChip';
+import {
+  projectionBadgeLayout,
+  type ProjectionBadgeFacts,
+} from '@/components/gameplay/HexMapDisplay/HexCell.projectionBadges';
 import { coordToKey, hexesInRange } from '@/utils/gameplay/hexMath';
 
 import type { ILabelPoint, ILabelRect } from './labelLayout';
+
+import { NEIGHBOUR_SPACING } from './labelMetrics';
 
 /** Rings around each labelled unit whose cost chips a plate can reach. */
 export const LABEL_KEEPOUT_RINGS = 2;
 
 /** Per-cell movement source: the projection frame entry the cell draws. */
-export interface ILabelMovementSource {
+export interface ILabelMovementSource extends ProjectionBadgeFacts {
+  readonly hex?: IHexCoordinate;
   readonly movement?: IMovementRangeHex;
 }
 
@@ -38,6 +45,30 @@ function* nearbyCells(
       if (cell) yield cell;
     }
   }
+}
+
+/** In shooting, the map also paints BLK and MIX on nearby hexes. */
+export function projectionBadgeKeepouts(
+  centres: readonly IHexCoordinate[],
+  lookup: ReadonlyMap<string, ILabelMovementSource>,
+  screen: (hex: IHexCoordinate) => ILabelPoint,
+  scale: number,
+): ILabelRect[] {
+  const rects: ILabelRect[] = [];
+  for (const cell of nearbyCells(centres, lookup)) {
+    if (!cell.hex || !cell.status) continue;
+    const at = screen(cell.hex);
+    const badge = projectionBadgeLayout(cell, at.x, at.y, true);
+    if (!badge) continue;
+    const { x, y, width, height } = badge.rect;
+    rects.push({
+      x: x * scale,
+      y: y * scale,
+      width: width * scale,
+      height: height * scale,
+    });
+  }
+  return rects;
 }
 
 export function movementChipKeepouts(
@@ -59,19 +90,24 @@ export function movementChipKeepouts(
     // Chip rect is in upright world units around the lifted centre.
     // A hex too small on screen for a readable chip draws none.
     const chip = compactMovementChip(movement, 0, 0, { ...view, scale });
-    if (!chip) continue;
-    const { rect } = chip;
+    if (!chip && !view?.protectTaps) continue;
     const at = screen(movement.hex);
-    rects.push({
-      x: (at.x + rect.x) * scale,
-      y: (at.y + rect.y) * scale,
-      width: rect.width * scale,
-      height: rect.height * scale,
-    });
+    if (chip) {
+      const { rect } = chip;
+      rects.push({
+        x: (at.x + rect.x) * scale,
+        y: (at.y + rect.y) * scale,
+        width: rect.width * scale,
+        height: rect.height * scale,
+      });
+    }
     // The cost may sit at the back edge of a tile behind a miniature.
     // Reserve the central part of its actual tap area independently.
     if (view?.protectTaps) {
-      const radius = Math.min(10, (rect.width * scale) / 2);
+      // At a distant zoom reserve the central half of the projected tile.
+      // Using its full width blocks even the gaps between adjacent rows.
+      const width = chip?.rect.width ?? NEIGHBOUR_SPACING / 2;
+      const radius = Math.min(10, (width * scale) / 2);
       rects.push({
         x: at.x * scale - radius,
         y: at.y * scale - radius,

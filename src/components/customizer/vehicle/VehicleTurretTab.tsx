@@ -162,8 +162,8 @@ function TurretStatsPanel({
 
 function TurretWeightInfo() {
   return (
-    <div className="text-text-theme-secondary bg-surface-raised/30 rounded p-2 text-xs">
-      <p className="text-text-theme-primary mb-1 font-medium">Turret Weight</p>
+    <div className="text-text-theme-secondary bg-surface-raised/30 rounded-control p-2 text-xs">
+      <p className="text-text-theme-primary mb-1 font-normal">Turret Weight</p>
       <p>
         A turret is limited only by the vehicle&apos;s available weight. The
         mechanism uses qualifying equipment, excluding ammunition, rounded up to
@@ -266,7 +266,7 @@ function TurretWeaponsSection({
       )}
       {hasTurret && nonTurretEquipment.length > 0 && (
         <div className="mt-4">
-          <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
+          <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
             Available Equipment
           </h4>
           <div className="max-h-40 space-y-1 overflow-auto">
@@ -386,7 +386,7 @@ function TurretEquipmentRow({
   readOnly,
 }: RowProps & { onRemove: EquipmentAction }) {
   return (
-    <div className="flex items-center gap-2 rounded border border-amber-700/50 bg-amber-900/20 px-2 py-1">
+    <div className="rounded-tag flex items-center gap-2 border border-amber-700/50 bg-amber-900/20 px-2 py-1">
       <div className="min-w-0 flex-1">
         <span className="text-text-theme-primary block truncate text-sm">
           {item.name}
@@ -413,7 +413,7 @@ function AvailableEquipmentRow({
   readOnly,
 }: RowProps & { onAddToTurret: EquipmentAction }) {
   return (
-    <div className="bg-surface-raised/30 flex items-center gap-2 rounded p-1.5 text-sm">
+    <div className="bg-surface-raised/30 rounded-control flex items-center gap-2 p-2 text-sm">
       <div className="min-w-0 flex-1">
         <span className="text-text-theme-secondary block truncate">
           {item.name}

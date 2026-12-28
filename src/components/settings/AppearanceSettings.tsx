@@ -107,7 +107,7 @@ export function AppearanceSettings(): React.ReactElement {
       />
 
       {hasUnsavedOtherAppearance && (
-        <div className="border-border-theme-subtle flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+        <div className="border-edge-box flex flex-wrap items-center justify-end gap-2 border-t pt-4">
           <p className="text-text-theme-secondary mr-auto text-sm">
             You have unsaved appearance changes.
           </p>

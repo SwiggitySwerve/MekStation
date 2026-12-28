@@ -68,7 +68,7 @@ export function ProtoMechArmorDiagram({
 
   return (
     <div
-      className={`bg-surface-base border-border-theme-subtle flex w-full max-w-[200px] flex-col gap-2 rounded-lg border p-3 ${className}`}
+      className={`bg-surface-base border-edge-box rounded-control flex w-full max-w-[200px] flex-col gap-2 border p-3 ${className}`}
       data-testid="protomech-armor-diagram"
     >
       {/* Minimal ProtoMech silhouette */}

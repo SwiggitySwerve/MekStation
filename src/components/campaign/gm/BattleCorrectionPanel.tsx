@@ -67,7 +67,7 @@ function UnitRow({
   const lowest = Math.min(unit.pilotHitsBefore, pilotHits);
   return (
     <li
-      className="border-border-theme-subtle flex flex-wrap items-end gap-3 border-t py-2"
+      className="border-edge-box flex flex-wrap items-end gap-3 border-t py-2"
       data-testid={`battle-correction-unit-${unitId}`}
     >
       <p className="text-text-theme-primary w-full text-sm sm:w-auto sm:min-w-[12rem] sm:flex-1">
@@ -243,10 +243,10 @@ export function BattleCorrectionPanel({
 
   return (
     <section
-      className="border-border-theme space-y-3 rounded-md border p-4"
+      className="border-edge-box rounded-control space-y-3 border p-4"
       data-testid="battle-correction"
     >
-      <h2 className="text-text-theme-primary text-base font-semibold">
+      <h2 className="text-text-theme-primary text-card">
         Correct A Counted Battle
       </h2>
       {counted === 0 || (listed && !battle) ? (
@@ -357,7 +357,7 @@ export function BattleCorrectionPanel({
               <p className="text-text-theme-primary font-semibold">
                 The Battle Then Counts Again As
               </p>
-              <ul className="list-disc pl-5">
+              <ul className="list-disc pl-4">
                 {changes.map(({ key, line }) => (
                   <li key={key}>{line}</li>
                 ))}

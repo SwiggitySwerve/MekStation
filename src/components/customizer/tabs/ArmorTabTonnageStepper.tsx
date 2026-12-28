@@ -53,7 +53,7 @@ export function ArmorTabTonnageStepper({
     >
       {/* The value box: "19.0" and its unit centred together; the whole box
           focuses the field. */}
-      <label className="border-border-theme hover:border-border-theme-strong focus-within:border-accent flex min-h-11 min-w-0 flex-1 cursor-text items-center justify-center gap-1 border bg-[var(--field-surface,var(--surface-deep))] text-sm transition-colors">
+      <label className="border-edge-press hover:border-border-theme-strong focus-within:border-accent flex min-h-11 min-w-0 flex-1 cursor-text items-center justify-center gap-1 border bg-[var(--field-surface,var(--surface-deep))] text-sm transition-colors">
         <input
           type="number"
           aria-label="Armor Tonnage"

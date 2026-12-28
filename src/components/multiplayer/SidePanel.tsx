@@ -38,7 +38,7 @@ export function ViewerSideLabel({
   return (
     <span
       id={id}
-      className="flex min-w-0 items-center gap-1.5 text-sm leading-tight font-medium"
+      className="flex min-w-0 items-center gap-1 text-sm leading-tight font-normal"
     >
       <SideMark side={side} />
       <span className="truncate">You · {name}</span>
@@ -70,12 +70,12 @@ export function SidePanel({
   return (
     <section
       aria-label={name}
-      className="border-border-theme bg-surface-base min-w-0 rounded-lg border border-t-2"
+      className="border-edge-box bg-surface-base rounded-box min-w-0 border border-t-2"
       style={{ borderTopColor: sideInk(side) }}
     >
-      <div className="border-border-theme-subtle flex items-center justify-between gap-3 border-b px-4 py-2">
+      <div className="border-edge-box flex items-center justify-between gap-3 border-b px-4 py-2">
         <div className="min-w-0 leading-tight">
-          <h2 className="text-text-theme-primary flex items-center gap-2 text-base font-semibold">
+          <h2 className="text-text-theme-primary text-card flex items-center gap-2">
             <SideMark side={side} />
             {name}
           </h2>
@@ -87,7 +87,7 @@ export function SidePanel({
         </div>
         {control}
       </div>
-      <ul className="divide-border-theme-subtle divide-y">{children}</ul>
+      <ul className="divide-edge-box divide-y">{children}</ul>
     </section>
   );
 }

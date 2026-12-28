@@ -22,10 +22,12 @@ import {
   flyingSquadBattle,
   jammedGunBattle,
   jammedTankBattle,
+  meleeAmmunitionBattle,
   quadVeeBattle,
   shootingAmmunitionBattle,
   stealthBattle,
   tankBattle,
+  vtolBattle,
 } from '@/lib/campaign/battle/__tests__/systemOrders.test-helpers';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { resolveCampaignAction } from '@/lib/campaign/battle/campaignBattle';
@@ -188,6 +190,8 @@ describe('a campaign battle', () => {
     expect(screen.queryByRole('button', JAM)).toBeNull();
     expect(screen.queryByRole('button', STEALTH)).toBeNull();
     expect(corner().queryByRole('button', spot)).toBeNull();
+    // An enemy is chosen once the turret is locked.
+    await userEvent.click(screen.getByTestId('lock-facing'));
     await userEvent.click(screen.getByTestId(`unit-token-${opponentId}`));
     await userEvent.click(corner().getByRole('button', spot));
     const order = {
@@ -207,8 +211,11 @@ describe('a campaign battle', () => {
     const spot = { name: 'Request Spot' };
     render(<Campaign battle={battle} />);
     expect(corner().queryByRole('button', spot)).toBeNull();
+    await userEvent.click(screen.getByTestId('lock-facing'));
     await userEvent.click(screen.getByTestId(`unit-token-${opponentId}`));
     expect(corner().getByRole('button', spot)).toBeDisabled();
+    // A picture, without its words.
+    expect(corner().getByRole('button', spot).textContent).toBe('');
     expect(corner().getByText(NO_SIGHT)).not.toHaveClass('sr-only');
     const order = {
       kind: 'RequestSpot',
@@ -218,14 +225,17 @@ describe('a campaign battle', () => {
     expect(() => resolveCampaignAction(battle, order)).toThrow(NO_SIGHT);
   });
 
-  it('keeps the ammunition of an Atlas off the board, and asks there', async () => {
+  it('opens the ammunition of a moving Atlas from one button, and asks there', async () => {
     render(<Campaign battle={ammunitionBattle()} />);
-    expect(corner().queryByRole('button', { name: /^Dump/ })).toBeNull();
-    await userEvent.click(screen.getByTestId('compact-orders'));
-    for (const name of ['More movement options', 'Unit Actions'])
-      await userEvent.click(screen.getByRole('button', { name }));
     const label = 'Dump Ammunition (AC/20, Right Torso, 5 rounds)';
-    await userEvent.click(screen.getAllByRole('button', { name: label })[0]);
+    const bins = () => corner().getAllByRole('button', { name: /^Dump/ });
+    expect(bins().length).toBeGreaterThan(1);
+    for (const bin of bins()) expect(bin).not.toBeVisible();
+    // The bins stand only there, not in the panel of the speeds as well.
+    expect(screen.getAllByRole('button', { name: /^Dump/ })).toEqual(bins());
+    await userEvent.click(corner().getByTitle('Dump Ammunition'));
+    for (const bin of bins()) expect(bin).toBeVisible();
+    await userEvent.click(corner().getAllByRole('button', { name: label })[0]);
     const question = corner().getByRole('group', { name: `${label}?` });
     await userEvent.hover(screen.getByTestId('hex-1-1'));
     await userEvent.click(
@@ -243,19 +253,93 @@ describe('a campaign battle', () => {
     ]);
   });
 
-  it('opens the ammunition from one button while the unit chooses shots', async () => {
-    render(<Campaign battle={shootingAmmunitionBattle()} />);
-    const label = 'Dump Ammunition (AC/20, Right Torso, 5 rounds)';
-    const dump = () => corner().getAllByRole('button', { name: label })[0];
-    expect(dump()).not.toBeVisible();
-    await userEvent.click(corner().getByText('Dump Ammunition'));
-    await userEvent.click(dump());
-    await userEvent.click(
-      corner().getByRole('button', { name: `Confirm ${label}` }),
+  it.each([
+    ['chooses shots', shootingAmmunitionBattle],
+    ['fights hand to hand', meleeAmmunitionBattle],
+  ])(
+    'opens the ammunition from one button while the unit %s',
+    async (_, battle) => {
+      render(<Campaign battle={battle()} />);
+      const bins = corner().getAllByRole('button', { name: /^Dump/ });
+      expect(bins.length).toBeGreaterThan(1);
+      expect(screen.getAllByRole('button', { name: /^Dump/ })).toEqual(bins);
+      const label = 'Dump Ammunition (AC/20, Right Torso, 5 rounds)';
+      const dump = () => corner().getAllByRole('button', { name: label })[0];
+      expect(dump()).not.toBeVisible();
+      await userEvent.click(corner().getByTitle('Dump Ammunition'));
+      await userEvent.click(dump());
+      await userEvent.click(
+        corner().getByRole('button', { name: `Confirm ${label}` }),
+      );
+      expect(onAction.mock.calls).toMatchObject([
+        [{ kind: 'SwitchEquipment', unitId: playerId, on: true }],
+      ]);
+    },
+  );
+
+  describe.each([
+    ['wide', 1440, 900],
+    ['phone', 390, 844],
+  ])('while a unit moves on a %s board', (screenKind, width, height) => {
+    const original = { width: window.innerWidth, height: window.innerHeight };
+    const size = (w: number, h: number) =>
+      Object.defineProperties(window, {
+        innerWidth: { configurable: true, writable: true, value: w },
+        innerHeight: { configurable: true, writable: true, value: h },
+      });
+    beforeEach(() => size(width, height));
+    afterEach(() => size(original.width, original.height));
+
+    it.each([
+      ['a supercharger', boosterBattle, ['Activate Supercharger', 'Shut Down']],
+      ['a change of mode', quadVeeBattle, ['Vehicle Mode', 'Shut Down']],
+      ['flight', vtolBattle, ['Climb', 'Shut Down']],
+      ['ammunition', ammunitionBattle, ['Shut Down']],
+    ])(
+      'keeps the orders of a unit with %s beside it',
+      async (kind, battle, names) => {
+        const fight = battle();
+        render(<Campaign battle={fight} />);
+        const host = screen.getByTestId('compact-system-orders');
+        const orders = within(host);
+        if (screenKind === 'phone') {
+          expect(host).not.toBeVisible();
+          await userEvent.click(screen.getByTestId('compact-menu'));
+          await userEvent.click(screen.getByTestId('battle-equipment'));
+        }
+        for (const name of names)
+          expect(orders.getByRole('button', { name })).toBeVisible();
+        if (kind === 'ammunition') {
+          await userEvent.click(orders.getByTitle('Dump Ammunition'));
+          expect(
+            orders.getAllByRole('button', { name: /^Dump Ammunition \(/ })[0],
+          ).toBeVisible();
+        }
+        // Each stands once on the screen.
+        for (const name of names)
+          expect(screen.getAllByRole('button', { name })).toHaveLength(1);
+
+        // The question stands beside the unit too, and Cancel sends nothing.
+        await userEvent.click(
+          orders.getByRole('button', { name: 'Shut Down' }),
+        );
+        const question = orders.getByRole('group', { name: 'Shut Down?' });
+        expect(question).toBeVisible();
+        await userEvent.click(
+          within(question).getByRole('button', { name: 'Cancel' }),
+        );
+        expect(onAction).not.toHaveBeenCalled();
+        await userEvent.click(
+          orders.getByRole('button', { name: 'Shut Down' }),
+        );
+        await userEvent.click(
+          orders.getByRole('button', { name: 'Confirm Shut Down' }),
+        );
+        expect(onAction.mock.calls).toEqual([
+          [{ kind: 'UnitOrder', unitId: playerId, order: 'shut-down' }],
+        ]);
+      },
     );
-    expect(onAction.mock.calls).toMatchObject([
-      [{ kind: 'SwitchEquipment', unitId: playerId, on: true }],
-    ]);
   });
 
   it("offers neither for the opponent's stealth unit", () => {

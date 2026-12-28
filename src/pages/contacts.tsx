@@ -143,7 +143,6 @@ export default function ContactsPage(): React.ReactElement {
       <PageLayout
         title="Contacts"
         subtitle={`Manage your ${contacts.length} vault contact${contacts.length !== 1 ? 's' : ''}`}
-        maxWidth="wide"
         backLink={{ href: '/', label: 'Home' }}
         headerContent={
           <Button

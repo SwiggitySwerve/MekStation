@@ -57,6 +57,8 @@ export function useServerOrders(
   send: (action: CampaignAction) => void,
   weaponsOf: ReturnType<BattleDraft['getState']>['hexAttackWeapons'],
   tonnageOf: ReturnType<BattleDraft['getState']>['hexAttackTonnage'],
+  /** Stands in for Pass where the server knows none. */
+  setAside?: (unitId: string) => void,
 ): BattleDraft {
   // A fresh store drops the previous unit's draft before a render, without
   // remounting the map or resetting the camera on every order.
@@ -74,7 +76,9 @@ export function useServerOrders(
     const state = session.currentState;
     const mover = actor ? state.units[actor] : undefined;
     const pass = () => {
-      if (actor) send({ kind: 'Pass', unitId: actor });
+      if (!actor) return;
+      if (setAside) setAside(actor);
+      else send({ kind: 'Pass', unitId: actor });
     };
     store.setState({
       commitComposedMovement: (draft, mode, order) => {
@@ -109,7 +113,11 @@ export function useServerOrders(
           (group) => ({
             targetId: group.targetId,
             weaponIds: [...group.weaponIds],
-            modesByWeaponId: { ...group.modesByWeaponId },
+            // An old battle takes a plain attack as its own board sent it.
+            ...(state.sequencedTurns ||
+            Object.keys(group.modesByWeaponId).length > 0
+              ? { modesByWeaponId: { ...group.modesByWeaponId } }
+              : {}),
             ...(group.aimedLocation && { aimedLocation: group.aimedLocation }),
             ...(group.aimedLocationsByWeaponId && {
               aimedLocationsByWeaponId: group.aimedLocationsByWeaponId,
@@ -179,6 +187,6 @@ export function useServerOrders(
         });
       },
     });
-  }, [store, session, actor, send, weaponsOf, tonnageOf]);
+  }, [store, session, actor, send, weaponsOf, tonnageOf, setAside]);
   return store;
 }

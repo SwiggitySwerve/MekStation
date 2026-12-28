@@ -259,11 +259,7 @@ describe('UnitInfoBanner', () => {
     // Every metric shares one value size; only budgets carry a fill bar.
     for (const id of ['movement', 'engine', 'bv']) {
       const stat = screen.getByTestId(`unit-info-stat-${id}`);
-      expect(stat.querySelector('.budgetValue')).toHaveClass(
-        'text-base',
-        'sm:text-lg',
-        'font-bold',
-      );
+      expect(stat.querySelector('.budgetValue')).toHaveClass('text-card');
       expect(stat.querySelector('.budgetFill')).toBeNull();
     }
     for (const id of ['weight', 'slots', 'heat', 'armor'])
@@ -271,7 +267,7 @@ describe('UnitInfoBanner', () => {
         screen
           .getByTestId(`unit-info-stat-${id}`)
           .querySelector('.budgetValue'),
-      ).toHaveClass('text-base', 'sm:text-lg', 'font-bold');
+      ).toHaveClass('text-card');
   });
 
   it('lets phone users open the remaining compact readouts', () => {

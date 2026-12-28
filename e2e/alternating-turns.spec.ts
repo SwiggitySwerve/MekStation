@@ -75,9 +75,14 @@ async function expectDesktopBoard(page: Page, unitCount: number) {
   expect(Math.abs(mapBox.width - view.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(mapBox.height - view.height)).toBeLessThanOrEqual(1);
 
+  // The status and the units left are one line, and the line is centred.
   const statusBox = (await status.boundingBox())!;
+  const pending = page.getByTestId('compact-pending');
+  const last = (await pending.count())
+    ? (await pending.boundingBox())!
+    : statusBox;
   expect(
-    Math.abs(statusBox.x + statusBox.width / 2 - view.width / 2),
+    Math.abs((statusBox.x + last.x + last.width) / 2 - view.width / 2),
   ).toBeLessThanOrEqual(1);
   expect(statusBox.y).toBeLessThan(view.height / 4);
   expect(statusBox.width).toBeLessThanOrEqual(view.width / 3);

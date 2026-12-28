@@ -150,13 +150,13 @@ export function ForceBuilder({
         )}
         <div>
           <span className="text-text-theme-secondary">BV Total: </span>
-          <span className="text-accent font-mono font-bold">
+          <span className="text-accent font-mono font-semibold">
             {force.stats.totalBV.toLocaleString()}
           </span>
         </div>
         <div>
           <span className="text-text-theme-secondary">Tonnage: </span>
-          <span className="text-text-theme-primary font-mono font-bold">
+          <span className="text-text-theme-primary font-mono font-semibold">
             {force.stats.totalTonnage}t
           </span>
         </div>

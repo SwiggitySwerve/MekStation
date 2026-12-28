@@ -40,33 +40,28 @@ export function LoadoutCard({
   return (
     <section
       aria-label={`${title} loadout`}
-      className="border-border-theme-subtle bg-surface-deep rounded-lg border p-4"
+      className="border-edge-box bg-surface-deep rounded-box border p-4"
     >
       <div className="flex items-center justify-between">
-        <h2 className="text-text-theme-primary text-lg font-semibold">
-          {title}
-        </h2>
+        <h2 className="text-text-theme-primary text-card">{title}</h2>
         <ReadyBadge ready={ready} />
       </div>
 
       {loadout.units.length === 0 ? (
-        <p className="border-border-theme-subtle bg-surface-deep text-text-theme-secondary mt-4 rounded-md border p-3 text-sm">
+        <p className="text-text-theme-secondary mt-4 text-sm">
           No mechs selected
         </p>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="divided mt-4">
           {loadout.units.map((unit) => {
             const selectedPilotId =
               loadout.pilots.find((pilot) => pilot.unitId === unit.unitId)
                 ?.pilotId ?? '';
             return (
-              <li
-                key={unit.unitId}
-                className="border-border-theme-subtle bg-surface-deep rounded-md border p-3"
-              >
+              <li key={unit.unitId}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-text-theme-primary font-medium">
+                    <p className="text-text-theme-primary font-normal">
                       {unit.designation}
                     </p>
                     <p className="text-text-theme-secondary text-xs">
@@ -77,7 +72,7 @@ export function LoadoutCard({
                     <button
                       type="button"
                       onClick={() => removeUnit(loadout, unit.unitId, onChange)}
-                      className="rounded border border-rose-800 px-2 py-1 text-xs text-rose-200 hover:bg-rose-950"
+                      className="rounded-control border border-rose-800 px-2 py-1 text-xs text-rose-200 hover:bg-rose-950"
                     >
                       Remove
                     </button>

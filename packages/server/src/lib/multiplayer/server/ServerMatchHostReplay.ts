@@ -171,6 +171,18 @@ export async function sendReplay(
       closeUnprojectableSocket(ctx, socket);
       return false;
     }
+    // A whole replay that lacks an event this viewer has a number for would
+    // leave a hole: number the viewer again from zero.
+    const renumbers =
+      playerId != null &&
+      !held &&
+      readFrom === 0 &&
+      ctx.deliveryCursors.numbersOutside(
+        playerId,
+        replayedAuthorities(events, guarded.frames),
+      );
+    if (renumbers) ctx.deliveryCursors.forget(playerId);
+    const replacesStream = ctx.replacesStream || renumbers;
     const outbound =
       playerId != null
         ? ctx.deliveryCursors.assignTogether(() =>
@@ -191,7 +203,7 @@ export async function sendReplay(
             ...(ctx.streamGeneration
               ? { streamGeneration: ctx.streamGeneration }
               : {}),
-            ...(ctx.replacesStream ? { replacesStream: true as const } : {}),
+            ...(replacesStream ? { replacesStream: true as const } : {}),
             ...(ctx.wentBackTo ? { wentBackTo: ctx.wentBackTo } : {}),
           }
         : start,
@@ -228,12 +240,7 @@ function stampReplayDeliveries(
   originals: readonly IGameEvent[],
   frames: IReplayStreamFrames,
 ): IReplayStreamFrames {
-  const authorityById = new Map<string, number>();
-  for (const event of originals) {
-    if (typeof event.id === 'string') {
-      authorityById.set(event.id, event.sequence);
-    }
-  }
+  const authorityById = authoritiesById(originals);
   let minDelivery: number | null = null;
   let maxDelivery: number | null = null;
   const chunks: IServerMessage[] = [];
@@ -273,6 +280,33 @@ function stampReplayDeliveries(
     chunks,
     end: { ...frames.end, toDeliverySequence: maxDelivery },
   };
+}
+
+function authoritiesById(
+  originals: readonly IGameEvent[],
+): ReadonlyMap<string, number> {
+  return new Map(
+    originals
+      .filter(({ id }) => typeof id === 'string')
+      .map(({ id, sequence }) => [id, sequence]),
+  );
+}
+
+/** The authority sequences behind the events that pass the boundary. */
+function replayedAuthorities(
+  originals: readonly IGameEvent[],
+  frames: IReplayStreamFrames,
+): ReadonlySet<number | null> {
+  const byId = authoritiesById(originals);
+  return new Set(
+    frames.chunks.flatMap((chunk) =>
+      chunk.kind === 'ReplayChunk'
+        ? chunk.events.map((event) =>
+            authoritySequenceForReplayItem(event, byId),
+          )
+        : [],
+    ),
+  );
 }
 
 function authoritySequenceForReplayItem(

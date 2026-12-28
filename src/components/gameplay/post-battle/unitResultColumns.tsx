@@ -18,7 +18,7 @@ export const UNIT_RESULT_COLUMNS: readonly UnitResultColumn[] = [
     key: 'unit',
     header: 'Unit',
     cell: (unit) => recordedUnitName(unit.designation),
-    className: 'font-medium',
+    className: 'font-normal',
     rowHeader: true,
   },
   {

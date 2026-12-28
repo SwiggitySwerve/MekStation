@@ -92,7 +92,7 @@ export function PilotProgressionPanel({
         className="flex flex-wrap items-baseline justify-between gap-2"
       >
         <p className="text-text-theme-primary">
-          <span className="text-accent text-lg font-bold tabular-nums">
+          <span className="text-accent text-card tabular-nums">
             {availableXp}
           </span>{' '}
           XP available

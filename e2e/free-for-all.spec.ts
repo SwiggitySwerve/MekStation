@@ -206,7 +206,7 @@ test('three friends at one computer fight until one side is left', async ({
     await picture('shots-given');
     // Keep all three sides alive for the two concessions. Resolving fire
     // here can kill a pilot and leave just two sides before the first vote.
-    const phaseBeforeReturn = await battlePhase(page).innerText();
+    const phaseBeforeReturn = (await battlePhase(page).textContent())!;
 
     // The browser is closed. The battle waits, and Running Matches in a new
     // one leads back to it.

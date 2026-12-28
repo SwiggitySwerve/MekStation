@@ -25,10 +25,8 @@ import type {
 import { GameplayMapPanel } from '@/components/gameplay/GameplayLayout.mapPanel';
 import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
-import {
-  minimapFrameSize,
-  worldToMinimapPixel,
-} from '@/components/gameplay/minimap/minimapGeometry';
+import { worldToMinimapPixel } from '@/components/gameplay/minimap/minimapGeometry';
+import { compactInsetPlacement } from '@/components/gameplay/minimap/minimapInset';
 import { buildTabletopMinimapBoard } from '@/components/gameplay/minimap/minimapTabletop';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import {
@@ -160,8 +158,6 @@ function renderPanel(
       }
     >
       <GameplayMapPanel
-        isNarrow={false}
-        mapPanelWidth={100}
         viewerId={viewerId}
         session={session}
         tokens={tokens}
@@ -189,8 +185,6 @@ function renderPanel(
         onInteractionReady={jest.fn()}
         controls={controls}
         physicalAttackIntent={undefined}
-        interactivePhase={undefined}
-        hitChance={undefined}
       />
     </BattleSurface.Provider>
   );
@@ -251,7 +245,7 @@ describe('minimap under fog of war', () => {
     const point = worldToMinimapPixel(
       projection.screen(hex),
       bounds,
-      minimapFrameSize(bounds),
+      compactInsetPlacement(bounds)!.frame,
     );
     return { cx: String(point.x), cy: String(point.y) };
   }

@@ -205,6 +205,16 @@ export class ViewerDeliveryCursors {
     return first === Infinity ? null : first;
   }
 
+  /**
+   * Whether this viewer has a number for an event outside `sent`, the events
+   * of a whole replay. Release v2.1.3 numbered refused moves for the enemy
+   * too; they are no longer sent, and the client would wait for the number.
+   */
+  numbersOutside(playerId: string, sent: ReadonlySet<number | null>): boolean {
+    const list = this.delivered.get(playerId) ?? [];
+    return list.some((authority) => authority >= 0 && !sent.has(authority));
+  }
+
   /** Omit already received events inside that authority interval. Invalid
    * or unknown cursors never suppress part of a full resynchronization. */
   heldThrough(

@@ -49,7 +49,7 @@ function PilotCard({ pilot }: { pilot: IPilot }): React.ReactElement {
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="text-text-theme-primary truncate font-semibold">
+            <h3 className="text-text-theme-primary font-semibold [overflow-wrap:anywhere]">
               {pilot.name}
             </h3>
             {pilot.callsign && (
@@ -59,7 +59,7 @@ function PilotCard({ pilot }: { pilot: IPilot }): React.ReactElement {
             )}
           </div>
           <div className="flex-shrink-0 text-right">
-            <div className="text-accent text-2xl font-bold tabular-nums">
+            <div className="text-accent text-section tabular-nums">
               {getPilotRating(pilot.skills)}
             </div>
             <div className="text-text-theme-secondary text-xs">G / P</div>
@@ -76,7 +76,7 @@ function PilotCard({ pilot }: { pilot: IPilot }): React.ReactElement {
         </div>
 
         {pilot.wounds > 0 && pilot.status !== PilotStatus.KIA && (
-          <div className="flex items-center gap-1.5 text-xs text-red-400">
+          <div className="flex items-center gap-1 text-xs text-red-400">
             <AppIcon name="wound" size="inline" />
             {pilot.wounds} wound{pilot.wounds !== 1 ? 's' : ''}
           </div>
@@ -153,7 +153,6 @@ export default function PilotRosterPage(): React.ReactElement {
     <PageLayout
       title="Pilot Roster"
       subtitle="Manage your MechWarrior personnel"
-      maxWidth="wide"
       headerContent={
         isReady && (
           <Button
@@ -237,7 +236,7 @@ export default function PilotRosterPage(): React.ReactElement {
               }
             />
           ) : (
-            <div className={`grid grid-cols-1 gap-4 pb-20 ${GRID_COLUMNS}`}>
+            <div className={`grid grid-cols-1 gap-4 ${GRID_COLUMNS}`}>
               {filteredPilots.map((pilot) => (
                 <SelectableCard
                   key={pilot.id}

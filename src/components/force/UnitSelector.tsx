@@ -314,11 +314,11 @@ export function UnitSelector({
                       type="button"
                       disabled={isAssigned}
                       onClick={() => handleSelect(unit.id)}
-                      className="border-border-theme-subtle bg-surface-base/30 enabled:hover:border-border-theme enabled:hover:bg-surface-base/50 flex w-full items-center justify-between gap-4 rounded-lg border p-3 text-left"
+                      className="border-edge-press bg-surface-base/30 enabled:hover:border-border-theme-strong enabled:hover:bg-surface-base/50 rounded-control flex w-full items-center justify-between gap-4 border p-3 text-left"
                     >
                       <span className="flex-1">
                         <span className="flex flex-wrap items-center gap-2">
-                          <span className="text-text-theme-primary font-medium">
+                          <span className="text-text-theme-primary font-normal">
                             {unit.name}
                             {unit.clanName && ` (${unit.clanName})`}
                           </span>
@@ -361,7 +361,7 @@ export function UnitSelector({
                       </span>
 
                       <span className="text-right">
-                        <span className="text-accent block font-mono font-bold">
+                        <span className="text-accent block font-mono font-semibold">
                           {knownBV !== null ? (
                             knownBV.toLocaleString()
                           ) : (

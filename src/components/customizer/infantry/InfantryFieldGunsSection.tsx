@@ -43,10 +43,10 @@ export function InfantryFieldGunsSection({
             <div
               key={getFieldGunAssignmentRowKey(gun, index)}
               data-assignment-id={gun.assignmentId}
-              className="bg-surface-raised border-border-theme flex flex-wrap items-center gap-3 rounded border px-3 py-2"
+              className="bg-surface-raised border-edge-box rounded-control flex flex-wrap items-center gap-3 border px-3 py-2"
             >
               <div className="min-w-48 flex-1">
-                <div className="text-text-theme-primary text-sm font-medium">
+                <div className="text-text-theme-primary text-sm font-normal">
                   {gun.name}
                 </div>
                 <div className="text-text-theme-secondary text-xs">

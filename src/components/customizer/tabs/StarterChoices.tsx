@@ -27,17 +27,17 @@ export function StarterChoices<T>({
   const group = useId();
   return (
     <fieldset className="min-w-0">
-      <legend className="text-text-theme-secondary mb-1.5 text-sm font-medium">
+      <legend className="text-text-theme-secondary mb-1 text-sm font-semibold">
         {legend}
       </legend>
-      <div className={`grid gap-1.5 ${columns}`}>
+      <div className={`grid gap-2 ${columns}`}>
         {options.map(({ value, name, detail }) => (
           <label
             key={name}
-            className={`focus-within:outline-text-theme-primary relative flex min-h-11 min-w-0 cursor-pointer flex-col justify-center rounded-md border px-2 py-1.5 text-center text-sm leading-tight focus-within:outline-2 focus-within:outline-offset-2 max-[380px]:px-0.5 max-[380px]:text-[13px] ${
+            className={`focus-within:outline-text-theme-primary rounded-control relative flex min-h-11 min-w-0 cursor-pointer flex-col justify-center border px-2 py-1 text-center text-sm leading-tight focus-within:outline-2 focus-within:outline-offset-2 max-[380px]:px-0.5 max-[380px]:text-xs ${
               value === selected
-                ? 'bg-accent/10 text-accent border-accent font-semibold'
-                : 'bg-surface-deep text-text-theme-primary border-border-theme hover:border-border-theme-strong'
+                ? 'bg-accent/15 text-accent border-accent font-semibold'
+                : 'bg-surface-deep text-text-theme-primary border-edge-press hover:border-border-theme-strong'
             }`}
           >
             <input

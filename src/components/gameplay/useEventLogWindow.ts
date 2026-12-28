@@ -244,7 +244,9 @@ export function useEventLogWindow(
     let next: Map<string, number> | undefined;
     for (const child of Array.from(list.children) as HTMLElement[]) {
       const id = child.dataset.rowId;
-      const height = child.offsetHeight;
+      // offsetHeight rounds every row. Fractional line heights then add up
+      // to missing pixels when paging to an older event.
+      const height = child.getBoundingClientRect().height;
       if (!id || height <= 0) continue;
       if ((heights.get(id) ?? ESTIMATED_ROW_HEIGHT) === height) continue;
       next ??= new Map(heights);

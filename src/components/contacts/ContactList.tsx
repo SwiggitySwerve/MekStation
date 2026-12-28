@@ -68,9 +68,9 @@ function ContactCard({
       <div className="flex items-start gap-4">
         <div
           aria-hidden="true"
-          className={`flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-xl ${getAvatarColor(contact.id)} shadow-lg`}
+          className={`rounded-box flex h-14 w-14 flex-shrink-0 items-center justify-center ${getAvatarColor(contact.id)} shadow-lg`}
         >
-          <span className="text-lg font-bold text-white/90">
+          <span className="text-card text-white/90">
             {getAvatarInitials(name)}
           </span>
         </div>
@@ -104,7 +104,7 @@ function ContactCard({
         </div>
       </div>
 
-      <div className="border-border-theme-subtle/50 mt-4 flex items-center justify-end gap-2 border-t pt-4">
+      <div className="border-edge-box mt-4 flex items-center justify-end gap-2 border-t pt-4">
         <IconButton
           icon="edit"
           label="Edit nickname & notes"

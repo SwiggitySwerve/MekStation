@@ -8,7 +8,14 @@ import type {
   UnitSelection,
 } from '@/pages-modules/units/list.types';
 
-import { Badge, Card, Checkbox, TechBaseBadge } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  cardLinkClasses,
+  Checkbox,
+  PressCard,
+  TechBaseBadge,
+} from '@/components/ui';
 import {
   getUnitTypeDisplay,
   getWeightClassDisplay,
@@ -34,7 +41,10 @@ function SelectUnitCheckbox({
   readonly selection: UnitSelection;
 }): React.ReactElement {
   return (
-    <div className="flex-shrink-0" onClick={(event) => event.stopPropagation()}>
+    <div
+      className="relative z-10 flex-shrink-0"
+      onClick={(event) => event.stopPropagation()}
+    >
       <Checkbox
         className="[&>label]:min-h-11 [&>label]:min-w-11 [&>label]:justify-center"
         label={
@@ -67,49 +77,42 @@ export function UnitGridView({
 
         return (
           // The checkbox sits beside the link, never inside it.
-          <div key={unit.id} className="flex min-w-0 items-start gap-1">
+          <div key={unit.id} className="flex min-w-0 gap-1">
             {selection && (
               <SelectUnitCheckbox unit={unit} selection={selection} />
             )}
-            <Link
-              prefetch={false}
+            <PressCard
               href={`/units/${encodeURIComponent(unit.id)}`}
-              className="min-w-0 flex-1"
+              className={`min-w-0 flex-1 ${selected ? '!border-accent' : ''}`}
             >
-              <div
-                className={`group bg-surface-base/40 hover:bg-surface-base/60 hover:border-accent/50 cursor-pointer rounded-lg border p-3 transition-all ${
-                  selected ? 'border-accent' : 'border-border-theme-subtle/50'
-                }`}
-              >
-                <div className="mb-2 flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-text-theme-primary group-hover:text-accent/90 line-clamp-1 text-sm leading-tight font-medium">
-                      {unit.chassis}
-                    </h3>
-                    <p className="text-text-theme-secondary truncate text-xs">
-                      {unit.variant}
-                    </p>
-                  </div>
-                  <TechBaseBadge
-                    techBase={unit.techBase}
-                    isMixedTech={unit.isMixedTech}
-                  />
+              <div className="mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-text-theme-primary group-hover:text-accent/90 line-clamp-1 text-sm leading-tight font-semibold">
+                    {unit.chassis}
+                  </h3>
+                  <p className="text-text-theme-secondary truncate text-xs">
+                    {unit.variant}
+                  </p>
                 </div>
-
-                <div className="text-text-theme-secondary mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                  <span className={`font-medium ${weightDisplay.color}`}>
-                    {unit.tonnage}t
-                  </span>
-                  <span className={weightDisplay.color}>
-                    {weightDisplay.label}
-                  </span>
-                </div>
-
-                <Badge variant={typeDisplay.badgeVariant} size="sm">
-                  {typeDisplay.label}
-                </Badge>
+                <TechBaseBadge
+                  techBase={unit.techBase}
+                  isMixedTech={unit.isMixedTech}
+                />
               </div>
-            </Link>
+
+              <div className="text-text-theme-secondary mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <span className={`font-normal ${weightDisplay.color}`}>
+                  {unit.tonnage}t
+                </span>
+                <span className={weightDisplay.color}>
+                  {weightDisplay.label}
+                </span>
+              </div>
+
+              <Badge variant={typeDisplay.badgeVariant} size="sm">
+                {typeDisplay.label}
+              </Badge>
+            </PressCard>
           </div>
         );
       })}
@@ -139,7 +142,6 @@ export function UnitCardListView({
   units,
   selection,
 }: ViewProps): React.ReactElement {
-  const router = useRouter();
   const [cards, setCards] = useState<
     Readonly<Record<string, CustomUnitListCardProjection>>
   >({});
@@ -184,10 +186,9 @@ export function UnitCardListView({
           <Card
             key={unit.id}
             variant="interactive"
-            onClick={() => router.push(`/units/${encodeURIComponent(unit.id)}`)}
-            className={`group ${
+            className={
               selection?.selectedIds.has(unit.id) ? '!border-accent' : ''
-            }`}
+            }
           >
             <div className="flex items-center justify-between gap-2 sm:gap-4">
               {selection && (
@@ -196,7 +197,13 @@ export function UnitCardListView({
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex flex-wrap items-center gap-x-2">
                   <h3 className="text-text-theme-primary truncate font-semibold">
-                    {`${unit.chassis} ${unit.variant}`}
+                    <Link
+                      prefetch={false}
+                      href={`/units/${encodeURIComponent(unit.id)}`}
+                      className={cardLinkClasses}
+                    >
+                      {`${unit.chassis} ${unit.variant}`}
+                    </Link>
                   </h3>
                   <TechBaseBadge
                     techBase={unit.techBase}
@@ -205,7 +212,7 @@ export function UnitCardListView({
                 </div>
 
                 <div className="text-text-theme-secondary flex items-center gap-3 text-sm">
-                  <span className="text-text-theme-muted font-medium">
+                  <span className="text-text-theme-muted font-normal">
                     {weightDisplay.label}
                   </span>
                   <span className="text-border-theme-subtle">|</span>
@@ -229,7 +236,7 @@ export function UnitCardListView({
                 <div className="text-right">
                   <div className="text-text-theme-muted text-xs">BV</div>
                   {card?.battleValue.status === 'available' ? (
-                    <div className="text-accent font-mono font-bold">
+                    <div className="text-accent font-mono font-semibold">
                       {card.battleValue.value.toLocaleString()}
                     </div>
                   ) : !card ? (
@@ -240,7 +247,7 @@ export function UnitCardListView({
                       …
                     </div>
                   ) : (
-                    <div className="text-text-theme-muted text-sm font-medium">
+                    <div className="text-text-theme-muted text-sm font-normal">
                       Unavailable
                     </div>
                   )}
@@ -281,37 +288,37 @@ export function UnitTableView({
   const router = useRouter();
   const navigate = given ?? ((href: string) => void router.push(href));
   return (
-    <div className="bg-surface-base/30 border-border-theme-subtle/50 overflow-hidden rounded-lg border">
+    <div className="bg-surface-base/30 border-edge-box rounded-control overflow-hidden border">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-surface-base/60 border-border-theme-subtle/50 border-b">
+            <tr className="bg-surface-base/60 border-edge-box border-b">
               {selection && (
                 <th className="w-11 px-1 py-2">
                   <span className="sr-only">Select</span>
                 </th>
               )}
-              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-medium">
+              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-normal">
                 Unit
               </th>
-              <th className="text-text-theme-secondary hidden px-3 py-2 text-left text-xs font-medium sm:table-cell">
+              <th className="text-text-theme-secondary hidden px-3 py-2 text-left text-xs font-normal sm:table-cell">
                 Type
               </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-center text-xs font-medium">
+              <th className="text-text-theme-secondary px-3 py-2 text-center text-xs font-normal">
                 Tech
               </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-right text-xs font-medium">
+              <th className="text-text-theme-secondary px-3 py-2 text-right text-xs font-normal">
                 Tons
               </th>
-              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-medium">
+              <th className="text-text-theme-secondary px-3 py-2 text-left text-xs font-normal">
                 Class
               </th>
-              <th className="text-text-theme-secondary hidden px-3 py-2 text-left text-xs font-medium sm:table-cell">
+              <th className="text-text-theme-secondary hidden px-3 py-2 text-left text-xs font-normal sm:table-cell">
                 Era
               </th>
             </tr>
           </thead>
-          <tbody className="divide-border-theme-subtle/30 divide-y">
+          <tbody className="divide-edge-box divide-y">
             {units.map((unit) => {
               const typeDisplay = getUnitTypeDisplay(unit.unitType);
               const weightDisplay = getWeightClassDisplay(unit.weightClass);
@@ -348,10 +355,10 @@ export function UnitTableView({
                         event.preventDefault();
                         navigate(href);
                       }}
-                      className="focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none max-sm:flex max-sm:min-h-[44px] max-sm:items-center"
+                      className="focus-visible:ring-accent rounded-control focus-visible:ring-2 focus-visible:outline-none max-sm:flex max-sm:min-h-[44px] max-sm:items-center"
                     >
                       <span>
-                        <span className="text-text-theme-primary font-medium">
+                        <span className="text-text-theme-primary font-normal">
                           {unit.chassis}
                         </span>{' '}
                         <span className="text-text-theme-secondary">

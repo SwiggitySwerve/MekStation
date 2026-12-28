@@ -87,9 +87,9 @@ export function planDockCommands(
   };
 }
 
-/** Shared visible and spoken label for the locked orders disclosure. */
+/** The name of the locked orders disclosure, for its tooltip and reader. */
 export function describeLockedOrders(count: number): string {
-  return `${count} locked ${count === 1 ? 'order' : 'orders'}`;
+  return `${count} Locked ${count === 1 ? 'Order' : 'Orders'}`;
 }
 
 export interface IDockInstructionInputs {
@@ -162,7 +162,6 @@ export function describeDockInstruction({
   phaseAdvanceLabel,
 }: IDockInstructionInputs): string {
   if (interactivePhase === InteractivePhase.GameOver) return 'Battle complete.';
-  if (shellMode === 'replay') return 'Replay view. Orders are read-only.';
   if (shellMode === 'spectator') return 'Spectating. Orders are read-only.';
   if (interactivePhase === InteractivePhase.AITurn) {
     return 'Opponent is acting. Your orders unlock on your turn.';

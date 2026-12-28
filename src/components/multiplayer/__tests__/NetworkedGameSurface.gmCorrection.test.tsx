@@ -1,7 +1,8 @@
 /** The host GM's value corrections on the hosted battle surface. */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import React from 'react';
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
@@ -29,6 +30,7 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
+import { openMatchDetails } from './matchDetails.test-support';
 
 const unit = (id: string, name: string, side: GameSide) => ({
   id,
@@ -120,13 +122,20 @@ function surface(
   );
 }
 
+/** The form is in Match Details. */
+function show(board: React.ReactElement) {
+  const view = render(board);
+  openMatchDetails();
+  return view;
+}
+
 beforeEach(() => onSendGameIntent.mockClear());
 
 it('brings the form into view and focuses it when the host opens it', async () => {
   const scroll = jest.fn();
   HTMLElement.prototype.scrollIntoView = scroll;
   const user = userEvent.setup();
-  render(surface(battle().events));
+  show(surface(battle().events));
   await user.click(screen.getByText('Correct a Value'));
   expect(screen.getByRole('group', { name: 'Correct a Value' })).toHaveFocus();
   expect(scroll).toHaveBeenCalledWith({ block: 'start' });
@@ -146,7 +155,7 @@ it('shows only why a battle with hidden information takes no corrections', async
     payload: { ...payload, config: { ...payload.config, fogOfWar: true } },
   } as IGameEvent;
   const user = userEvent.setup();
-  render(surface([hidden, ...rest]));
+  show(surface([hidden, ...rest]));
   await user.click(screen.getByText('Correct a Value'));
   const form = screen.getByRole('group', { name: 'Correct a Value' });
   expect(form).toHaveTextContent(
@@ -159,7 +168,7 @@ it('shows only why a battle with hidden information takes no corrections', async
 it('sends the value the host entered for a unit of the other side', async () => {
   const user = userEvent.setup();
   const session = battle();
-  const { rerender } = render(surface(session.events));
+  const { rerender } = show(surface(session.events));
   await user.click(screen.getByText('Correct a Value'));
   await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
   await user.selectOptions(screen.getByLabelText('Unit'), 'opponent-1');
@@ -198,7 +207,7 @@ it('sends the heat and the rounds of a bin in one order', async () => {
     isExplosive: true,
   };
   const session = battle({ ammoConstruction: [bin] });
-  const { rerender } = render(surface(session.events));
+  const { rerender } = show(surface(session.events));
   await user.click(screen.getByText('Correct a Value'));
   await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
   for (const [field, value] of [
@@ -240,7 +249,7 @@ it.each([
 ])('does not say Corrected when %s', async (_name, type) => {
   const user = userEvent.setup();
   const session = battle();
-  const { rerender } = render(surface(session.events));
+  const { rerender } = show(surface(session.events));
   await user.click(screen.getByText('Correct a Value'));
   await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
   const heat = screen.getByLabelText('Heat');
@@ -304,7 +313,7 @@ it('offers the critical hits, says why one stays, and sends the one chosen', asy
       }) as IGameEvent,
   );
   const session = hits.reduce((log, hit) => appendEvent(log, hit), ready);
-  const { rerender } = render(surface(session.events));
+  const { rerender } = show(surface(session.events));
   await user.click(screen.getByText('Correct a Value'));
   await user.selectOptions(screen.getByLabelText('Correction'), 'Critical Hit');
   const unit = screen.getByLabelText('Unit');
@@ -423,7 +432,7 @@ it.each([
   ],
 ])('sets %s', async (_, held, fill, values) => {
   const user = userEvent.setup();
-  render(surface(battle(held).events));
+  show(surface(battle(held).events));
   await user.click(screen.getByText('Correct a Value'));
   await user.selectOptions(screen.getByLabelText('Correction'), 'Damage');
   await fill(user);
@@ -501,7 +510,7 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
       locationDestroyed: false,
     },
   } as IGameEvent);
-  const { rerender } = render(surface(session.events));
+  const { rerender } = show(surface(session.events));
   await user.click(screen.getByText('Correct a Value'));
   await user.selectOptions(screen.getByLabelText('Correction'), 'Attack');
   expect(screen.queryByLabelText('Unit')).not.toBeInTheDocument();
@@ -560,7 +569,7 @@ it.each([
   ['Heat or Ammo', /^Change a value to correct it\.$/],
 ])('says once why there is nothing to correct: %s', async (kind, reason) => {
   const user = userEvent.setup();
-  render(surface(battle().events));
+  show(surface(battle().events));
   await user.click(screen.getByText('Correct a Value'));
   await user.selectOptions(screen.getByLabelText('Correction'), kind);
   expect(screen.getByText(reason)).toBe(
@@ -571,7 +580,7 @@ it.each([
 
 it('says why the battle does not take a value', async () => {
   const user = userEvent.setup();
-  render(surface(battle().events));
+  show(surface(battle().events));
   await user.click(screen.getByText('Correct a Value'));
   await user.selectOptions(
     screen.getByLabelText('Correction'),
@@ -588,20 +597,22 @@ it('says why the battle does not take a value', async () => {
 
 it('offers no correction to another player, and sends none while paused', async () => {
   const { events } = battle();
-  const { rerender } = render(surface(events, { playerId: 'pid_guest' }));
+  const guest = show(surface(events, { playerId: 'pid_guest' }));
   expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
-  rerender(surface(events, { status: 'paused' }));
-  await userEvent.click(screen.getByText('Correct a Value'));
-  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
-    'The battle is paused.',
-  );
+  guest.unmount();
+  const host = show(surface(events));
+  expect(screen.getByText('Correct a Value')).toBeInTheDocument();
+  // A pause closes Match Details, and the form with it.
+  host.rerender(surface(events, { status: 'paused' }));
+  expect(screen.queryByText('Correct a Value')).not.toBeInTheDocument();
 });
 
 it('lets a host who only watches correct an open battle', async () => {
   const user = userEvent.setup();
   const { events } = battle();
-  const { rerender } = render(surface(events, { spectator: true }));
-  await user.click(screen.getByText('Correct a Value'));
+  const { rerender } = show(surface(events, { spectator: true }));
+  const details = within(screen.getByTestId('networked-surface-side'));
+  await user.click(details.getByText('Correct a Value'));
   expect(
     screen.queryByTestId('networked-gm-rewind-preview-btn'),
   ).not.toBeInTheDocument();
@@ -625,7 +636,7 @@ it('lets a host who only watches take an open battle back, and nobody else who w
     async () => ({ kind: 'unavailable' }) as const,
   );
   const watching = { spectator: true, onPreviewRewind };
-  const { rerender } = render(surface(events, watching));
+  const { rerender } = show(surface(events, watching));
   await userEvent.click(screen.getByRole('button', { name: 'Rewind Battle…' }));
   expect(onPreviewRewind).toHaveBeenCalled();
   expect(

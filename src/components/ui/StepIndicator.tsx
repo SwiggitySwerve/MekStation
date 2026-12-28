@@ -26,7 +26,7 @@ export function StepIndicator({
 
   return (
     <div className="overflow-x-auto py-1" data-testid={testId}>
-      <ol className="mx-auto flex w-max items-center gap-1 sm:gap-2">
+      <ol className="flex w-max items-center gap-1 sm:gap-2">
         {steps.map((step, index) => {
           const done = index < current;
           const here = index === current;
@@ -44,12 +44,12 @@ export function StepIndicator({
               <span
                 ref={here ? currentRef : undefined}
                 aria-current={here ? 'step' : undefined}
-                className={`flex h-7 w-7 scroll-mt-4 items-center justify-center rounded-full border text-xs font-bold ${
+                className={`flex h-7 w-7 scroll-mt-4 items-center justify-center rounded-full border text-xs font-semibold ${
                   here
                     ? 'bg-accent text-on-accent border-accent'
                     : done
                       ? 'bg-accent/20 text-accent border-accent'
-                      : 'bg-surface-raised text-text-theme-secondary border-border-theme'
+                      : 'bg-surface-raised text-text-theme-secondary border-edge-box'
                 }`}
               >
                 {done ? (
@@ -61,7 +61,7 @@ export function StepIndicator({
               <span
                 className={
                   here
-                    ? 'text-accent font-medium'
+                    ? 'text-accent font-normal'
                     : 'text-text-theme-secondary max-sm:sr-only'
                 }
               >
@@ -72,7 +72,7 @@ export function StepIndicator({
         })}
       </ol>
       {current >= 0 && current < steps.length && (
-        <p className="text-text-theme-secondary mt-1 text-center text-xs sm:hidden">
+        <p className="text-text-theme-secondary mt-1 text-xs sm:hidden">
           Step {current + 1} of {steps.length}
         </p>
       )}

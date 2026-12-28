@@ -54,7 +54,7 @@ function SpectatorRegisterError({
   readonly error: string;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
+    <div className="text-text-theme-primary page-edges py-6 *:max-w-2xl">
       <MatchPageHeader title="Cannot Watch This Match" />
       <Notice>{error}</Notice>
     </div>

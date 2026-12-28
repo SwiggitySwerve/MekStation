@@ -72,7 +72,7 @@ describe('Badge', () => {
     it('should apply rounded style by default (pill=false)', () => {
       render(<Badge>Rounded Badge</Badge>);
       const badge = screen.getByText('Rounded Badge');
-      expect(badge).toHaveClass('rounded');
+      expect(badge).toHaveClass('rounded-tag');
       expect(badge).not.toHaveClass('rounded-full');
     });
 
@@ -85,7 +85,7 @@ describe('Badge', () => {
     it('should have base classes', () => {
       render(<Badge>Base</Badge>);
       const badge = screen.getByText('Base');
-      expect(badge).toHaveClass('font-medium');
+      expect(badge).toHaveClass('font-normal');
       expect(badge).toHaveClass('border');
       expect(badge).toHaveClass('inline-flex');
       expect(badge).toHaveClass('items-center');

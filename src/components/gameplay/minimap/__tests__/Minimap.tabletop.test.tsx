@@ -25,7 +25,8 @@ import { GameSide, TokenUnitType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { Minimap } from '../Minimap';
-import { MINIMAP_SIZE, minimapBoundsForRadius } from '../minimapGeometry';
+import { minimapBoundsForRadius } from '../minimapGeometry';
+import { COMPACT_INSET_BOX } from '../minimapInset';
 
 const RADIUS = 5;
 const ROTATIONS: readonly MapIsometricRotationStep[] = [0, 1, 2, 3, 4, 5];
@@ -158,9 +159,14 @@ describe.each(ROTATIONS)('Tabletop locator at rotation step %i', (step) => {
       String(generateHexesInRadius(RADIUS).length),
     );
     // The frame follows the projected board, so it is no longer the flat
-    // board's aspect, and its longest side is still the locator size.
+    // board's aspect, and it still fills the locator's box on one side.
     const flat = minimapBoundsForRadius(RADIUS);
-    expect(Math.max(frame.width, frame.height)).toBeCloseTo(MINIMAP_SIZE, 6);
+    expect(
+      Math.max(
+        frame.width / COMPACT_INSET_BOX.width,
+        frame.height / COMPACT_INSET_BOX.height,
+      ),
+    ).toBeCloseTo(1, 6);
     expect(frame.width / frame.height).not.toBeCloseTo(
       flat.width / flat.height,
       2,
@@ -331,15 +337,16 @@ describe('Tabletop locator contacts', () => {
       ],
     });
     const ghost = screen.getByTestId('minimap-dot-ghost');
-    expect(ghost.textContent).not.toContain('Name ghost');
-    expect(ghost.textContent).toContain('last known');
-    fireEvent.mouseEnter(ghost);
-    expect(screen.getByTestId('minimap-tooltip').textContent).not.toContain(
-      'Name ghost',
+    expect(ghost).toHaveAttribute(
+      'aria-label',
+      'Contact — Opponent (last known)',
     );
+    fireEvent.mouseEnter(ghost);
+    expect(screen.getByTestId('minimap').outerHTML).not.toContain('Name ghost');
     expect(screen.queryByTestId('minimap-dot-unplaced')).toBeNull();
-    expect(screen.getByTestId('minimap-dot-seen').textContent).toContain(
-      'Name seen',
+    expect(screen.getByTestId('minimap-dot-seen')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Name seen'),
     );
   });
 });

@@ -518,7 +518,9 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       // place of the phase advance.
       const pass = boardPass();
       expect(pass).toBeEnabled();
-      expect(pass).toHaveTextContent(/^Pass$/);
+      expect(
+        pass.querySelector('[data-icon-name="skip-forward"]'),
+      ).toBeVisible();
       expect(
         screen.getAllByRole('button', { name: 'Pass Activation' }),
       ).toEqual([pass]);
@@ -569,7 +571,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       clickSinglePlayerAdvance();
       expect(host.getState().phase).toBe(GamePhase.WeaponAttack);
       expect(screen.queryByTestId('movement-arrow')).toBeNull();
-      expect(screen.getByTestId('phase-name').getAttribute('title')).toMatch(
+      expect(screen.getByTestId('compact-status').title).toMatch(
         /All shots take effect together/,
       );
       expectSharedBattle(WIDE);
@@ -605,23 +607,16 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         const explanation = () =>
           within(panel).getByText(/Evading units cannot attack.*Pass/);
         const melee = phase === GamePhase.PhysicalAttack;
-        // Shooting has no Orders sheet. Melee keeps one that only passes.
+        // Shooting has no Orders sheet. Melee keeps one that says why.
         if (melee) {
-          const orders = screen.getByTestId('compact-orders');
-          expect(orders).toHaveTextContent(/Pass/);
-          expect(orders).toHaveTextContent(/Evading/);
-        } else expect(screen.queryByTestId('compact-orders')).toBeNull();
-        let pass: HTMLElement;
-        expect(
-          panel.closest('[data-battle-root]')!.hasAttribute('data-pass-beside'),
-        ).toBe(screen.queryByTestId('compact-pass') !== null);
-        if (width === WIDE) {
-          // A wide board keeps Pass beside the order and explains it from
-          // the centred phase pill.
-          expect(screen.getByTestId('compact-pass')).toHaveTextContent(
-            /Evading/,
+          expect(screen.getByTestId('compact-orders')).toHaveAccessibleName(
+            'Melee Orders',
           );
-          pass = boardPass();
+        } else expect(screen.queryByTestId('compact-orders')).toBeNull();
+        // The one Pass stands on the board and says why, at every size.
+        expect(screen.getByTestId('compact-pass')).toHaveTextContent(/Evading/);
+        const pass = boardPass();
+        if (width === WIDE) {
           const status = screen.getByTestId('compact-status');
           fireEvent.click(status);
           expect(panel).toHaveAttribute('data-battle-panel', 'roster');
@@ -632,13 +627,6 @@ describe('fix-battle-phase-progression Task Group 2', () => {
           fireEvent.click(screen.getByTestId('compact-orders'));
           expect(panel).toHaveAttribute('data-battle-panel', 'orders');
           expect(explanation()).toBeVisible();
-          expect(screen.queryByTestId('compact-pass')).toBeNull();
-          pass = within(panel).getByRole('button', { name: 'Pass Activation' });
-        } else {
-          expect(screen.getByTestId('compact-pass')).toHaveTextContent(
-            /Evading/,
-          );
-          pass = boardPass();
         }
         expect(
           screen.getAllByRole('button', { name: 'Pass Activation' }),
@@ -646,7 +634,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         expect(pass).toBeEnabled();
         // No wheel, composer, melee plan or modal is offered to an evader.
         expect(screen.queryByTestId('attack-intent-composer')).toBeNull();
-        expect(screen.queryByTestId('weapon-wheel-grip')).toBeNull();
+        expect(screen.queryByTestId('attack-weapon-palette')).toBeNull();
         expect(screen.queryByTestId('volley-fire-button')).toBeNull();
         expect(screen.queryByTestId('physical-plan')).toBeNull();
         expect(screen.queryByRole('dialog')).toBeNull();
@@ -686,6 +674,11 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         expect(screen.queryByTestId('compact-orders')).toBeNull();
         expect(screen.queryByTestId('movement-lock-in-btn')).toBeNull();
         const fire = () => screen.getByTestId('volley-fire-button');
+        // The torso comes first at every width.
+        expect(screen.queryByTestId('volley-fire-button')).toBeNull();
+        expect(screen.queryByTestId('attack-weapon-palette')).toBeNull();
+        fireEvent.click(screen.getByTestId('lock-facing'));
+        expect(screen.queryByTestId('attack-twist-control')).toBeNull();
         expect(fire()).toHaveAccessibleName('Fire');
         expect(fire()).toBeDisabled();
         // Hold Fire already ends an empty activation. A second Pass here
@@ -695,34 +688,41 @@ describe('fix-battle-phase-progression Task Group 2', () => {
           screen.queryByRole('button', { name: 'Pass Activation' }),
         ).toBeNull();
 
-        fireEvent.click(screen.getByTestId('weapon-wheel-grip'));
-        const mount = screen
-          .getAllByTestId(/^weapon-toggle-/)
-          .find((button) => button.hasAttribute('data-current'));
-        if (!mount) throw new Error('expected a current weapon on the wheel');
-        fireEvent.click(mount);
-        expect(fire()).toBeDisabled();
-        expect(
-          host
-            .getSession()
-            .events.some((e) => e.type === GameEventType.AttackDeclared),
-        ).toBe(false);
+        // Every weapon that reaches the picked enemy is ordered with it.
         fireEvent.click(
           within(screen.getByTestId('compact-targets')).getByRole('button', {
             name: /Target 1,/,
           }),
         );
+        const ordered = useGameplayStore.getState().attackIntent.assignments;
+        expect(ordered.length).toBeGreaterThan(0);
+        // An order is no shot yet.
+        expect(
+          host
+            .getSession()
+            .events.some((e) => e.type === GameEventType.AttackDeclared),
+        ).toBe(false);
+        if (width === PHONE) {
+          expect(
+            screen.getByTestId('compact-shot-modifiers'),
+          ).not.toBeVisible();
+          fireEvent.click(screen.getByTestId('shot-details'));
+        }
         expect(screen.getByTestId('compact-shot-modifiers')).toBeVisible();
+        if (width === PHONE)
+          fireEvent.click(screen.getByTestId('compact-menu'));
         // Only the chosen mount's preview belongs on the board. The full
         // loadout's range and damage badges would cover its target number.
         expect(screen.getByTestId('cover-shot-preview-need')).toBeVisible();
         expect(
           screen.queryAllByTestId(/^hex-combat-(badge|impact-badge)-/),
         ).toHaveLength(0);
+        expect(fire()).toBeVisible();
+        expect(fire()).toHaveAccessibleName(`Fire ${ordered.length} weapons`);
         expect(fire()).toBeEnabled();
-        expect(fire()).toHaveTextContent('Fire 1');
+        expect(fire()).toHaveTextContent(String(ordered.length));
         expect(
-          screen.getByRole('button', { name: 'Undo last shot' }),
+          screen.getByRole('button', { name: 'Undo last order' }),
         ).toBeEnabled();
         expect(
           screen.queryByRole('button', {
@@ -734,6 +734,16 @@ describe('fix-battle-phase-progression Task Group 2', () => {
 
         fireEvent.click(fire());
         expect(host.getState().units[id].lockState).toBe(LockState.Locked);
+        // One attack on the one enemy, with every ordered weapon in it.
+        const attacks = host
+          .getSession()
+          .events.filter(
+            (event) => event.type === GameEventType.AttackDeclared,
+          );
+        expect(attacks).toHaveLength(1);
+        expect(attacks[0].payload).toMatchObject({
+          weapons: ordered.map(({ weaponId }) => weaponId),
+        });
         expect(screen.queryByTestId('volley-fire-button')).toBeNull();
         expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -771,7 +781,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     },
   );
 
-  it('advances a fresh Initiative session to Movement through the rail control', () => {
+  it('advances a fresh Initiative session to Movement through the phase control', () => {
     const interactiveSession = makeInteractiveSession();
     renderAdoptedSession(interactiveSession);
 
@@ -787,15 +797,17 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     expect(advanced?.currentState.initiativeWinner).toBeDefined();
     expect(advanced?.currentState.firstMover).toBeDefined();
     expect(screen.getByTestId('phase-name')).toHaveTextContent('Movement');
-    expect(screen.getByTestId('rail-phase-stripe')).toHaveClass('bg-green-700');
+    expect(screen.getByTestId('compact-status').title).toMatch(
+      /^Your side goes first/,
+    );
     expect(screen.getByTestId('rail-unit-atlas-as7-d')).toBeInTheDocument();
     expect(screen.getByTestId('rail-unit-marauder-mad-3r')).toBeInTheDocument();
-    const movementAdvance = screen.getByTestId('sp-advance-phase-button');
-    expect(movementAdvance).toBeDisabled();
-    expect(movementAdvance).toHaveTextContent('End Phase');
-    expect(
-      screen.getByTestId('sp-advance-phase-button-reasons'),
-    ).toHaveTextContent('movement');
+    // Nothing advances past a unit that still has to act.
+    expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
+    expect(screen.getByTestId('compact-pending')).toHaveTextContent('2 Left');
+    expect(screen.getByTestId('compact-controls')).toHaveTextContent(
+      'Atlas: movement; Marauder: movement',
+    );
 
     expect(() =>
       interactiveSession.applyMovement(
@@ -838,7 +850,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(confirm).not.toHaveBeenCalled();
     expect(interactiveSession.getState().phase).toBe(GamePhase.WeaponAttack);
-    expect(screen.getByTestId('phase-name')).toHaveTextContent('Weapon');
+    expect(screen.getByTestId('phase-name')).toHaveTextContent('Shooting');
     confirm.mockRestore();
   });
 

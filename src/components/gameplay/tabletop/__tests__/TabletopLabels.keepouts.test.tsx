@@ -38,6 +38,7 @@ import {
   BattleSurface,
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
+import { ProjectionStatusBadge } from '../../HexMapDisplay/HexCell.projectionBadges';
 import { MapHeadingPlates } from '../../HexMapDisplay/HexMapDisplay.tabletop';
 import { projectMapPoint } from '../../HexMapDisplay/projection';
 import { BoardProjectionProvider } from '../../HexMapDisplay/TabletopContext';
@@ -169,6 +170,64 @@ describe('tabletop tags keep off compact movement cost chips', () => {
     },
   );
 
+  it('keeps a shooting name off the mixed projection badge drawn by the cell', () => {
+    const scale = 1.4;
+    const actor = mech({ isSelected: true, name: 'Archer ARC-2R' });
+    const surface = {
+      shooting: { id: actor.unitId },
+      canFocus: () => true,
+    } as unknown as IBattleSurface;
+    const frame = (lookup: ReadonlyMap<string, ILabelMovementSource>) => (
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            tokens={[actor]}
+            projection={projection}
+            scale={scale}
+            movementLookup={lookup}
+          />
+        </svg>
+      </BattleSurface.Provider>
+    );
+    const view = render(frame(new Map()));
+    const plain = tagRect(view.container, actor, scale);
+    // Put a real badge at the first nearby hex under the original plate.
+    const badge = render(
+      <svg>
+        <ProjectionStatusBadge
+          x={0}
+          y={0}
+          hex={actor.position}
+          compact
+          status="mixed"
+        />
+      </svg>,
+    );
+    const node = badge.container.querySelector('rect')!;
+    const px = (key: string) => Number(node.getAttribute(key)) * scale;
+    const candidate = hexesInRange(actor.position, 2)
+      .map((hex) => {
+        const { x, y } = projection.screen(hex);
+        const rect = {
+          x: x * scale + px('x'),
+          y: y * scale + px('y'),
+          width: px('width'),
+          height: px('height'),
+        };
+        return { hex, rect };
+      })
+      .find(({ rect }) => rectsOverlap(plain, rect));
+    if (!candidate) throw new Error('Expected a badge under the plain plate');
+    const { hex, rect } = candidate;
+    view.rerender(
+      frame(new Map([[coordToKey(hex), { hex, status: 'mixed' as const }]])),
+    );
+    expect(view.getByTestId('tabletop-label')).toHaveTextContent('Archer');
+    expect(rectsOverlap(tagRect(view.container, actor, scale), rect)).toBe(
+      false,
+    );
+  });
+
   /** A reachable cell near the unit whose chip the plain plate covers. */
   function coveredCell(scale: number): IMovementRangeHex {
     const { container, unmount } = draw([unit], scale);
@@ -248,9 +307,14 @@ describe('tabletop tags keep off compact movement cost chips', () => {
     ).toBe(false);
   });
 
-  it.each(['atlas', 'locust'])(
-    'keeps both hosted names and tap centres clear when %s moves',
-    (actor) => {
+  it.each([
+    ['atlas', 'hosted'],
+    ['locust', 'hosted'],
+    ['atlas', 'phone'],
+    ['locust', 'phone'],
+  ])(
+    'keeps both names and tap centres clear when %s moves on the %s board',
+    (actor, mode) => {
       const units = [
         mech({
           unitId: 'atlas',
@@ -278,7 +342,8 @@ describe('tabletop tags keep off compact movement cost chips', () => {
         .map((hex) => walk(hex));
       const lookup = lookupOf(options);
       const surface = {
-        serverMode: 'hosted',
+        serverMode: mode === 'hosted' ? 'hosted' : undefined,
+        phone: mode === 'phone',
         movementActor: actor,
         focusedId: null,
         canFocus: () => true,
@@ -421,6 +486,22 @@ describe('movementChipKeepouts', () => {
       ).toBe(true);
     },
   );
+
+  it('keeps the tap centre clear even when the cost cannot fit at this zoom', () => {
+    const hex = { q: 0, r: 0 };
+    const cells = lookupOf([walk(hex)]);
+    const areas = movementChipKeepouts([hex], cells, screen, 0.3, {
+      rotationStep: 0,
+      occupied: new Set(),
+      protectTaps: true,
+    });
+    expect(areas).toHaveLength(1);
+    const [area] = areas;
+    expect(area.x).toBeLessThan(0);
+    expect(area.y).toBeLessThan(0);
+    expect(area.x + area.width).toBeGreaterThan(0);
+    expect(area.y + area.height).toBeGreaterThan(0);
+  });
 
   it('also reserves outer reachable cells when a focused name has to move beyond nearby slots', () => {
     const far = { q: 4, r: 0 };

@@ -77,10 +77,10 @@ export function StatCard({
   icon?: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="bg-surface-base/50 border-border-theme-subtle flex items-center justify-between gap-3 rounded-xl border px-4 py-3">
+    <div className="bg-surface-base/50 border-edge-box rounded-box flex items-center justify-between gap-3 border px-4 py-3">
       <div className="min-w-0">
         <p className="text-text-theme-secondary text-sm">{label}</p>
-        <p className="text-text-theme-primary text-2xl font-bold tabular-nums">
+        <p className="text-text-theme-primary text-section tabular-nums">
           {value}
         </p>
       </div>

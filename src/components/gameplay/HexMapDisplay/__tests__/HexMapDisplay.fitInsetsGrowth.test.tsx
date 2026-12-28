@@ -402,7 +402,6 @@ describe('HexMapDisplay default camera when the Map flyout opens and closes', ()
       hud: (
         <Minimap
           radius={RADIUS}
-          compact
           tokens={TOKENS}
           camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
           onCenterAt={jest.fn()}

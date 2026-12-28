@@ -11,7 +11,7 @@ export function DesignHandOverNote(): React.ReactElement {
   return (
     <p
       role="note"
-      className="border-border-theme-subtle text-text-theme-secondary mb-6 rounded-lg border p-4 text-left text-sm"
+      className="border-edge-box text-text-theme-secondary rounded-box mb-6 border p-4 text-left text-sm"
     >
       These links work only on this computer. To hand a design over, open it
       from{' '}

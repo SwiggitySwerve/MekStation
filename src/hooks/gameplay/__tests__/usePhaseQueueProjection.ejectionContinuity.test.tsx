@@ -7,6 +7,7 @@ import {
   screen,
 } from '@testing-library/react';
 
+import { useNativeDialogStub } from '@/components/multiplayer/__tests__/nativeDialog.test-support';
 import { NetworkedActionBar } from '@/components/multiplayer/NetworkedGameSurface.actionbar';
 import { deriveTurnOwnership } from '@/lib/multiplayer/turnOwnership';
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -112,22 +113,17 @@ function assertActorAndControls(
     <NetworkedActionBar
       session={session}
       ownership={ownership}
-      selectedUnitId={expectedId}
-      selectedHex={{ q: 1, r: 0 }}
-      targetUnitId={`${side === GameSide.Player ? GameSide.Opponent : GameSide.Player}-1`}
+      pickedUnitId={result.current.activeUnitId}
       paused={false}
       onSendIntent={onSendIntent}
     />,
   );
-  const actionButton =
-    session.currentState.phase === GamePhase.Movement
-      ? 'declare-movement-button'
-      : session.currentState.phase === GamePhase.WeaponAttack
-        ? 'declare-attack-button'
-        : 'declare-physical-button';
-  expect(screen.getByTestId(actionButton)).toBeEnabled();
-  fireEvent.click(screen.getByTestId(actionButton));
+  fireEvent.click(screen.getByTestId('eject-button'));
+  fireEvent.click(screen.getByTestId('eject-button-confirm'));
   expect(onSendIntent).toHaveBeenCalledTimes(1);
+  expect(onSendIntent.mock.calls[0][0]).toMatchObject({
+    payload: { unitId: expectedId },
+  });
 }
 
 describe.each([
@@ -135,6 +131,7 @@ describe.each([
   GamePhase.WeaponAttack,
   GamePhase.PhysicalAttack,
 ])('temporal ejection in %s', (phase) => {
+  useNativeDialogStub();
   afterEach(() => act(() => useGameplayStore.setState({ session: null })));
 
   it.each([

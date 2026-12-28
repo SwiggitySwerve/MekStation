@@ -102,7 +102,7 @@ export function EventTimeline({
   return (
     <div
       ref={containerRef}
-      className={`border-border-theme-subtle scrollbar-thumb-border-theme relative scrollbar-thin scrollbar-track-transparent overflow-x-hidden overflow-y-auto rounded-lg border ${className}`}
+      className={`border-edge-box scrollbar-thumb-border-theme rounded-control relative scrollbar-thin scrollbar-track-transparent overflow-x-hidden overflow-y-auto border ${className}`}
       style={{ maxHeight }}
     >
       <div className="p-1" role="list" aria-label="Events">

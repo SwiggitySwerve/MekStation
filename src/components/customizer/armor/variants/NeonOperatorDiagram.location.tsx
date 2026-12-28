@@ -97,7 +97,7 @@ function NeonRearSections({
         x={center.x}
         y={position.y + 10}
         textAnchor="middle"
-        className="pointer-events-none fill-white/70 font-medium"
+        className="pointer-events-none fill-white/70 font-normal"
         style={{
           fontSize: '8px',
           textShadow: `0 0 3px ${colors.frontColor}`,
@@ -119,7 +119,7 @@ function NeonRearSections({
         x={center.x}
         y={geometry.frontCenterY + 8}
         textAnchor="middle"
-        className="pointer-events-none fill-white font-bold"
+        className="pointer-events-none fill-white font-semibold"
         style={{
           fontSize: '14px',
           textShadow: `0 0 10px ${colors.frontColor}`,
@@ -143,7 +143,7 @@ function NeonRearSections({
         x={center.x}
         y={geometry.dividerY + 9}
         textAnchor="middle"
-        className="pointer-events-none fill-white/70 font-medium"
+        className="pointer-events-none fill-white/70 font-normal"
         style={{
           fontSize: '8px',
           textShadow: `0 0 3px ${colors.rearColor}`,
@@ -165,7 +165,7 @@ function NeonRearSections({
         x={center.x}
         y={geometry.rearCenterY + 5}
         textAnchor="middle"
-        className="pointer-events-none fill-white font-bold"
+        className="pointer-events-none fill-white font-semibold"
         style={{
           fontSize: '12px',
           textShadow: `0 0 10px ${colors.rearColor}`,
@@ -204,7 +204,7 @@ function NeonSingleSection({
         x={center.x}
         y={position.y + (isHead ? 9 : 12)}
         textAnchor="middle"
-        className="pointer-events-none fill-white/70 font-medium"
+        className="pointer-events-none fill-white/70 font-normal"
         style={{
           fontSize: isHead ? '7px' : '9px',
           textShadow: `0 0 3px ${colors.glowColor}`,
@@ -231,7 +231,7 @@ function NeonSingleSection({
           (isHead ? position.height / 2 + 4 : position.height / 2 + 8)
         }
         textAnchor="middle"
-        className="pointer-events-none fill-white font-bold"
+        className="pointer-events-none fill-white font-semibold"
         style={{
           fontSize: isHead ? '12px' : position.width < 40 ? '12px' : '16px',
           textShadow: `0 0 10px ${colors.glowColor}`,

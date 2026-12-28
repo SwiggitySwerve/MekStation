@@ -32,7 +32,7 @@ export function UnitTypeRouter({
     return (
       <div className="flex flex-1 items-center justify-center">
         <div className="text-text-theme-secondary p-8 text-center">
-          <p className="mb-2 text-lg">No unit selected</p>
+          <p className="text-card mb-2">No unit selected</p>
           <p className="text-sm">
             Click &quot;Add Unit&quot; to create a new unit
           </p>

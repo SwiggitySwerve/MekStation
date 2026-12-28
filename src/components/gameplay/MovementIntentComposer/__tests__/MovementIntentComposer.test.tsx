@@ -4,7 +4,7 @@
  * (movementIntent slice + phase-1 selectors), proving the spec scenarios:
  *
  *  - prone engine-crit unit (Walk 2 / Run 3) composes Careful Stand (2 MP) →
- *    Walk affordable-exhausted, Run affordable (ledger scenario);
+ *    Walk pays for it exactly, Run with 1 MP to spare;
  *  - the resolver never auto-picks (Lock-In disabled until an explicit pick);
  *  - Lock-In commits the composed sequence atomically via commitComposedMovement.
  *
@@ -13,7 +13,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -28,11 +28,10 @@ import {
 
 import type { IMovementComposerContext } from '../composer.types';
 
-import { POSTURE_SHORTCUTS } from '../../help/tacticalShortcuts';
 import { MovementIntentComposer } from '../MovementIntentComposer';
+import { routePrices } from './routePrices.test-helpers';
 
-// Engine-crit capability: Walk 2 / Run 3 (2 engine hits) per the spec ledger
-// scenario. walkMP 2 -> getMaxMP Run = ceil(2*1.5) = 3.
+// Engine-crit capability: Walk 2 / Run 3 (2 engine hits). walkMP 2 -> getMaxMP Run = ceil(2*1.5) = 3.
 const capability: IMovementCapability = {
   walkMP: 2,
   runMP: 3,
@@ -121,8 +120,10 @@ describe('MovementIntentComposer', () => {
     expect(lock).toHaveAccessibleDescription(
       /turn here.*destination replaces.*turn/i,
     );
-    fireEvent.click(
-      screen.getByTestId('ledger-row-turn-in-place').querySelector('button')!,
+    expect(routePrices()).toMatchObject({ walk: '1 of 2 MP' });
+    // Turning back to the unit's own facing takes the turn back.
+    act(() =>
+      useGameplayStore.getState().setFinalFacing(unit.facing, 0, unit.facing),
     );
     expect(lock).toHaveTextContent('Hold Position');
     expect(lock).not.toHaveAccessibleDescription(/destination replaces/i);
@@ -135,18 +136,8 @@ describe('MovementIntentComposer', () => {
     // so Careful Stand is illegal here; Stand Up at 2 MP is the legal stand).
     fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));
 
-    // Ledger totals 2 MP: Walk (2) exhausted, Run (3) affordable with 1 left.
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '2 MP',
-    );
-    expect(screen.getByTestId('ledger-budget-walk')).toHaveAttribute(
-      'data-budget-affordability',
-      'exhausted',
-    );
-    expect(screen.getByTestId('ledger-budget-run')).toHaveAttribute(
-      'data-budget-affordability',
-      'affordable',
-    );
+    // 2 MP: all that Walk has, and Run has 1 left.
+    expect(routePrices()).toEqual({ walk: '2 of 2 MP', run: '2 of 3 MP' });
   });
 
   it('commits the composed sequence atomically on explicit Lock-In', () => {
@@ -206,18 +197,17 @@ describe('MovementIntentComposer', () => {
     expect(modeArg).toBe(MovementType.Stationary);
   });
 
-  it('adds a posture via its hotkey and removes it from the ledger', () => {
+  it('adds a posture via its hotkey and takes it back at its button', () => {
     render(<MovementIntentComposer context={context()} />);
     // "u" is the Stand Up hotkey (task 4.5). Fire a global keydown.
     fireEvent.keyDown(window, { key: 'u' });
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '2 MP',
-    );
+    expect(routePrices()).toEqual({ walk: '2 of 2 MP', run: '2 of 3 MP' });
 
-    fireEvent.click(screen.getByTestId('ledger-row-remove-0'));
-    expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
-      '0 MP',
-    );
+    const standUp = screen.getByTestId('posture-action-STAND_UP');
+    expect(standUp).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(standUp);
+    expect(standUp).toHaveAttribute('aria-pressed', 'false');
+    expect(routePrices()).toEqual({ walk: '0 of 2 MP', run: '0 of 3 MP' });
   });
 
   it('leaves camera keys to the board: S and E never add a posture', () => {
@@ -229,10 +219,6 @@ describe('MovementIntentComposer', () => {
     }
 
     expect(useGameplayStore.getState().movementIntent.items).toHaveLength(0);
-    for (const { action, key } of POSTURE_SHORTCUTS) {
-      const chip = screen.queryByTestId(`posture-action-${action}`);
-      if (chip) expect(chip).toHaveTextContent(key);
-    }
   });
 
   it('adds one posture per press and ignores chords, held keys, dialogs and handled events', () => {

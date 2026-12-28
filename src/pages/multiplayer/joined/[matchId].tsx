@@ -68,7 +68,7 @@ function Facts({
       {facts.map(([label, value]) => (
         <div key={label}>
           <dt className="text-text-theme-secondary text-sm">{label}</dt>
-          <dd className="text-text-theme-primary text-lg">{value}</dd>
+          <dd className="text-text-theme-primary text-card">{value}</dd>
         </div>
       ))}
     </dl>

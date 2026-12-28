@@ -39,7 +39,7 @@ export function CampaignRow({
     <li
       data-testid={testId}
       onClick={onSelect}
-      className={`bg-surface-raised/40 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-3 py-2 ${onSelect ? 'hover:bg-surface-raised cursor-pointer' : ''} ${selected ? 'ring-accent ring-2 ring-inset' : ''} ${className}`}
+      className={`bg-surface-raised/40 rounded-control flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2 ${onSelect ? 'hover:bg-surface-raised cursor-pointer' : ''} ${selected ? 'ring-accent ring-2 ring-inset' : ''} ${className}`}
     >
       <div className={`min-w-0 flex-1 ${inline ? 'basis-24' : 'basis-60'}`}>
         <Heading className="text-text-theme-primary text-sm font-semibold [overflow-wrap:anywhere]">
@@ -48,7 +48,7 @@ export function CampaignRow({
             <button
               type="button"
               aria-pressed={selected}
-              className="focus-visible:ring-accent rounded p-0 text-left focus-visible:ring-2 focus-visible:outline-none"
+              className="focus-visible:ring-accent rounded-control p-0 text-left focus-visible:ring-2 focus-visible:outline-none"
             >
               {title}
             </button>
@@ -57,7 +57,7 @@ export function CampaignRow({
           )}
         </Heading>
         {facts && (
-          <div className="text-text-theme-secondary mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px]">
+          <div className="text-text-theme-secondary mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs">
             {facts}
           </div>
         )}

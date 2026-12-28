@@ -1,0 +1,419 @@
+/* Two columns over the map: the shot's details on the left, and on the right
+   the wheel over the torso and the total. A column shares out its own height,
+   so no part has to know the size of another. */
+.shooting {
+  --side-top: calc(var(--camera-space) + 6px);
+  --left-floor: calc(94px + var(--systems-space, 0px));
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.shooting,
+.docked,
+.details {
+  color: var(--tactical-text-strong);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* In a panel the same parts follow each other. */
+.docked {
+  composes: frame from '../compactBattle/BattleButton.module.css';
+  --control-radius: var(--radius-control);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+/* The width of a row of the wheel and how far its arc bends. */
+.side {
+  --row: clamp(196px, 26cqw, 244px);
+  --reach: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 0;
+  max-width: 100%;
+}
+.shooting > .side {
+  position: absolute;
+  top: var(--side-top);
+  right: 0;
+  bottom: 0;
+}
+.shooting > .left {
+  position: absolute;
+  top: var(--side-top);
+  bottom: var(--left-floor);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+/* The torso stands beside the total, or over it where that is too wide. */
+.bottom {
+  flex: none;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.button {
+  composes: button from '../compactBattle/BattleButton.module.css';
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  /* With its round corners a square of 44 is less than a thumb. */
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0 8px;
+  color: var(--tactical-text-strong);
+  text-shadow: 0 1px 2px #0007;
+  line-height: 1.15;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.button:focus-visible {
+  outline: 2px solid var(--tactical-primary);
+  outline-offset: -3px;
+}
+.spoken {
+  composes: spoken from '../compactBattle/BattleButton.module.css';
+}
+/* A figure to read, on the glass of the buttons. */
+.figure {
+  composes: glass from '../compactBattle/BattleButton.module.css';
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 8px;
+  text-shadow: 0 1px 2px #0007;
+  overflow-wrap: anywhere;
+}
+.math b,
+.heat b {
+  flex: none;
+  color: var(--tactical-primary);
+  white-space: nowrap;
+}
+.notice {
+  composes: figure;
+  composes: glass from '../compactBattle/BattleButton.module.css';
+  flex: none;
+  max-width: min(260px, 100%);
+  color: var(--tactical-warning);
+}
+
+/* ---- Shot details ---- */
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+.math {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 0;
+  max-width: 170px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
+.math > :is(button, span) {
+  flex: none;
+}
+.math > span[data-shot-symbol] {
+  min-width: 56px;
+  justify-content: space-between;
+}
+.math > span:is([data-shot-symbol='roll'], [data-benefit]) b {
+  color: var(--tactical-allied);
+}
+.math > span[data-zero] {
+  order: 1;
+  color: var(--tactical-text-secondary);
+}
+.math > span[data-zero] b {
+  color: inherit;
+}
+.math > .warning {
+  color: var(--tactical-warning);
+}
+.settings {
+  composes: buttons from '../compactBattle/BattleButton.module.css';
+  flex: none;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 220px;
+}
+.settings:empty {
+  display: none;
+}
+.settings > * {
+  pointer-events: auto;
+}
+.settings select {
+  max-width: 100%;
+}
+/* The list a browser opens does not take the glass behind the control. */
+.settings select option {
+  color: var(--tactical-text-strong);
+  background: var(--tactical-surface);
+}
+/* On a phone the details fill a panel: the figures pair up. */
+[data-phone-menu] .details {
+  display: grid;
+}
+[data-phone-menu] .math {
+  flex-flow: row wrap;
+  max-width: none;
+}
+[data-phone-menu] .math > span {
+  padding-inline: 4px;
+}
+[data-phone-menu] .settings {
+  max-width: none;
+}
+[data-phone-menu] .settings > * {
+  flex: 1 1 auto;
+}
+
+/* ---- Torso and turrets ---- */
+.torso {
+  display: flex;
+  gap: 8px;
+}
+.turret {
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  gap: 8px;
+}
+.turret > span {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 11px;
+  line-height: 15px;
+  text-shadow: 0 1px 2px #0007;
+}
+.turrets {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.turretChoice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  width: 100%;
+}
+/* The switch already names the turret. */
+.turretChoice + .turret > span {
+  display: none;
+}
+.direction {
+  composes: button;
+  composes: button from '../compactBattle/BattleButton.module.css';
+  position: relative;
+  padding: 0;
+}
+.direction[aria-checked='true'] {
+  color: var(--tactical-primary);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.direction:not([aria-checked='true'])
+  svg
+  :is([data-part='shaft'], [data-part='head']) {
+  stroke: currentColor;
+}
+/* On the corner of the button, clear of the arrow. */
+.locked {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--tactical-primary);
+  color: var(--tactical-surface);
+}
+
+/* ---- The facing comes first ---- */
+.facingStep {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+/* The total comes under the wheel. */
+.facingStep {
+  --below: 80px;
+}
+/* The panel with the shot's details, over the total (`phoneFlyout`). */
+.detailsReserve {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 162px;
+  height: min(264px, 100cqh - 60px);
+  visibility: hidden;
+}
+.facingStep .locked {
+  display: none;
+}
+.facingTitle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  text-shadow: 0 1px 2px #000a;
+}
+.question {
+  composes: glass from '../compactBattle/BattleButton.module.css';
+  max-width: 190px;
+  padding: 8px;
+}
+/* `composes` does not carry on through a second class of this sheet. */
+.lock {
+  composes: button;
+  composes: button from '../compactBattle/BattleButton.module.css';
+  width: 100%;
+}
+
+/* ---- The total ---- */
+.total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.heat {
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+.heat small {
+  font-size: 12px;
+}
+.heat small {
+  color: var(--tactical-warning);
+  font-weight: 700;
+}
+.fire {
+  composes: button;
+  composes: button from '../compactBattle/BattleButton.module.css';
+  min-width: 56px;
+  font-size: 16px;
+  font-weight: 750;
+}
+.fire:enabled,
+.lock:enabled {
+  color: var(--tactical-surface);
+  background: var(--tactical-primary);
+  text-shadow: none;
+}
+.fire:focus-visible,
+.lock:focus-visible {
+  outline-color: currentColor;
+}
+
+@container battle (orientation: landscape) {
+  .shooting {
+    --left-floor: calc(54px + var(--systems-space, 0px));
+  }
+}
+/* A small screen keeps its tools in the menu, so the rim is free up to the
+   round bar. The total then stands clear of the buttons that turn the map. */
+@container battle (width < 640px) or (height < 500px) {
+  .shooting {
+    --side-top: 50px;
+  }
+  .total {
+    flex-flow: row wrap;
+    justify-content: flex-end;
+    align-items: flex-end;
+    max-width: calc(50cqw - 46px - var(--edge));
+  }
+  .heat > * {
+    gap: 2px;
+    padding: 2px 4px;
+    font-size: 12px;
+  }
+  .side {
+    --row: 176px;
+    --reach: 8px;
+  }
+  .facingStep .lock {
+    max-width: calc(50cqw - 50px - var(--edge));
+  }
+}
+@container battle (width < 640px) and (orientation: portrait) {
+  .total {
+    flex-flow: column nowrap;
+    max-width: none;
+  }
+}
+@container battle (width >= 900px) and (height >= 600px) {
+  .side {
+    --reach: 30px;
+  }
+}
+/* A phone shows a part of a long list, cut through a row: it scrolls, and
+   70% of the map stays free, with a message on the board as well. The list
+   gets what the other controls leave of the 30%, at this width. */
+@container battle (width < 640px) and (orientation: portrait) {
+  .side {
+    --longest: max(52px, 52cqh - 247px);
+  }
+}
+@container battle (375px <= width < 640px) and (orientation: portrait) {
+  .side {
+    --longest: max(54px, 61cqh - 251px);
+  }
+}
+@container battle (height < 360px) and (width < 700px) {
+  .side {
+    --longest: 74px;
+  }
+}
+@container battle (height < 360px) and (width < 500px) {
+  .side {
+    --longest: 54px;
+  }
+}
+@container battle ((height < 360px) and (width < 500px)) or
+  ((width < 360px) and (height < 600px)) {
+  .side {
+    --reach: 0px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .button:enabled:hover {
+    color: var(--tactical-primary);
+  }
+  .fire:enabled:hover,
+  .lock:enabled:hover {
+    color: var(--tactical-surface);
+    filter: brightness(1.1);
+  }
+}

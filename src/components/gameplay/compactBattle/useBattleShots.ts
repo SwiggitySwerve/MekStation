@@ -1,7 +1,11 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useGameplaySelector } from '@/stores/useGameplayStore';
-import { GamePhase, type Facing } from '@/types/gameplay';
+import {
+  GamePhase,
+  type Facing,
+  type IAttackIntentState,
+} from '@/types/gameplay';
 import { hasAvailableTurret } from '@/utils/gameplay/vehicleFiringArc';
 import {
   attackerArcContextFromUnitState,
@@ -10,6 +14,7 @@ import {
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 
+import { attackFacing } from '../AttackIntentComposer/attackFacing';
 import { visibleVolley, type IShotResult } from '../turnSequence/TurnReadout';
 import {
   battleAim,
@@ -23,6 +28,8 @@ import {
 
 export interface ICompactShooting extends IBattleShooter {
   readonly key: string;
+  /** Refit once when the layout switches, then hold the camera while editing. */
+  readonly fitKey: string;
   readonly weaponId?: string;
   readonly chooseWeapon: (id: string) => void;
   readonly previewWeapon: (id: string | null) => void;
@@ -30,6 +37,14 @@ export interface ICompactShooting extends IBattleShooter {
   readonly choices: ReadonlyMap<string, IWeaponTarget>;
   readonly targetNumbers: ReadonlyMap<string, number>;
   readonly torso?: Facing;
+  readonly facing?: ReturnType<typeof attackFacing>;
+  readonly facingStep?: {
+    readonly pending: boolean;
+    /** The locked draft survives remounting the controls on a resize. */
+    readonly beforeEdit?: IAttackIntentState;
+    readonly lock: () => void;
+    readonly edit: () => void;
+  };
 }
 
 export interface IBattleShots {
@@ -46,7 +61,10 @@ interface IBattleVolley {
 
 /** Share the command's actual forecast with the map, and the log's selection
  * with the impact marker. Both use the current viewer's filtered data. */
-export function useBattleShots(view: IGameplayLayoutViewProps): IBattleShots {
+export function useBattleShots(
+  view: IGameplayLayoutViewProps,
+  phone = false,
+): IBattleShots {
   const {
     session,
     attackComposerContext: context,
@@ -108,16 +126,46 @@ export function useBattleShots(view: IGameplayLayoutViewProps): IBattleShots {
     [shooter, intent, pickedId],
   );
   const unit = shooter?.context.unit;
+  const facing = useMemo(
+    () => shooter && attackFacing(shooter.context, intent),
+    [shooter, intent],
+  );
+  // Only presentation is locked. A resize cannot clear the player's draft
+  // and an earlier unit's confirmation never unlocks the next shooter.
+  const [step, setStep] = useState<{
+    key: string;
+    beforeEdit?: IAttackIntentState;
+  }>();
+  // Orders from before the controls opened skip the step. Remember that,
+  // since going back to the enemies lets go of the target.
+  const aiming = !!intent.focusedTargetId || intent.assignments.length > 0;
+  const skipped = !!facing?.adjustable && aiming && step?.key !== key;
+  useLayoutEffect(() => {
+    if (skipped) setStep({ key });
+  }, [skipped, key]);
+  const facingStep = facing?.adjustable
+    ? {
+        pending: step?.key === key ? !!step.beforeEdit : !aiming,
+        beforeEdit: step?.key === key ? step.beforeEdit : undefined,
+        lock: () => setStep({ key }),
+        edit: () => setStep({ key, beforeEdit: intent }),
+      }
+    : undefined;
   const shooting =
     shooter && preview && unit && !unit.isEvading
       ? {
           ...shooter,
           key,
+          fitKey: key + (phone ? '/phone' : '/wide'),
           ...preview,
           targetNumbers,
+          facing,
+          facingStep,
           previewWeapon,
           chooseWeapon: (id: string) => pick({ key, weaponId: id }),
-          selectTarget: view.controls.handleTokenClick,
+          selectTarget: (id: string) => {
+            if (!facingStep?.pending) view.controls.handleTokenClick(id);
+          },
           // A turreted vehicle's sight follows its turret, as a torso's does.
           torso:
             attackerSupportsTorsoTwist(
@@ -133,5 +181,5 @@ export function useBattleShots(view: IGameplayLayoutViewProps): IBattleShots {
   );
   const current = shots.find((row) => row.sequence === selected) ?? shots[0];
   const volley: IBattleVolley = { shots, current, select };
-  return { shooting, aim, volley };
+  return { shooting, aim: facingStep?.pending ? undefined : aim, volley };
 }

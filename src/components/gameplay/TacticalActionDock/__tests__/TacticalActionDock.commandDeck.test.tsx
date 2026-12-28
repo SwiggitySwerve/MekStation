@@ -15,6 +15,7 @@ import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort'
 
 import { InteractivePhase } from '@/stores/useGameplayStore';
 import { GamePhase, GameSide, type IUnitGameState } from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { GameplayActionDockSlot } from '../../GameplayLayout.actionDockSlot';
@@ -82,7 +83,7 @@ describe('planDockCommands', () => {
   });
 });
 
-describe('CommandDeck while the unit chooses its shots', () => {
+describe('CommandDeck on the live board', () => {
   it('marks the orders with an icon, which share one row on a small screen', () => {
     const order = (weaponId: string, label: string) => ({
       weaponId,
@@ -94,6 +95,7 @@ describe('CommandDeck while the unit chooses its shots', () => {
       phase: GamePhase.WeaponAttack,
       activeUnitEquipmentOrders: [
         order('flip_arms', 'Flip Arms to the Rear'),
+        order('mount:left_torso', 'Turn Mount Rear (Left Torso)'),
         order('dump-ammo:bin', 'Dump Ammunition (AC/20)'),
         order('blue-shield', 'Blue Shield On'),
       ],
@@ -111,27 +113,115 @@ describe('CommandDeck while the unit chooses its shots', () => {
         <CommandDeck plan={plan} onDispatch={jest.fn()} />
       </BattleSurface.Provider>,
     );
-    const marked = (text: string) =>
-      Array.from(systems.children)
-        .find((child) => child.textContent?.includes(text))
-        ?.hasAttribute('data-icon-order');
+    const marked = (name: string) =>
+      within(systems)
+        .getByRole('button', { name })
+        .parentElement?.hasAttribute('data-icon-order');
     expect(marked('Flip Arms to the Rear')).toBe(true);
-    expect(marked('Dump Ammunition')).toBe(true);
+    expect(marked('Turn Mount Rear (Left Torso)')).toBe(true);
+    // A picture, with the name in the tooltip. Two mounts turn the same way,
+    // so each also reads which one it is.
+    const face = (name: string) => {
+      const button = within(systems).getByTitle(name);
+      expect(button.querySelector('svg')).not.toBeNull();
+      return button.textContent;
+    };
+    expect(face('Flip Arms to the Rear')).toBe('');
+    expect(face('Turn Mount Rear (Left Torso)')).toBe('LT');
+    expect(
+      within(systems).getByTitle('Dump Ammunition').parentElement,
+    ).toHaveAttribute('data-icon-order');
     expect(marked('Blue Shield On')).toBe(false);
     systems.remove();
   });
 
-  it('holds the ammunition dumps at the unit, behind one button', () => {
+  it.each([
+    ['moves', GamePhase.Movement, { movementActor: 'unit-a' }],
+    ['shoots', GamePhase.WeaponAttack, { shooting: {}, movementActor: null }],
+    ['fights hand to hand', GamePhase.PhysicalAttack, { movementActor: null }],
+  ])(
+    'holds the ammunition dumps behind one button while the unit %s',
+    (_, phase, acts) => {
+      const ctx = makeCtx({
+        phase,
+        activeUnitEquipmentOrders: [
+          {
+            weaponId: 'dump-ammo:bin',
+            on: true,
+            label: 'Dump Ammunition (AC/20)',
+            detail: '',
+          },
+        ],
+      });
+      const plan = planDockCommands(
+        buildCommandRegistry(ctx, 'combat'),
+        ctx,
+        undefined,
+        { hidePhaseAdvance: true },
+      );
+      const systems = document.body.appendChild(document.createElement('div'));
+      const onDispatch = jest.fn();
+      // Only what the deck reads of the live board.
+      const surface = { ...acts, systems } as never;
+      render(
+        <BattleSurface.Provider value={surface}>
+          <CommandDeck plan={plan} onDispatch={onDispatch} />
+        </BattleSurface.Provider>,
+      );
+      const dump = () =>
+        screen.getByRole('button', {
+          name: 'Dump Ammunition (AC/20)',
+          hidden: true,
+        });
+      // Only there, not among the orders of a panel as well.
+      expect(systems).toContainElement(dump());
+      expect(dump()).not.toBeVisible();
+      fireEvent.click(within(systems).getByTitle('Dump Ammunition'));
+      expect(dump()).toBeVisible();
+      fireEvent.click(dump());
+      expect(onDispatch).toHaveBeenCalledTimes(1);
+      systems.remove();
+    },
+  );
+
+  it.each([true, false])(
+    'shows Shut Down as an icon with its name in the tooltip (phone=%s)',
+    (phone) => {
+      const ctx = makeCtx({ activeUnitOrders: ['shut-down'] });
+      const plan = planDockCommands(
+        buildCommandRegistry(ctx, 'combat'),
+        ctx,
+        undefined,
+        { hidePhaseAdvance: true },
+      );
+      const systems = document.body.appendChild(document.createElement('div'));
+      const surface = { phone, movementActor: 'unit-a', systems } as never;
+      render(
+        <BattleSurface.Provider value={surface}>
+          <CommandDeck plan={plan} onDispatch={jest.fn()} />
+        </BattleSurface.Provider>,
+      );
+      const order = within(systems).getByRole('button', { name: 'Shut Down' });
+      expect(order).toHaveTextContent('');
+      expect(order).toHaveAttribute('title', 'Shut Down');
+      expect(order.querySelector('[data-icon-name="power"]')).not.toBeNull();
+      systems.remove();
+    },
+  );
+
+  it('stands every order of a moving unit beside it, and lists no locked ones', () => {
     const ctx = makeCtx({
-      phase: GamePhase.WeaponAttack,
-      activeUnitEquipmentOrders: [
-        {
-          weaponId: 'dump-ammo:bin',
-          on: true,
-          label: 'Dump Ammunition (AC/20)',
-          detail: '',
-        },
-      ],
+      movementComposerActive: true,
+      activeUnitOrders: ['shut-down'],
+      activeUnitVehicleMotionType: GroundMotionType.VTOL,
+      activeUnitVehicleAltitude: 2,
+      movementCapability: {
+        walkMP: 5,
+        runMP: 8,
+        jumpMP: 0,
+        unitHeightProfile: { kind: 'quadvee', standingHeight: 1 },
+      },
+      activeUnitConversionMode: 'mek',
     });
     const plan = planDockCommands(
       buildCommandRegistry(ctx, 'combat'),
@@ -139,25 +229,58 @@ describe('CommandDeck while the unit chooses its shots', () => {
       undefined,
       { hidePhaseAdvance: true },
     );
+    const names = [
+      'Activate MASC',
+      'Activate Supercharger',
+      'Shut Down',
+      'Climb',
+      'Descend',
+      'Vehicle Mode',
+    ];
+    expect(plan.orders.map(({ command }) => command.label)).toEqual(
+      expect.arrayContaining([...names, 'Cancel']),
+    );
+    expect(plan.locked.length).toBeGreaterThan(0);
     const systems = document.body.appendChild(document.createElement('div'));
     const onDispatch = jest.fn();
-    // Only what the deck reads of the live board.
-    const surface = { shooting: {}, movementActor: null, systems } as never;
-    render(
-      <BattleSurface.Provider value={surface}>
+    const deck = (movementActor: string | null) => (
+      <BattleSurface.Provider value={{ movementActor, systems } as never}>
         <CommandDeck plan={plan} onDispatch={onDispatch} />
-      </BattleSurface.Provider>,
+      </BattleSurface.Provider>
     );
-    const dump = () =>
-      screen.getByRole('button', {
-        name: 'Dump Ammunition (AC/20)',
-        hidden: true,
-      });
-    expect(systems).toContainElement(dump());
-    expect(dump()).not.toBeVisible();
-    fireEvent.click(within(systems).getByText('Dump Ammunition'));
-    fireEvent.click(dump());
-    expect(onDispatch).toHaveBeenCalledTimes(1);
+    const { container, rerender } = render(deck('unit-a'));
+    for (const [index, name] of names.entries()) {
+      fireEvent.click(within(systems).getByRole('button', { name }));
+      expect(onDispatch).toHaveBeenCalledTimes(index + 1);
+      expect(onDispatch.mock.lastCall?.[0]).toMatchObject({ label: name });
+    }
+    // Undo takes the draft back; what is locked explains itself elsewhere.
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.queryByText(/Locked Orders?/)).toBeNull();
+    // Every order the plan offers stands there, whatever its kind.
+    const stands = Array.from(
+      systems.querySelectorAll('[data-command-id]'),
+      (button) => button.getAttribute('data-command-id'),
+    );
+    expect(stands.toSorted()).toEqual(
+      plan.orders
+        .map(({ command }) => command.id)
+        .filter((id) => id !== 'movement.cancel')
+        .toSorted(),
+    );
+    expect(container.querySelector('[data-command-id]')).toBeNull();
+
+    // Without a moving unit the panel keeps the movement orders.
+    rerender(deck(null));
+    expect(
+      within(systems).queryByRole('button', { name: 'Activate MASC' }),
+    ).toBeNull();
+    expect(
+      within(container).getByRole('button', { name: 'Activate MASC' }),
+    ).toBeVisible();
+    expect(
+      within(container).getByRole('button', { name: /Locked Orders?/ }),
+    ).toBeVisible();
     systems.remove();
   });
 });
@@ -314,8 +437,8 @@ describe('describeDockInstruction', () => {
 
 describe('describeLockedOrders', () => {
   it('names locked orders consistently', () => {
-    expect(describeLockedOrders(10)).toBe('10 locked orders');
-    expect(describeLockedOrders(1)).toBe('1 locked order');
+    expect(describeLockedOrders(10)).toBe('10 Locked Orders');
+    expect(describeLockedOrders(1)).toBe('1 Locked Order');
   });
 });
 

@@ -220,7 +220,6 @@ export default function GameSessionPage(): React.ReactElement {
   // must not continuously steal selection back from the player.
   const activeMover =
     isInteractive &&
-    session?.currentState.sequencedTurns &&
     phase === GamePhase.Movement &&
     isPlayersActivation &&
     !routeContext.isSpectatorMode &&
@@ -372,6 +371,7 @@ export default function GameSessionPage(): React.ReactElement {
               finalFacing: movement.finalFacing,
               onPopLastWaypoint: movement.handleWaypointBackspace,
               onFacingSelect: movement.handleFacingSelect,
+              steps: movement.steps,
             }}
             interactiveSession={interactiveSession ?? undefined}
             physicalAttackIntent={physicalAttackIntent}

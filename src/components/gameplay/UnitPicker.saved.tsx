@@ -48,7 +48,7 @@ export function SkirmishSavedDesigns({
   }
 
   return (
-    <div className="border-border-theme-subtle mt-4 border-t pt-4">
+    <div className="border-edge-box mt-4 border-t pt-4">
       <SavedDesignPicker
         loadSavedDesignIndex={listQuickGameSavedDesigns}
         excluded={selectedUnits.map((unit) => unit.unitId)}

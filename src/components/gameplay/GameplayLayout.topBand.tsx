@@ -3,21 +3,18 @@ import React from 'react';
 import type { GameSide, IGameSession } from '@/types/gameplay';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
-import { viewerSideOf } from './GameplayLayout.types';
 import {
   TacticalTurnRail,
-  type PhaseAdvanceControlProps,
   type TacticalTurnRailProps,
 } from './TacticalTurnRail';
-import { shownBattleGoal } from './turnSequence/shownBattleGoal';
-import { turnStage, turnInstruction } from './turnSequence/turnPresentation';
+import { turnStage } from './turnSequence/turnPresentation';
 
 type PhaseQueueProjection = React.ComponentProps<
   typeof TacticalTurnRail
 >['projection'];
 
+/** The turn order of the battle, a panel of its own beside the board. */
 export function GameplayTopBand({
-  rosterOnly,
   projection,
   session,
   shellMode,
@@ -26,13 +23,7 @@ export function GameplayTopBand({
   selectedUnitId,
   onUnitSelect,
   onInspectDestroyed,
-  isNarrow,
-  drawerOpen,
-  onToggleDrawer,
-  phaseAdvanceControl,
-  passControl,
 }: {
-  readonly rosterOnly?: boolean;
   readonly projection: PhaseQueueProjection;
   readonly session: IGameSession;
   readonly shellMode: ShellMode;
@@ -41,15 +32,9 @@ export function GameplayTopBand({
   readonly selectedUnitId: string | null;
   readonly onUnitSelect: (unitId: string | null) => void;
   readonly onInspectDestroyed?: TacticalTurnRailProps['onInspectDestroyed'];
-  readonly isNarrow: boolean;
-  readonly drawerOpen: boolean;
-  readonly onToggleDrawer: () => void;
-  readonly phaseAdvanceControl?: PhaseAdvanceControlProps;
-  readonly passControl?: TacticalTurnRailProps['passControl'];
 }): React.ReactElement {
   return (
     <TacticalTurnRail
-      rosterOnly={rosterOnly}
       projection={projection}
       gameUnits={session.units}
       unitStates={session.currentState.units}
@@ -62,33 +47,10 @@ export function GameplayTopBand({
           ? turnStage(session.currentState)
           : undefined
       }
-      phaseHelp={
-        session.currentState.sequencedTurns
-          ? turnInstruction(
-              session.currentState,
-              viewerSideOf({ shellMode, playerSide }),
-            )
-          : undefined
-      }
-      goal={shownBattleGoal(
-        session.currentState,
-        session.config.turnLimit,
-        viewerSideOf({ shellMode, playerSide }),
-      )}
-      passControl={passControl}
       isHiddenFromViewer={isHiddenFromViewer}
       selectedUnitId={selectedUnitId}
       onUnitSelect={onUnitSelect}
       onInspectDestroyed={onInspectDestroyed}
-      drawer={
-        isNarrow
-          ? {
-              isDrawerOpen: drawerOpen,
-              onToggleDrawer,
-            }
-          : undefined
-      }
-      phaseAdvanceControl={phaseAdvanceControl}
       battleMorale={session.currentState.battleMorale}
     />
   );

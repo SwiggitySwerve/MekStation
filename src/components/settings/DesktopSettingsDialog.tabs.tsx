@@ -21,12 +21,12 @@ export function GeneralTab({
 }: TabContentProps): React.ReactElement {
   return (
     <div className="space-y-4">
-      <h3 className="text-text-theme-primary mb-4 text-lg font-semibold">
+      <h3 className="text-text-theme-primary text-card mb-4">
         General Settings
       </h3>
 
       <div className="space-y-3">
-        <h4 className="text-text-theme-secondary text-sm font-medium">
+        <h4 className="text-text-theme-secondary text-sm font-semibold">
           Startup
         </h4>
 
@@ -47,8 +47,8 @@ export function GeneralTab({
         />
       </div>
 
-      <div className="border-border-theme-subtle space-y-3 border-t pt-4">
-        <h4 className="text-text-theme-secondary text-sm font-medium">
+      <div className="border-edge-box space-y-3 border-t pt-4">
+        <h4 className="text-text-theme-secondary text-sm font-semibold">
           Window
         </h4>
 
@@ -71,7 +71,7 @@ export function UpdatesTab({
 }: TabContentProps): React.ReactElement {
   return (
     <div className="space-y-4">
-      <h3 className="text-text-theme-primary mb-4 text-lg font-semibold">
+      <h3 className="text-text-theme-primary text-card mb-4">
         Update Settings
       </h3>
 
@@ -96,7 +96,7 @@ export function UpdatesTab({
         ]}
       />
 
-      <div className="border-border-theme-subtle border-t pt-4">
+      <div className="border-edge-box border-t pt-4">
         <Button
           variant="secondary"
           onClick={async () => {

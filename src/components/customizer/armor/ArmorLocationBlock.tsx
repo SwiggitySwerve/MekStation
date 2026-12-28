@@ -46,7 +46,7 @@ export function ArmorLocationBlock({
           : `${label} armor: ${current} of ${safeMax}`
       }
     >
-      <span className="text-text-theme-secondary text-xs font-medium tracking-wide">
+      <span className="text-text-theme-secondary text-xs font-normal tracking-wide">
         {label}
       </span>
       {safeMax === 0 && current === 0 ? (

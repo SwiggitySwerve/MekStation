@@ -1,7 +1,6 @@
 /**
  * Live touch controls use Orders and the Mech name at every width.
- * On a standard board, tap selects and double-tap centres. Only a fine
- * pointer gets the keyboard hint badge.
+ * On a standard board, tap selects and double-tap centres.
  */
 
 import '@testing-library/jest-dom/jest-globals';
@@ -10,7 +9,7 @@ import { render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { BattleSurface } from '../../compactBattle/BattleSurface';
-import { HotkeyHelpOverlay, HotkeyHintBadge } from '../HotkeyHelpOverlay';
+import { HotkeyHelpOverlay } from '../HotkeyHelpOverlay';
 
 type Surface = NonNullable<React.ContextType<typeof BattleSurface>>;
 
@@ -97,7 +96,9 @@ describe('HotkeyHelpOverlay on touch', () => {
       renderIn(layout);
 
       expect(touchLines()).toEqual([
-        'Tap a hex to plot a move, then open Orders to choose a mode and tap Lock In.',
+        layout === 'compact'
+          ? 'Tap a hex to plot a move, tap the speed button to choose a speed, then tap the gold check.'
+          : 'Tap a hex to plot a move, choose a speed, then tap the gold check.',
         'Tap a unit model to see its details.',
         'Tap the Mech name to see your roster. Pick an ally to focus the camera or tap the focused ally to see the battlefield.',
         'On the 2D map, pinch to zoom and drag to pan. In 3D, drag to orbit.',
@@ -115,16 +116,6 @@ describe('HotkeyHelpOverlay on touch', () => {
       'On the 2D map, pinch to zoom and drag to pan. In 3D, drag to orbit.',
     ]);
   });
-
-  it('hides the keyboard-only hint badge without marking it seen', () => {
-    mockPointer(true);
-    render(<HotkeyHintBadge />);
-
-    expect(screen.queryByTestId('hotkey-hint-badge')).not.toBeInTheDocument();
-    expect(
-      window.localStorage.getItem('mekstation.camera.hotkeyHintSeen'),
-    ).toBeNull();
-  });
 });
 
 describe('HotkeyHelpOverlay on a fine pointer', () => {
@@ -136,12 +127,5 @@ describe('HotkeyHelpOverlay on a fine pointer', () => {
       screen.getByRole('dialog', { name: 'Keyboard Shortcuts' }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('hotkey-group-touch')).not.toBeInTheDocument();
-  });
-
-  it('still shows the keyboard hint badge', () => {
-    mockPointer(false);
-    render(<HotkeyHintBadge />);
-
-    expect(screen.getByTestId('hotkey-hint-badge')).toBeInTheDocument();
   });
 });

@@ -108,13 +108,13 @@ export function RentBaysButton({
         </p>
         {!unavailable && (
           <>
-            <ul className="divide-border-theme-subtle mt-3 divide-y">
+            <ul className="divide-edge-box mt-3 divide-y">
               {rows.map(({ unitId, unitName, next }) => (
                 <li
                   key={unitId}
                   className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 sm:flex-nowrap"
                 >
-                  <span className="text-text-theme-primary min-w-0 font-medium">
+                  <span className="text-text-theme-primary min-w-0 font-normal">
                     {unitName}
                   </span>
                   <div className="w-full shrink-0 sm:w-80">

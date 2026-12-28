@@ -310,7 +310,7 @@ function EquipmentBrowserContent({
       </p>
       {totalPages > 1 && (
         <div
-          className={`border-border-theme flex min-h-12 shrink-0 items-center justify-between gap-2 border-t px-3 ${workbenchStyles.catalogFooter}`}
+          className={`border-edge-box flex min-h-12 shrink-0 items-center justify-between gap-2 border-t px-3 ${workbenchStyles.catalogFooter}`}
           data-testid="equipment-pagination"
         >
           {/* The page line alone: paging is the list's navigation, so no
@@ -359,7 +359,7 @@ function EquipmentBrowserContent({
       )}
       {totalPages <= 1 && hasMoreBelow && (
         <div
-          className={`border-border-theme shrink-0 border-t px-3 ${workbenchStyles.catalogFooter}`}
+          className={`border-edge-box shrink-0 border-t px-3 ${workbenchStyles.catalogFooter}`}
         >
           <MoreBelowCue visible label={SCROLL_HINT} />
         </div>

@@ -1,0 +1,115 @@
+.serviceNotice {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  width: min(28rem, 100% - 2 * var(--notice-inset));
+  max-height: 40%;
+  overflow: auto;
+  /* The map stays usable beside a narrow notice. */
+  pointer-events: none;
+}
+/* Aim and the weapon summary occupy the two rows below the round. */
+.battle[data-shooting] .serviceNotice {
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 9.25rem);
+}
+/* On a phone the target moved to the right. Keep host changes and
+   refusals below the round, with one reachable dismissal beside the copy. */
+.battle[data-phone-battle]:not([data-finished])
+  .serviceNotice:has([data-intent-message]) {
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 46px);
+  width: min(192px, 100% - 16px);
+}
+.battle[data-phone-battle] [data-intent-message] > div {
+  flex-wrap: nowrap;
+  padding-inline: 8px 8px;
+  font-size: 12px;
+  line-height: 14px;
+}
+.battle[data-phone-battle] [data-intent-message] > div > div {
+  flex-basis: 0;
+}
+.battle[data-phone-battle] [data-intent-message] button {
+  flex: none;
+}
+@container battle (orientation: landscape) {
+  .battle[data-phone-battle]:not([data-finished])
+    .serviceNotice:has([data-intent-message]) {
+    left: var(--panel-left);
+    transform: none;
+    width: min(192px, 50cqw - 64px);
+  }
+}
+/* Opening an on-map tool temporarily covers the informational toast.
+   Keep it mounted and restore it as soon as the tool closes. */
+.battle[data-phone-battle][data-panel]
+  [data-intent-message]:has([role='status']) {
+  display: none;
+}
+@container battle (orientation: portrait) and (min-height: 700px) {
+  /* Keep a result decision within reach, clear of the controls below it. */
+  .battle:not([data-panel])
+    .serviceNotice:has([data-testid='result-proposal']) {
+    top: auto;
+    bottom: calc(
+      max(var(--edge), env(safe-area-inset-bottom)) + 4 * var(--tool-step)
+    );
+  }
+}
+.serviceNotice > * {
+  pointer-events: auto;
+}
+/* A notice from the map stands in the column instead of over it. */
+.serviceNotice > .news {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.serviceNotice > * + .news:not(:empty) {
+  margin-top: 4px;
+}
+.news > * {
+  position: static;
+  max-width: 100%;
+  translate: none;
+}
+.news > [data-testid='reveal-notice'] {
+  width: 100%;
+  pointer-events: auto;
+}
+/* Below the camera buttons, so it covers none of them. */
+.automaticSteps {
+  position: absolute;
+  top: calc(
+    max(var(--edge), env(safe-area-inset-top)) + var(--camera-space) + 6px
+  );
+  left: max(var(--edge), env(safe-area-inset-left));
+  z-index: 21;
+  display: flex;
+  width: min(20rem, 100% - 2 * (var(--edge) + var(--tool-step) + 4px));
+  max-height: 50%;
+  pointer-events: none;
+}
+@container battle (orientation: portrait) {
+  /* Folded, the strip continues the camera column, so it covers no unit the
+     map has framed. */
+  .automaticSteps [data-folded] {
+    border-radius: var(--control-radius);
+  }
+  .automaticSteps [data-folded] [data-buttons] {
+    flex-direction: column;
+  }
+  .automaticSteps [data-folded] button {
+    width: 44px;
+    padding: 0;
+  }
+}
+@container battle (450px <= width < 82rem) {
+  .battle[data-panel='log'] .serviceNotice {
+    --review-left: var(--panel-left);
+    --review-width: var(--volley-width);
+  }
+}

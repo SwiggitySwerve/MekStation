@@ -68,7 +68,7 @@ export function BasicInfoStep({
   onStartDateChange,
 }: BasicInfoStepProps): React.ReactElement {
   return (
-    <CampaignPanel title="Campaign Details" className="mx-auto max-w-3xl">
+    <CampaignPanel title="Campaign Details" className="max-w-3xl">
       <div className="space-y-6">
         <Input
           id="name"
@@ -106,10 +106,8 @@ function ChoiceStep({
   readonly children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="mx-auto max-w-3xl">
-      <h2 className="text-text-theme-primary text-base font-semibold">
-        {title}
-      </h2>
+    <div className="max-w-3xl">
+      <h2 className="text-text-theme-primary text-card">{title}</h2>
       <p className="text-text-theme-secondary mt-1 mb-3 text-sm">{note}</p>
       {children}
     </div>
@@ -191,7 +189,7 @@ export function ReviewStep({
   pilotCount,
 }: ReviewStepProps): React.ReactElement {
   return (
-    <CampaignPanel title="Review Campaign" className="mx-auto max-w-3xl">
+    <CampaignPanel title="Review Campaign" className="max-w-3xl">
       <CampaignFactList
         facts={[
           { label: 'Name', value: name },

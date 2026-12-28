@@ -15,7 +15,8 @@ import {
 import React from 'react';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GamePhase, type PostureActionType } from '@/types/gameplay';
+import { GamePhase, GameSide, type PostureActionType } from '@/types/gameplay';
+import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
 import { postureShortcutFor } from '../help/tacticalShortcuts';
 import {
@@ -113,7 +114,7 @@ describe('Wide battle uses the shared edge controls', () => {
     size(original.width, original.height);
   });
 
-  it('keeps one map and one order behind the shared status, Orders, menu and Map controls', async () => {
+  it('keeps one map and one order behind the shared status, menu and Map controls', async () => {
     const { onAction } = play();
     expect(root()).toBeVisible();
     expect(screen.queryByTestId('compact-battle')).toBeNull();
@@ -124,7 +125,6 @@ describe('Wide battle uses the shared edge controls', () => {
       ),
     ).toEqual(['desktop-battle']);
     const map = screen.getByTestId('map-panel');
-    expect(map).toHaveAttribute('data-map-panel-width', '100');
     const controls = screen.getByTestId('compact-controls');
     expect(map).toContainElement(controls);
     for (const id of [
@@ -136,7 +136,6 @@ describe('Wide battle uses the shared edge controls', () => {
       'compact-unit',
       'compact-focus',
       'compact-hold',
-      'compact-orders',
     ]) {
       expect(within(controls).getByTestId(id)).toBeVisible();
     }
@@ -144,19 +143,36 @@ describe('Wide battle uses the shared edge controls', () => {
     // The centred phase pill opens the turn order over the same map.
     const status = screen.getByTestId('compact-status');
     expect(status).toHaveTextContent('Movement');
-    expect(status).toHaveAccessibleName(/Movement.*Turn order/);
+    expect(status).toHaveAccessibleName(/Movement.*Turn Order/);
     expect(status).toHaveAttribute('aria-expanded', 'false');
     const roster = screen.getByTestId('tactical-turn-rail');
     expect(roster).not.toBeVisible();
-    const goal = screen.getByTestId('battle-goal').textContent!;
+    // The goal is in the button's title, and off the bar itself.
+    expect(screen.queryByTestId('battle-goal')).toBeNull();
+    const [, goal] = /\nGoal: (.+)/.exec(status.title)!;
+    expect(status).not.toHaveTextContent(goal);
     fireEvent.click(status);
     expect(status).toHaveAttribute('aria-expanded', 'true');
     expect(openPanel()).toBe('roster');
-    // The pill cuts a long goal off, so the list it opens has it in full instead.
+    // The list it opens has the goal in full, with what decides the battle.
     expect(within(panel()).getByTestId('battle-goal-full')).toHaveTextContent(
       goal,
     );
     expect(screen.queryByTestId('battle-goal')).toBeNull();
+    const state = useGameplayStore.getState().session!;
+    const { detail } = battleGoal(
+      state.currentState,
+      state.config.turnLimit,
+      GameSide.Player,
+    );
+    const full = screen.getByTestId('battle-goal-full');
+    expect([
+      full.textContent,
+      full.title,
+      ...Array.from(full.querySelectorAll<HTMLElement>('[title]')).map(
+        (node) => node.title,
+      ),
+    ]).toContainEqual(expect.stringContaining(detail));
     expect(screen.getAllByTestId('tactical-turn-rail')).toHaveLength(1);
     expect(panel()).toContainElement(roster);
     expect(roster).toBeVisible();
@@ -167,65 +183,47 @@ describe('Wide battle uses the shared edge controls', () => {
     }
     expectFocusInPanel();
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(openPanel()).toBeNull();
+    expect(openPanel()).toBe('orders');
     expect(screen.getByTestId('tactical-turn-rail')).toBe(roster);
     expect(roster).not.toBeVisible();
     await waitFor(() => expect(status).toHaveFocus());
     expect(screen.getByTestId('map-panel')).toBe(map);
 
-    // Orders keeps the one explicit commit and stows cost and posture.
-    const orders = screen.getByTestId('compact-orders');
-    expect(orders).toHaveAttribute('data-map-fit-inset');
+    // Nothing opens the movement tools: they stand there for the whole move.
+    expect(screen.queryByTestId('compact-orders')).toBeNull();
     expect(screen.getByTestId('compact-hold')).toHaveAttribute(
       'data-map-fit-inset',
     );
-    // Hold leaves the row for the open movement tools; Pass never stands there.
+    // Hold keeps its place in the row; Pass never stands there.
     expect(screen.queryByTestId('compact-pass')).toBeNull();
-    expect(root()).not.toHaveAttribute('data-pass-beside');
-    expect(orders).toHaveAttribute('data-move-step', 'plot-or-stay');
-    expect(orders).toHaveAccessibleName(/Plot or stay/);
-    expect(orders).toHaveAttribute('aria-expanded', 'false');
-    onlyLockIn();
-    expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Concede/i })).toBeNull();
-    const ledger = screen.getByTestId('movement-cost-ledger');
-    const posture = screen.getByTestId('movement-posture-palette');
-    expect(ledger).not.toBeVisible();
-    expect(posture).not.toBeVisible();
-    fireEvent.click(orders);
-    expect(orders).toHaveAttribute('aria-expanded', 'true');
-    expect(openPanel()).toBe('orders');
-    // The one Hold moves from the row into the tools.
+    const step = screen.getByTestId('movement-step');
+    expect(step).toHaveAttribute('data-move-step', 'plot-or-stay');
+    expect(step).toHaveTextContent(/Plot or stay/);
+    expect(step.querySelector('[aria-live="polite"]')).not.toBeNull();
     const lock = onlyLockIn();
-    expect(panel()).toContainElement(lock);
+    expect(screen.getByTestId('compact-hold')).toContainElement(lock);
     expect(lock).toBeVisible();
     expect(lock).toHaveAccessibleName(/^Hold Position/);
     // A bare icon on the board: hovering it says what it does.
     expect(lock).toHaveAttribute(
       'title',
-      'Hold Position (lock in as Stationary)',
+      expect.stringMatching(/^Hold Position · \S/),
     );
-    const more = within(panel()).getByRole('button', {
-      name: 'More movement options',
-    });
-    expect(more).toHaveAttribute('aria-expanded', 'false');
-    expect(ledger).not.toBeVisible();
-    fireEvent.click(more);
-    fireEvent.click(
-      within(panel()).getByRole('button', { name: 'Movement Cost' }),
-    );
-    expect(panel()).toContainElement(ledger);
-    expect(ledger).toBeVisible();
-    expect(posture).not.toBeVisible();
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Posture' }));
+    expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Concede/i })).toBeNull();
+    // The map, the speeds and the chips show the price, not a list.
+    expect(screen.queryByTestId('movement-cost-ledger')).toBeNull();
+    const posture = screen.getByTestId('movement-posture-palette');
+    expect(panel()).toContainElement(posture);
     expect(posture).toBeVisible();
-    expect(ledger).not.toBeVisible();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(openPanel()).toBe('orders');
+    expect(posture).toBeVisible();
 
     // The battle menu holds the exceptional actions; Map holds the minimap.
     const menu = screen.getByTestId('compact-menu');
     fireEvent.click(menu);
     expect(openPanel()).toBe('menu');
-    expect(orders).toHaveAttribute('aria-expanded', 'false');
     expect(posture).not.toBeVisible();
     expect(screen.getByRole('button', { name: /Concede/i })).toBeVisible();
     fireEvent.click(screen.getByTestId('compact-map'));
@@ -236,9 +234,10 @@ describe('Wide battle uses the shared edge controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide minimap' }));
     expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(openPanel()).toBeNull();
+    // Closing the last panel brings the movement tools back.
+    expect(openPanel()).toBe('orders');
+    expect(posture).toBeVisible();
     expect(screen.getByTestId('map-panel')).toBe(map);
-    // And back into the row.
     expect(screen.getByTestId('compact-hold')).toContainElement(onlyLockIn());
     expect(onAction).not.toHaveBeenCalled();
   });
@@ -261,9 +260,12 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(menu).toHaveAttribute('aria-expanded', 'true');
     expect(openPanel()).toBe('menu');
     expectFocusInPanel();
-    expect(
-      screen.getByRole('group', { name: 'Battle tools' }),
-    ).toContainElement(log);
+    // The history owner stays in the menu as the surface switches sizes.
+    expect(panel()).toContainElement(log);
+    expect(within(panel()).getByRole('button', { name: 'Event log' })).toBe(
+      log,
+    );
+    expect(screen.getAllByTestId('event-log-toggle')).toHaveLength(1);
     expect(log).toBeVisible();
     expect(log).toHaveTextContent(/^$/);
     expect(log).toHaveAttribute(
@@ -282,7 +284,7 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(frame).toHaveAttribute('aria-pressed', 'true');
     expect(root()).toBeVisible();
     expect(screen.getByTestId('compact-status')).toBeVisible();
-    expect(screen.getByTestId('compact-orders')).toBeVisible();
+    expect(screen.getByTestId('compact-hold')).toBeVisible();
     fireEvent.click(frame);
     expect(frame).toHaveFocus();
     expect(frame).toHaveAttribute('aria-pressed', 'false');
@@ -358,7 +360,7 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(sight()).toHaveAttribute('aria-pressed', String(sighted));
     expect(arcs()).toHaveAttribute('aria-pressed', arced);
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(openPanel()).toBeNull();
+    expect(openPanel()).toBe('orders');
     await waitFor(() => expect(targeting).toHaveFocus());
 
     fireEvent.click(view);
@@ -373,7 +375,7 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(sight()).toHaveAttribute('aria-pressed', String(sighted));
     expect(arcs()).toHaveAttribute('aria-pressed', arced);
     fireEvent.click(targeting);
-    expect(openPanel()).toBeNull();
+    expect(openPanel()).toBe('orders');
     expect(screen.getAllByTestId('zoom-controls')).toHaveLength(1);
     expect(screen.getAllByTestId('compact-lens')).toHaveLength(1);
     onlyLockIn();
@@ -406,7 +408,7 @@ describe('Wide battle uses the shared edge controls', () => {
     fireEvent.click(log);
     // History takes over from the menu that opened it.
     expect(menu).toHaveAttribute('aria-expanded', 'false');
-    expect(openPanel()).toBeNull();
+    expect(openPanel()).toBe('orders');
     expect(log).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('event-log-search')).toHaveFocus();
     fireEvent.click(screen.getByTestId('event-log-close'));
@@ -414,9 +416,7 @@ describe('Wide battle uses the shared edge controls', () => {
     // Its own button folds away again, so focus lands on the visible menu.
     await waitFor(() => expect(menu).toHaveFocus());
     expect(log).not.toBeVisible();
-    const orders = screen.getByTestId('compact-orders');
-    fireEvent.click(orders);
-    expect(orders).toHaveAttribute('aria-expanded', 'true');
+    expect(openPanel()).toBe('orders');
     expect(screen.getByTestId('overlay-toggle-elevation')).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -434,12 +434,12 @@ describe('Wide battle uses the shared edge controls', () => {
 
   it('keeps board and posture hotkeys inert on a focused history control, then hands Escape focus back', async () => {
     const { onAction } = play();
-    const ledger = screen.getByTestId('movement-cost-ledger');
+    const step = screen.getByTestId('movement-step');
     const sizer = screen.getByTestId('map-viewport-sizer');
     const snapshot = () => ({
       camera: sizer.getAttribute('viewBox'),
       layer: screen.getByTestId('map-camera-layer').getAttribute('style'),
-      orders: ledger.textContent,
+      orders: step.textContent,
       draft: useGameplayStore.getState().movementIntent.items.length,
       minimap: screen.queryByTestId('minimap') !== null,
       panel: openPanel(),
@@ -497,7 +497,7 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(openPanel()).toBe('unit');
     expect(panel()).toHaveTextContent('Atlas');
     fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
-    expect(openPanel()).toBeNull();
+    expect(openPanel()).toBe('orders');
 
     // The name pill is the one team control: no separate Team button.
     const pill = screen.getByTestId('compact-focus');
@@ -521,7 +521,7 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(ally()).toHaveAttribute('aria-current', 'true');
     fireEvent.click(ally());
     // Choosing a camera target closes the roster and frames that ally.
-    expect(openPanel()).toBeNull();
+    expect(openPanel()).toBe('orders');
     expect(root()).toHaveAttribute('data-focus-unit', 'unit-player-1');
     expect(pill).toHaveAttribute('data-camera-focused', 'true');
     fireEvent.click(pill);
@@ -550,7 +550,7 @@ describe('Wide battle uses the shared edge controls', () => {
     const acting = shown();
     expect(acting).toBeDefined();
     const other = names.find((name) => name !== acting);
-    const orders = screen.getByTestId('compact-orders');
+    const orders = screen.getByTestId('movement-step');
     const step = orders.getAttribute('data-move-step');
     expect(root()).not.toHaveAttribute('data-focus-unit');
 
@@ -567,7 +567,7 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(root()).toHaveAttribute('data-focus-unit', focused);
 
     // Cycling is a camera action: the order and its commit stay put.
-    expect(screen.getByTestId('compact-orders')).toBe(orders);
+    expect(screen.getByTestId('movement-step')).toBe(orders);
     expect(orders).toHaveAttribute('data-move-step', step);
     expect(screen.getByTestId('compact-hold')).toBeVisible();
     onlyLockIn();
@@ -576,14 +576,14 @@ describe('Wide battle uses the shared edge controls', () => {
   });
 });
 
-describe('Older non-sequenced match', () => {
+describe('A save from before the sequenced turns', () => {
   afterEach(() => act(() => useGameplayStore.setState({ session: null })));
-  it('keeps the conventional top band and offers no live battle layout', () => {
+  it('opens in the same screen, with its turn order behind the status', () => {
     const base = createDemoSession();
-    const { sequencedTurns: _omitted, ...legacyState } = base.currentState;
+    const { sequencedTurns: _omitted, ...oldState } = base.currentState;
     const session = {
       ...base,
-      currentState: { ...legacyState, phase: GamePhase.Movement },
+      currentState: { ...oldState, phase: GamePhase.Movement },
     };
     useGameplayStore.setState({ session });
     render(
@@ -596,27 +596,23 @@ describe('Older non-sequenced match', () => {
         interactiveSession={createInteractiveSessionStub(session)}
       />,
     );
-    const rail = screen.getByTestId('tactical-turn-rail');
-    expect(rail).toBeVisible();
-    expect(screen.getByTestId('map-panel')).not.toContainElement(rail);
+    expect(root()).toBeVisible();
     for (const id of [
-      'desktop-battle',
-      'compact-battle',
-      'compact-controls',
       'compact-status',
       'compact-menu',
       'compact-map',
       'compact-orders',
       'compact-focus',
       'compact-pass',
-      'compact-lens',
-      'compact-panel',
-      'battle-layout-toggle',
-    ]) {
-      expect(screen.queryByTestId(id)).toBeNull();
-    }
-    expect(
-      screen.queryByRole('button', { name: /site navigation/i }),
-    ).toBeNull();
+    ])
+      expect(screen.getByTestId(id)).toBeVisible();
+    const rail = screen.getByTestId('tactical-turn-rail');
+    expect(rail).not.toBeVisible();
+    fireEvent.click(screen.getByTestId('compact-status'));
+    expect(openPanel()).toBe('roster');
+    expect(panel()).toContainElement(rail);
+    expect(rail).toBeVisible();
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    expect(screen.getByTestId('battle-layout-toggle')).toBeVisible();
   });
 });

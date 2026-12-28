@@ -72,12 +72,10 @@ export function Ledger({
 }): React.ReactElement {
   return (
     <section
-      className="border-border-theme rounded-md border p-4"
+      className="border-edge-box rounded-control border p-4"
       data-testid={testId}
     >
-      <h2 className="text-text-theme-primary mb-2 text-base font-semibold">
-        {title}
-      </h2>
+      <h2 className="text-text-theme-primary text-card mb-2">{title}</h2>
       {children.length > 0 ? (
         children
       ) : (

@@ -32,15 +32,15 @@ export function ScenarioPreview({
 
   return (
     <Card data-testid="scenario-preview">
-      <h3 className="text-text-theme-primary mb-4 text-lg font-medium">
+      <h3 className="text-text-theme-primary text-card mb-4">
         Generated Scenario Preview
       </h3>
 
-      <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
+      <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
         Map
       </h4>
-      <div className="bg-surface-raised border-border-theme-subtle rounded-lg border p-3">
-        <div className="text-text-theme-primary font-medium">
+      <div>
+        <div className="text-text-theme-primary font-normal">
           {TERRAIN_LABELS[map.terrain]}, {map.radius * 2 + 1}x
           {map.radius * 2 + 1} hexes
         </div>
@@ -49,14 +49,14 @@ export function ScenarioPreview({
         </div>
       </div>
 
-      <div className="mt-6">
-        <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
+      <div className="border-edge-box mt-3 border-t pt-3">
+        <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
           Generated Opposition Force
         </h4>
-        <div className="bg-surface-raised border-border-theme-subtle rounded-lg border p-3">
+        <div>
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-text-theme-primary font-medium">
+              <span className="text-text-theme-primary font-normal">
                 {plural(opFor.units.length, 'unit')}
               </span>
               <span className="text-text-theme-muted mx-2">|</span>

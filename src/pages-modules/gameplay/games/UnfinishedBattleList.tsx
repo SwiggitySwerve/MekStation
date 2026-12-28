@@ -28,13 +28,13 @@ export function UnfinishedBattleList({
     <section className="mb-6" aria-labelledby="unfinished-battles">
       <h2
         id="unfinished-battles"
-        className="text-text-theme-primary mb-2 text-lg font-semibold"
+        className="text-text-theme-primary text-card mb-2"
       >
         Unfinished Battles
       </h2>
       {shown.length > 0 && (
         <Card className="!p-0">
-          <ul className="divide-border-theme-subtle divide-y">
+          <ul className="divide-edge-box divide-y">
             {shown.map((battle, index) => (
               <li
                 key={battle.id}
@@ -44,7 +44,7 @@ export function UnfinishedBattleList({
                 <div className="min-w-0">
                   <h3
                     id={`unfinished-${battle.id}`}
-                    className="text-text-theme-primary font-medium [overflow-wrap:anywhere]"
+                    className="text-text-theme-primary font-semibold [overflow-wrap:anywhere]"
                   >
                     {battle.name}
                   </h3>

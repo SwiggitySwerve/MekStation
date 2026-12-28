@@ -49,7 +49,7 @@ export function ReputationCard(): React.ReactElement | null {
     >
       <p
         data-testid="reputation-score"
-        className="text-text-theme-primary text-base font-semibold"
+        className="text-text-theme-primary text-card"
       >
         {score}
       </p>

@@ -1,13 +1,12 @@
 /**
  * Live solo sessions name each unit after its pilot ("MechWarrior 1",
  * "Opposing Pilot 1") and record no tonnage, while `unitRef` is the exact
- * stock design. The solo board, feed, targets and replay table name the
+ * stock design. The solo board, feed and replay table name the
  * stock design and its mass, keep the pilot as the distinguishing cue, and
  * leave the recorded session untouched.
  */
 import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
 
-import { WeightClass } from '@/types/enums/WeightClass';
 import {
   Facing,
   GameEventType,
@@ -17,10 +16,6 @@ import {
   MovementType,
 } from '@/types/gameplay';
 
-import {
-  buildSoloTokens,
-  enemyTargets,
-} from '../soloBattle/soloBattleBoard.model';
 import { reviewUnitRows } from '../soloReview/soloReviewModel';
 import { soloUnitPresentation, unitNames } from '../soloUnitDisplay';
 
@@ -82,37 +77,12 @@ function sessionOf(units: readonly SessionUnit[]): IGameSession {
   } as unknown as IGameSession;
 }
 
-const FLAGS = {
-  playerIds: new Set([PLAYER.id]),
-  inspectedUnitId: null,
-  activeUnitId: null,
-  targetUnitId: null,
-  validTargetIds: new Set<string>(),
-};
-
-function token(tokens: ReturnType<typeof buildSoloTokens>, id: string) {
-  return tokens.find((item) => item.unitId === id) as unknown as Record<
-    string,
-    unknown
-  >;
-}
-
 describe('solo unit presentation', () => {
   it('names the stock design and its mass for pilot-named sessions without tonnage', () => {
     const session = sessionOf([PLAYER, ENEMY]);
     const before = JSON.stringify(session);
-    const tokens = buildSoloTokens(session, FLAGS);
-
-    expect(token(tokens, PLAYER.id)).toMatchObject({
-      name: 'Locust LCT-1V (MechWarrior 1)',
-      designation: 'LL1',
-      weightClass: WeightClass.LIGHT,
-    });
-    expect(token(tokens, ENEMY.id)).toMatchObject({
-      name: 'Locust LCT-1V (Opposing Pilot 1)',
-      designation: 'LL1',
-      weightClass: WeightClass.LIGHT,
-    });
+    for (const unit of [PLAYER, ENEMY])
+      expect(soloUnitPresentation(unit).tonnage).toBe(20);
     expect(unitNames(session)).toEqual({
       [PLAYER.id]: 'Locust LCT-1V (MechWarrior 1)',
       [ENEMY.id]: 'Locust LCT-1V (Opposing Pilot 1)',
@@ -120,21 +90,13 @@ describe('solo unit presentation', () => {
     expect(JSON.stringify(session)).toBe(before);
   });
 
-  it('prefers recorded opening mass, then own adapted mass, and never adapts an enemy', () => {
+  it('prefers recorded opening mass, then own adapted mass', () => {
     expect(soloUnitPresentation({ ...PLAYER, tonnage: 20 })).toEqual({
       name: 'Locust LCT-1V (MechWarrior 1)',
       designName: 'Locust LCT-1V',
       tonnage: 20,
     });
     expect(soloUnitPresentation(PLAYER, 20).tonnage).toBe(20);
-    const tokens = buildSoloTokens(sessionOf([PLAYER, ENEMY]), {
-      ...FLAGS,
-      playerTonnage: new Map([
-        [PLAYER.id, 20],
-        [ENEMY.id, 100],
-      ]),
-    });
-    expect(token(tokens, ENEMY.id).weightClass).toBe(WeightClass.LIGHT);
   });
 
   it('keeps the recorded name and mass when facts disagree with the stock design', () => {
@@ -170,27 +132,6 @@ describe('solo unit presentation', () => {
     expect(soloUnitPresentation({ ...ENEMY, name: ENEMY.id }).name).toBe(
       'Locust LCT-1V',
     );
-  });
-
-  it('names targets and feed actors by design while keeping target order', () => {
-    const second: SessionUnit = {
-      ...ENEMY,
-      id: 'opponent-1-atlas-as7-d',
-      name: 'Opposing Pilot 2',
-      unitRef: 'atlas-as7-d',
-    };
-    const session = sessionOf([PLAYER, ENEMY, second]);
-    session.currentState.units[second.id] = state(
-      second.id,
-      GameSide.Opponent,
-      1,
-    );
-    const targets = enemyTargets(session, PLAYER.id, FLAGS.playerIds);
-    // Equidistant: the recorded pilot names, not the display names, break the tie.
-    expect(targets.map((target) => target.name)).toEqual([
-      'Locust LCT-1V (Opposing Pilot 1)',
-      'Atlas AS7-D (Opposing Pilot 2)',
-    ]);
   });
 
   it('names replay rows by design', () => {

@@ -252,14 +252,17 @@ test.describe('Live Demo Play @game', () => {
       opening.positions[PLAYER.id],
     );
     await plotGroundRoute(page, 'mouse');
-    await page.getByTestId('compact-orders').click();
+    // A wide board shows the speeds in the panel for the whole move.
+    await expect(page.getByTestId('compact-orders')).toHaveCount(0);
     const panel = battlePanel(page);
     await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
     const walk = page.getByTestId('budget-option-walk');
     await walk.click();
     await expect(walk).toHaveAttribute('aria-pressed', 'true');
+    // Escape does not put the speeds away, and keeps the choice.
     await page.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
+    await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
+    await expect(walk).toHaveAttribute('aria-pressed', 'true');
     expect((await readDemoTurn(page)).eventCount).toBe(start.eventCount);
 
     await page.getByTestId('movement-lock-in-btn').click();
@@ -287,8 +290,8 @@ test.describe('Live Demo Play @game', () => {
     await completePhase(page, 'Lock Movement');
     await expect(page.getByTestId('phase-name')).toHaveText('Shooting');
 
-    // Aim one stock mount at the Hunchback. Aiming records nothing.
-    await expect(page.getByTestId('weapon-wheel-grip')).toBeVisible({
+    // Aim at the Hunchback with all that reaches it. Aiming records nothing.
+    await expect(page.getByTestId('attack-intent-composer')).toBeVisible({
       timeout: 15_000,
     });
     await expect.poll(() => getSelectedUnitId(page)).toBe(PLAYER.id);
@@ -308,12 +311,12 @@ test.describe('Live Demo Play @game', () => {
     await completePhase(page, 'Lock Shooting');
     await expect(page.getByTestId('phase-name')).toHaveText('Melee');
 
-    // Exactly the one assigned weapon resolved against the Hunchback.
+    // Exactly the ordered weapons resolved against the Hunchback.
     const shot = await readDemoTurn(page);
     expect(shot.turn).toBe(1);
-    expect(shot.resolved.filter((r) => r.attackerId === PLAYER.id)).toEqual([
-      expect.objectContaining({ targetId: OPPONENT.id }),
-    ]);
+    expect(shot.resolved.filter((r) => r.attackerId === PLAYER.id)).toEqual(
+      aim.ids.map(() => expect.objectContaining({ targetId: OPPONENT.id })),
+    );
     const reviewButton = page.getByRole('button', {
       name: /Review \d+ shots?/,
     });

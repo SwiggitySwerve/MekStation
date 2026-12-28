@@ -42,11 +42,11 @@ export async function combatOrder(
   }
   if (
     phase.includes('Shooting') &&
-    (await page.getByTestId('weapon-wheel-grip').isVisible())
+    (await page.getByTestId('attack-intent-composer').isVisible())
   ) {
     const aim = await aimWheelIfTarget(page);
     if (aim) {
-      console.log('Fire', aim.id, aim.targetId);
+      console.log('Fire', aim.ids, aim.targetId);
       return aim.fire;
     }
   }

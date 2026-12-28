@@ -140,7 +140,6 @@ export function AssignmentSlot({
 
   return (
     <Card
-      variant={isSelected ? 'interactive' : 'default'}
       onClick={onClick}
       className={`group ${isSelected ? 'ring-accent ring-2' : ''}`}
     >
@@ -168,7 +167,7 @@ export function AssignmentSlot({
               iconSize="inline"
               label="Clear assignment"
               onClick={handleClear}
-              className="-my-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+              className="-my-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
             />
           )}
         </div>
@@ -177,7 +176,7 @@ export function AssignmentSlot({
         <div className={`${rowClasses} mb-2`}>
           {hasPilot ? (
             <div>
-              <span className="text-text-theme-primary font-medium">
+              <span className="text-text-theme-primary font-normal">
                 {pilot.callsign || pilot.name}
               </span>
               <span className="text-text-theme-secondary ml-2 font-mono text-sm">
@@ -199,7 +198,7 @@ export function AssignmentSlot({
         <div className={`${rowClasses} mb-2`}>
           {hasUnit ? (
             <div className="flex w-full items-center justify-between gap-2">
-              <span className="text-text-theme-primary font-medium">
+              <span className="text-text-theme-primary font-normal">
                 {unitName}
               </span>
               {(knownTonnage !== null || knownBV !== null) && (

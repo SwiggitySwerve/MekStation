@@ -53,7 +53,7 @@ export function PendingRulesExplanation({
         <p className="text-text-theme-secondary">
           Possible differences include:
         </p>
-        <ul className="text-text-theme-secondary list-disc space-y-1 pl-5">
+        <ul className="text-text-theme-secondary list-disc space-y-1 pl-4">
           <li>
             Hull-down without partial cover: older versions added +2 to hit.
             MekStation v1 adds 0.
@@ -89,7 +89,7 @@ function RuleChoiceGuide(): ReactElement {
       <p className="text-text-theme-secondary">
         You can choose for future battles:
       </p>
-      <ul className="text-text-theme-secondary list-disc space-y-1 pl-5">
+      <ul className="text-text-theme-secondary list-disc space-y-1 pl-4">
         {ruleKeys.map((key) => {
           const definition = ruleDefinition(key);
           return (
@@ -110,7 +110,7 @@ export function PinnedRulesNotice(): ReactElement {
   return (
     <p
       role="note"
-      className="border-border-theme bg-surface-raised text-text-theme-secondary rounded-lg border p-3 text-sm"
+      className="border-edge-box bg-surface-raised text-text-theme-secondary rounded-control border p-3 text-sm"
     >
       Earlier battles in this campaign matched MekStation v1, so v1 was pinned
       automatically for future battles.

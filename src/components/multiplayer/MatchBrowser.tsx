@@ -185,10 +185,10 @@ function HomeBattle({
   return (
     <div
       data-testid="match-browser-running-row"
-      className="border-border-theme-subtle mb-3 flex flex-col gap-3 border-b pb-4 md:flex-row md:items-center md:justify-between md:gap-6"
+      className="border-edge-box mb-3 flex flex-col gap-3 border-b pb-4 md:flex-row md:items-center md:justify-between md:gap-6"
     >
       <div id={details} className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-        <h2 className="text-text-theme-primary text-xl font-semibold">
+        <h2 className="text-text-theme-primary text-section">
           <KindSign kind="battle" /> {players}
         </h2>
         <p className="text-text-theme-secondary text-sm tabular-nums">
@@ -293,9 +293,7 @@ export function MatchBrowser({
   if (!wireToken) {
     return (
       <section data-testid="match-browser">
-        <h2 className="text-text-theme-primary text-lg font-semibold">
-          Open Lobbies
-        </h2>
+        <h2 className="text-text-theme-primary text-card">Open Lobbies</h2>
         <p className="text-text-theme-secondary mt-1 text-sm">
           Sign in to see them.
         </p>
@@ -323,9 +321,7 @@ export function MatchBrowser({
             No open lobbies.
           </p>
         ) : (
-          <h2 className="text-text-theme-primary text-lg font-semibold">
-            Open Lobbies
-          </h2>
+          <h2 className="text-text-theme-primary text-card">Open Lobbies</h2>
         )}
         <Button
           variant="ghost"
@@ -395,7 +391,7 @@ export function MatchBrowser({
 
       {otherMatches.length > 0 && (
         <>
-          <h2 className="text-text-theme-primary mt-6 mb-2 text-lg font-semibold">
+          <h2 className="text-text-theme-primary text-card mt-6 mb-2">
             Running Matches
           </h2>
           <DataTable

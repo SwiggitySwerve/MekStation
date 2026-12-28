@@ -43,17 +43,15 @@ function ConfiguredPremiumMaterialDiagram({
 
   return (
     <div
-      className={`rounded-xl border p-5 ${className}`}
+      className={`rounded-box border p-4 ${className}`}
       style={{
         background: 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)',
         borderColor: '#334155',
       }}
     >
-      <div className="mb-5 flex items-center justify-between">
+      <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <h3 className="text-lg font-semibold text-slate-200">
-            Armor Configuration
-          </h3>
+          <h3 className="text-card text-slate-200">Armor Configuration</h3>
           <ArmorDiagramQuickSettings />
         </div>
       </div>
@@ -87,7 +85,7 @@ function ConfiguredPremiumMaterialDiagram({
         )}
       </ArmorDiagramSvgFrame>
 
-      <div className="mt-5 flex justify-center gap-4">
+      <div className="mt-4 flex justify-center gap-4">
         <ArmorLegendSwatches
           dotClass="h-2.5 w-2.5 rounded-full shadow-lg"
           dotStyle={(color) => ({ boxShadow: `0 4px 8px ${color}4d` })}

@@ -50,7 +50,7 @@ import {
   beginPlayerMovement,
   plotGroundRoute,
 } from './helpers/interactiveQuickSkirmish';
-import { closeBattlePanel, openOrders } from './helpers/sharedBattle';
+import { leaveOrders, openOrders } from './helpers/sharedBattle';
 import {
   createWalkthroughRecorder,
   type WalkthroughRecorder,
@@ -532,7 +532,7 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
           )
             .getByTestId('budget-option-walk')
             .click();
-          await closeBattlePanel(page);
+          await leaveOrders(page);
           await page.getByTestId('movement-lock-in-btn').click();
           await expect
             .poll(async () => (moves = (await readDemoTurn(page)).moves.length))

@@ -181,6 +181,7 @@ The BattleTech rules are in the code, mostly in `packages/engine/src`. Comments 
 
 - **Code**: GPL-3.0-or-later (`LICENSE.code`)
 - **Data/Assets**: CC BY-NC-SA 4.0 (`LICENSE.assets`)
+- **Font** (IBM Plex Sans): SIL Open Font License 1.1 (`public/fonts/IBMPlexSans-LICENSE.txt`)
 
 See `LICENSE` for full details.
 

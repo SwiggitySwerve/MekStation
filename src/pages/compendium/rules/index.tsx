@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 
 import { CompendiumLayout } from '@/components/compendium';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 
 type AccentColor = 'amber' | 'cyan' | 'emerald' | 'rose';
 
@@ -336,10 +337,11 @@ export default function ConstructionRulesPage(): React.ReactElement {
       title="Construction Rules"
       subtitle="Complete reference for BattleMech construction"
       breadcrumbs={[{ label: 'Construction Rules' }]}
+      maxWidth="narrow"
     >
       {/* Sticky Anchor Navigation */}
       <nav
-        className="bg-surface-deep/95 border-border-theme-subtle sticky top-0 z-20 -mx-4 mb-6 border-b px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:px-6"
+        className="bg-surface-deep/95 border-edge-box sticky top-0 z-20 mb-6 border-b py-3 backdrop-blur-sm"
         aria-label="Section navigation"
       >
         <div className="scrollbar-thumb-border-theme flex scrollbar-thin scrollbar-track-transparent gap-2 overflow-x-auto pb-1">
@@ -351,10 +353,10 @@ export default function ConstructionRulesPage(): React.ReactElement {
               <button
                 key={section.id}
                 onClick={() => scrollToSection(section.id)}
-                className={`flex-shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-all duration-200 pointer-coarse:min-h-11 ${
+                className={`rounded-control flex-shrink-0 border px-3 py-1 text-sm font-normal transition-all duration-200 ${CONTROL_HEIGHT} ${
                   isActive
                     ? styles.navActive
-                    : `border-border-theme-subtle text-text-theme-secondary ${styles.navBg}`
+                    : `border-edge-press text-text-theme-secondary ${styles.navBg}`
                 } `}
                 aria-current={isActive ? 'true' : undefined}
               >
@@ -366,7 +368,7 @@ export default function ConstructionRulesPage(): React.ReactElement {
       </nav>
 
       {/* All Sections */}
-      <div className="space-y-12">
+      <div className="space-y-8">
         {ruleSections.map((section) => {
           const styles = accentColorStyles[section.accentColor];
 
@@ -374,7 +376,7 @@ export default function ConstructionRulesPage(): React.ReactElement {
             <section key={section.id} id={section.id} className="scroll-mt-24">
               {/* Section Header */}
               <div className="mb-4">
-                <h2 className={`text-xl font-bold ${styles.text}`}>
+                <h2 className={`text-section ${styles.text}`}>
                   {section.title}
                 </h2>
                 <p className="text-text-theme-secondary mt-1 text-sm">
@@ -383,12 +385,12 @@ export default function ConstructionRulesPage(): React.ReactElement {
               </div>
 
               {/* Rule Items */}
-              <div className="bg-surface-base/30 border-border-theme-subtle overflow-hidden rounded-xl border">
-                <div className="divide-border-theme-subtle/50 divide-y">
+              <div className="bg-surface-base/30 border-edge-box rounded-box overflow-hidden border">
+                <div className="divide-edge-box divide-y">
                   {section.items.map((item, index) => (
                     <article
                       key={index}
-                      className="hover:bg-surface-base/30 px-6 py-5 transition-colors"
+                      className="hover:bg-surface-base/30 p-4 transition-colors"
                     >
                       <h3 className={`font-semibold ${styles.text} mb-2`}>
                         {item.title}
@@ -397,7 +399,7 @@ export default function ConstructionRulesPage(): React.ReactElement {
                         {item.content}
                       </p>
                       {item.formula && (
-                        <div className="bg-surface-raised/50 border-border-theme/50 mt-3 inline-block rounded-lg border px-3 py-1.5 font-mono text-sm text-cyan-400">
+                        <div className="bg-surface-raised/50 border-edge-box rounded-control mt-3 inline-block border px-3 py-1 font-mono text-sm text-cyan-400">
                           {item.formula}
                         </div>
                       )}
@@ -411,7 +413,7 @@ export default function ConstructionRulesPage(): React.ReactElement {
       </div>
 
       {/* Footer */}
-      <footer className="mt-16 text-center">
+      <footer className="mt-8 text-center">
         <p className="text-text-theme-muted text-sm">
           Rules reference based on BattleTech TechManual.
           <br />

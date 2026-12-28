@@ -68,8 +68,8 @@ describe('BudgetResolver movement consequences', () => {
       '4 of 6 MP',
     );
     expect(run).toHaveTextContent('Heat +2');
-    expect(run).toHaveTextContent('Defense +2');
-    expect(run).toHaveTextContent('Your fire +2');
+    expect(run).toHaveTextContent('Def +2');
+    expect(run).toHaveTextContent('Fire +2');
     expect(screen.getByTestId('budget-option-run')).toHaveAttribute(
       'data-budget-evasion',
       '2',
@@ -86,7 +86,7 @@ describe('BudgetResolver movement consequences', () => {
     renderResolver([budget(MovementType.Walk)]);
     const walk = screen.getByTestId('budget-consequences-walk');
     expect(walk).toHaveTextContent('Heat +1');
-    expect(walk).not.toHaveTextContent('Defense');
+    expect(walk).not.toHaveTextContent('Def');
     expect(screen.getByTestId('budget-option-walk')).not.toHaveAttribute(
       'data-budget-evasion',
     );

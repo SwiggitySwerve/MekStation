@@ -18,15 +18,16 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   advancePhase,
   createGameSession,
-  rollInitiative as rollLegacyInitiative,
+  rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
-import { rollInitiative } from '@/utils/gameplay/turnSequence';
 
 import { NetworkedActionBar } from '../NetworkedGameSurface.actionbar';
 import {
   buildActionControlContext,
+  NETWORKED_ACTION_REFUSAL_ID,
   NETWORKED_PAUSE_REASON,
+  networkedOrderAvailability,
 } from '../NetworkedGameSurface.actionContext';
 
 const LIFECYCLE_REASON =
@@ -71,17 +72,7 @@ function setup(sequencedTurns: boolean): IGameSession {
 /** Legacy bar in Movement, the local side to move. */
 function legacyMovement(): IGameSession {
   const started = startGame(setup(false), GameSide.Player);
-  return advancePhase(rollLegacyInitiative(started, GameSide.Player));
-}
-
-/** Sequenced match, initiative won by the Player side, mover unchosen. */
-function pendingInitiative(): IGameSession {
-  const dice = [6, 6, 1, 1];
-  return rollInitiative(
-    startGame(setup(true), GameSide.Player),
-    undefined,
-    () => dice.shift()!,
-  );
+  return advancePhase(rollInitiative(started, GameSide.Player));
 }
 
 function renderBar(
@@ -96,9 +87,7 @@ function renderBar(
     <NetworkedActionBar
       session={session}
       ownership={deriveTurnOwnership(session, GameSide.Player)}
-      selectedUnitId={null}
-      selectedHex={null}
-      targetUnitId={null}
+      pickedUnitId="player-1"
       paused={opts.paused}
       commandGate={opts.commandGate}
       onSendIntent={onSendIntent}
@@ -107,60 +96,39 @@ function renderBar(
   return onSendIntent;
 }
 
-function descriptionOf(control: HTMLElement): string | null {
-  const id = control.getAttribute('aria-describedby');
-  if (id === null) return null;
-  return document.getElementById(id)?.textContent ?? null;
-}
-
 describe('networked action bar pause reason', () => {
-  it('names the pause on every disabled legacy control', () => {
+  it('names the pause on every disabled control', () => {
     const send = renderBar(legacyMovement(), { paused: true });
-    for (const testId of [
-      'advance-phase-button',
-      'concede-button',
-      'stand-button',
-      'declare-movement-button',
-    ]) {
+    for (const testId of ['eject-button', 'concede-button']) {
       const control = screen.getByTestId(testId);
       expect(control).toBeDisabled();
-      expect(descriptionOf(control)).toBe(NETWORKED_PAUSE_REASON);
-      fireEvent.click(control);
-    }
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it('names the pause on the initiative decision buttons', () => {
-    const send = renderBar(pendingInitiative(), { paused: true });
-    for (const name of ['Go first', 'Let the enemy go first']) {
-      const control = screen.getByRole('button', { name });
-      expect(control).toBeDisabled();
-      expect(descriptionOf(control)).toBe(NETWORKED_PAUSE_REASON);
+      // The board keeps the reason; see the status and command gate tests.
+      expect(control).toHaveAttribute(
+        'aria-describedby',
+        NETWORKED_ACTION_REFUSAL_ID,
+      );
       fireEvent.click(control);
     }
     expect(send).not.toHaveBeenCalled();
   });
 
   it('keeps the lifecycle reason when the gate also refuses', () => {
-    renderBar(legacyMovement(), {
-      paused: true,
-      commandGate: { available: false, reason: LIFECYCLE_REASON },
+    const refused = { available: false, reason: LIFECYCLE_REASON } as const;
+    expect(networkedOrderAvailability(refused, true)).toEqual(refused);
+    expect(networkedOrderAvailability({ available: true }, true)).toEqual({
+      available: false,
+      reason: NETWORKED_PAUSE_REASON,
     });
-    const control = screen.getByTestId('advance-phase-button');
-    expect(descriptionOf(control)).toBe(LIFECYCLE_REASON);
-    expect(screen.queryByText(NETWORKED_PAUSE_REASON)).not.toBeInTheDocument();
   });
 
-  it('does not call a missing selection a pause', () => {
+  it('names no pause while the match runs', () => {
     renderBar(legacyMovement(), {
       paused: false,
       commandGate: { available: true },
     });
-    const move = screen.getByTestId('declare-movement-button');
-    expect(move).toBeDisabled();
-    expect(move).not.toHaveAttribute('aria-describedby');
-    expect(screen.getByTestId('advance-phase-button')).toBeEnabled();
-    expect(screen.queryByText(NETWORKED_PAUSE_REASON)).not.toBeInTheDocument();
+    const eject = screen.getByTestId('eject-button');
+    expect(eject).toBeEnabled();
+    expect(eject).not.toHaveAttribute('aria-describedby');
   });
 
   it('leaves the sender and lifecycle refusal untouched while paused', () => {
@@ -170,12 +138,9 @@ describe('networked action bar pause reason', () => {
     const context = buildActionControlContext({
       session: legacyMovement(),
       enabled: false,
-      canAdvancePhase: false,
       paused: true,
       authorPeerId: 'pid_host',
-      selectedUnitId: null,
-      selectedHex: null,
-      targetUnitId: null,
+      unitId: null,
       onSendIntent,
       commandGate: { available: true },
     });

@@ -9,6 +9,8 @@
 
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
 import React from 'react';
 
 import type { IBudgetOption } from '@/types/gameplay';
@@ -16,6 +18,7 @@ import type { IBudgetOption } from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay';
 
 import { BudgetResolver } from '../BudgetResolver';
+import effortStyles from '../EffortStops.module.css';
 import { expectCoarseTouchTarget } from './touchTarget.test-helpers';
 
 function budget(
@@ -109,9 +112,16 @@ describe('BudgetResolver', () => {
         onLockIn={() => {}}
       />,
     );
-    expectCoarseTouchTarget(
+    expect(
       screen.getByTestId(`budget-option-${MovementType.Walk}`),
+    ).toHaveClass(effortStyles.stop);
+    const css = fs.readFileSync(
+      path.join(__dirname, '../EffortStops.module.css'),
+      'utf8',
     );
+    const [, stop] = /\.stop \{([^}]*)\}/.exec(css)!;
+    expect(stop).toMatch(/\bwidth: 44px;/);
+    expect(stop).toMatch(/\bheight: 44px;/);
     expectCoarseTouchTarget(screen.getByTestId('movement-lock-in-btn'));
   });
 });

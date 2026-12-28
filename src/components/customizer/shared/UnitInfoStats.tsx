@@ -22,15 +22,15 @@ import {
 const styles = {
   /** Labels, caps and captions share a 12px minimum, legible at phone size. */
   label:
-    'text-xs leading-[14px] font-medium text-text-theme-secondary uppercase tracking-wide',
+    'text-xs leading-[14px] font-normal text-text-theme-secondary uppercase tracking-wide',
   /**
    * One value size for every metric, budget or not. Phones use 18px, and
    * 16px on 360px-class screens so the weight pair ("107.0 / 100.0 t") still
    * fits beside the status chip.
    */
-  value: 'text-base leading-6 font-bold max-md:min-[381px]:text-lg! sm:text-lg',
+  value: 'text-card leading-6',
   status: STAT_STATUS_TEXT_CLASS,
-  muted: 'text-[13px] text-text-theme-secondary',
+  muted: 'text-xs text-text-theme-secondary',
   /**
    * Word after a number ("22 dissipation", "3 walk"): full words in 13px
    * regular secondary text on the value line, the same size as the "t" after
@@ -38,7 +38,7 @@ const styles = {
    * keeps one height.
    */
   qualifier:
-    'ml-1 text-[13px] leading-[14px] font-normal text-text-theme-secondary whitespace-nowrap',
+    'ml-1 text-xs leading-[14px] font-normal text-text-theme-secondary whitespace-nowrap',
   box: 'flex min-w-0 flex-col items-center gap-0.5 text-center tabular-nums',
 } as const;
 
@@ -77,7 +77,7 @@ export function SimpleStat({
       title={title}
     >
       <span className={styles.label}>{label}</span>
-      <span className="flex flex-col items-stretch gap-[3px]">
+      <span className="flex flex-col items-stretch gap-[4px]">
         <span
           className={`${styles.value} ${workbenchStyles.budgetValue} ${styles.status[status]}`}
         >
@@ -141,10 +141,10 @@ export function MovementStat({
       title={label}
     >
       <span className={styles.label}>Movement</span>
-      <span className="flex flex-col items-stretch gap-[3px]">
+      <span className="flex flex-col items-stretch gap-[4px]">
         <span
           aria-hidden="true"
-          className={`${styles.value} ${workbenchStyles.budgetValue} ${styles.status.normal} flex items-baseline justify-center gap-1.5`}
+          className={`${styles.value} ${workbenchStyles.budgetValue} ${styles.status.normal} flex items-baseline justify-center gap-2`}
         >
           <span>
             <span data-testid="unit-info-stat-walk">{walk}</span>
@@ -239,7 +239,7 @@ export function BudgetStat({
       tabIndex={title ? 0 : undefined}
     >
       <span className={styles.label}>{label}</span>
-      <span className="flex flex-col items-stretch gap-[3px]">
+      <span className="flex flex-col items-stretch gap-[4px]">
         <span className="flex items-baseline justify-center gap-0.5">
           <span
             className={`${styles.value} ${workbenchStyles.budgetValue} ${styles.status[status]}`}

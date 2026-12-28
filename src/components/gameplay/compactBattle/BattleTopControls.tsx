@@ -8,25 +8,29 @@ import type { IBattlePanelControls } from './useBattlePanels';
 import { viewerSideOf } from '../GameplayLayout.types';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import { turnStage, turnInstruction } from '../turnSequence/turnPresentation';
-import { COMPACT_MAP_GROUPS, useBattleSurface } from './BattleSurface';
-import styles from './CompactBattle.module.css';
+import { battleStyles as styles } from './battleStyles';
+import {
+  BattleOutlet,
+  COMPACT_MAP_GROUPS,
+  useBattleSurface,
+} from './BattleSurface';
 import mapStyles from './MapTools.module.css';
 import { battlePanelTrigger } from './useBattlePanels';
 
 const toolIcons = {
   View: <AppIcon name="map" />,
   Terrain: <AppIcon name="terrain" />,
-  Targeting: <AppIcon name="encounter" className="size-5" />,
+  Targeting: <AppIcon name="aim" className="size-5" />,
 };
 
 /** Each mobile group owns the same row of actions until its next tap. */
-function BattleTools({
-  view,
-  panel,
-  show,
-  history,
-}: IBattlePanelControls & { readonly history: React.ReactNode }) {
-  const section = useBattleSurface()?.mapSection;
+function BattleTools({ view, panel, show }: IBattlePanelControls) {
+  const surface = useBattleSurface();
+  const section = surface?.mapSection;
+  const phone = surface?.phone;
+  const open =
+    panel === 'menu' ||
+    (phone && (panel === 'map' || panel === 'equipment' || panel === 'volley'));
   const menu = React.useRef<HTMLButtonElement>(null);
   const reading = view.layout?.eventLogCollapsed === false;
   const wasReading = React.useRef(reading);
@@ -37,27 +41,19 @@ function BattleTools({
       menu.current?.focus({ preventScroll: true });
     wasReading.current = reading;
   }, [panel, reading, view.serverBattle?.paused]);
-  return (
-    <div
-      className={`${mapStyles.parents} ${styles.roundTools}`}
-      role="group"
-      aria-label="Battle tools"
-      data-minimap-avoid
-    >
-      <button
-        type="button"
-        ref={menu}
-        data-map-fit-inset
-        data-testid="compact-menu"
-        {...battlePanelTrigger(panel, show)('menu')}
-        title="Battle menu"
-        aria-label="Battle menu"
-      >
-        <AppIcon name="menu" className="size-5" />
-      </button>
-      <div className={mapStyles.history} hidden={panel !== 'menu' && !reading}>
-        {history}
-      </div>
+  const tools = (
+    <>
+      {phone && (
+        <button
+          type="button"
+          data-testid="battle-equipment"
+          title="Unit actions"
+          aria-label="Unit actions"
+          {...battlePanelTrigger(panel, show)('equipment')}
+        >
+          <AppIcon name="settings" className="size-5" />
+        </button>
+      )}
       {COMPACT_MAP_GROUPS.map(
         (name) =>
           (!view.controls.view3d.active || name === 'View') && (
@@ -70,7 +66,9 @@ function BattleTools({
                   ? 'compact-map'
                   : 'compact-' + name.toLowerCase()
               }
-              data-map-panel-trigger={name === 'View' ? true : undefined}
+              data-map-panel-trigger={
+                !phone && name === 'View' ? true : undefined
+              }
               title={name === 'View' ? 'Map' : name}
               aria-label={name === 'View' ? 'Map' : name}
               aria-expanded={panel === 'map' && section === name}
@@ -81,6 +79,39 @@ function BattleTools({
             </button>
           ),
       )}
+    </>
+  );
+  return (
+    <div
+      className={
+        !phone
+          ? `${mapStyles.parents} ${styles.roundTools}`
+          : surface?.finished
+            ? // Beside the result, on glass of its own: there is no bar.
+              `${styles.phoneMenu} ${styles.pill}`
+            : styles.phoneMenu
+      }
+      role="group"
+      aria-label="Battle tools"
+      data-minimap-avoid
+    >
+      <button
+        type="button"
+        ref={menu}
+        data-map-fit-inset
+        data-testid="compact-menu"
+        data-map-panel-trigger={phone || undefined}
+        aria-controls="compact-battle-panel"
+        aria-expanded={!!open}
+        onClick={(event) =>
+          show(open && panel ? panel : 'menu', event.currentTarget, section)
+        }
+        title="Battle menu"
+        aria-label="Battle menu"
+      >
+        <AppIcon name="menu" className="size-5" />
+      </button>
+      {phone ? <BattleOutlet into="tools">{tools}</BattleOutlet> : tools}
     </div>
   );
 }
@@ -124,22 +155,21 @@ function PendingUnits({
         }}
       >
         <strong>{pending.length}</strong>{' '}
-        <span>{pending.length === 1 ? 'Unit' : 'Units'} Left</span>
+        {/* One short word at every size: the line covers the board. */}
+        <span>Left</span>
       </button>
     </span>
   );
 }
 
-/** One phase pill and right-edge tool column for all player battles. */
+/** Round, phase and right-edge tools for every player battle. */
 export function BattleTopControls({
   view,
   panel,
   show,
-  history,
-}: IBattlePanelControls & {
-  readonly history: React.ReactNode;
-}): React.ReactElement {
+}: IBattlePanelControls): React.ReactElement {
   const { session } = view;
+  const phone = useBattleSurface()?.phone;
   const state = session.currentState;
   const descriptionId = React.useId();
   const finished = state.status === GameStatus.Completed;
@@ -152,7 +182,12 @@ export function BattleTopControls({
   );
   const trigger = battlePanelTrigger(panel, show);
   return (
-    <div className={styles.row}>
+    <div
+      className={finished ? styles.row : `${styles.row} ${styles.turnRow}`}
+      data-testid={phone ? 'compact-round-bar' : undefined}
+    >
+      {/* The one painted line behind the parts of the bar. */}
+      {!finished && <span className={styles.plate} aria-hidden="true" />}
       {/* Round and phase head every battle; there is no page above them. */}
       <h1 className={styles.heading}>
         <button
@@ -160,46 +195,55 @@ export function BattleTopControls({
           data-testid="compact-status"
           data-map-fit-inset
           {...trigger('roster')}
-          className={styles.status}
+          className={
+            finished ? `${styles.status} ${styles.pill}` : styles.status
+          }
           data-minimap-avoid
-          title={instruction}
+          // The goal takes no room on the bar: it is here and in the open list.
+          title={
+            finished
+              ? instruction
+              : [instruction, `Goal: ${goal.label}`, goal.standing]
+                  .filter(Boolean)
+                  .join('\n')
+          }
+          // A result is read from its own words.
+          aria-label={
+            finished ? undefined : `Round ${state.turn} ${stage}, Turn Order`
+          }
           aria-describedby={descriptionId}
         >
-          <span>
-            <small data-testid="turn-number">Round {state.turn}</small>{' '}
+          <span className={finished ? undefined : styles.livePhase}>
+            <small data-testid="turn-number" className={styles.roundNumber}>
+              Round <b>{state.turn}</b>
+            </small>{' '}
             {finished && (
               <span aria-hidden="true" className={styles.resultDot}>
                 ·{' '}
               </span>
             )}
-            <strong data-testid="phase-name" title={instruction}>
-              {stage}
-            </strong>{' '}
-            {/* The open list has both in full. */}
-            {finished && (
-              <small>
-                <span className={styles.inspectUnits}>Inspect Units</span>
-                {panel === 'roster' && (
-                  <span className={styles.backToResult}>Back to Result</span>
-                )}
-              </small>
-            )}
-            {!finished && panel !== 'roster' && (
-              <small data-testid="battle-goal" title={goal.detail}>
-                {goal.label}
-              </small>
-            )}
-            {!finished && panel !== 'roster' && goal.standing && (
-              <small data-testid="battle-standing" title={goal.standing}>
-                {goal.standing}
-              </small>
-            )}
-            <span className="sr-only"> Turn order</span>
+            <span className={finished ? undefined : styles.phaseInfo}>
+              <strong data-testid="phase-name">{stage}</strong>{' '}
+              {/* The open list has both in full. */}
+              {finished && (
+                <small>
+                  <span className={styles.inspectUnits}>Inspect Units</span>
+                  {panel === 'roster' && (
+                    <span className={styles.backToResult}>Back to Result</span>
+                  )}
+                </small>
+              )}
+            </span>
+            {finished && <span className="sr-only"> Turn Order</span>}
           </span>
-          <AppIcon
-            name={panel === 'roster' ? 'chevron-up' : 'chevron-down'}
-            size="inline"
-          />
+          {/* The line of a battle in play has no room for an arrow: the open
+              list shows in the colour of its button. */}
+          {finished && (
+            <AppIcon
+              name={panel === 'roster' ? 'chevron-up' : 'chevron-down'}
+              size="inline"
+            />
+          )}
         </button>
         {view.serverBattle?.watching && !view.serverBattle.detailsAction && (
           <span className={styles.watching} data-map-fit-inset>
@@ -211,7 +255,7 @@ export function BattleTopControls({
       <span id={descriptionId} hidden>
         {view.phaseAdvanceControl?.disabledReason || instruction}
       </span>
-      <BattleTools view={view} panel={panel} show={show} history={history} />
+      <BattleTools view={view} panel={panel} show={show} />
     </div>
   );
 }

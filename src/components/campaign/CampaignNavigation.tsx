@@ -232,15 +232,15 @@ export function CampaignNavigation({
     variant: 'primary' | 'menu' = 'primary',
   ): React.ReactElement => {
     const isActive = currentPage === tab.id;
-    const primaryClassName = `flex items-center px-3 py-2 transition-colors max-sm:rounded max-sm:border-0 max-sm:text-sm sm:px-4 sm:py-3 pointer-coarse:min-h-11 ${
+    const primaryClassName = `flex items-center px-3 py-2 transition-colors max-sm:rounded-control max-sm:border-0 max-sm:text-sm sm:px-4 sm:py-3 pointer-coarse:min-h-11 ${
       isActive
         ? 'text-accent border-accent border-b-2 font-semibold max-sm:bg-accent/10'
-        : 'text-text-theme-secondary hover:text-text-theme-primary font-medium'
+        : 'text-text-theme-secondary hover:text-text-theme-primary font-normal'
     }`;
-    const menuClassName = `flex items-center rounded px-3 py-2 text-sm pointer-coarse:min-h-11 transition-colors ${
+    const menuClassName = `flex items-center rounded-control px-3 py-2 text-sm pointer-coarse:min-h-11 transition-colors ${
       isActive
         ? 'bg-accent/10 text-accent font-semibold'
-        : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-medium'
+        : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-normal'
     }`;
 
     return (
@@ -280,10 +280,10 @@ export function CampaignNavigation({
           aria-current={isActive ? 'true' : undefined}
           // A heading there, not a control.
           tabIndex={sections.open ? -1 : undefined}
-          className={`flex cursor-pointer list-none items-center gap-2 rounded px-3 py-2 text-sm transition-colors marker:content-none max-sm:pointer-events-none max-sm:bg-transparent max-sm:pb-0 max-sm:text-xs pointer-coarse:min-h-11 max-sm:pointer-coarse:min-h-0 [&::-webkit-details-marker]:hidden ${
+          className={`rounded-control flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm transition-colors marker:content-none max-sm:pointer-events-none max-sm:bg-transparent max-sm:pb-0 max-sm:text-xs pointer-coarse:min-h-11 max-sm:pointer-coarse:min-h-0 [&::-webkit-details-marker]:hidden ${
             isActive
               ? 'bg-accent/10 text-accent font-semibold'
-              : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-medium'
+              : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-normal'
           }`}
           data-testid={testId}
         >
@@ -294,7 +294,7 @@ export function CampaignNavigation({
             className="text-text-theme-secondary transition-transform group-open:rotate-180 max-sm:hidden"
           />
         </summary>
-        <div className="border-border-theme bg-surface-base absolute top-full left-0 z-30 mt-2 hidden min-w-56 flex-col gap-1 rounded-md border p-2 shadow-lg group-open:flex max-sm:static max-sm:mt-0 max-sm:grid-cols-2 max-sm:gap-0 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none max-sm:group-open:grid">
+        <div className="border-edge-box bg-surface-base rounded-control absolute top-full left-0 z-30 mt-2 hidden min-w-56 flex-col gap-1 border p-2 shadow-lg group-open:flex max-sm:static max-sm:mt-0 max-sm:grid-cols-2 max-sm:gap-0 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none max-sm:group-open:grid">
           {groupTabs.map((tab) => renderTab(tab, sections, 'menu'))}
         </div>
       </details>
@@ -306,7 +306,7 @@ export function CampaignNavigation({
 
   return (
     <div
-      className={`border-border-theme relative border-b max-sm:border-0 ${missionLaunch ? 'mb-3' : 'mb-6 max-sm:mb-4'} ${savesHere && !missionLaunch ? 'pt-5 md:pointer-fine:pt-0' : ''}`}
+      className={`border-edge-box relative border-b max-sm:border-0 ${missionLaunch ? 'mb-3' : 'mb-6 max-sm:mb-4'} ${savesHere && !missionLaunch ? 'pt-4 md:pointer-fine:pt-0' : ''}`}
     >
       {savesHere && (
         // The launch page reserves space only while a save needs attention.
@@ -398,7 +398,7 @@ export function CampaignNavigation({
             className={
               missionLaunch
                 ? 'text-text-theme-primary ml-auto inline-flex flex-wrap items-baseline gap-x-3 text-sm font-semibold max-sm:basis-full'
-                : 'border-accent text-accent bg-surface-deep/60 ml-auto inline-flex items-center rounded border px-1 py-1 text-xs leading-4 font-semibold tracking-normal uppercase max-sm:order-first max-sm:ml-0 max-sm:basis-full sm:px-3 sm:tracking-wider'
+                : 'border-accent text-accent bg-surface-deep/60 rounded-control ml-auto inline-flex items-center border px-1 py-1 text-xs leading-4 font-semibold tracking-normal uppercase max-sm:order-first max-sm:ml-0 max-sm:basis-full sm:px-3 sm:tracking-wider'
             }
             data-testid="coop-session-badge"
             aria-label={coopBadgeLabel}

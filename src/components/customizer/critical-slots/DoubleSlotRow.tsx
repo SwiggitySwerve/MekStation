@@ -60,7 +60,7 @@ function DoubleSlotContextMenu({
 }: DoubleSlotContextMenuProps): React.ReactElement {
   return (
     <SlotContextMenuShell x={x} y={y} menuHeight={120} onClose={onClose}>
-      <div className="border-border-theme-subtle text-text-theme-secondary max-w-[200px] truncate border-b px-3 py-1 text-xs">
+      <div className="border-edge-box text-text-theme-secondary max-w-[200px] truncate border-b px-3 py-1 text-xs">
         {primaryName}
         {secondaryName && ` + ${secondaryName}`}
       </div>
@@ -70,7 +70,7 @@ function DoubleSlotContextMenu({
             onUnpair();
             onClose();
           }}
-          className="text-accent hover:bg-surface-raised w-full px-3 py-1.5 text-left text-sm transition-colors pointer-coarse:min-h-11"
+          className="text-accent hover:bg-surface-raised w-full px-3 py-1 text-left text-sm transition-colors pointer-coarse:min-h-11"
         >
           Unpair
         </button>
@@ -80,7 +80,7 @@ function DoubleSlotContextMenu({
           onUnassign();
           onClose();
         }}
-        className="text-accent hover:bg-surface-raised w-full px-3 py-1.5 text-left text-sm transition-colors pointer-coarse:min-h-11"
+        className="text-accent hover:bg-surface-raised w-full px-3 py-1 text-left text-sm transition-colors pointer-coarse:min-h-11"
       >
         Unassign All
       </button>
@@ -234,7 +234,7 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
         <div
           role="gridcell"
           tabIndex={0}
-          className={`focus-visible:ring-accent my-0.5 flex items-stretch rounded-sm border transition-all focus-visible:ring-2 ${selectionClasses} ${sizeClasses}`}
+          className={`focus-visible:ring-accent rounded-tag my-0.5 flex items-stretch border transition-all focus-visible:ring-2 ${selectionClasses} ${sizeClasses}`}
           onClick={onClick}
           onDoubleClick={() => handleDoubleSlotDoubleClick(removeState)}
           onContextMenu={(e) =>
@@ -255,11 +255,11 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
           {/* Primary half */}
           <div
             style={getSlotColorStyle(primary)}
-            className={`border-border-theme flex min-w-0 flex-1 items-center border-r border-dashed pr-1 ${getSlotContentClasses(primary)}`}
+            className={`border-edge-box flex min-w-0 flex-1 items-center border-r border-dashed pr-1 ${getSlotContentClasses(primary)}`}
           >
             <span
               aria-hidden="true"
-              className="mr-1 text-sm text-inherit tabular-nums lg:pointer-fine:text-[13px]"
+              className="mr-1 text-sm text-inherit tabular-nums lg:pointer-fine:text-xs"
             >
               {primary.index + 1}
             </span>
@@ -274,7 +274,7 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
           >
             <span
               aria-hidden="true"
-              className="mr-1 text-sm text-inherit tabular-nums lg:pointer-fine:text-[13px]"
+              className="mr-1 text-sm text-inherit tabular-nums lg:pointer-fine:text-xs"
             >
               {secondary.index + 1}
             </span>
@@ -310,7 +310,7 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
         tabIndex={0}
         draggable={canDrag}
         style={getSlotColorStyle(primary)}
-        className={`focus-visible:ring-accent my-0.5 flex items-center rounded-sm border transition-all focus-visible:ring-2 ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${containerClasses} ${selectionClasses} ${sizeClasses} ${getMergedSlotClasses(primary)}`}
+        className={`focus-visible:ring-accent rounded-tag my-0.5 flex items-center border transition-all focus-visible:ring-2 ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${containerClasses} ${selectionClasses} ${sizeClasses} ${getMergedSlotClasses(primary)}`}
         onClick={onClick}
         onDoubleClick={() => handleDoubleSlotDoubleClick(removeState)}
         onContextMenu={(e) => handleDoubleSlotContextMenu(e, contextMenuState)}
@@ -336,7 +336,7 @@ export const DoubleSlotRow = memo(function DoubleSlotRow({
         {!isMultiSlotEquipment(primary) && (
           <span
             aria-hidden="true"
-            className="mr-1 w-4 flex-shrink-0 pr-1 text-right text-sm text-inherit tabular-nums lg:pointer-fine:text-[13px]"
+            className="mr-1 w-4 flex-shrink-0 pr-1 text-right text-sm text-inherit tabular-nums lg:pointer-fine:text-xs"
           >
             {primary.index + 1}
           </span>

@@ -95,7 +95,7 @@ function FileSelectionStep({
 
   return (
     <div
-      className="border-border-theme-strong hover:border-border-theme-strong cursor-pointer rounded-lg border-2 border-dashed p-8 text-center transition-colors"
+      className="border-edge-press hover:border-border-theme-strong rounded-box cursor-pointer border-2 border-dashed p-8 text-center transition-colors"
       onClick={() => fileInputRef.current?.click()}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
@@ -145,8 +145,8 @@ function PreviewStep({
 
   return (
     <div className="space-y-4">
-      <div className="bg-surface-raised rounded-lg p-4">
-        <h3 className="text-text-theme-primary mb-2 font-medium">
+      <div className="bg-surface-raised rounded-box p-4">
+        <h3 className="text-text-theme-primary mb-2 font-semibold">
           Bundle Preview
         </h3>
         <dl className="space-y-1 text-sm">
@@ -206,7 +206,7 @@ function CompleteStep({ result }: CompleteStepProps): React.ReactElement {
         className="mb-4 text-green-400"
         aria-hidden="true"
       />
-      <h3 className="text-text-theme-primary mb-2 font-medium">
+      <h3 className="text-text-theme-primary mb-2 font-semibold">
         Import Complete
       </h3>
       <div className="text-text-theme-secondary space-y-1">
@@ -259,9 +259,9 @@ function ConflictResolver({
         {resolutions.map((conflict, index) => (
           <div
             key={conflict.bundleItemId}
-            className="bg-surface-raised rounded-lg p-3"
+            className="bg-surface-raised rounded-control p-3"
           >
-            <div className="text-text-theme-primary mb-2 font-medium">
+            <div className="text-text-theme-primary mb-2 font-normal">
               {conflict.bundleItemName}
             </div>
             <div className="text-text-theme-secondary mb-2 text-sm">

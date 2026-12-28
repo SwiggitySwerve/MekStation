@@ -12,10 +12,22 @@ import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 import { SoloOperationsScreen } from '../SoloOperationsScreen';
 
 jest.mock('@/components/gameplay/soloBattle/SoloBattleBoard', () => ({
-  SoloBattleBoard: ({ onAction, busy }: ISoloBattleBoardProps) => (
-    <button disabled={busy} onClick={() => onAction({ kind: 'AdvancePhase' })}>
-      Propose action
-    </button>
+  SoloBattleBoard: ({
+    onAction,
+    busy,
+    campaignControls,
+    notice,
+  }: ISoloBattleBoardProps) => (
+    <>
+      <button
+        disabled={busy}
+        onClick={() => onAction({ kind: 'AdvancePhase' })}
+      >
+        Propose action
+      </button>
+      {notice}
+      {campaignControls}
+    </>
   ),
 }));
 jest.mock('@/components/gameplay/soloReview/SoloBattleReview', () => ({

@@ -108,13 +108,15 @@ export function isChosenTarget(token: IUnitToken, id: string | null): boolean {
   return id !== null && token.unitId === id && !token.isDestroyed;
 }
 
+const SELECTED_PRIORITY = 0;
+
 /** Lower places first: selected, active, primary then secondary target. */
 export function tabletopLabelPriority(
   token: IUnitToken,
   focus?: string | null,
 ): number {
   if (focus === token.unitId) return -1;
-  if (token.isSelected) return 0;
+  if (token.isSelected) return SELECTED_PRIORITY;
   if (token.isDestroyed) return 5;
   if (token.isActiveUnit) return 1;
   if (token.isActiveTarget) return 2;
@@ -297,19 +299,33 @@ export function layoutTabletopScene(
     let placement: ILabelPlacement | null = null;
     if (keepouts.length > 0) {
       const box = modelRects.get(item.id)!;
-      placement = preferredNamedPlacement(
-        candidates,
-        rectFor,
-        (rect, detail) => fits(rect, detail) && !meetsKeepout(rect),
-        keepouts,
-        place,
-        (!!item.protectCosts || (!!item.focused && !!item.interactive)) &&
-          viewport !== null,
-        metrics.nearbyNames,
-        item.interactive && viewport ? routed(viewport) : undefined,
-        keepouts.some((keepout) => rectInside(box, keepout, 0)),
-        lanes,
-      );
+      const findName = (nearbyNames: boolean) =>
+        preferredNamedPlacement(
+          candidates,
+          rectFor,
+          (rect, detail) => fits(rect, detail) && !meetsKeepout(rect),
+          keepouts,
+          place,
+          (!!item.protectCosts || (!!item.focused && !!item.interactive)) &&
+            viewport !== null,
+          nearbyNames,
+          item.interactive && viewport ? routed(viewport) : undefined,
+          keepouts.some((keepout) => rectInside(box, keepout, 0)),
+          lanes,
+        );
+      placement = findName(!!metrics.nearbyNames);
+      if (
+        metrics.nearbyNames &&
+        item.protectCosts &&
+        item.interactive &&
+        item.priority === SELECTED_PRIORITY &&
+        !placement?.plate
+      ) {
+        // A solid ring of prices leaves no route for a leader. The selected
+        // piece and its focus button share a gold outline, so keep the
+        // button in the nearest clear lane even without a connector.
+        placement = findName(false) ?? placement;
+      }
     }
     // The live search already tried clear direction chips. If even a chip
     // cannot fit, retain the model's own facing dart instead of painting

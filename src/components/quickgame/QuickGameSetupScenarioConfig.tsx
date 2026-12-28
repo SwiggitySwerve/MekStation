@@ -73,7 +73,7 @@ function DifficultyControl({
   return (
     <div>
       <label
-        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        className="text-text-theme-secondary mb-2 block text-sm font-normal"
         htmlFor="quick-game-difficulty"
       >
         Difficulty
@@ -93,7 +93,7 @@ function DifficultyControl({
         />
         <div className="text-text-theme-muted flex justify-between text-xs">
           <span>Easy</span>
-          <span className="font-medium text-cyan-400">
+          <span className="font-normal text-cyan-400">
             {DIFFICULTY_LABELS[difficulty] ?? 'Normal'} (
             {(difficulty * 100).toFixed(0)}% BV)
           </span>
@@ -111,7 +111,7 @@ function BiomeControl({
   return (
     <div>
       <label
-        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        className="text-text-theme-secondary mb-2 block text-sm font-normal"
         htmlFor="quick-game-biome"
       >
         Biome (optional)
@@ -135,7 +135,7 @@ function ScenarioTypeControl({
   return (
     <div>
       <label
-        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        className="text-text-theme-secondary mb-2 block text-sm font-normal"
         htmlFor="quick-game-scenario-select"
       >
         Scenario Type
@@ -166,7 +166,7 @@ function AiTierControl({
   return (
     <div>
       <label
-        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        className="text-text-theme-secondary mb-2 block text-sm font-normal"
         htmlFor="quick-game-ai-tier-select"
       >
         AI Tier
@@ -193,7 +193,7 @@ function BattleModifiersControl({
   return (
     <div>
       <label
-        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        className="text-text-theme-secondary mb-2 block text-sm font-normal"
         htmlFor="quick-game-modifier-count"
       >
         Battle Modifiers
@@ -315,7 +315,7 @@ function ForceSummaryCard({
   return (
     <Card className="bg-surface-base/50 mb-6">
       <div className="p-4">
-        <h3 className="text-text-theme-secondary mb-2 text-sm font-medium">
+        <h3 className="text-text-theme-secondary mb-2 text-sm font-semibold">
           Force Summary
         </h3>
         <div className="grid grid-cols-2 gap-4 text-sm">
@@ -373,7 +373,7 @@ export function ScenarioConfigStep(): React.ReactElement {
   return (
     <div className="mx-auto max-w-2xl p-4">
       <div className="mb-6">
-        <h2 className="text-text-theme-primary mb-2 text-xl font-semibold">
+        <h2 className="text-text-theme-primary text-section mb-2">
           Configure Scenario
         </h2>
         <p className="text-text-theme-muted text-sm">

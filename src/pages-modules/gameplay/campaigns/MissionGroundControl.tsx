@@ -49,7 +49,8 @@ export function MissionGroundControl({
     <>
       <Disclosure
         title={`Ground · ${ground ? groundWords(ground) : own}`}
-        className="border-border-theme-subtle max-w-xl rounded border"
+        frame="box"
+        className="max-w-xl"
         data-testid="coop-mission-ground"
       >
         <div className="space-y-3">

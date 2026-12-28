@@ -135,8 +135,8 @@ export function QuickResolveLauncher({
                 disabled={isRunning}
                 className={
                   runCount === count
-                    ? 'rounded-md border border-blue-500 bg-blue-600/30 px-4 py-2 text-sm font-medium text-white'
-                    : 'border-border-theme bg-surface-base text-text-theme-secondary hover:bg-surface-raised rounded-md border px-4 py-2 text-sm font-medium'
+                    ? 'rounded-control border border-blue-500 bg-blue-600/30 px-4 py-2 text-sm font-normal text-white'
+                    : 'border-edge-press bg-surface-base text-text-theme-secondary hover:bg-surface-raised rounded-control border px-4 py-2 text-sm font-normal'
                 }
                 data-testid={`quick-resolve-runs-${count}`}
               >
@@ -167,7 +167,7 @@ export function QuickResolveLauncher({
         )}
 
         {error && (
-          <div className="rounded-md border border-red-600/30 bg-red-900/20 p-3 text-sm text-red-400">
+          <div className="rounded-control border border-red-600/30 bg-red-900/20 p-3 text-sm text-red-400">
             {error}
           </div>
         )}
@@ -181,7 +181,7 @@ export function QuickResolveLauncher({
             <div className="flex justify-end">
               <Link
                 href={fullPageHref}
-                className="text-sm font-medium text-blue-400 hover:text-blue-300"
+                className="text-sm font-normal text-blue-400 hover:text-blue-300"
                 data-testid="quick-resolve-view-full-link"
               >
                 Open full Quick Sim page

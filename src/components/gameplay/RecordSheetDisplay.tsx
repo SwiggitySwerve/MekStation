@@ -24,6 +24,7 @@ import { shownHits } from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
+import { SheetNavigation } from './compactBattle/SheetNavigation';
 import { PendingPilotingChecks } from './PendingPilotingChecks';
 import {
   projectRecordSheetLocations,
@@ -37,15 +38,11 @@ import {
   LocationRows,
   SheetHeading,
   SpecialPilotAbilitiesSection,
+  WeaponTable,
 } from './RecordSheetPanels.sections';
-import {
-  SHEET_LABEL,
-  SHEET_NUMBER,
-  SHEET_TONE,
-} from './RecordSheetPanels.styles';
+import { SHEET_NUMBER, SHEET_TONE } from './RecordSheetPanels.styles';
 import { ShockSigns } from './ShockSigns';
 import { smallUnitKind, SmallUnitStatus } from './SmallUnitStatus';
-import { WeaponRow } from './WeaponRow';
 
 // =============================================================================
 // Types
@@ -88,10 +85,8 @@ export interface RecordSheetDisplayProps {
    */
   side?: GameSide;
   /**
-   * Per `add-interactive-combat-core-ui` § 8: Special Pilot Abilities
-   * for this unit. Empty array → "No SPAs" placeholder; `undefined`
-   * → same as empty so callers that don't project SPAs see the same
-   * placeholder (conservative default).
+   * Special Pilot Abilities for this unit. An absent or empty list
+   * shows "None" beside the heading.
    */
   spas?: readonly IPilotSpaSummary[];
   /**
@@ -208,173 +203,168 @@ export function RecordSheetDisplay({
       className={`${SHEET_TONE.panel} ${SHEET_TONE.text} overflow-y-auto px-3 py-3 text-sm ${className}`}
       data-testid="record-sheet"
     >
-      {/* Header — per § 4.2 shows name, designation and side badge. The
-          side badge uses the allied cyan / opponent coral pairing so the
-          selected-unit → token visual link is preserved. */}
-      <RecordSheetHeader
-        unitName={unitName}
-        designation={designation}
-        destroyed={state.destroyed}
-        locations={locations}
-        side={side}
-      />
-
-      {systems.length > 0 && (
-        <p className="mt-2 text-xs font-medium" data-testid="unit-systems">
-          {systems.join(' · ')}
-        </p>
-      )}
-      <ShockSigns unit={state} />
-
-      {small ? (
-        <div className="mt-3">
-          <p className="mb-2 text-xs">Gunnery {gunnery}</p>
-          <SmallUnitStatus
-            state={state}
-            maxArmor={maxArmor}
-            armorPerTrooper={armorPerTrooper}
+      <SheetNavigation
+        small={!!small}
+        armed={weapons.length > 0}
+        identity={(range) => (
+          <RecordSheetHeader
+            armorRange={range}
+            unitName={unitName}
+            designation={designation}
+            destroyed={state.destroyed}
+            locations={locations}
+            side={side}
           />
-        </div>
-      ) : (
-        <>
-          {/* Live status: pilot and heat share one instrument card,
-            separated by a fine divider instead of two stacked cards. A unit
-            without a heat scale has no heat block. */}
-          <div
-            className={`mt-3 overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
-          >
-            <SheetHeading className="px-3 pt-2">
-              {crew || state.crewType ? 'Crew' : 'Pilot'}
-            </SheetHeading>
-            <PilotStatus
-              name={pilotName}
-              gunnery={gunnery}
-              piloting={piloting}
-              pilotHitCount={unitEvents.pilotHitCount}
-              wounds={shownHits(state)}
-              conscious={state.pilotConscious}
-              crew={crew}
-              several={state.crewType !== undefined}
-            />
-            {tracksHeat(state) && (
-              <div className={`border-t ${SHEET_TONE.border}`}>
-                <SheetHeading
-                  className="px-3 pt-2"
-                  aside={
-                    <span data-testid="record-sheet-heat-sinks">
-                      {heatSinks} sinks
-                    </span>
-                  }
+        )}
+      >
+        {(active, names) => (
+          <>
+            <div hidden={active !== null && active !== 'armor'}>
+              {systems.length > 0 && (
+                <p
+                  className="mt-2 text-xs font-medium"
+                  data-testid="unit-systems"
                 >
-                  Heat
-                </SheetHeading>
-                <SimpleHeatDisplay
-                  heat={state.heat}
-                  toCome={heatToCome}
-                  heatSinks={heatDissipation}
-                  lifeSupportHits={state.componentDamage?.lifeSupport ?? 0}
-                  slowed={state.combatState?.kind !== 'aero'}
+                  {systems.join(' · ')}
+                </p>
+              )}
+              <ShockSigns unit={state} />
+
+              {small && (
+                <div className="mt-3">
+                  <p className="mb-2 text-xs">Gunnery {gunnery}</p>
+                  <SmallUnitStatus
+                    state={state}
+                    maxArmor={maxArmor}
+                    armorPerTrooper={armorPerTrooper}
+                  />
+                </div>
+              )}
+            </div>
+            <div hidden={active !== null && active !== 'details'}>
+              {!small && (
+                <>
+                  {/* The pilot and heat share one card when the unit tracks heat. */}
+                  <div
+                    className={`${active ? '' : 'mt-3'} overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+                  >
+                    <SheetHeading className="px-3 pt-2">
+                      {crew || state.crewType ? 'Crew' : 'Pilot'}
+                    </SheetHeading>
+                    <PilotStatus
+                      name={pilotName}
+                      gunnery={gunnery}
+                      piloting={piloting}
+                      pilotHitCount={unitEvents.pilotHitCount}
+                      wounds={shownHits(state)}
+                      conscious={state.pilotConscious}
+                      crew={crew}
+                      several={state.crewType !== undefined}
+                    />
+                    {tracksHeat(state) && (
+                      <div className={`border-t ${SHEET_TONE.border}`}>
+                        <SheetHeading
+                          className="px-3 pt-2"
+                          aside={
+                            <span data-testid="record-sheet-heat-sinks">
+                              {heatSinks} sinks
+                            </span>
+                          }
+                        >
+                          Heat
+                        </SheetHeading>
+                        <SimpleHeatDisplay
+                          heat={state.heat}
+                          toCome={heatToCome}
+                          heatSinks={heatDissipation}
+                          lifeSupportHits={
+                            state.componentDamage?.lifeSupport ?? 0
+                          }
+                          slowed={state.combatState?.kind !== 'aero'}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-3 empty:hidden [&>section]:mb-0">
+                    <PendingPilotingChecks checks={state.pendingPSRs ?? []} />
+                  </div>
+                </>
+              )}
+              <SpecialPilotAbilitiesSection spas={spas} />
+            </div>
+            {/* Per-location hit counts drive the armor and structure flashes. */}
+            {!small && (
+              <div
+                className="mt-3"
+                tabIndex={-1}
+                hidden={active !== null && active !== 'armor'}
+                data-armor-table={locations.status === 'available' || undefined}
+                data-testid="armor-structure-section"
+              >
+                {!active && (
+                  <SheetHeading>
+                    {locations.status === 'available' &&
+                    locations.structuralIntegrity
+                      ? 'Armor'
+                      : 'Armor / Structure'}
+                  </SheetHeading>
+                )}
+                <LocationRows
+                  locations={locations}
+                  damageHitsByLocation={unitEvents.damageHitsByLocation}
                 />
               </div>
             )}
-          </div>
 
-          <div className="mt-3 empty:hidden [&>section]:mb-0">
-            <PendingPilotingChecks checks={state.pendingPSRs ?? []} />
-          </div>
-
-          {/* Armor/Structure — per task 2.4: each row receives a
-            per-location `damageHitCount` sourced from the projected
-            DamageApplied events. Incrementing the count drives the
-            sequential armor → structure flash animation. */}
-          <div
-            className="mt-3"
-            tabIndex={-1}
-            data-armor-table={locations.status === 'available' || undefined}
-            data-testid="armor-structure-section"
-          >
-            <SheetHeading>
-              {locations.status === 'available' && locations.structuralIntegrity
-                ? 'Armor'
-                : 'Armor / Structure'}
-            </SheetHeading>
-            <LocationRows
-              locations={locations}
-              damageHitsByLocation={unitEvents.damageHitsByLocation}
+            <WeaponTable
+              weapons={weapons}
+              isQuad={state.isQuad}
+              names={names}
+              hidden={active !== null && active !== 'weapons'}
             />
-          </div>
-        </>
-      )}
 
-      {/* Weapons */}
-      <div className="mt-3" data-testid="weapons-section">
-        <SheetHeading>Weapons</SheetHeading>
-        <div
-          className={`overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
-        >
-          <div
-            data-weapon-headings
-            className={`hidden items-center px-2.5 py-1.5 md:flex ${SHEET_LABEL}`}
-          >
-            <span className="flex-1">Weapon</span>
-            <span className="w-16" title="Location">
-              Loc
-            </span>
-            <span className="w-8 text-center">Heat</span>
-            <span className="w-8 text-center" title="Damage">
-              Dmg
-            </span>
-            <span className="w-20" title="Short, Medium and Long Range">
-              S/M/L
-            </span>
-            <span className="w-20 text-right">Ammo</span>
-          </div>
-          {weapons.map((weapon) => (
-            <WeaponRow key={weapon.id} weapon={weapon} isQuad={state.isQuad} />
-          ))}
-        </div>
-      </div>
+            <div hidden={active !== null && active !== 'details'}>
+              {/* The state's quirks: empty in a battle played without them. */}
+              <UnitQuirkSummary
+                collapsible
+                className="mt-3"
+                quirks={state.unitQuirks}
+                weaponQuirks={state.weaponQuirks}
+                weaponLabel={(id) => {
+                  const weapon = weapons.find((item) => item.id === id);
+                  if (!weapon) return undefined;
+                  const { full } = recordSheetWeaponLocationLabels(
+                    weapon.location,
+                    state.isQuad,
+                  );
+                  return `${weapon.name} — ${full}`;
+                }}
+              />
 
-      {/* SPAs — per § 8: list each Special Pilot Ability with a
-          description tooltip; empty list shows the "No SPAs"
-          placeholder so the panel never renders an orphan header. */}
-      <SpecialPilotAbilitiesSection spas={spas} />
-
-      {/* The state's quirks: empty in a battle played without them. */}
-      <UnitQuirkSummary
-        className="mt-3"
-        quirks={state.unitQuirks}
-        weaponQuirks={state.weaponQuirks}
-        weaponLabel={(id) => {
-          const weapon = weapons.find((item) => item.id === id);
-          if (!weapon) return undefined;
-          const { full } = recordSheetWeaponLocationLabels(
-            weapon.location,
-            state.isQuad,
-          );
-          return `${weapon.name} — ${full}`;
-        }}
-      />
-
-      {/* Movement info */}
-      <div
-        className={`mt-3 border-t pt-2 text-xs ${SHEET_TONE.border} ${SHEET_TONE.muted}`}
-        data-testid="movement-info"
-      >
-        <span>Movement this turn: </span>
-        <strong
-          className={`font-semibold ${SHEET_TONE.textStrong}`}
-          data-testid="movement-type"
-        >
-          {state.movementThisTurn}
-        </strong>
-        {state.hexesMovedThisTurn > 0 && (
-          <span data-testid="hexes-moved" className={SHEET_NUMBER}>
-            {' '}
-            ({plural(state.hexesMovedThisTurn, 'hex', 'hexes')})
-          </span>
+              {/* Movement info */}
+              <div
+                className={`mt-3 border-t pt-2 text-xs ${SHEET_TONE.border} ${SHEET_TONE.muted}`}
+                data-testid="movement-info"
+              >
+                <span>Movement this turn: </span>
+                <strong
+                  className={`font-semibold ${SHEET_TONE.textStrong}`}
+                  data-testid="movement-type"
+                >
+                  {state.movementThisTurn}
+                </strong>
+                {state.hexesMovedThisTurn > 0 && (
+                  <span data-testid="hexes-moved" className={SHEET_NUMBER}>
+                    {' '}
+                    ({plural(state.hexesMovedThisTurn, 'hex', 'hexes')})
+                  </span>
+                )}
+              </div>
+            </div>
+          </>
         )}
-      </div>
+      </SheetNavigation>
     </section>
   );
 }

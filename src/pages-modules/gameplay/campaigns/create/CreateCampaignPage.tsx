@@ -339,7 +339,6 @@ export default function CreateCampaignPage(): React.ReactElement {
     <PageLayout
       title="New Campaign"
       subtitle="Set up a multi-mission operation"
-      maxWidth="wide"
       onBack={handleCancel}
       backLabel="Back to Campaigns"
     >
@@ -356,7 +355,7 @@ export default function CreateCampaignPage(): React.ReactElement {
         {soloPanels[currentStep]}
       </div>
 
-      <Notice className="mx-auto mb-6 max-w-3xl" data-testid="name-error">
+      <Notice className="mb-6 max-w-3xl" data-testid="name-error">
         {localError}
       </Notice>
 

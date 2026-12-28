@@ -27,7 +27,7 @@ export function StarmapFactionLegend({
   return (
     <div className="text-text-theme-primary absolute top-3 right-3 text-xs">
       {isOpen ? (
-        <div className="border-border-theme/80 bg-surface-deep/90 rounded border p-3 shadow-lg">
+        <div className="border-edge-box bg-surface-deep/90 rounded-control border p-3 shadow-lg">
           <button
             type="button"
             onClick={() => onToggle(false)}
@@ -54,7 +54,7 @@ export function StarmapFactionLegend({
         <button
           type="button"
           onClick={() => onToggle(true)}
-          className="border-border-theme/80 bg-surface-deep/90 text-text-theme-primary hover:bg-surface-base rounded border px-3 py-1.5 font-semibold shadow-lg transition-colors pointer-coarse:min-h-11"
+          className="border-edge-press bg-surface-deep/90 text-text-theme-primary hover:bg-surface-base rounded-control border px-3 py-1 font-semibold shadow-lg transition-colors pointer-coarse:min-h-11"
           data-testid="starmap-legend-toggle"
           aria-expanded="false"
         >
@@ -66,7 +66,7 @@ export function StarmapFactionLegend({
 }
 
 const BUTTON_CLASS =
-  'bg-surface-base text-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center rounded p-2 text-xs font-semibold shadow-lg transition-colors';
+  'bg-surface-base text-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center rounded-control p-2 text-xs font-semibold shadow-lg transition-colors';
 
 export function StarmapZoomControls({
   zoom,
@@ -81,7 +81,7 @@ export function StarmapZoomControls({
       data-testid="zoom-controls"
     >
       <span
-        className="bg-surface-base/90 text-text-theme-primary rounded px-2 py-1 text-xs shadow-lg"
+        className="bg-surface-base/90 text-text-theme-primary rounded-tag px-2 py-1 text-xs shadow-lg"
         data-testid="starmap-detail-status"
       >
         Zoom {(zoom * 100).toFixed(0)}%

@@ -84,7 +84,7 @@ export function PendingOutcomesBanner({
       </p>
       {errorCount > 0 && (
         <p
-          className="mt-1 text-sm font-medium text-red-300"
+          className="mt-1 text-sm font-normal text-red-300"
           data-testid="pending-outcomes-error-count"
         >
           {errorCount} outcome{errorCount === 1 ? '' : 's'} failed to apply —

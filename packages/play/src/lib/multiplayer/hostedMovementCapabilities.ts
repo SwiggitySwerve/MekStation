@@ -12,8 +12,8 @@ import type { IAdaptedUnit } from '@/engine/types';
  * without a capability; the planner then shows its unavailable fallback.
  * Runtime effects (damage, heat, prone) are applied later by the planner.
  */
-import type { NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+import type { IMovementCapability } from '@/types/gameplay';
 import type {
   GameSide,
   IGameSession,
@@ -23,6 +23,12 @@ import type {
 import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 import { logger } from '@/utils/logger';
+
+/** Movement by unit id; the hosted wire does not carry it. */
+export type NetworkedMovementCapabilities = ReadonlyMap<
+  string,
+  IMovementCapability
+>;
 
 /**
  * What the viewer knows about assigned campaign copies. `none`: the match
@@ -67,12 +73,12 @@ const refuseLiveCustomRead = (): null => null;
 /** A viewer's side, or all of them for one who holds several. */
 export type ViewerSides = GameSide | readonly GameSide[] | null;
 
-/** The viewer's own opening units in an alternating battle; else none. */
+/** The viewer's own opening units, in every hosted battle. */
 export function hostedOpeningUnits(
   session: IGameSession,
   viewer: ViewerSides,
 ): readonly IGameUnit[] {
-  if (!viewer || !session.currentState.sequencedTurns) return [];
+  if (!viewer) return [];
   const sides = [viewer].flat();
   return session.units.filter((entry) => sides.includes(entry.side));
 }

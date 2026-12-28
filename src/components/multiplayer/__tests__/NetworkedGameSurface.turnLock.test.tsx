@@ -321,16 +321,18 @@ describe.each(ORDERS)('hosted shooting lock, $name', (order) => {
   describe.each(STREAMS)('%s', (_label, streamFor) => {
     describe.each(SEATS_UNDER_TEST)('%s seat', (_seat, viewer) => {
       it('offers no lock after the first activation; only the trailer gets orders', () => {
-        renderSeat(streamFor(afterFirst.events, viewer), viewer);
+        const send = renderSeat(streamFor(afterFirst.events, viewer), viewer);
         expect(lockButton()).toBeNull();
-        expect(screen.queryByTestId('advance-phase-button')).toBeNull();
+        const waiting = screen.queryByRole('button', { name: /^Waiting for/ });
         if (viewer === trailer) {
           expect(
             screen.getByRole('button', { name: 'Pass Activation' }),
           ).toBeEnabled();
-          expect(screen.queryByTestId('waiting-for-opponent')).toBeNull();
+          expect(waiting).toBeNull();
         } else {
-          expect(screen.getByTestId('waiting-for-opponent')).toBeVisible();
+          expect(waiting).toHaveAttribute('aria-disabled', 'true');
+          fireEvent.click(waiting!);
+          expect(send).not.toHaveBeenCalled();
           expect(
             screen.queryByRole('button', { name: 'Pass Activation' }),
           ).toBeNull();
@@ -351,14 +353,11 @@ describe.each(ORDERS)('hosted shooting lock, $name', (order) => {
         const lock = lockButton();
         expect(lock).not.toBeNull();
         expect(lock).toBeEnabled();
-        expect(lock).toHaveAttribute('data-testid', 'advance-phase-button');
-        expect(screen.queryByTestId('waiting-for-opponent')).toBeNull();
+        expect(lock).toHaveAttribute('data-testid', 'sp-advance-phase-button');
         expect(
           screen.queryByRole('button', { name: 'Pass Activation' }),
         ).toBeNull();
-        expect(
-          screen.queryByRole('button', { name: 'Declare all available shots' }),
-        ).toBeNull();
+        expect(screen.queryByTestId('volley-fire-button')).toBeNull();
         fireEvent.click(lock!);
         expect(send).toHaveBeenCalledTimes(1);
         expect(toServerIntent(send.mock.calls[0][0])).toMatchObject({
@@ -474,16 +473,16 @@ describe.each([
 
         const send = renderSeat(events, viewer);
         expect(lockButton()).toBeNull();
-        expect(
-          screen.queryByRole('button', { name: 'Declare all available shots' }),
-        ).toBeNull();
+        expect(screen.queryByTestId('volley-fire-button')).toBeNull();
         expect(
           screen.queryByRole('button', { name: 'Pass Activation' }),
         ).toBeNull();
-        expect(screen.queryByTestId('waiting-for-opponent')).toBeNull();
         const resolve = screen.getByRole('button', { name: 'Resolve Melee' });
         expect(resolve).toBeEnabled();
-        expect(resolve).toHaveAttribute('data-testid', 'advance-phase-button');
+        expect(resolve).toHaveAttribute(
+          'data-testid',
+          'sp-advance-phase-button',
+        );
         fireEvent.click(resolve);
         expect(send).toHaveBeenCalledTimes(1);
         expect(toServerIntent(send.mock.calls[0][0])).toMatchObject({

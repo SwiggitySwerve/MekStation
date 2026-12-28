@@ -26,7 +26,6 @@ import {
   PhysicalAttackPreview,
 } from '../PhysicalAttackPanel.preview';
 import { PhysicalAttackPlanView } from '../PhysicalAttackPlanView';
-import { physicalAction } from '../soloBattle/soloBattleBoard.model';
 
 interface IMeleeDraft {
   readonly key: string;
@@ -49,6 +48,18 @@ interface IServerMelee {
     byTarget: Readonly<Record<string, readonly IPhysicalAttackOption[]>>,
   ) => React.ReactElement;
 }
+
+const physicalAction = (
+  attackerId: string,
+  targetId: string,
+  { attackType, limb }: IPhysicalAttackOption,
+) => ({
+  kind: 'Physical' as const,
+  attackerId,
+  targetId,
+  attackType,
+  ...(limb ? { limb } : {}),
+});
 
 /** Undefined outside the physical phase, or when no unit can act. */
 export function useServerMelee({

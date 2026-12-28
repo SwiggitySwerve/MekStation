@@ -188,9 +188,8 @@ const choose = (name: RegExp) =>
     within(screen.getByRole('menu')).getByRole('menuitem', { name }),
   );
 
-/** Picks walk in the orders panel and locks the drafted move in. */
+/** Picks walk among the speeds and locks the drafted move in. */
 function lockInWalk() {
-  fireEvent.click(screen.getByTestId('compact-orders'));
   fireEvent.click(screen.getByTestId('budget-option-walk'));
   fireEvent.click(screen.getByTestId('movement-lock-in-btn'));
 }
@@ -220,18 +219,37 @@ describe.each(MODES)('%s movement', (mode) => {
     rightClick(ahead);
     choose(/^Move Here/);
     rightClick(ahead);
-    expect(offered()).toEqual(['remove-waypoint', 'center', 'pin']);
+    expect(offered()).toEqual([
+      'remove-waypoint',
+      'clear-move',
+      'center',
+      'pin',
+    ]);
     choose(/^Remove Last Waypoint/);
     rightClick(ahead);
     expect(offered()).toEqual(['move', 'center', 'pin']);
     expect(sent()).toEqual([]);
   });
 
-  it("offers the acting unit's posture orders and Walk Backwards", () => {
+  it('clears the whole planned move at once, a posture included', () => {
+    const { ahead, me, sent } = mount(mode, GamePhase.Movement);
+    rightClick(ahead);
+    choose(/^Move Here/);
+    rightClick(me);
+    choose(/^Evade/);
+    expect(screen.getByTestId('undo-step')).toBeInTheDocument();
+    rightClick(ahead);
+    choose(/^Clear Planned Move/);
+    expect(screen.queryByTestId('undo-step')).toBeNull();
+    rightClick(ahead);
+    expect(offered()).toEqual(['move', 'center', 'pin']);
+    expect(sent()).toEqual([]);
+  });
+
+  it("offers the acting unit's posture orders", () => {
     const { me } = mount(mode, GamePhase.Movement);
     rightClick(me);
     expect(offered()).toEqual([
-      'walk-backwards',
       'posture.HULL_DOWN',
       'posture.EVADE',
       'facing.order.shut-down',
@@ -239,41 +257,6 @@ describe.each(MODES)('%s movement', (mode) => {
       'center',
       'pin',
     ]);
-  });
-
-  it("walks backwards from the menu as the dock's button does", () => {
-    // A drafted route first, which a change of direction keeps: one walk may
-    // mix steps forward and backward.
-    const draft = () => {
-      const board = mount(mode, GamePhase.Movement);
-      fireEvent.click(cell(board.ahead));
-      return board;
-    };
-    const state = (ahead: { q: number; r: number }) => {
-      const pressed = screen
-        .getByTestId('walk-backwards')
-        .getAttribute('aria-pressed');
-      rightClick(ahead);
-      const onHex = offered();
-      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-      return { pressed, onHex };
-    };
-    const docked = draft();
-    expect(state(docked.ahead).onHex).toContain('remove-waypoint');
-    fireEvent.click(screen.getByTestId('walk-backwards'));
-    const byDock = state(docked.ahead);
-    expect(byDock.pressed).toBe('true');
-    expect(byDock.onHex).toContain('remove-waypoint');
-    docked.view.unmount();
-
-    const menued = draft();
-    rightClick(menued.me);
-    choose(/^Walk Backwards$/);
-    expect(state(menued.ahead)).toEqual(byDock);
-    rightClick(menued.me);
-    choose(/^Walk Forwards$/);
-    expect(state(menued.ahead).pressed).toBe('false');
-    expect(menued.sent()).toEqual([]);
   });
 
   it('asks before shutting down, and sends only once confirmed', async () => {
@@ -372,6 +355,11 @@ it('shows a pin only to the player who set it, in the same browser', () => {
 describe.each(MODES)('%s attacks', (mode) => {
   it('focuses the enemy picked with Choose as Target', () => {
     const { foe, sent } = mount(mode, GamePhase.WeaponAttack);
+    // A target waits for the facing.
+    rightClick(foe);
+    expect(offered()).toEqual(['inspect', 'center', 'pin']);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    fireEvent.click(screen.getByTestId('lock-facing'));
     expect(screen.queryByTestId('compact-shot-modifiers')).toBeNull();
     rightClick(foe);
     choose(/^Choose as Target/);

@@ -62,7 +62,7 @@ export function QuickSimResultSummary({
   if (!result || !(result.totalRuns > 0)) {
     return (
       <div
-        className={`border-border-theme bg-surface-deep/30 flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed px-4 py-3 ${className}`}
+        className={`border-edge-box bg-surface-deep/30 rounded-control flex flex-wrap items-center justify-between gap-3 border border-dashed px-4 py-3 ${className}`}
         data-testid="quick-sim-result-summary-empty"
       >
         <span className="text-text-theme-secondary text-sm">
@@ -88,13 +88,13 @@ export function QuickSimResultSummary({
 
   return (
     <div
-      className={`border-border-theme bg-surface-deep/30 flex flex-wrap items-center gap-3 rounded-md border px-4 py-3 ${className}`}
+      className={`border-edge-box bg-surface-deep/30 rounded-control flex flex-wrap items-center gap-3 border px-4 py-3 ${className}`}
       data-testid="quick-sim-result-summary"
     >
       <div
         role="img"
         aria-label={buildBarAriaLabel(result)}
-        className="border-border-theme flex h-2.5 w-32 flex-shrink-0 overflow-hidden rounded-full border"
+        className="border-edge-box flex h-2.5 w-32 flex-shrink-0 overflow-hidden rounded-full border"
       >
         <div className="bg-blue-600" style={{ width: `${playerWidth}%` }} />
         <div className="bg-red-600" style={{ width: `${opponentWidth}%` }} />
@@ -108,7 +108,7 @@ export function QuickSimResultSummary({
       </span>
       <Link
         href={fullResultsHref}
-        className="text-sm font-medium text-blue-400 hover:text-blue-300"
+        className="text-sm font-normal text-blue-400 hover:text-blue-300"
         data-testid="quick-sim-summary-view-link"
       >
         View Full Results

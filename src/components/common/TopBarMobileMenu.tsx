@@ -80,7 +80,7 @@ export function MobileMenu({
   const renderSection = (title: string, items: NavItemConfig[]) => (
     <div className="py-2">
       <div className="px-4 py-2">
-        <span className="text-text-theme-muted text-[10px] font-semibold tracking-wider uppercase">
+        <span className="text-text-theme-muted text-xs font-semibold tracking-wider uppercase">
           {title}
         </span>
       </div>
@@ -122,7 +122,7 @@ export function MobileMenu({
         aria-label="Mobile menu"
         className="bg-surface-deep fixed inset-0 z-50 flex flex-col md:hidden"
       >
-        <div className="border-border-theme-subtle bg-surface-base flex h-14 items-center justify-between border-b px-4">
+        <div className="border-edge-box bg-surface-base flex h-14 items-center justify-between border-b px-4">
           <div data-testid="mobile-menu-brand">
             <MekStationBrand />
           </div>
@@ -151,23 +151,23 @@ export function MobileMenu({
             <span>Dashboard</span>
           </Link>
 
-          <div className="border-border-theme-subtle mx-4 my-2 border-t" />
+          <div className="border-edge-box mx-4 my-2 border-t" />
 
           {renderSection('Browse', navConfig.browse)}
 
-          <div className="border-border-theme-subtle mx-4 my-2 border-t" />
+          <div className="border-edge-box mx-4 my-2 border-t" />
 
           {renderSection('Tools', navConfig.tools)}
 
-          <div className="border-border-theme-subtle mx-4 my-2 border-t" />
+          <div className="border-edge-box mx-4 my-2 border-t" />
 
           {renderSection('Gameplay', navConfig.gameplay)}
 
-          <div className="border-border-theme-subtle mx-4 my-2 border-t" />
+          <div className="border-edge-box mx-4 my-2 border-t" />
 
           {renderSection('History', navConfig.history)}
 
-          <div className="border-border-theme-subtle mx-4 my-2 border-t" />
+          <div className="border-edge-box mx-4 my-2 border-t" />
 
           <Link
             prefetch={false}
@@ -185,7 +185,7 @@ export function MobileMenu({
           </Link>
         </nav>
 
-        <div className="border-border-theme-subtle border-t px-4 py-3">
+        <div className="border-edge-box border-t px-4 py-3">
           <div className="text-text-theme-muted flex items-center justify-between text-xs">
             <span>{APP_VERSION_LABEL}</span>
             <a

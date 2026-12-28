@@ -100,7 +100,7 @@ const Layout: React.FC<LayoutProps> = ({
         <div className="flex flex-1 overflow-hidden">
           {/* Optional page-specific secondary sidebar */}
           {secondarySidebar && (
-            <aside className="bg-surface-base border-border-theme-subtle w-64 overflow-auto border-r print:hidden">
+            <aside className="bg-surface-base border-edge-box w-64 overflow-auto border-r print:hidden">
               {secondarySidebar}
             </aside>
           )}

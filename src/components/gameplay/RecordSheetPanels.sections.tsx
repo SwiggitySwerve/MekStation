@@ -1,23 +1,27 @@
 /**
  * Section pieces of the friendly gameplay record sheet: the accent
  * section heading, the armor/structure location table (with an aircraft's
- * Structural Integrity below it) and the Special
- * Pilot Abilities list.
+ * Structural Integrity below it), the weapon table and pilot abilities.
  */
 import React from 'react';
 
-import type { IPilotSpaSummary } from '@/types/gameplay';
+import type { IPilotSpaSummary, IWeaponStatus } from '@/types/gameplay';
 
 import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
+import type { WeaponNameMode } from './weaponDisplayName';
 
 import { LocationStatusRow } from './RecordSheetPanels.locations';
 import {
+  LOCATION_ROW,
   locationGrid,
+  SHEET_COLUMN_LABEL,
   SHEET_LABEL,
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
 import { RemainingPoints } from './RemainingPoints';
+import { WeaponRow } from './WeaponRow';
+import weaponStyles from './WeaponRow.module.css';
 
 /**
  * Small-caps section label with the amber accent tick. An optional
@@ -41,9 +45,7 @@ export function SheetHeading({
       />
       <h3 className={SHEET_LABEL}>{children}</h3>
       {aside && (
-        <span
-          className={`ml-auto text-[11px] ${SHEET_NUMBER} ${SHEET_TONE.muted}`}
-        >
+        <span className={`ml-auto text-xs ${SHEET_NUMBER} ${SHEET_TONE.muted}`}>
           {aside}
         </span>
       )}
@@ -86,14 +88,16 @@ export function LocationRows({
       aria-label={
         hasStructure ? 'Armor and structure by location' : 'Armor by location'
       }
-      className={`overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+      className={`@container/armor overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
     >
       <div role="rowgroup">
         <div
           role="row"
-          className={`${locationGrid(hasRear, hasStructure)} border-b px-2.5 py-1.5 ${SHEET_TONE.border} ${SHEET_LABEL}`}
+          className={`${locationGrid(hasRear, hasStructure)} ${LOCATION_ROW} border-b ${SHEET_TONE.border} ${SHEET_COLUMN_LABEL}`}
         >
-          <span role="columnheader">Location</span>
+          <span role="columnheader">
+            Loc<span className="@max-[14rem]/armor:sr-only">ation</span>
+          </span>
           <span role="columnheader" className="text-right">
             Armor
           </span>
@@ -143,7 +147,11 @@ export function SpecialPilotAbilitiesSection({
 }): React.ReactElement {
   return (
     <div className="mt-3" data-testid="spa-section">
-      <SheetHeading>Special Pilot Abilities</SheetHeading>
+      <SheetHeading
+        aside={!spas?.length && <span data-testid="spa-empty">None</span>}
+      >
+        Special Pilot Abilities
+      </SheetHeading>
       {spas && spas.length > 0 ? (
         <ul
           className={`overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
@@ -171,13 +179,70 @@ export function SpecialPilotAbilitiesSection({
             </li>
           ))}
         </ul>
-      ) : (
-        <p
-          className={`text-xs italic ${SHEET_TONE.muted}`}
-          data-testid="spa-empty"
+      ) : null}
+    </div>
+  );
+}
+
+/** Keep the full list mounted across tabs so live damage stays with each mount. */
+export function WeaponTable({
+  weapons,
+  names,
+  isQuad,
+  hidden,
+}: {
+  readonly weapons: readonly IWeaponStatus[];
+  readonly names?: WeaponNameMode;
+  readonly isQuad?: boolean;
+  readonly hidden: boolean;
+}): React.ReactElement {
+  return (
+    <div
+      className={`mt-3 ${weaponStyles.section}`}
+      hidden={hidden}
+      data-testid="weapons-section"
+      data-full-names={names === 'full' || undefined}
+      tabIndex={-1}
+    >
+      {!names && <SheetHeading>Weapons</SheetHeading>}
+      {weapons.length ? (
+        <div
+          role="table"
+          aria-label="Weapons"
+          className={`${weaponStyles.table} rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
         >
-          No SPAs
-        </p>
+          <div
+            role="row"
+            data-weapon-headings
+            className={`${weaponStyles.headings} ${SHEET_COLUMN_LABEL}`}
+          >
+            <span role="columnheader">Weapon</span>
+            <span role="columnheader" aria-label="Location" title="Location">
+              Loc
+            </span>
+            <span role="columnheader">Heat</span>
+            <span role="columnheader" aria-label="Damage" title="Damage">
+              Dmg
+            </span>
+            <span
+              role="columnheader"
+              aria-label="Short, medium and long range"
+              title="Short, medium and long range in hexes"
+            >
+              Range
+            </span>
+          </div>
+          {weapons.map((weapon) => (
+            <WeaponRow
+              key={weapon.id}
+              weapon={weapon}
+              names={names}
+              isQuad={isQuad}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className={`text-xs ${SHEET_TONE.muted}`}>No weapons</p>
       )}
     </div>
   );

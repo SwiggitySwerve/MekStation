@@ -86,7 +86,7 @@ test.describe('Game Session Flow @integration @game', () => {
     await expect(battlePhase(page).getByTestId('phase-name')).toHaveText(
       'Movement',
     );
-    const orders = page.getByTestId('compact-orders');
+    const orders = page.getByTestId('movement-step');
     await expect(orders).toHaveAttribute('data-move-step', 'plot-or-stay');
 
     await plotGroundRoute(page, 'mouse');

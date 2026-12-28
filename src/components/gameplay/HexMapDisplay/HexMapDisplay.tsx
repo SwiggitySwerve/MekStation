@@ -394,6 +394,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
           <MapHtmlOverlays
             compactTabletop={compactTabletop}
             tokens={tokens}
+            movementUsed={props.movementUsed}
             hoverUnreachable={props.hoverUnreachable ?? false}
             hoverUnreachableReason={hoverUnreachableReason}
             hoverMovementInfo={hoverMovementInfo}

@@ -141,7 +141,7 @@ export function NameSearch({
         data-testid={testId}
       />
       {isOpen ? (
-        <div className="border-border-theme bg-surface-raised absolute top-full right-0 left-0 z-20 mt-1 rounded border shadow-lg">
+        <div className="border-edge-box bg-surface-raised rounded-control absolute top-full right-0 left-0 z-20 mt-1 border shadow-lg">
           <ul
             id={`${id}-list`}
             role="listbox"

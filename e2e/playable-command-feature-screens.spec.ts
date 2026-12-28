@@ -527,10 +527,7 @@ async function captureTacticalCommandScreen(
   const draft = await readBattleDraft(page);
   expect(draft.actor).toBeTruthy();
   expect(draft.items).toHaveLength(0);
-  await expect(page.getByTestId('map-panel')).toHaveAttribute(
-    'data-map-panel-width',
-    '100',
-  );
+  await expect(page.getByTestId('map-panel')).toBeVisible();
   await expect
     .poll(() => page.getByTestId('hex-map-container').boundingBox())
     .toEqual({
@@ -564,36 +561,31 @@ async function captureTacticalCommandScreen(
   const hold = page.getByTestId('movement-lock-in-btn');
   await expect(hold).toHaveAccessibleName(/^Hold Position/);
   await expect(hold).toBeEnabled();
-  const more = panel.getByRole('button', { name: 'More movement options' });
-  const posture = panel.getByTestId('movement-posture-palette');
-  const cost = panel.getByTestId('movement-cost-ledger');
-  await expect(posture).toBeHidden();
-  await expect(cost).toBeHidden();
-  await more.click();
-  await panel.getByRole('button', { name: 'Posture', exact: true }).click();
-  const evade = posture.getByTestId('posture-action-EVADE');
+  // The postures stand on the board with their price in the tooltip.
+  const evade = panel
+    .getByTestId('movement-posture-palette')
+    .getByTestId('posture-action-EVADE');
+  await expect(evade).toBeInViewport({ ratio: 1 });
   await expect(evade).toHaveAccessibleName(/^Evade, 0 MP/);
+  await expect(evade).toHaveAttribute('title', 'Evade · 0 MP');
   await expect(evade).toBeEnabled();
-  await closeBattlePanel(page);
+  const undo = page.getByTestId('undo-step');
+  await expect(undo).toHaveCount(0);
   await page.keyboard.press('v');
   await expect
+    .poll(async () =>
+      (await readBattleDraft(page)).items.map((item) => item.kind),
+    )
+    .toEqual(['posture']);
+  await expect(hold).not.toHaveAccessibleName(/^Hold Position/);
+  // Undo takes the posture back out of the draft.
+  await expect(undo).toHaveAccessibleName('Undo last step');
+  await undo.click();
+  await expect(undo).toHaveCount(0);
+  await expect
     .poll(async () => (await readBattleDraft(page)).items.length)
-    .toBe(1);
-  await openOrders(page);
-  if (await more.isVisible()) await more.click();
-  await panel
-    .getByRole('button', { name: 'Movement Cost', exact: true })
-    .click();
-  await expect(posture).toBeHidden();
-  await expect(cost).toBeVisible();
-  const drafts = cost.getByTestId('movement-cost-ledger-rows').getByRole('row');
-  await expect(drafts).toHaveCount(1);
-  await expect(drafts).toContainText('Evade');
-  await cost.getByRole('button', { name: 'Remove Evade' }).click();
-  await expect(drafts).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Back to movement' }).click();
+    .toBe(0);
   await expect(hold).toHaveAccessibleName(/^Hold Position/);
-  await closeBattlePanel(page);
 
   const menu = battleMenu(page);
   await menu.click();
@@ -613,7 +605,6 @@ async function captureTacticalCommandScreen(
   );
   expect(await readBattleDraft(page)).toEqual(draft);
   // The speed buttons only appear once the player has a route to price.
-  await closeBattlePanel(page);
   await plotGroundRoute(page, 'mouse');
   await openOrders(page);
   await expect(composer).toBeVisible();

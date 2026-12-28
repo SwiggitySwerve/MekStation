@@ -22,7 +22,7 @@
 
 import Link from 'next/link';
 
-import { Badge, buttonClasses, Card } from '@/components/ui';
+import { Badge, buttonClasses, Card, cardLinkClasses } from '@/components/ui';
 import {
   encounterBrokenRefs,
   type IRawForceIds,
@@ -77,7 +77,7 @@ export function EncounterCard({
   return (
     <Card
       variant="interactive"
-      className="relative h-full"
+      className="h-full"
       data-testid={`encounter-card-${encounter.id}`}
     >
       <div className="mb-3 flex items-start justify-between gap-2">
@@ -90,7 +90,7 @@ export function EncounterCard({
             prefetch={false}
             href={href}
             onClick={onOpen}
-            className="after:absolute after:inset-0 after:rounded-xl"
+            className={cardLinkClasses}
           >
             {encounter.name}
           </Link>
@@ -150,7 +150,7 @@ export function EncounterCard({
         )}
       </div>
 
-      <div className="border-border-theme-subtle text-text-theme-muted mt-3 border-t pt-3 text-xs">
+      <div className="border-edge-box text-text-theme-muted mt-3 border-t pt-3 text-xs">
         Updated: {new Date(encounter.updatedAt).toLocaleDateString()}
       </div>
       {battleHref && (

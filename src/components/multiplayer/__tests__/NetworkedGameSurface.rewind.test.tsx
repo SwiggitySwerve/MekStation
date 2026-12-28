@@ -33,6 +33,7 @@ import {
 import type { INetworkedGameSurfaceProps } from '../NetworkedGameSurface';
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
+import { openMatchDetails } from './matchDetails.test-support';
 
 function buildSession() {
   let session = createGameSession(
@@ -110,7 +111,9 @@ function surface(overrides: Partial<INetworkedGameSurfaceProps> = {}) {
 }
 
 function renderSurface(overrides: Partial<INetworkedGameSurfaceProps> = {}) {
-  return render(surface(overrides));
+  const view = render(surface(overrides));
+  openMatchDetails();
+  return view;
 }
 
 const PREVIEW_ANSWER = {
@@ -299,12 +302,11 @@ describe('NetworkedGameSurface — the preview flow', () => {
     expect(screen.getByTestId('gm-rewind-committed')).toBeInTheDocument();
     rerender(surface({ ...answers, status: 'paused' }));
     await userEvent.click(screen.getByTestId('gm-rewind-cancel'));
-    expect(
-      screen.getByTestId('networked-gm-rewind-preview-btn'),
-    ).toBeDisabled();
-    expect(
-      screen.getByTestId('networked-gm-rewind-unavailable'),
-    ).toHaveTextContent('The battle is paused.');
+    // No panel opens during a pause.
+    expect(screen.queryByTestId('networked-gm-rewind-preview-btn')).toBeNull();
+    rerender(surface(answers));
+    openMatchDetails();
+    expect(screen.getByTestId('networked-gm-rewind-preview-btn')).toBeEnabled();
   });
 
   it('a campaign-receipt-delivered refusal keeps the dialog open with its phrasing', async () => {

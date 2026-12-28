@@ -32,13 +32,11 @@ export function OptionSection({
       <Disclosure
         open={open}
         onOpenChange={onOpenChange}
-        className="border-border-theme-subtle bg-surface-base/50 rounded-xl border"
+        className="border-edge-box bg-surface-base/50 rounded-box border"
         data-testid={sectionElementId(title)}
         title={
           <span className="flex flex-1 items-center justify-between gap-2">
-            <span className="text-text-theme-primary text-base font-semibold">
-              {title}
-            </span>
+            <span className="text-text-theme-primary text-card">{title}</span>
             {changed > 0 && (
               <Badge variant="amber" size="sm">
                 {changed} changed
@@ -52,7 +50,7 @@ export function OptionSection({
             <Button onClick={onReset}>Reset {title}</Button>
           </div>
         )}
-        <div className="divide-border-theme-subtle divide-y">{children}</div>
+        <div className="divide-edge-box divide-y">{children}</div>
       </Disclosure>
     </div>
   );

@@ -1,6 +1,6 @@
 /**
  * Perf P3 review round 2: the windowed event log against measured row
- * heights. jsdom has no layout (every offsetHeight is 0), so these tests
+ * heights. jsdom has no layout (every row has zero height), so these tests
  * give each row item a browser-like height: 28 px for a one-line row and
  * 48 px for a row whose text wraps. A row's position in the content is then
  * the list's top padding plus the mounted rows above it, as in a browser.
@@ -27,30 +27,18 @@ const ROWS = 300;
 
 /** Event ids whose row wraps to two lines. */
 let wrapped = new Set<string>();
-const originalOffsetHeight = Object.getOwnPropertyDescriptor(
-  HTMLElement.prototype,
-  'offsetHeight',
-);
-
 beforeEach(() => {
   wrapped = new Set();
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-    configurable: true,
-    get(this: HTMLElement) {
+  jest
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
       const id = this.dataset.rowId;
-      return id ? heightOf(id) : 0;
-    },
-  });
+      return new DOMRect(0, 0, 319, id ? heightOf(id) : 0);
+    });
 });
 
 afterEach(() => {
-  if (originalOffsetHeight) {
-    Object.defineProperty(
-      HTMLElement.prototype,
-      'offsetHeight',
-      originalOffsetHeight,
-    );
-  }
+  jest.restoreAllMocks();
 });
 
 function heightOf(id: string): number {
@@ -138,6 +126,18 @@ describe('short logs (every row mounted) whose rows wrap', () => {
     fireEvent.keyDown(list(), { key: 'End' });
     expect(inView('ev-0')).toBe(true);
     expect(announcer()).toMatch(/ to 80 of 80$/);
+  });
+
+  it('keeps fractional line heights when paging to the last entry', () => {
+    const count = 8;
+    renderLog(makeLog(count));
+    // Per-row rounding loses three pixels before the last line on a phone.
+    const height = ESTIMATED_ROW_HEIGHT + 0.375;
+    for (const item of Array.from(list().children)) {
+      item.getBoundingClientRect = () => new DOMRect(0, 0, 319, height);
+    }
+    fireEvent.keyDown(list(), { key: 'End' });
+    expect(scroller().scrollTop).toBe(count * height - MAX_HEIGHT);
   });
 
   it('PageDown reaches the oldest row', () => {

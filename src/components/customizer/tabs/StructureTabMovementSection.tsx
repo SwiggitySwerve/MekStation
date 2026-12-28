@@ -45,7 +45,7 @@ function FinalValue({
 }): React.ReactElement {
   return (
     <span
-      className="inline-flex items-baseline gap-1.5 tabular-nums"
+      className="inline-flex items-baseline gap-2 tabular-nums"
       title={`Final ${name}`}
     >
       <span className="text-text-theme-muted" aria-hidden="true">
@@ -115,7 +115,7 @@ export function StructureTabMovementSection({
 
   return (
     <div className={`${cs.panel.main} ${STRUCTURE_CARD}`}>
-      <div className="border-border-theme mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b pb-3">
+      <div className="border-edge-box mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b pb-3">
         <h3 className={cs.text.cardTitle}>Mobility</h3>
         <p className={`${cs.text.secondary} m-0`}>
           Base settings and derived movement limits
@@ -175,7 +175,7 @@ export function StructureTabMovementSection({
               {runMP}
               {maxRunMP && (
                 <span
-                  className="text-text-theme-primary ml-1.5 cursor-help font-bold"
+                  className="text-text-theme-primary ml-1 cursor-help font-semibold"
                   title={
                     enhancement === MovementEnhancementType.MASC
                       ? `MASC Sprint: Walk ${walkMP} × 2${hardenedNote} = ${maxRunMP}`

@@ -34,9 +34,7 @@ export function DiagramHeader({
   return (
     <div className={`flex items-center justify-between ${className}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h3
-          className={`text-text-theme-primary text-lg font-semibold ${titleClassName}`}
-        >
+        <h3 className={`text-text-theme-primary text-card ${titleClassName}`}>
           {title}
         </h3>
         {subtitle && (

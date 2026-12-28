@@ -129,12 +129,12 @@ export function ValidationSummaryPanel({
         }
         aria-labelledby={`${id}-title ${id}-summary`}
         data-panel-layout={layout.mode}
-        className={`bg-surface-base border-border-theme text-text-theme-primary fixed z-[70] flex flex-col overflow-hidden border text-left [overflow-wrap:anywhere] ${
+        className={`bg-surface-base border-edge-box text-text-theme-primary fixed z-[70] flex flex-col overflow-hidden border text-left [overflow-wrap:anywhere] ${
           layout.mode === 'sheet'
-            ? 'inset-x-0 bottom-0 max-h-[80dvh] rounded-t-xl border-x-0 border-b-0 pb-[max(8px,env(safe-area-inset-bottom,0px))] shadow-xl'
+            ? 'rounded-t-box inset-x-0 bottom-0 max-h-[80dvh] border-x-0 border-b-0 pb-[max(8px,env(safe-area-inset-bottom,0px))] shadow-xl'
             : layout.mode === 'drawer'
               ? 'border-y-0 border-r-0 shadow-[-12px_0_24px_rgb(0_0_0/0.45)]'
-              : 'rounded-lg shadow-xl'
+              : 'rounded-control shadow-xl'
         }`}
         style={
           layout.mode === 'sheet'
@@ -213,7 +213,7 @@ export function ValidationSummaryPanel({
             <button
               type="button"
               onClick={() => onShowAll()}
-              className="border-border-theme text-text-theme-primary hover:bg-surface-raised min-h-11 w-full border-b px-4 text-left text-sm"
+              className="border-edge-box text-text-theme-primary hover:bg-surface-raised min-h-11 w-full border-b px-4 text-left text-sm"
             >
               +{plural(totalIssues - shown.length, 'more issue')} {'\u00b7'}{' '}
               Show All
@@ -235,7 +235,7 @@ export function ValidationSummaryPanel({
             </section>
           )}
           {details !== undefined && (
-            <div className="border-border-theme-subtle bg-surface-deep/40 border-t px-4">
+            <div className="border-edge-box bg-surface-deep/40 border-t px-4">
               {details}
             </div>
           )}

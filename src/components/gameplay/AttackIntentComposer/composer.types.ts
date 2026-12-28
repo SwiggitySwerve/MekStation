@@ -1,16 +1,7 @@
 /**
- * AttackIntentComposer — shared prop + view types (change
- * `attack-phase-intent-composer`, phase 2, tactical-attack-intent
- * capability, design D5/D6/D7/D9/D10).
- *
- * The composer is the SOLE weapon-attack declaration surface while active
- * (Single Attack Authority): it hosts the Weapon Palette, the Heat & Effect
- * Ledger, the Twist Control, and the Volley Resolver, reading the
- * `attackIntent` store slice + the phase-1 derive layer. Every to-hit /
- * heat / penalty value it renders originates from existing calculators
- * (`projectComposerAssignments`, `deriveCombatWeaponRangeOptions`,
- * `packages/engine/src/constants/heat.ts`) — there is NO UI-local attack math in this
- * component tree.
+ * The view types of the weapon menu. While it stands, it is the only place that
+ * declares weapon attacks. Every chance, heat and penalty in these types comes
+ * from the engine's own calculators; no part of the menu does sums of its own.
  */
 
 import type { WeaponFireMode } from '@/types/gameplay';
@@ -36,7 +27,7 @@ export interface IListedWeaponStats {
 }
 
 /**
- * One Weapon Palette row: the weapon's identity, its current assignment,
+ * One weapon: its identity, its current assignment,
  * its forecast against the assigned target, and its toggle legality
  * against the FOCUSED working target (block-at-source with reasons).
  */
@@ -96,7 +87,7 @@ export interface IWeaponPaletteRow {
   readonly listedStats: IListedWeaponStats | null;
 }
 
-/** Always-visible threshold chip (D10) for the Heat & Effect Ledger. */
+/** Always-visible threshold chip (D10) beside the heat. */
 export interface IThresholdChip {
   readonly id: 'shutdown' | 'ammo';
   readonly label: string;
@@ -118,7 +109,7 @@ export interface IAimControl {
   }[];
 }
 
-/** One per-target group line in the Volley Resolver summary. */
+/** One per-target group line in the total. */
 export interface IResolverGroupLine {
   readonly targetId: string;
   readonly targetName: string;

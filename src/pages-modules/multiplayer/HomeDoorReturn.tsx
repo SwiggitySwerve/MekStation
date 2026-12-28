@@ -38,7 +38,7 @@ export function HomeDoorReturn({
     <div className="mx-auto flex h-full max-w-md flex-col overflow-y-auto p-4">
       <Notice
         title={title}
-        className="[&_h1]:text-text-theme-primary shrink-0 [&_h1]:text-xl"
+        className="[&_h1]:text-text-theme-primary [&_h1]:text-section shrink-0"
         asPageHeading
         tone={refused ? 'warning' : 'info'}
         action={

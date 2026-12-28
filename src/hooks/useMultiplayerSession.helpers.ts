@@ -294,7 +294,7 @@ function handleHostMigrated(
     kind: IntentNoticeKind.HostChanged,
     reason:
       migrated.reason === 'first-host-returned'
-        ? `${who} ${be} back and ${be} the host again.`
+        ? `${who} ${be} back as host.`
         : `${who} ${be} now the host.`,
   });
 }

@@ -85,12 +85,8 @@ export default function CreateEncounterPage(): React.ReactElement {
   }, [router]);
 
   return (
-    <PageLayout
-      title="New Encounter"
-      subtitle="Configure a battle scenario"
-      maxWidth="default"
-    >
-      <form onSubmit={handleSubmit}>
+    <PageLayout title="New Encounter" subtitle="Configure a battle scenario">
+      <form onSubmit={handleSubmit} className="max-w-5xl">
         {/* Basic Info */}
         <Card className="mb-6">
           <CardSection title="Basic Information" className="mb-4" />
@@ -155,7 +151,7 @@ export default function CreateEncounterPage(): React.ReactElement {
               type="button"
               variant="ghost"
               size="sm"
-              className="mt-4"
+              className="quiet-start mt-4"
               onClick={() => setSelectedTemplate(null)}
             >
               Clear Template Selection
@@ -166,7 +162,7 @@ export default function CreateEncounterPage(): React.ReactElement {
         <Notice className="mb-6">{error}</Notice>
 
         {/* Actions */}
-        <div className="flex justify-end gap-3">
+        <div className="flex justify-end gap-2">
           <Button
             type="button"
             variant="ghost"

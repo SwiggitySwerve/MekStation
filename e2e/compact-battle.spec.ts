@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import thunderbolt from '../public/data/units/battlemechs/1-age-of-war/standard/Thunderbolt TDR-5S.json';
+import { BATTLE_SIZES } from './helpers/battleControls';
 import {
   beginPlayerMovement,
   readBattleDraft as draft,
@@ -8,11 +9,26 @@ import {
   preparePhysicalLayout,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
+import { expectNoOverlap } from './helpers/layout';
+import {
+  confirmFacing,
+  compareTargets,
+  controlOverlaps,
+  expectClearBoard,
+  expectOpenPadCorners,
+  expectUndoClear,
+  showPad,
+  showUnitActions,
+} from './helpers/mobileBattle';
 import {
   battleAdvance as advance,
   battlePanel as panel,
   expectBattleRoot,
+  closeBattlePanel,
+  expectPanelClosed,
+  mapTools,
 } from './helpers/sharedBattle';
+import { expectReadableWeapons } from './helpers/weaponLayout';
 
 test.use({ hasTouch: true });
 test.beforeEach(async ({ page }) => {
@@ -111,81 +127,80 @@ async function expectTouchSquare(...controls: Locator[]) {
   expectSquares(await measure(all), all.toString());
 }
 
-/** Dense single-line choices leave room for the board. The grip and
- * actions retain full thumb squares, and every option has its own hit area. */
-async function expectFiringRow(control: Locator) {
-  const metrics = await control.evaluate((button) => {
-    const b = button.getBoundingClientRect();
-    return {
-      height: b.height,
-      width: b.width,
-      overflow: button.scrollWidth > button.clientWidth + 1,
-      reachable: [b.top + 5, b.top + b.height / 2, b.bottom - 5].every((y) =>
-        [b.left + 10, b.right - 10, b.left + b.width / 2].every((x) =>
-          button.contains(document.elementFromPoint(x, y)),
+/** A row of the shooting menu: no part is smaller than a thumb, cut off or
+ * under another control. */
+async function expectMenuRow(...buttons: Locator[]) {
+  for (const button of buttons) {
+    await button.scrollIntoViewIfNeeded();
+    const metrics = await button.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return {
+        small: Math.min(b.width, b.height) < 44,
+        overflow: el.scrollWidth > el.clientWidth + 1,
+        reachable: [b.top + 5, b.top + b.height / 2, b.bottom - 5].every((y) =>
+          [b.left + 10, b.right - 10, b.left + b.width / 2].every((x) =>
+            el.contains(document.elementFromPoint(x, y)),
+          ),
         ),
-      ),
-    };
-  });
-  expect.soft(metrics.height).toBeGreaterThanOrEqual(24);
-  expect.soft(metrics.height).toBeLessThanOrEqual(32);
-  expect.soft(metrics.width).toBeGreaterThanOrEqual(60);
-  expect.soft(metrics.overflow).toBe(false);
-  expect.soft(metrics.reachable, control.toString()).toBe(true);
+      };
+    });
+    expect
+      .soft(metrics, button.toString())
+      .toEqual({ small: false, overflow: false, reachable: true });
+  }
 }
 
+/** Every weapon that reaches the chosen enemy is ordered. Take the others
+ * away until one PPC is left: − takes the last of two equal mounts, so that is
+ * the one in the left arm. */
+async function keepOnePpc(page: Page) {
+  const menu = page.getByTestId('weapon-types');
+  const count = async () => (await draft(page)).attack.assignments.length;
+  await expect.poll(count).toBeGreaterThan(1);
+  const others = menu.locator(
+    '[data-aimed-weapons]:not([data-testid="weapon-type-ppc"]) [data-wheel-part="less"]',
+  );
+  for (let left = await count(); left > 1; left--) {
+    if (await others.count()) await others.first().tap();
+    else await menu.getByTestId('weapon-less-ppc').tap();
+    await expect.poll(count).toBe(left - 1);
+  }
+  await expect(menu.getByTestId('weapon-count-ppc')).toHaveText(/^1\/2$/);
+  await menu.getByTestId('weapon-pick-ppc').tap();
+  return (await draft(page)).attack.assignments[0].weaponId;
+}
+
+/** A horizontal swipe still cycles the team without two permanent arrow buttons. */
+async function swipeAlly(page: Page, next = true) {
+  const box = (await page.getByTestId('compact-focus').boundingBox())!;
+  const center = box.x + box.width / 2;
+  const offset = next ? 20 : -20;
+  await page.mouse.move(center + offset, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(center - offset, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(panel(page)).toBeHidden();
+}
 async function checkPortraitAllies(page: Page) {
   const controls = page.getByTestId('compact-unit-controls');
   const name = controls.getByTestId('compact-focus');
-  await expect(
-    controls.getByRole('button', { name: 'Team units', exact: true }),
-  ).toHaveCount(0);
+  await expect(controls.getByRole('button')).toHaveCount(1);
   await expect(name).toHaveAccessibleName(/team roster/i);
-  const previous = controls.getByRole('button', { name: 'Previous ally' });
-  const next = controls.getByRole('button', { name: 'Next ally' });
   const measured = await measureEach(
     name,
-    previous,
-    next,
     page.getByTestId('projection-rotate-left'),
   );
-  expectSquares(measured, 'name, both ally arrows and turn left');
-  for (const box of measured)
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-  const [pill, back, forward, rotate] = measured;
-  expect(pill.x).toBeLessThanOrEqual(12);
-  expect(pill.width).toBeGreaterThanOrEqual(120);
-  expect(pill.x + pill.width).toBeLessThan(page.viewportSize()!.width / 2);
-  const padding = await name.evaluate((button) => {
-    const label = button.querySelector('strong')!;
-    const style = getComputedStyle(label);
-    const canvas = document.createElement('canvas').getContext('2d')!;
-    canvas.font = [style.fontWeight, style.fontSize, style.fontFamily].join(
-      ' ',
-    );
-    const width = button.getBoundingClientRect().width;
-    return [label.textContent!, 'Thunderbolt', 'BattleMaster'].map(
-      (text) => (width - canvas.measureText(text).width) / 2,
-    );
-  });
-  expect(Math.min(...padding)).toBeGreaterThanOrEqual(12);
-  expect(back.x).toBeCloseTo(pill.x, 0);
-  expect(back.y).toBeGreaterThanOrEqual(pill.y + pill.height);
-  expect(forward.y).toBeCloseTo(back.y, 0);
-  // A thumb needs 8px between two controls; 320px has no room for it.
-  const space = page.viewportSize()!.width < 340 ? 0 : 8;
-  expect(forward.x - back.x - back.width).toBeCloseTo(space, 0);
-  expect(forward.x + forward.width).toBeLessThan(rotate.x);
-  expect(back.y).toBeCloseTo(rotate.y, 0);
-  for (const button of [previous, next]) {
-    const arrow = (await button.locator('path').boundingBox())!;
-    expect(arrow.height).toBeGreaterThan(arrow.width);
-  }
+  expectSquares(measured, 'unit selector and turn left');
+  const [selector, rotate] = measured;
+  expect(selector.x).toBeLessThanOrEqual(12);
+  expect(selector.x + selector.width).toBeLessThan(rotate.x);
+  expect(selector.y).toBeCloseTo(rotate.y, 0);
+  expect(Math.min(selector.width, selector.height)).toBeGreaterThanOrEqual(44);
   expect(
     await name
       .locator('strong')
-      .evaluate((node) => node.scrollWidth <= node.clientWidth),
-  ).toBe(true);
+      .evaluate((node) => node.scrollWidth - node.clientWidth),
+  ).toBeLessThanOrEqual(1);
 }
 async function checkPortraitEdges(page: Page) {
   const { width, height } = page.viewportSize()!;
@@ -204,14 +219,7 @@ async function checkPortraitEdges(page: Page) {
     expect(b.y).toBeGreaterThanOrEqual(lastY);
     lastY = b.y + b.height;
   }
-  const stats = left.locator('[data-effect]');
-  await expect(stats).toHaveCount(4);
-  lastY = 0;
-  for (const b of await measure(stats)) {
-    expect(b.x + b.width).toBeLessThan(width / 4);
-    expect(b.y).toBeGreaterThanOrEqual(lastY);
-    lastY = b.y + b.height;
-  }
+  await expect(left.locator('[data-effect]')).toHaveCount(0);
   const turns = await measureEach(
     page.getByTestId('projection-rotate-left'),
     page.getByTestId('projection-rotate-right'),
@@ -301,11 +309,14 @@ async function checkBoardLockIn(page: Page) {
   await expect(lock).toBeEnabled();
   await expect(summary).toBeVisible();
   await expect(lock).toBeInViewport({ ratio: 1 });
-  // A phone has no tooltip: the round button says what it does.
-  await expect(lock.getByText('Lock In', { exact: true })).toBeVisible();
-  await expect(orders(page).locator('[data-route-icon]')).toBeInViewport({
+  // The gold check is the whole face of the button.
+  await expect(lock).toHaveAccessibleName(/Lock In/i);
+  // The button for the speeds shows the one that is chosen.
+  await expect(orders(page).locator('[data-speed]')).toBeInViewport({
     ratio: 1,
   });
+  await expect(orders(page).locator('[data-speed-mark]')).not.toHaveCount(0);
+  await expectUndoClear(page, 'Ready to lock in');
   const box = (await lock.boundingBox())!;
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   await expectTouchSquare(lock);
@@ -325,7 +336,8 @@ async function checkBoardLockIn(page: Page) {
   await edit.tap({ trial: true });
   const others = [
     page.getByTestId('compact-focus'),
-    page.getByRole('button', { name: 'Next ally' }),
+    page.getByTestId('projection-rotate-left'),
+    page.getByTestId('projection-rotate-right'),
   ];
   for (const other of others) {
     for (const handle of await other.all()) {
@@ -401,6 +413,8 @@ async function checkBoardSummary(page: Page, picked: IPickedOrder) {
   const summary = page.getByTestId('movement-lock-in-summary');
   const heading = page.getByTestId('waypoint-route-total');
   const effects = page.getByTestId('focused-movement-effects');
+  const phone = await page.locator('[data-phone-battle]').isVisible();
+  if (phone) await showUnitActions(page);
   // Side by side, as every question waits for the drawn map.
   await Promise.all([
     expect(page.getByTestId(`budget-option-${picked.mode}`)).toBeHidden(),
@@ -450,21 +464,69 @@ async function checkBoardSummary(page: Page, picked: IPickedOrder) {
     page.getByTestId('compact-focus'),
   );
   expect(owner.y + owner.height).toBeLessThanOrEqual(name.y);
-  expect(owner.x).toBeLessThan(name.x + name.width);
+  if (phone) {
+    const box = (await panel(page).boundingBox())!;
+    expect(owner.x).toBeGreaterThanOrEqual(box.x);
+    expect(owner.x + owner.width).toBeLessThanOrEqual(box.x + box.width);
+    await expectClearBoard(page, 'Movement effects');
+  } else expect(owner.x).toBeLessThan(name.x + name.width);
   for (const b of [owner, ...(await measure(effects.locator('svg')))]) {
     expect(b.inView).toBe(true);
     expect(b.width).toBeGreaterThanOrEqual(10);
     expect(b.x).toBeGreaterThanOrEqual(owner.x);
     expect(b.x + b.width).toBeLessThanOrEqual(owner.x + owner.width);
   }
+  if (phone) await closeBattlePanel(page);
 }
 
 /** Only the hit areas paint over the board. Verify every button, including
  * the ones at the ends of a flyout, actually receives the tap. */
+/** Enters the game master mode from the battle menu. A phone keeps its map, so
+ * there the tools wait behind their button. */
+async function openGmTools(page: Page) {
+  await page.getByTestId('compact-menu').tap();
+  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await expect(page).toHaveURL(/[?&]mode=gm/);
+  if (await page.locator('[data-phone-battle]').isVisible()) {
+    await expect(panel(page)).toBeHidden();
+    await page.getByTestId('compact-orders').tap();
+  }
+  await expect(panel(page)).toHaveAttribute('data-gm-tools', 'true');
+}
+
+/** The cross closes the panel alone; the battle menu leaves the mode. */
+async function leaveGmTools(page: Page) {
+  await page.getByTestId('compact-menu').click();
+  await page.getByRole('link', { name: 'Close Game Master Tools' }).click();
+  await expect(page).not.toHaveURL(/mode=gm/);
+}
+
 async function checkToolRow(page: Page, id: string) {
-  const [origin] = await measureEach(page.getByTestId(id));
+  const phone = await page.locator('[data-phone-battle]').isVisible();
+  const [origin] = await measureEach(
+    page.getByTestId(phone ? 'compact-menu' : id),
+  );
   expectSquares([origin], id);
   const buttons = panel(page).getByRole('button');
+  if (phone) {
+    await expectClearBoard(page, id);
+    const flyout = (await panel(page).boundingBox())!;
+    expect(flyout.y).toBeGreaterThanOrEqual(origin.y + origin.height);
+    expect(flyout.x + flyout.width / 2).toBeCloseTo(
+      page.viewportSize()!.width / 2,
+      0,
+    );
+    expect(await buttons.count()).toBeGreaterThan(1);
+    for (const button of await buttons.all()) {
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toHaveAccessibleName(/.+/);
+      const [box] = await measureEach(button);
+      expect(box.inView).toBe(true);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expectSquares([box], (await button.getAttribute('aria-label')) ?? id);
+    }
+    return;
+  }
   const row = await measure(buttons);
   expect(row.length).toBeGreaterThan(1);
   expectSquares(row, 'the tools of ' + id);
@@ -483,12 +545,12 @@ async function checkToolRow(page: Page, id: string) {
       expect(Math.abs(b.y - origin.y)).toBeLessThan(2);
     }
     expect(b.inView).toBe(true);
-    expect(b.iconOnly).toBe(true);
+    expect.soft(b.iconOnly, 'pictures only in ' + id).toBe(true);
   }
 }
 
-// On a phone, keep the centre clear and every choice tappable without
-// scrolling through a second forecast, the cost breakdown or posture controls.
+// On a phone, keep the centre clear and every speed and posture tappable at
+// once, without scrolling and without a second forecast.
 async function checkMovementStrip(page: Page) {
   const area = panel(page);
   const box = (await area.boundingBox())!;
@@ -497,16 +559,15 @@ async function checkMovementStrip(page: Page) {
   expect(box.y).toBeGreaterThan(height / 2 - box.height / 2);
   expect(box.width * box.height).toBeLessThan((width * height) / 7);
   if (width < height) {
-    expect(box.width).toBeLessThanOrEqual(48);
-    expect(box.x).toBeGreaterThan(width - 58);
+    // The speeds at the edge and the postures in a column beside them.
+    expect(box.width).toBeLessThanOrEqual(96);
+    expect(box.x).toBeGreaterThan(width - 106);
   } else expect(box.height).toBeLessThanOrEqual(120);
   await expect(area.getByRole('heading')).toHaveCount(0);
-  await expect(area.getByTestId('movement-cost-ledger')).toBeHidden();
+  await expect(page.getByTestId('movement-cost-ledger')).toHaveCount(0);
   const choices = area.locator('[data-budget-mode]');
-  const more = area.getByRole('button', { name: 'More movement options' });
-  await expect(more.getByText('More', { exact: true })).toBeVisible();
-  for (const choice of await area.locator('[data-budget-mode]').all())
-    await expect(choice.locator('[data-button-word]')).toBeVisible();
+  const postures = area.locator('[data-posture-action]');
+  await expect(postures).not.toHaveCount(0);
   let last: Measured | undefined;
   const modes = await measure(choices);
   expect(modes.length).toBeGreaterThan(0);
@@ -527,6 +588,11 @@ async function checkMovementStrip(page: Page) {
     (await choices.all()).map(async (choice) => {
       const mode = await choice.getAttribute('data-budget-mode');
       const speed = choice.locator('[data-speed]');
+      // The cost list is gone, so each speed gives its price itself.
+      await expect(choice).toHaveAttribute('title', /Up to \d+ MP · .*Heat/i);
+      await expect(choice.locator('[data-route-price]')).toHaveText(
+        /^\d+ of \d+ MP$/,
+      );
       await expect(speed).toBeVisible();
       await expect(speed).toHaveText(/^\d+$/);
       await expect(speed.locator('[data-speed-mark]')).toHaveCount(
@@ -539,10 +605,24 @@ async function checkMovementStrip(page: Page) {
         );
     }),
   );
-  await expect(more).toBeInViewport({ ratio: 1 });
+  const stances = await measure(postures);
+  for (const [i, rect] of stances.entries()) {
+    expect(rect.iconOnly, 'pictures only').toBe(true);
+    if (width < height) {
+      expect(rect.x + rect.width).toBeLessThanOrEqual(modes[0].x);
+      expect(rect.x).toBeCloseTo(stances[0].x);
+    } else {
+      expect(rect.y + rect.height).toBeLessThanOrEqual(modes[0].y);
+      expect(rect.y).toBeCloseTo(stances[0].y);
+    }
+    if (i) expect(rect.x !== stances[i - 1].x).toBe(width > height);
+  }
+  for (const posture of await postures.all())
+    await expect(posture).toHaveAttribute('title', /^.+ · .+/);
   const controls = [
     ...modes,
-    ...(await measureEach(more, orders(page))),
+    ...stances,
+    ...(await measureEach(orders(page))),
     ...(await measure(
       page.getByTestId('facing-picker-overlay').getByRole('button'),
     )),
@@ -551,6 +631,39 @@ async function checkMovementStrip(page: Page) {
   for (const rect of controls) {
     expect(rect.inView).toBe(true);
     expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(44);
+  }
+}
+
+/** The dumps, one for each bin, open from one button in the equipment menu. */
+async function openAmmoDumps(page: Page) {
+  const shelf = panel(page).locator('summary[aria-label="Dump Ammunition"]');
+  await shelf.scrollIntoViewIfNeeded();
+  await expectTouchSquare(shelf);
+  await shelf.tap();
+  const dump = panel(page)
+    .getByRole('button', { name: /^Dump Ammunition \(/ })
+    .first();
+  await dump.scrollIntoViewIfNeeded();
+  await expect(dump).toBeInViewport({ ratio: 1 });
+  await dump.tap({ trial: true });
+}
+
+/** The movement key is in the map's View tools, folded into the Map Key. */
+async function openMovementKey(page: Page) {
+  await mapTools(page, 'View');
+  const key = panel(page).getByRole('button', { name: 'Map Key', exact: true });
+  if ((await key.getAttribute('aria-expanded')) !== 'true') await key.tap();
+  const [button, body] = await measureEach(
+    key,
+    panel(page).locator('[data-key-body]'),
+  );
+  expect(button.iconOnly).toBe(true);
+  expect(body.y).toBeGreaterThanOrEqual(button.y + button.height);
+  // A small phone scrolls the open key: look at each entry by itself.
+  for (const id of ['mp-legend-walk', 'mp-legend-run', 'mp-legend-blocked']) {
+    const entry = panel(page).getByTestId(id);
+    await entry.scrollIntoViewIfNeeded();
+    await expect(entry).toBeInViewport({ ratio: 1 });
   }
 }
 
@@ -575,16 +688,12 @@ test('plans sight from each leg, turns to aim and commits one run @game', async 
     'data-camera-focused',
     'true',
   );
-  const targeting = page.getByRole('button', {
-    name: 'Targeting',
-    exact: true,
-  });
   const area = page.getByTestId('los-area');
   const arc = page.getByTestId('front-arc-edge');
   const camera = page.getByTestId('map-viewport-sizer');
   const before = await draft(page);
   const initialCamera = await camera.getAttribute('viewBox');
-  await targeting.tap();
+  await mapTools(page, 'Targeting');
   const arcs = page.getByTestId('overlay-toggle-arcs');
   if ((await arcs.getAttribute('aria-pressed')) === 'true') await arcs.tap();
   await page.getByTestId('overlay-toggle-los').tap();
@@ -610,7 +719,7 @@ test('plans sight from each leg, turns to aim and commits one run @game', async 
   });
   expect(yellow).toBe(true);
   await page.screenshot({ path: info.outputPath('targeting.png') });
-  await targeting.tap();
+  await closeBattlePanel(page);
   await expect(panel(page)).toBeHidden();
   await expect(camera).toHaveAttribute('viewBox', initialCamera!);
   expect(await draft(page)).toEqual(before);
@@ -634,11 +743,10 @@ test('plans sight from each leg, turns to aim and commits one run @game', async 
     await page.touchscreen.tap(point.x, point.y);
   };
   const turn = async (dir: string) => {
-    const trigger = page.getByTestId('facing-picker-trigger');
-    await trigger.tap();
+    await showPad(page);
     await expect(page.getByTestId('budget-option-run')).toBeHidden();
     await page.getByRole('button', { name: 'Turn ' + dir, exact: true }).tap();
-    await trigger.tap();
+    await orders(page).tap();
   };
   const run = page.getByTestId('budget-option-run');
   await tapHex(-2, 4);
@@ -696,6 +804,180 @@ test('plans sight from each leg, turns to aim and commits one run @game', async 
     .toEqual([expect.objectContaining({ movementType: 'run', facing: 0 })]);
 });
 
+test('a small phone keeps the round, phase and weapon columns aligned @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(viewport(320, 568));
+  await page.goto('/gameplay/games/demo');
+  const status = page.getByTestId('compact-status');
+  await expect(status).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const round = status.getByTestId('turn-number');
+  const phase = status.getByTestId('phase-name');
+  const goal = page.getByTestId('battle-goal-full');
+  await expect(round).toHaveText('Round 1');
+  await expect(phase).toHaveText('Initiative');
+  const [number, title] = await measureEach(round, phase);
+  expect.soft(number.x + number.width).toBeLessThan(title.x);
+  expect
+    .soft(number.y + number.height / 2)
+    .toBeCloseTo(title.y + title.height / 2, 0);
+  await expect(status.getByTestId('battle-goal')).toHaveCount(0);
+  await expectClearBoard(page, 'initiative');
+  for (const label of [round, phase])
+    expect
+      .soft(await label.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeLessThanOrEqual(1);
+  const radius = await status.evaluate((el) =>
+    parseFloat(getComputedStyle(el).borderTopLeftRadius),
+  );
+  expect.soft(radius).toBeGreaterThan(0);
+  expect.soft(radius).toBeLessThanOrEqual(12);
+  const arrows = page
+    .getByTestId('isometric-rotation-controls')
+    .getByRole('button');
+  await expect(arrows).toHaveCount(2);
+  const turns = await measure(arrows);
+  expectSquares(turns, 'rotation buttons');
+  for (const turn of turns) {
+    expect.soft(turn.iconOnly).toBe(true);
+    expect.soft(Math.min(turn.width, turn.height)).toBeGreaterThanOrEqual(44);
+  }
+  await status.tap();
+  await expect(goal).toBeVisible();
+  await page.getByTestId('rail-unit-unit-player-1').tap();
+  if (!(await page.getByTestId('compact-unit').isVisible()))
+    await page.getByTestId('compact-focus').tap();
+  await page.getByTestId('compact-unit').tap();
+  const sheet = panel(page);
+  const weapons = sheet.getByTestId('weapons-section');
+  const tabs = sheet.getByRole('tablist', { name: 'Unit sections' });
+  const armor = tabs.getByRole('tab', { name: 'Armor' });
+  const jump = tabs.getByRole('tab', { name: 'Weapons' });
+  const details = tabs.getByRole('tab', { name: 'Details' });
+  const name = sheet.getByTestId('record-sheet-unit-name');
+  await expect(armor).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.getByTestId('location-armor-head')).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(sheet.getByTestId('pilot-name')).toBeHidden();
+  await expect(weapons).toBeHidden();
+  await expectTouchSquare(armor, jump, details);
+  await expectNoOverlap(
+    [
+      { label: 'Title', locator: name },
+      { label: 'Armor', locator: armor },
+      { label: 'Weapons', locator: jump },
+      { label: 'Details', locator: details },
+      { label: 'Close', locator: sheet.getByTestId('compact-panel-close') },
+    ],
+    'Pinned unit navigation',
+  );
+  await page.screenshot({ path: info.outputPath('phone-armor-320.png') });
+  await jump.tap();
+  await expect(jump).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.getByRole('tabpanel', { name: 'Weapons' })).toBeVisible();
+  await expect(sheet.getByTestId('compact-panel-close')).toBeInViewport({
+    ratio: 1,
+  });
+  await expectReadableWeapons(sheet);
+  await expect(page.getByTestId('compact-focus')).toBeHidden();
+  await page.screenshot({ path: info.outputPath('phone-unit-320.png') });
+  await expect(weapons.locator('[data-weapon-headings]')).toBeVisible();
+  const rows = weapons.getByTestId(/^weapon-row-/);
+  await expect(rows).toHaveCount(7);
+  await expect(rows.last()).toBeInViewport({
+    ratio: 1,
+  });
+  const fullNames = sheet.getByRole('button', { name: /^full names$/i });
+  await fullNames.tap();
+  await expect(fullNames).toHaveAttribute('aria-pressed', 'true');
+  await expectReadableWeapons(sheet);
+  await expect(rows.last()).toBeInViewport({ ratio: 1, timeout: 1600 });
+  await page.screenshot({ path: info.outputPath('phone-unit-full-320.png') });
+  await expect(name).toBeInViewport({ ratio: 1 });
+  await details.tap();
+  await expect(sheet.getByTestId('pilot-name')).toBeInViewport({ ratio: 1 });
+  const quirks = sheet.locator('details').filter({ hasText: 'Quirks' });
+  await expect(quirks).toHaveCount(1);
+  await expect(quirks).not.toHaveAttribute('open', '');
+  await quirks.locator('summary').tap();
+  await expect(quirks).toHaveAttribute('open', '');
+  await expect(quirks.getByText('Battle Fists (LA)')).toBeVisible();
+  await armor.tap();
+  await expect(sheet.getByTestId('location-armor-head')).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(name).toBeInViewport({ ratio: 1 });
+  // Stress only the rendered labels. The tap still opens the actual goal.
+  await round.locator('b').evaluate((el) => {
+    el.textContent = '12';
+  });
+  await phase.evaluate((el) => {
+    el.textContent = 'Early Melee';
+  });
+  await goal.evaluate((el) => {
+    el.textContent = 'Hold both objectives until turn 20';
+  });
+  for (const label of [round, phase])
+    expect(
+      await label.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  await expectNoOverlap(
+    [
+      { label: 'Round and phase', locator: status },
+      { label: 'Menu', locator: page.getByTestId('compact-menu') },
+    ],
+    'Long objective',
+  );
+});
+
+test('an open record leaves the focused unit and camera controls clear @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(viewport(320, 568));
+  await page.goto('/gameplay/games/demo');
+  await page.getByTestId('compact-status').tap();
+  await page.getByTestId('rail-unit-unit-player-1').tap();
+  await page.getByTestId('compact-focus').tap();
+  await page.getByTestId('compact-unit').tap();
+  const active = page
+    .getByTestId('unit-token-unit-player-1')
+    .getByTestId('tabletop-mech-model');
+  await expect(active).toBeVisible();
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(async () => {
+      await expectNoOverlap(
+        [
+          { label: 'Unit details', locator: panel(page) },
+          { label: 'Atlas', locator: active },
+          {
+            label: 'Camera',
+            locator: page.getByTestId(
+              width === 1440 ? 'compact-lens' : 'isometric-rotation-controls',
+            ),
+          },
+        ],
+        'Inspection at ' + width,
+      );
+    }).toPass({ timeout: 2500 });
+    await page.screenshot({ path: info.outputPath('focus-' + width + '.png') });
+  }
+  // A manual zoom belongs to the player even when the drawer reopens.
+  await page.getByTestId('compact-panel-close').tap();
+  await page.getByTestId('zoom-out-btn').tap();
+  const map = page.getByTestId('map-viewport-sizer');
+  const manual = await map.getAttribute('viewBox');
+  await page.getByTestId('compact-unit').tap();
+  await expect(panel(page)).toBeVisible();
+  await expect(map).toHaveAttribute('viewBox', manual!);
+});
+
 test('phone turn list and unit shortcuts leave the middle of the field clear @game', async ({
   page,
 }, info) => {
@@ -715,8 +997,8 @@ test('phone turn list and unit shortcuts leave the middle of the field clear @ga
   await expect(turn).toHaveAttribute('data-battle-panel', 'roster');
   await page.screenshot({ path: info.outputPath('turn-list-720.png') });
   const strip = (await turn.boundingBox())!;
-  const zoom = (await page.getByTestId('zoom-in-btn').boundingBox())!;
-  expect.soft(strip.x).toBeGreaterThanOrEqual(zoom.x + zoom.width);
+  await expect(page.getByTestId('zoom-in-btn')).toBeHidden();
+  await expectClearBoard(page, 'turn order');
   expect.soft(strip.x + strip.width).toBeLessThanOrEqual(206);
   await expect.soft(turn.getByRole('heading')).toHaveCount(0, { timeout: 300 });
   await expect
@@ -754,26 +1036,21 @@ test('phone turn list and unit shortcuts leave the middle of the field clear @ga
   await expect(morale).toHaveCount(2);
   for (const meter of await morale.all())
     await expect(meter).toBeInViewport({ ratio: 1, timeout: 500 });
-  await expect(turn.getByText(/Resolve required actions/)).toHaveCount(0);
+  // Under the units the list says what happens to routes, and which units
+  // must still move before the phase can end. It scrolls to both.
+  await expect(
+    turn.getByText(/Routes stay on the map until movement locks\.$/),
+  ).toHaveCount(1);
+  await expect(
+    turn.getByText(/^Resolve required actions before advancing: .+: movement/),
+  ).toHaveCount(1);
   expect.soft(await sizer.getAttribute('viewBox')).toBe(camera);
   await phase.tap();
   await expect(turn).toBeHidden();
   const name = (await focus.boundingBox())!;
-  const previous = (await page
-    .getByRole('button', { name: 'Previous ally' })
-    .boundingBox())!;
-  const next = (await page
-    .getByRole('button', { name: 'Next ally' })
-    .boundingBox())!;
-  expect.soft(next.x + next.width).toBeLessThanOrEqual(260);
+  await expect(page.locator('[data-ally-cycle]')).toHaveCount(0);
   expect.soft(name.x).toBeLessThanOrEqual(12);
-  expect.soft(name.x + name.width).toBeLessThanOrEqual(previous.x);
-  expect.soft(next.x - previous.x - previous.width).toBeCloseTo(8, 0);
-  for (const sibling of [previous, next]) {
-    expect
-      .soft(name.y + name.height / 2)
-      .toBeCloseTo(sibling.y + sibling.height / 2, 0);
-  }
+  expect.soft(name.x + name.width).toBeLessThan(150);
   expect.soft(Math.min(name.width, name.height)).toBeGreaterThanOrEqual(44);
   await expect.soft(focus).toHaveText('Atlas', { timeout: 300 });
   await focus.tap();
@@ -786,7 +1063,7 @@ test('phone turn list and unit shortcuts leave the middle of the field clear @ga
   expect(await sizer.getAttribute('viewBox')).toBe(camera);
 });
 
-test('portrait keeps a long Mech name above both ally arrows @game', async ({
+test('portrait keeps a long Mech name readable while swiping between allies @game', async ({
   page,
 }, info) => {
   await page.setViewportSize(viewport(320, 568));
@@ -820,7 +1097,6 @@ test('portrait keeps a long Mech name above both ally arrows @game', async ({
   }
   await beginPlayerMovement(page);
   const focus = page.getByTestId('compact-focus');
-  const next = page.getByRole('button', { name: 'Next ally' });
   const original = await draft(page);
   for (const [width, height] of [
     [320, 568],
@@ -847,7 +1123,7 @@ test('portrait keeps a long Mech name above both ally arrows @game', async ({
         expect.soft((await member.boundingBox())!.height).toBe(44);
         await team.tap();
       }
-      await next.tap();
+      await swipeAlly(page);
     }
   }
   await page.setViewportSize(viewport(568, 320));
@@ -897,24 +1173,37 @@ test('one map and one order survive touch, inspection and rotation @game', async
   );
   await page.screenshot({ path: info.outputPath('choose-mode-720.png') });
   const facing = page.getByTestId('facing-picker-selection');
-  await page.getByTestId('facing-picker-trigger').tap();
+  await showPad(page);
   await expect(page.getByTestId('budget-option-run')).toBeHidden();
-  for (const name of ['Turn left', 'Turn right']) {
+  for (const name of [
+    'Step forward',
+    'Step backward',
+    'Turn left',
+    'Turn right',
+  ]) {
     const button = page.getByRole('button', { name, exact: true });
     const box = (await button.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
     await expect(button).toBeInViewport({ ratio: 1 });
   }
+  await expectUndoClear(page, 'Turning');
   const originalFacing = await facing.textContent();
   await page.getByRole('button', { name: 'Turn right', exact: true }).tap();
   await expect(facing).not.toHaveText(originalFacing!);
-  await page.getByTestId('facing-picker-trigger').tap();
+  await orders(page).tap();
   await page.getByTestId('budget-option-run').tap();
   await checkMovementStrip(page);
   await expect(
     orders(page).getByTestId('movement-lock-in-summary'),
   ).toContainText(/Heat.*Def.*Fire/);
+  await expect(page.getByTestId('focused-movement-effects')).toBeHidden();
+  await showUnitActions(page);
   await expect(page.getByTestId('focused-movement-effects')).toBeVisible();
+  await expect(
+    page.getByTestId('focused-movement-effects').locator('[data-effect]'),
+  ).toHaveCount(4);
+  await closeBattlePanel(page);
+  await orders(page).tap();
   const tip = page.getByTestId('waypoint-route-total');
   await expect(tip).toHaveAttribute('data-route-total-mode', 'run');
   await expect(tip.locator('rect,text')).toHaveCount(0);
@@ -942,57 +1231,53 @@ test('one map and one order survive touch, inspection and rotation @game', async
   await checkPortraitEdges(page);
   await page.screenshot({ path: info.outputPath('portrait-orders.png') });
   const dial = page.getByTestId('facing-picker-trigger');
-  await dial.tap();
-  for (const direction of ['left', 'right']) {
-    const turn = page.getByRole('button', {
-      name: 'Turn ' + direction,
-      exact: true,
-    });
-    expect((await turn.boundingBox())!.x).toBeCloseTo(
-      (await dial.boundingBox())!.x,
+  await showPad(page);
+  // A cross round the facing: turns on its row, steps in its column.
+  for (const [name, along] of [
+    ['Turn left', 'y'],
+    ['Turn right', 'y'],
+    ['Step forward', 'x'],
+    ['Step backward', 'x'],
+  ] as const) {
+    const button = page.getByRole('button', { name, exact: true });
+    expect((await button.boundingBox())![along]).toBeCloseTo(
+      (await dial.boundingBox())![along],
       0,
     );
-    await expectTouchSquare(turn);
+    await expectTouchSquare(button);
   }
   await page.screenshot({ path: info.outputPath('portrait-turning.png') });
-  await dial.tap();
+  await orders(page).tap();
   await expect(page.getByTestId('budget-option-run')).toBeVisible();
-  const more = panel(page).getByRole('button', {
-    name: 'More movement options',
-  });
-  await more.tap();
-  const ledger = page.getByTestId('movement-cost-ledger');
+  // The price of the route is on the speed itself; no list repeats it.
+  await expect(page.getByTestId('movement-cost-ledger')).toHaveCount(0);
+  await expect(page.getByTestId('budget-option-run')).toContainText(
+    picked.price,
+  );
   const posture = page.getByTestId('movement-posture-palette');
-  await expect(ledger).toBeHidden();
-  await expect(posture).toBeHidden();
-  const tool = async (name: string) => {
-    const action = panel(page).getByRole('button', { name, exact: true });
-    await expect(action).toBeInViewport({ ratio: 1 });
-    await action.tap();
-    await expect(action).toHaveAttribute('aria-expanded', 'true');
+  await expect(posture).toBeVisible();
+  await page.screenshot({ path: info.outputPath('postures-320.png') });
+  const small = async () => {
     const bounds = (await panel(page).boundingBox())!;
     expect(bounds.width * bounds.height).toBeLessThan((320 * 720) / 5);
   };
-  await tool('Movement Cost');
-  await expect(ledger).toBeVisible();
-  await expect(posture).toBeHidden();
-  await page.screenshot({ path: info.outputPath('cost-320.png') });
-  await tool('Posture');
-  await expect(ledger).toBeHidden();
-  await expect(posture).toBeVisible();
-  await tool('Unit Actions');
+  await small();
+  // The orders of the unit itself are in its equipment menu.
+  await showUnitActions(page);
   await expect(posture).toBeHidden();
   await expect(
-    panel(page).getByRole('button', { name: 'Cancel', exact: true }),
+    panel(page).getByRole('button', { name: 'Shut Down', exact: true }),
   ).toBeInViewport({ ratio: 1 });
-  await tool('Movement Key');
-  await expect(page.getByTestId('mp-legend')).toBeVisible();
+  await closeBattlePanel(page);
+  // The keys are in the map's tools.
+  await openMovementKey(page);
   await expect(page.getByTestId('budget-option-run')).toBeHidden();
+  await page.screenshot({ path: info.outputPath('movement-key-320.png') });
+  await closeBattlePanel(page);
   await expect(page.getByTestId('movement-lock-in-btn')).toBeInViewport({
     ratio: 1,
   });
-  await page.screenshot({ path: info.outputPath('movement-options-320.png') });
-  await panel(page).getByRole('button', { name: 'Back to movement' }).tap();
+  await orders(page).tap();
   await checkMovementStrip(page);
   expect(await draft(page)).toEqual(before);
   await page.keyboard.press('Escape');
@@ -1114,9 +1399,11 @@ for (const sizes of [
     const board = await field.elementHandle();
     for (const [width, height] of sizes) {
       await page.setViewportSize(viewport(width, height));
-      // A wide window renames only the battle root. Its tools keep the ids,
-      // positions and touch targets they have on a phone.
       const wide = width >= 1024;
+      const phone = width < 768 || height < 600;
+      await expect(page.locator('[data-phone-battle]')).toHaveCount(
+        phone ? 1 : 0,
+      );
       await expect(
         page.getByTestId(wide ? 'desktop-battle' : 'compact-battle'),
       ).toBeVisible();
@@ -1125,6 +1412,10 @@ for (const sizes of [
       ).toHaveCount(0);
       const trigger = page.getByTestId('compact-map');
       const tools = panel(page);
+      if (phone) {
+        await expect(trigger).toBeHidden();
+        await page.getByTestId('compact-menu').tap();
+      }
       await expect(trigger).toBeVisible();
       const full = { x: 0, y: 0, width, height };
       await expect.poll(() => field.boundingBox()).toEqual(full);
@@ -1154,7 +1445,8 @@ for (const sizes of [
       await checkToolRow(page, 'compact-map');
       await expect(trigger).toHaveAttribute('aria-expanded', 'true');
       await expect(tools.getByTestId('projection-tabletop')).toBeVisible();
-      await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
+      if (phone) await expect(tools.getByTestId('zoom-in-btn')).toBeVisible();
+      else await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
       await expect(tools.getByTestId('overlay-toggle-cover')).toBeHidden();
       await expect(page.getByTestId('compact-camera')).toHaveCount(0);
       const zooms = await measureEach(
@@ -1165,7 +1457,12 @@ for (const sizes of [
       expectSquares(zooms, 'the zoom buttons at ' + width);
       for (const control of zooms) {
         expect(control.inView).toBe(true);
-        expect(control.x).toBeLessThan(14);
+        if (phone) {
+          expect(control.x).toBeGreaterThanOrEqual(box.x);
+          expect(control.x + control.width).toBeLessThanOrEqual(
+            box.x + box.width,
+          );
+        } else expect(control.x).toBeLessThan(14);
       }
       const turns = await measureEach(
         page.getByTestId('projection-rotate-left'),
@@ -1180,7 +1477,7 @@ for (const sizes of [
         path: info.outputPath('map-camera-' + width + '.png'),
         animations: 'disabled',
       });
-      await page.getByTestId('compact-terrain').tap();
+      await mapTools(page, 'Terrain');
       await checkToolRow(page, 'compact-terrain');
       await expect(tools.getByTestId('projection-tabletop')).toBeHidden();
       await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
@@ -1198,13 +1495,16 @@ for (const sizes of [
       await layer.tap();
       await expect(layer).toHaveAttribute('aria-pressed', wasOn!);
       const target = page.getByTestId('compact-targeting');
-      await target.tap();
+      await mapTools(page, 'Targeting');
       await checkToolRow(page, 'compact-targeting');
       await expect(layer).toBeHidden();
       await expect(tools.getByTestId('overlay-toggle-los')).toBeVisible();
-      await target.tap();
-      await expect(target).toBeFocused();
-      await expect(tools).toBeHidden();
+      if (phone) await closeBattlePanel(page);
+      else await target.tap();
+      await expect(
+        phone ? page.getByTestId('compact-menu') : target,
+      ).toBeFocused();
+      await expectPanelClosed(page);
       expect(await field.boundingBox()).toEqual(full);
       expect
         .soft(await view.getAttribute('viewBox'), 'Map closed at ' + width)
@@ -1234,17 +1534,25 @@ test('opening the other battle overlays leaves the same playable field and stage
     { width: 320, height: 720 },
   ]) {
     await page.setViewportSize(size);
+    // Both tablet and phone use compact-battle. Wait for the new controls
+    // and their fit insets before recording the camera for this size.
+    await expect(page.getByTestId('compact-round-bar')).toHaveCount(
+      size.width === 900 ? 0 : 1,
+    );
     await checkMap(page);
     const { width } = size;
     const team = page.getByTestId('compact-focus');
     const buttons = [
       page.getByTestId('compact-status'),
       page.getByTestId('compact-menu'),
-      page.getByTestId('compact-map'),
       team,
       orders(page),
     ];
-    if (width === 900) buttons.push(page.getByTestId('compact-unit'));
+    if (width === 900)
+      buttons.push(
+        page.getByTestId('compact-map'),
+        page.getByTestId('compact-unit'),
+      );
     // A resize may reframe the camera, so let it settle before reading it. After
     // that each closed overlay must leave it as it was.
     await buttons[0].tap({ trial: true });
@@ -1254,6 +1562,7 @@ test('opening the other battle overlays leaves the same playable field and stage
       await expect(panel(page)).toBeInViewport({ ratio: 1 });
       const key = await panel(page).getAttribute('data-battle-panel');
       const name = key + '-' + width;
+      if (width !== 900) await expectClearBoard(page, name);
       await page.screenshot({
         path: info.outputPath('floating-' + name + '.png'),
         animations: 'disabled',
@@ -1275,23 +1584,27 @@ test('opening the other battle overlays leaves the same playable field and stage
       if (key === 'roster' || key === 'team') {
         if (key === 'roster' && size.height >= 540) {
           const phase = (await trigger.boundingBox())!;
-          expect(box.x).toBeLessThanOrEqual(phase.x);
-          expect(box.x + box.width).toBeGreaterThanOrEqual(
-            phase.x + phase.width,
-          );
+          // The list is centred under the one joined bar at every width.
+          expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
+          expect(phase.x + phase.width).toBeGreaterThan(box.x);
           expect(box.y).toBeGreaterThanOrEqual(phase.y + phase.height);
           expect(box.y + box.height).toBeLessThan(size.height / 2);
         } else {
           expect(box.x + box.width).toBeLessThanOrEqual(
-            Math.min(width > size.height ? 206 : 164, width / 2),
+            // Beside the record button, and as wide as the name below it.
+            Math.min(width > size.height ? 208 : 164, width / 2),
           );
         }
         await expect(panel(page).getByRole('heading')).toHaveCount(0);
         await trigger.tap();
       } else if (key === 'menu' || key === 'orders' || key === 'map') {
-        if (size.width < size.height) {
-          expect(box.width).toBeLessThanOrEqual(48);
-          expect(box.x).toBeGreaterThan(size.width - 58);
+        if (key === 'menu' && width !== 900) {
+          expect(box.width).toBeLessThanOrEqual(236);
+          expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
+        } else if (size.width < size.height) {
+          const columns = key === 'orders' ? 2 : 1;
+          expect(box.width).toBeLessThanOrEqual(48 * columns);
+          expect(box.x).toBeGreaterThan(size.width - 10 - 48 * columns);
         } else expect(box.height).toBeLessThanOrEqual(120);
         await expect(panel(page).getByRole('heading')).toHaveCount(0);
         await trigger.tap();
@@ -1309,15 +1622,29 @@ test('opening the other battle overlays leaves the same playable field and stage
       expect(await draft(page)).toEqual(staged);
     }
   }
+
+  // Terrain moves into the menu while its layer still owns focus.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.getByTestId('compact-terrain')).toBeVisible();
+  await mapTools(page, 'Terrain');
+  const cover = panel(page).getByRole('button', { name: 'Cover', exact: true });
+  await cover.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId('compact-round-bar')).toBeVisible();
+  await expect(cover).toBeFocused();
+  await closeBattlePanel(page);
+  await expect(page.getByTestId('compact-menu')).toBeFocused({ timeout: 2000 });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('compact-terrain')).toBeVisible();
+  await closeBattlePanel(page);
+  expect(await draft(page)).toEqual(staged);
 });
 
 test('the battle menu opens the game master tools and they lead back @game', async ({
   page,
 }, info) => {
   await startMobile(page);
-  await page.getByTestId('compact-menu').tap();
-  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
-  await expect(page).toHaveURL(/[?&]mode=gm/);
+  await openGmTools(page);
   // In view at once, and no order of the unit among them.
   for (const id of ['advance-phase', 'set-damage'])
     await expect(page.getByTestId('command-btn-gm.' + id)).toBeInViewport({
@@ -1328,8 +1655,12 @@ test('the battle menu opens the game master tools and they lead back @game', asy
   for (const id of ['movement-bands', 'firing-arc-overlay', 'map-paint-key'])
     await expect(page.getByTestId(id)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('tools-open.png') });
-  const close = page.getByRole('link', { name: 'Close Game Master Tools' });
-  await expect(close).toBeInViewport({ ratio: 1 });
+  // One close: the cross. It leaves the map free and the mode on.
+  await expect(panel(page).getByRole('link')).toHaveCount(0);
+  await panel(page).getByRole('button', { name: 'Close panel' }).tap();
+  await expect(panel(page)).toBeHidden();
+  await expect(page).toHaveURL(/[?&]mode=gm/);
+  await page.getByTestId('compact-orders').tap();
   // A tap picks the unit to correct; the tools stay open and name it.
   const enemy = await page.evaluate(
     () =>
@@ -1402,8 +1733,7 @@ test('the battle menu opens the game master tools and they lead back @game', asy
       }, enemy.id),
     )
     .toEqual([6, true]);
-  await close.tap();
-  await expect(page).not.toHaveURL(/mode=gm/);
+  await leaveGmTools(page);
   // The unit whose turn it is has the player's orders again.
   await expect(page.getByTestId('compact-orders')).toHaveAttribute(
     'data-move-step',
@@ -1421,8 +1751,7 @@ test('widening the window under the game master tools loses neither the selectio
   await startMobile(page);
   await plotGroundRoute(page, 'touch');
   const staged = await draft(page);
-  await page.getByTestId('compact-menu').tap();
-  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await openGmTools(page);
   await expect(page.getByTestId('command-btn-gm.set-damage')).toBeVisible();
   await page.screenshot({ path: info.outputPath('tools-over-draft.png') });
   const selected = () =>
@@ -1439,7 +1768,6 @@ test('widening the window under the game master tools loses neither the selectio
   await page.getByTestId('unit-token-' + enemy.id).tap();
   const title = panel(page).getByRole('heading').locator('..');
   await expect(title).toContainText(enemy.name);
-  const close = page.getByRole('link', { name: 'Close Game Master Tools' });
   // A turned phone goes on with the picked unit.
   await page.setViewportSize({ width: 720, height: 320 });
   await expect(title).toContainText(enemy.name);
@@ -1452,14 +1780,189 @@ test('widening the window under the game master tools loses neither the selectio
   });
   await expect(page.getByTestId('movement-lock-in-btn')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('tools-wide.png') });
-  await close.click();
-  await expect(page).not.toHaveURL(/mode=gm/);
+  await leaveGmTools(page);
   await expect.poll(selected).toBe(active);
   expect(await draft(page)).toEqual(staged);
   await page.setViewportSize(viewport(320, 720));
   await expect(page.getByTestId('movement-bands')).toBeVisible();
   expect(await selected()).toBe(active);
   expect(await draft(page)).toEqual(staged);
+});
+
+test('small phones leave 70% of the field clear while deciding initiative and reviewing movement @game', async ({
+  page,
+}) => {
+  // Ten states at four sizes, each measured after the map has settled.
+  test.setTimeout(90_000);
+  await page.setViewportSize(viewport(320, 568));
+  await startInteractiveQuickSkirmish(page, undefined, 987);
+  const check = async (name: string) => {
+    for (const [width, height] of [
+      [480, 320],
+      [320, 480],
+      [568, 320],
+      [320, 568],
+    ]) {
+      await page.setViewportSize(viewport(width, height));
+      await expect(page.getByTestId('hex-map-container')).toHaveCSS(
+        'width',
+        width + 'px',
+      );
+      await expectClearBoard(page, name);
+    }
+  };
+  await advance(page).tap();
+  const first = page.getByRole('button', { name: 'Go first', exact: true });
+  await expect(first).toBeVisible();
+  await check('Initiative decision');
+  await expectTouchSquare(
+    first,
+    page.getByRole('button', { name: 'Let the enemy go first' }),
+  );
+  await first.tap();
+  await expect(page.getByTestId('movement-bands')).toBeVisible();
+  const mover = (await draft(page)).actor;
+  const focus = page.getByTestId('compact-focus');
+  await expect(focus).toHaveText('Atlas');
+  const activeLabel = page.getByTestId('unit-focus-label-' + mover);
+  await expect(activeLabel).toHaveAccessibleName(/Atlas/);
+  // A pointer left over the board after rotating replaces the cost at that
+  // hex with a path preview. Both occupy the same space and must stay clear.
+  const prices = page.locator(
+    '[data-testid^="hex-movement-badge-"] > rect, [data-testid^="hex-mp-badge-"] > rect',
+  );
+  for (const size of [viewport(568, 320), viewport(320, 568)]) {
+    await page.setViewportSize(size);
+    await expect(page.getByTestId('hex-map-container')).toHaveCSS(
+      'width',
+      size.width + 'px',
+    );
+    await expect(activeLabel).toBeInViewport({ ratio: 1 });
+    const reachable = await page.locator('[data-reachable="true"]').count();
+    expect(reachable).toBeGreaterThan(0);
+    await expect(prices).toHaveCount(reachable, { timeout: 3000 });
+    await expect
+      .poll(() => coveredDestinations(page), {
+        message:
+          'Every reachable hex can be tapped from the movement overview at ' +
+          size.width,
+        timeout: 3000,
+      })
+      .toEqual([]);
+    await expect
+      .poll(
+        () =>
+          prices.evaluateAll((costs) => {
+            const obstacles = [
+              ...document.querySelectorAll(
+                '[data-testid="tabletop-label"] > g > rect:first-child, [data-testid="projection-rotate-left"], [data-testid="projection-rotate-right"]',
+              ),
+            ];
+            return obstacles.flatMap((plate) => {
+              const a = plate.getBoundingClientRect();
+              return costs
+                .filter((cost) => {
+                  const b = cost.getBoundingClientRect();
+                  return (
+                    a.left < b.right &&
+                    a.right > b.left &&
+                    a.top < b.bottom &&
+                    a.bottom > b.top
+                  );
+                })
+                .map((cost) => [
+                  plate.parentElement?.textContent,
+                  cost.parentElement?.getAttribute('data-testid'),
+                ]);
+            });
+          }),
+        {
+          message: 'Names and rotation controls must clear movement costs',
+          timeout: 3000,
+        },
+      )
+      .toEqual([]);
+  }
+  await orders(page).tap();
+  await expect(panel(page).locator('[data-posture-action]')).not.toHaveCount(0);
+  await check('Movement tools');
+  await closeBattlePanel(page);
+  await openMovementKey(page);
+  await check('Movement Key');
+  await closeBattlePanel(page);
+  await showUnitActions(page);
+  await check('Equipment');
+  await openAmmoDumps(page);
+  await check('Ammunition dumps');
+  await closeBattlePanel(page);
+  await plotGroundRoute(page, 'touch');
+  await orders(page).tap();
+  await page.getByTestId('budget-option-run').tap();
+  await page.setViewportSize(viewport(480, 320));
+  const dial = page.getByTestId('facing-picker-trigger');
+  await showPad(page);
+  for (const width of [480, 448, 400, 320, 568]) {
+    await page.setViewportSize(viewport(width, 320));
+    await expect(page.getByTestId('hex-map-container')).toHaveCSS(
+      'width',
+      width + 'px',
+    );
+    // Only the smallest window trades its camera arrows for the open pad.
+    const arrows = [
+      page.getByTestId('projection-rotate-left'),
+      page.getByTestId('projection-rotate-right'),
+    ];
+    if (width === 320)
+      for (const arrow of arrows) await expect(arrow).toBeHidden();
+    else await expectTouchSquare(...arrows);
+    await expectTouchSquare(
+      page.getByRole('button', { name: 'Turn left', exact: true }),
+      page.getByRole('button', { name: 'Turn right', exact: true }),
+      dial,
+    );
+    const speed = orders(page).locator('[data-speed="run"]');
+    await expect(speed).toBeInViewport({ ratio: 1 });
+    await expect(speed).toHaveText(/^\d+$/);
+    await expect(page.getByTestId('movement-lock-in-summary')).toContainText(
+      /\b\d+ of \d+ MP\b/,
+    );
+    await expectUndoClear(page, 'Setting the direction of the move');
+    await expectOpenPadCorners(page);
+    await expectClearBoard(page, 'Setting the direction of the move');
+    const facing = {
+      label: 'Turn controls',
+      locator: page.getByTestId('facing-picker-overlay'),
+    };
+    await expectNoOverlap(
+      [
+        facing,
+        {
+          label: 'Mover',
+          locator: page
+            .getByTestId('unit-token-' + mover)
+            .getByTestId('tabletop-mech-base'),
+        },
+      ],
+      'The unit stays visible while turning at ' + width,
+    );
+    const markers = await prices.all();
+    if (width === 480) expect(markers.length).toBeGreaterThan(0);
+    for (const marker of markers) {
+      await expectNoOverlap(
+        [facing, { label: 'Movement cost', locator: marker }],
+        'Movement costs stay visible while turning at ' + width,
+      );
+    }
+  }
+  await dial.tap();
+  await closeBattlePanel(page);
+  const staged = await draft(page);
+  for (const id of ['compact-menu', 'compact-status', 'compact-focus']) {
+    await page.getByTestId(id).tap();
+    await check(id);
+    await closeBattlePanel(page);
+    expect(await draft(page)).toEqual(staged);
+  }
 });
 
 test('a phone on its side shows the movement tools whole beside Hold Position @game', async ({
@@ -1469,25 +1972,111 @@ test('a phone on its side shows the movement tools whole beside Hold Position @g
   await page.setViewportSize(viewport(844, 390));
   await orders(page).tap();
   const area = panel(page);
-  await area.getByRole('button', { name: 'More movement options' }).tap();
-  const tool = (name: string) =>
-    area.getByRole('button', { name, exact: true }).tap();
-  await tool('Movement Cost');
-  const ledger = page.getByTestId('movement-cost-ledger');
-  const total = ledger.getByText('Total', { exact: true });
-  await expect(total).toBeInViewport({ ratio: 1 });
-  const hold = (await page.getByTestId('movement-lock-in-btn').boundingBox())!;
-  const cost = (await area
-    .getByRole('button', { name: 'Movement Cost' })
-    .boundingBox())!;
-  expect(hold.x + hold.width).toBeLessThanOrEqual(cost.x);
-  await tool('Unit Actions');
+  const hold = page.getByRole('button', { name: /^Hold Position/ });
+  await expect(hold).toBeInViewport({ ratio: 1 });
+  const [stay] = await measureEach(hold);
+  const postures = await measure(area.locator('[data-posture-action]'));
+  expect(postures.length).toBeGreaterThan(1);
+  expectSquares([stay, ...postures], 'Hold and the postures');
+  for (const box of postures) {
+    expect(box.inView).toBe(true);
+    expect(
+      stay.x + stay.width <= box.x ||
+        box.x + box.width <= stay.x ||
+        stay.y + stay.height <= box.y ||
+        box.y + box.height <= stay.y,
+      'Hold beside ' + JSON.stringify(box),
+    ).toBe(true);
+  }
+  expect(await controlOverlaps(page)).toEqual([]);
+  await closeBattlePanel(page);
+  await showUnitActions(page);
+  await openAmmoDumps(page);
   await expect(
-    area.getByRole('button', { name: 'Cancel', exact: true }),
-  ).toBeInViewport({ ratio: 1 });
-  await expect(
-    area.getByRole('button', { name: /^Dump Ammunition/ }).first(),
-  ).toBeInViewport({ ratio: 1 });
+    panel(page).getByRole('button', { name: 'Shut Down', exact: true }),
+  ).toBeVisible();
+});
+
+test('Undo stands apart from the pad and takes back a hex and a posture @game', async ({
+  page,
+}, info) => {
+  await startMobile(page);
+  const undo = page.getByTestId('undo-step');
+  const kinds = async () => (await draft(page)).items.map(({ kind }) => kind);
+  for (const [width, height] of [
+    [360, 640],
+    [390, 844],
+    [844, 390],
+    [320, 568],
+  ]) {
+    const at = `${width} x ${height}`;
+    const shot = (name: string) =>
+      page.screenshot({
+        path: info.outputPath(`undo-${name}-${width}.png`),
+        animations: 'disabled',
+      });
+    await page.setViewportSize(viewport(width, height));
+    await checkMap(page);
+    expect(await kinds(), at).toEqual([]);
+    await expect(undo, 'nothing to take back').toHaveCount(0);
+    expect.soft(await controlOverlaps(page), at).toEqual([]);
+
+    await showPad(page);
+    await plotGroundRoute(page, 'touch');
+    await expect.poll(kinds).toEqual(['locomotion']);
+    await expectUndoClear(page, 'A hex with the pad open');
+    await shot('pad');
+    await orders(page).tap();
+    await expect(page.getByTestId('budget-option-run')).toBeVisible();
+    await expectUndoClear(page, 'A hex with the speeds open');
+    await page.getByTestId('budget-option-run').tap();
+    await expect(page.getByTestId('movement-lock-in-btn')).toBeEnabled();
+    await expectUndoClear(page, 'A hex with a speed chosen');
+    await shot('speeds');
+    await closeBattlePanel(page);
+    await expectUndoClear(page, 'A hex with the speeds closed');
+    await undo.tap();
+    await expect.poll(kinds).toEqual([]);
+    await expect(undo).toHaveCount(0);
+
+    // A posture alone, taken back with the keyboard.
+    await orders(page).tap();
+    const posture = panel(page)
+      .locator('[data-posture-action]:not([disabled])')
+      .first();
+    await expect(posture).toHaveAttribute('aria-pressed', 'false');
+    await posture.tap();
+    await expect.poll(kinds).toEqual(['posture']);
+    // The drafted posture is lit, and a second press takes it back too.
+    await expect(posture).toHaveAttribute('aria-pressed', 'true');
+    await posture.tap();
+    await expect.poll(kinds).toEqual([]);
+    await expect(posture).toHaveAttribute('aria-pressed', 'false');
+    await posture.tap();
+    await expect.poll(kinds).toEqual(['posture']);
+    await expectUndoClear(page, 'A posture');
+    await shot('posture');
+    await undo.focus();
+    await expect(undo).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(kinds).toEqual([]);
+    await expect(undo).toHaveCount(0);
+
+    // The newest order goes first, whatever order the draft keeps them in.
+    if (!(await panel(page).isVisible())) await orders(page).tap();
+    await posture.tap();
+    await expect.poll(kinds).toEqual(['posture']);
+    await showPad(page);
+    await page.getByRole('button', { name: 'Step forward' }).tap();
+    await expect
+      .poll(async () => (await kinds()).toSorted())
+      .toEqual(['locomotion', 'posture']);
+    await expectUndoClear(page, 'A posture and a hex');
+    await undo.tap();
+    await expect.poll(kinds).toEqual(['posture']);
+    await undo.tap();
+    await expect.poll(kinds).toEqual([]);
+  }
 });
 
 test('short viewports retain camera controls, guarded exit and navigation @game', async ({
@@ -1504,9 +2093,9 @@ test('short viewports retain camera controls, guarded exit and navigation @game'
     await checkMap(page);
     await page.screenshot({ path: info.outputPath(`phone-${w}.png`) });
   }
-  await page.getByTestId('compact-map').tap();
+  await mapTools(page, 'View');
   await expect(page.getByTestId('mp-legend')).toBeHidden();
-  await page.getByTestId('compact-terrain').tap();
+  await mapTools(page, 'Terrain');
   const layerGroup = panel(page).getByRole('group', { name: 'Map layers' });
   const movement = layerGroup.getByTestId('overlay-toggle-movement');
   const elevation = layerGroup.getByTestId('overlay-toggle-elevation');
@@ -1518,9 +2107,11 @@ test('short viewports retain camera controls, guarded exit and navigation @game'
   await expect(movement).toHaveAttribute('aria-pressed', 'true');
   await elevation.tap();
   await page.screenshot({ path: info.outputPath('map-controls.png') });
-  await page.getByTestId('compact-terrain').tap();
+  await closeBattlePanel(page);
   await page.getByTestId('projection-rotate-right').tap();
+  await mapTools(page, 'View');
   await page.getByTestId('zoom-in-btn').tap();
+  await closeBattlePanel(page);
   const heading = page.getByTestId('isometric-rotation-heading');
   const angle = await heading.getAttribute('data-isometric-rotation-step');
   const manual = await page
@@ -1606,7 +2197,7 @@ async function checkWide(page: Page) {
       );
     })
     .toEqual(page.viewportSize());
-  await expect(panel(page)).toBeHidden();
+  await expectPanelClosed(page);
   for (const id of [
     'compact-status',
     'compact-menu',
@@ -1645,7 +2236,7 @@ async function checkTurnOrder(page: Page) {
     }
   }
   await status.tap();
-  await expect(panel(page)).toBeHidden();
+  await expectPanelClosed(page);
   await expect(status).toBeFocused();
 }
 
@@ -1686,6 +2277,7 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
   await menu.tap();
   // Site navigation is offered only where there is room for it.
   await expect(page.getByTestId('battle-layout-toggle')).toHaveCount(0);
+  await mapTools(page, 'View');
   await page.getByRole('button', { name: 'Enter fullscreen' }).tap();
   const fullscreen = () =>
     page.evaluate(
@@ -1698,9 +2290,12 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
   const windowSize = page.viewportSize;
   await resizeFullscreen(page, viewport(1440, 900));
   await expect(page.getByTestId('desktop-battle')).toBeVisible();
-  await expect(panel(page)).toHaveAttribute('data-battle-panel', 'menu');
-  await expect(menu).toHaveAttribute('aria-expanded', 'true');
-  await menu.tap();
+  await expect(panel(page)).toHaveAttribute('data-battle-panel', 'map');
+  await expect(page.getByTestId('compact-map')).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await closeBattlePanel(page);
   await checkWide(page);
   await checkTurnOrder(page);
   expect(await board!.evaluate((node) => node.isConnected)).toBe(true);
@@ -1742,7 +2337,7 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
     expect(await draft(page)).toEqual(staged);
   }
   await menu.tap();
-  await expect(widePanel).toBeHidden();
+  await expectPanelClosed(page);
   await expect(menu).toBeFocused();
   await checkWide(page);
   expect(await board!.evaluate((n) => n.isConnected)).toBe(true);
@@ -1758,7 +2353,7 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
   // The browser can end fullscreen without the menu initiating it.
   await page.evaluate(() => document.exitFullscreen());
   await expect.poll(fullscreen).toBe(false);
-  await page.getByTestId('compact-menu').tap();
+  await mapTools(page, 'View');
   await expect(
     page.getByRole('button', { name: 'Enter fullscreen' }),
   ).toHaveAttribute('aria-pressed', 'false');
@@ -1810,6 +2405,7 @@ for (const [mode, title] of [
     await expect(
       menu.getByRole('button', { name: 'Back to Games' }),
     ).toBeVisible();
+    await mapTools(page, 'View');
     if (mode === 'unsupported') {
       await expect(toggle).toHaveCount(0);
     } else {
@@ -1837,8 +2433,10 @@ for (const [mode, title] of [
     await trigger.tap();
     await expect(menu).toBeVisible();
     await expect(menu.getByRole('status')).toHaveCount(0);
-    if (mode === 'denied')
+    if (mode === 'denied') {
+      await mapTools(page, 'View');
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    }
     await trigger.tap();
     await expect(panel(page)).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -1960,6 +2558,8 @@ async function checkAimLabels(page: Page) {
     '[data-testid="cover-shot-preview"] rect, [data-testid^="compact-target-odds-"] rect',
   );
   await expect(badges.first()).toBeVisible();
+  // The map key is with the map's tools, so no roll can lie under it.
+  await expect(page.getByTestId('map-paint-key')).toBeHidden();
   const hits = await badges.evaluateAll((chips) => {
     const nearby = Array.from(
       document.querySelectorAll(
@@ -1970,7 +2570,8 @@ async function checkAimLabels(page: Page) {
       const a = chip.getBoundingClientRect();
       return nearby.flatMap((node) => {
         const b = node.getBoundingClientRect();
-        const name = node.tagName === 'text';
+        const name =
+          node.tagName === 'text' || node instanceof HTMLButtonElement;
         const overlaps = name
           ? a.left < b.right &&
             a.right > b.left &&
@@ -2006,7 +2607,7 @@ async function checkFiringRails(page: Page) {
         page.evaluate(() => {
           const rails = Array.from(
             document.querySelectorAll(
-              '[data-testid="compact-shot-modifiers"], [data-testid="attack-weapon-palette"] button, [data-testid="compact-add-shot"], [data-testid="compact-shot-stats"], [data-testid="compact-targets"]',
+              '[data-battle-panel="volley"], [data-testid="compact-shot-modifiers"], [data-testid="shot-details"], [data-testid="attack-weapon-palette"] button',
             ),
           ).map((e) => e.getBoundingClientRect());
           return Array.from(
@@ -2051,6 +2652,192 @@ async function checkFiringRails(page: Page) {
     .toEqual([]);
 }
 
+test('phone battle keeps a one-line bar and clear corners, then locks facing before aiming @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(viewport(720, 320));
+  await readyToFire(page);
+  const hud = page.getByTestId('compact-controls');
+  const menu = page.getByTestId('compact-menu');
+  const facing = page.getByRole('button', { name: 'Lock Facing', exact: true });
+  const weapon = page.getByTestId('attack-weapon-palette');
+  const aim = page.getByTestId('attack-focused-target');
+  const units = page.getByTestId('compact-unit-controls');
+  const bar = page.getByTestId('compact-round-bar');
+  const record = async (state: string) => {
+    const clear = await expectClearBoard(page, state);
+    info.annotations.push({
+      type: state,
+      description: clear.toFixed(2) + '% of screen clear',
+    });
+    await page.screenshot({ path: info.outputPath(state + '.png') });
+  };
+  await record('start-shooting');
+  await expectTouchSquare(
+    page.getByTestId('twist-option-left'),
+    page.getByTestId('twist-option-none'),
+    page.getByTestId('twist-option-right'),
+    facing,
+  );
+  await expect(page.getByTestId('compact-lens')).toBeHidden({ timeout: 1500 });
+  for (const id of [
+    'compact-map',
+    'compact-terrain',
+    'compact-targeting',
+    'map-paint-key',
+    'compact-system-orders',
+  ]) {
+    await expect(page.getByTestId(id)).toBeHidden();
+  }
+  await expect(units.getByRole('button')).toHaveCount(1);
+  await expect(units.getByTestId('compact-focus')).toBeVisible();
+  await expect(bar).toContainText(/Round\s*1\s*Shooting\s*8\s*Left/i);
+  const box = await bar.boundingBox();
+  // One flat line, the same height at every size.
+  expect(box!.height).toBeLessThanOrEqual(28);
+  expect(Math.abs(box!.x + box!.width / 2 - 360)).toBeLessThan(2);
+  await expectTouchSquare(
+    hud.getByTestId('compact-status'),
+    hud.getByTestId('compact-pending'),
+    menu,
+  );
+  await expect(facing).toBeVisible();
+  await expect(weapon).toBeHidden();
+  await expect(aim).toBeHidden();
+  await expect(page.getByTestId('volley-fire-button')).toBeHidden();
+  const enemy = await page
+    .getByTestId('tabletop-label')
+    .filter({ hasText: 'Awesome' })
+    .getAttribute('data-unit-id');
+  const uncommitted = await draft(page);
+  await page
+    .getByTestId('unit-token-' + enemy)
+    .getByTestId('tabletop-mech-model')
+    .tap();
+  await expect(facing).toBeVisible();
+  expect(await draft(page)).toEqual(uncommitted);
+  await menu.tap();
+  await record('menu');
+  await page.getByTestId('compact-map').tap();
+  await expect(page.getByTestId('zoom-in-btn')).toBeVisible();
+  await record('map');
+  // Rotate with Map open. The aiming column must still be reserved when
+  // it comes back, before tapping a target (which may cause another fit).
+  for (const frame of [viewport(390, 844), viewport(720, 320)]) {
+    await page.setViewportSize(frame);
+    await expect(page.getByTestId('hex-map-container')).toHaveCSS(
+      'width',
+      frame.width + 'px',
+    );
+    await expect(page.getByTestId('zoom-in-btn')).toBeInViewport({ ratio: 1 });
+  }
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+  await confirmFacing(page);
+  await expect(page.getByTestId('attack-twist-control')).toBeHidden();
+  await expect(weapon).toBeVisible();
+  await expect(aim).toBeHidden();
+  await checkFiringRails(page);
+  await compareTargets(page);
+  await record('targets');
+  await page.setViewportSize(viewport(480, 320));
+  await record('targets-compact');
+  const candidates = page.getByTestId('compact-targets').getByRole('button');
+  await expect(candidates).toHaveCount(3);
+  await expectMenuRow(...(await candidates.all()));
+  await page
+    .getByTestId('compact-targets')
+    .getByRole('button', { name: /Awesome/i })
+    .tap();
+  await expect(aim).toContainText('Awesome');
+  await expect(page.getByTestId('weapon-chance-ppc')).toHaveText('42%');
+  for (const [width, height] of [
+    [480, 320],
+    [320, 480],
+    [720, 320],
+    [568, 320],
+    [320, 568],
+    [390, 844],
+  ]) {
+    await page.setViewportSize(viewport(width, height));
+    await expect(aim).toBeVisible();
+    await expect
+      .poll(async () => (await aim.boundingBox())!.x)
+      .toBeGreaterThanOrEqual(width / 3);
+    const targetBox = (await aim.boundingBox())!;
+    const wheelBox = (await weapon.boundingBox())!;
+    expect(
+      Math.abs(targetBox.x + targetBox.width - wheelBox.x - wheelBox.width),
+    ).toBeLessThan(10);
+    await expect(page.getByTestId('compact-shot-modifiers')).toBeHidden();
+    await record(`aim-${width}x${height}`);
+    await page.getByTestId('shot-details').tap();
+    await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
+    const roll = page.getByTestId('cover-shot-preview-need');
+    await expect(roll).toBeInViewport({ ratio: 1 });
+    await expectNoOverlap(
+      [
+        { label: 'Shot details', locator: panel(page) },
+        {
+          label: 'Chosen unit',
+          locator: page
+            .getByTestId('unit-token-' + enemy)
+            .getByTestId('tabletop-mech-base'),
+        },
+      ],
+      'Shot details leave the chosen unit visible at ' + width,
+    );
+    await expectNoOverlap(
+      [
+        { label: 'Shot details', locator: panel(page) },
+        { label: 'Target roll', locator: roll },
+        {
+          label: 'Cover',
+          locator: page.getByTestId('cover-shot-preview-cover'),
+        },
+      ],
+      'Shot details keep the roll and cover visible at ' + width,
+    );
+    await record(`details-${width}x${height}`);
+    await menu.tap();
+    await expect(panel(page)).toBeHidden();
+  }
+  const queued = await draft(page);
+  const shots = queued.attack.assignments.length;
+  expect(shots).toBeGreaterThan(1);
+  await record('queued');
+  const edit = async () => {
+    await menu.tap();
+    await page.getByRole('button', { name: 'Edit facing' }).tap();
+    await expect(facing).toBeVisible();
+  };
+  await edit();
+  await facing.tap();
+  expect((await draft(page)).attack).toEqual(queued.attack);
+  await edit();
+  await page.getByTestId('twist-option-left').tap();
+  await facing.tap();
+  await expect(hud.getByRole('alert')).toContainText(`clears ${shots} shots`);
+  await record('change-facing');
+  await page.getByRole('button', { name: 'Back', exact: true }).tap();
+  // Resizing during a preview must not silently accept the new direction.
+  await page.setViewportSize(viewport(1440, 900));
+  await expect(page.getByTestId('desktop-battle')).toBeVisible();
+  await page.setViewportSize(viewport(390, 844));
+  await expect(facing).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel facing change' }).tap();
+  expect((await draft(page)).attack).toEqual(queued.attack);
+  await edit();
+  await page.getByTestId('twist-option-right').tap();
+  await facing.tap();
+  await page.getByRole('button', { name: 'Clear and Lock', exact: true }).tap();
+  await expect(weapon).toBeVisible();
+  const changed = await draft(page);
+  expect(changed.attack.assignments).toHaveLength(0);
+  expect(changed.attack.composedTwist).not.toBe(queued.attack.composedTwist);
+  expect(changed.events).toEqual(queued.events);
+});
+
 test('the camera buttons stay where they are when shooting starts @game', async ({
   page,
 }, info) => {
@@ -2065,6 +2852,11 @@ test('the camera buttons stay where they are when shooting starts @game', async 
       [390, 844],
     ] as const) {
       await page.setViewportSize(viewport(width, height));
+      const phoneView = height < 600 || width < 768;
+      await expect(page.locator('[data-phone-battle]')).toHaveCount(
+        phoneView ? 1 : 0,
+      );
+      if (phoneView) await mapTools(page, 'View');
       await expect(page.getByTestId('zoom-in-btn')).toBeVisible();
       const buttons = await measure(
         page.getByTestId('compact-lens').getByRole('button'),
@@ -2072,6 +2864,7 @@ test('the camera buttons stay where they are when shooting starts @game', async 
       expectSquares(buttons, `${phase} at ${width} × ${height}`);
       found[`${width} × ${height}`] = buttons.map(({ x, y }) => [x, y]);
       await page.screenshot({ path: info.outputPath(`${phase}-${width}.png`) });
+      if (phoneView) await closeBattlePanel(page);
     }
     await page.setViewportSize(phone);
     return found;
@@ -2089,17 +2882,20 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
 }) => {
   await page.setViewportSize(viewport(390, 844));
   await readyToFire(page);
+  await confirmFacing(page);
   const palette = page.getByTestId('attack-intent-composer');
-  const candidates = page.getByTestId('compact-targets');
+  const candidates = await compareTargets(page);
   const covered = candidates.getByRole('button', { name: /Awesome/i });
   const fire = page.getByTestId('volley-fire-button');
-  await expectFiringRow(covered);
+  await expectMenuRow(...(await candidates.getByRole('button').all()));
   await checkAimLabels(page);
   await page.setViewportSize(viewport(844, 390));
-  await expect(candidates.getByRole('button').first()).toHaveAccessibleName(
-    /Warhammer.*7 hexes, 8\+, 42%/i,
+  await expect(
+    candidates.getByRole('button', { name: /Warhammer/ }),
+  ).toHaveAccessibleName(/, 7 hexes, \d+ weapons can reach/);
+  await expect(covered).toHaveAccessibleName(
+    /, 8 hexes, \d+ weapons can reach/,
   );
-  await expect(covered).toHaveAccessibleName(/8 hexes, 8\+, 42%/);
   const target = (await covered.getAttribute('data-target-unit'))!;
   const contact = await covered.getAttribute('data-target-number');
   expect(contact).toMatch(/^\d+$/);
@@ -2108,7 +2904,7 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   );
   await expect(fire).toBeDisabled();
   const shooter = await draft(page);
-  // One touch on the board chooses the target and immediately prices every mount.
+  // One touch on the board chooses the target and orders every weapon in reach.
   await page
     .getByTestId('unit-token-' + target)
     .getByTestId('tabletop-mech-model')
@@ -2133,6 +2929,7 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
     'none',
   );
   await expect(page.getByTestId('cover-shot-aim-line')).toBeVisible();
+  await page.getByTestId('shot-details').tap();
   const math = page.getByTestId('compact-shot-modifiers');
   const readings = [
     ['pilot', '4'],
@@ -2149,24 +2946,15 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
     await expect(chip).toHaveAccessibleName(/\w+/);
   }
   await expect(math).toContainText('S/M/L 6/12/18');
-  expect((await draft(page)).attack.assignments).toEqual([]);
-  const toggle = palette.locator(
-    '[data-testid^="weapon-toggle-"][data-current]',
-  );
-  const weapon = (await toggle.getAttribute('data-testid'))!.slice(
-    'weapon-toggle-'.length,
-  );
-  await expect(toggle).toHaveAccessibleName(/PPC.*Left Arm.*8\+.*42%/i);
-  await expectTouchSquare(toggle);
-  // The second touch queues this PPC without declaring an attack.
-  await toggle.tap();
+  await closeBattlePanel(page);
   await expect(fire).toBeEnabled();
-  await expect(page.getByTestId('weapon-assignment-' + weapon)).toHaveText(
-    '#' + contact,
+  expect((await draft(page)).events).toEqual(shooter.events);
+  const weapon = await keepOnePpc(page);
+  await expect(page.getByTestId('weapon-pick-ppc')).toHaveAccessibleName(
+    /PPC, 1 of 2 at Awesome.*Left Arm 42%/i,
   );
-  await expect(page.getByTestId('weapon-forecast-' + weapon)).toContainText(
-    'TN 8+ 42%',
-  );
+  await expect(page.getByTestId('weapon-chance-ppc')).toHaveText('42%');
+  await expect(fire).toHaveText('1');
   const node = await palette.elementHandle();
   const before = await draft(page);
   expect(before.events).toEqual(shooter.events);
@@ -2186,11 +2974,32 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
     );
     await expect(roll).toHaveAttribute('data-target-number', '8');
     await checkFiringRails(page);
+    await page.getByTestId('shot-details').tap();
+    await expectClearBoard(page, 'Queued shot details');
     for (const [symbol] of readings) {
       await expect(
         math.locator('[data-shot-symbol="' + symbol + '"]'),
       ).toBeInViewport({ ratio: 1 });
     }
+    await expect(page.getByTestId('attack-focused-target')).toHaveAttribute(
+      'data-target-id',
+      target,
+    );
+    await expect(math.getByText('S/M/L', { exact: false })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(
+      math.locator('[data-shot-symbol="minimum_range"]'),
+    ).toBeInViewport({ ratio: 1 });
+    await checkFiringRails(page);
+    if (width === 720) {
+      await page.setViewportSize(viewport(320, 568));
+      await expect(panel(page)).toBeInViewport({ ratio: 1 });
+      await checkFiringRails(page);
+      await expect(roll).toBeInViewport({ ratio: 1 });
+      await page.setViewportSize(viewport(width, height));
+    }
+    await closeBattlePanel(page);
     await checkAimLabels(page);
     await expect(roll).toBeInViewport({ ratio: 1 });
     const chip = (await roll.locator('rect').boundingBox())!;
@@ -2202,20 +3011,17 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
     await expect(fire).toBeEnabled();
     await expectTouchSquare(
       fire,
-      page.getByTestId('twist-option-left'),
-      page.getByTestId('twist-option-none'),
-      page.getByTestId('twist-option-right'),
+      page.getByTestId('shot-details'),
       page.getByTestId('projection-rotate-left'),
       page.getByTestId('projection-rotate-right'),
-      page.getByTestId('compact-add-shot'),
+      page.getByRole('button', { name: 'Undo last order' }),
     );
     await expect(panel(page)).toBeHidden();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(await draft(page)).toEqual(before);
   }
   expect(await node!.evaluate((n) => n.isConnected)).toBe(true);
-  await expect(page.getByTestId('volley-group-' + target)).toBeVisible();
-  // Only the final, third touch sends the volley.
+  // The explicit Fire action alone submits the queued volley.
   await fire.tap();
   await expect(panel(page)).toBeHidden();
   const result = await page.evaluate(
@@ -2229,6 +3035,8 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   );
   expect(result).toBe(1);
   await expect(roll).toBeHidden();
+  await expect(page.getByTestId('lock-facing')).toBeVisible();
+  await confirmFacing(page);
   await page.getByTestId('volley-hold-fire-button').tap();
   await expect(panel(page)).toBeHidden();
   await finishTurns(page, 'hold');
@@ -2297,6 +3105,8 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
 }, info) => {
   await page.setViewportSize(viewport(390, 844));
   await readyToFire(page);
+  await confirmFacing(page);
+  await compareTargets(page);
   const covered = page
     .getByTestId('compact-targets')
     .getByRole('button', { name: /Awesome/i });
@@ -2305,15 +3115,11 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
     .getByTestId('unit-token-' + target)
     .getByTestId('tabletop-mech-model')
     .tap();
-  const toggle = page
-    .getByTestId('attack-intent-composer')
-    .locator('[data-testid^="weapon-toggle-"][data-current]');
-  const weapon = (await toggle.getAttribute('data-testid'))!.slice(
-    'weapon-toggle-'.length,
-  );
-  await toggle.tap();
+  const weapon = await keepOnePpc(page);
   const { actor } = await draft(page);
   await page.getByTestId('volley-fire-button').tap();
+  await expect(page.getByTestId('lock-facing')).toBeVisible();
+  await confirmFacing(page);
   await page.getByTestId('volley-hold-fire-button').tap();
   await finishTurns(page, 'hold');
   await expect(advance(page)).toContainText('Lock Shooting');
@@ -2386,8 +3192,7 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
     await approve.click();
   };
   await page.setViewportSize(viewport(390, 844));
-  await page.getByTestId('compact-menu').tap();
-  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await openGmTools(page);
   await ruleShot(!hit, 'correct-attack-390');
   await expect.poll(shot).toMatchObject({
     rulings: [!hit],
@@ -2399,7 +3204,9 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
   await expect
     .poll(shot)
     .toEqual({ rolled: volley, rulings: [!hit, hit], left });
-  await page.getByRole('link', { name: 'Close Game Master Tools' }).click();
+  // The shallow route change dismisses the menu before it can open again.
+  await leaveGmTools(page);
+  await expect(panel(page)).toBeHidden();
   // The log tells both rulings on either screen, each with its icon.
   for (const [width, height] of [
     [1440, 900],
@@ -2407,6 +3214,10 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
   ]) {
     await page.setViewportSize(viewport(width, height));
     await page.getByTestId('compact-menu').click();
+    await expect(page.getByTestId('compact-menu')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await page.getByTestId('event-log-toggle').click();
     const rows = page
       .getByTestId('event-log-drawer')
@@ -2423,7 +3234,7 @@ test('the game master corrects a shot on a phone and a wide screen @game', async
   }
 });
 
-test('aims a staged weapon from the ranked list, locks its torso and edits split fire on the board @game', async ({
+test('orders weapons from the enemy list, locks the torso and edits split fire on the board @game', async ({
   page,
 }, info) => {
   await page.setViewportSize(viewport(320, 568));
@@ -2436,17 +3247,16 @@ test('aims a staged weapon from the ranked list, locks its torso and edits split
   const aim = page.getByTestId('attack-focused-target');
   const choices = page.getByTestId('compact-targets');
   const mount = page.getByTestId('attack-weapon-palette');
-  const first = mount.getByRole('button', { name: /^PPC.*Left Arm/i });
-  const other = mount.getByRole('button', { name: /^PPC.*Right Arm/i });
+  const ppc = mount.getByTestId('weapon-count-ppc');
+  const more = mount.getByTestId('weapon-more-ppc');
   const turn = page.getByTestId('attack-twist-control');
   const left = page.getByTestId('twist-option-left');
   const straight = page.getByTestId('twist-option-none');
   const right = page.getByTestId('twist-option-right');
-  const add = page.getByTestId('compact-add-shot');
-  const undo = page.getByRole('button', { name: 'Undo last shot' });
+  const undo = page.getByRole('button', { name: 'Undo last order' });
   const fire = page.getByTestId('volley-fire-button');
-  await capture('choose-320');
-  await checkAimLabels(page);
+  await capture('facing-320');
+  await expect(page.getByTestId('compact-target-reticle')).toBeHidden();
   await expect(turn.getByRole('radio')).toHaveCount(3);
   const before = await draft(page);
   await left.tap();
@@ -2469,69 +3279,38 @@ test('aims a staged weapon from the ranked list, locks its torso and edits split
   await straight.tap();
   await expect(straight).toHaveAttribute('aria-checked', 'true');
   expect(await draft(page)).toEqual(before);
-  await first.tap();
-  const grip = page.getByTestId('weapon-wheel-grip');
-  await expectTouchSquare(grip);
-  await grip.tap();
-  await expect(grip).toHaveAttribute('aria-expanded', 'true');
-  await capture('wheel-320');
-  await expectFiringRow(other);
-  await other.tap();
-  await expect(grip).toHaveAttribute('aria-expanded', 'true');
+  await confirmFacing(page);
+  await capture('choose-320');
+  await checkAimLabels(page);
   await expect(fire).toBeDisabled();
-  await expect(other).toHaveAttribute('aria-pressed', 'true');
-  expect((await draft(page)).attack.assignments).toEqual([]);
+  await compareTargets(page);
+  await expectMenuRow(...(await choices.getByRole('button').all()));
   await choices.getByRole('button', { name: /Awesome/ }).tap();
   const primary = await aim.getAttribute('data-target-id');
-  await expect(fire).toHaveText('Fire 2');
-  await grip.tap();
-  await expect(first).toHaveAttribute('aria-pressed', 'true');
-  await expect(other).toHaveAttribute('aria-pressed', 'true');
-  await grip.tap();
   const pair = await draft(page);
-  expect(pair.attack.assignments.map((a) => a.targetId)).toEqual([
-    primary,
-    primary,
-  ]);
+  const shots = pair.attack.assignments.length;
+  expect(shots).toBeGreaterThan(2);
+  expect(new Set(pair.attack.assignments.map((a) => a.targetId))).toEqual(
+    new Set([primary]),
+  );
+  await expect(ppc).toHaveText('2/2');
+  await expect(fire).toHaveText(String(shots));
   await expect(choices).toBeHidden();
   await expect(undo).toBeEnabled();
   await capture('pair-320');
   await page.setViewportSize(viewport(390, 844));
   await capture('pair-390');
   await checkAimLabels(page);
-  // Route a real horizontal swipe through Chromium, including its generated
-  // pointer events. A swipe must never also activate the comparison button.
-  const box = (await aim.boundingBox())!;
-  const input = await page.context().newCDPSession(page);
-  try {
-    for (const dx of [-35, -10, 12, 35]) {
-      await input.send('Input.dispatchTouchEvent', {
-        type: dx === -35 ? 'touchStart' : 'touchMove',
-        touchPoints: [
-          { id: 1, x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 },
-        ],
-      });
-    }
-    await input.send('Input.dispatchTouchEvent', {
-      type: 'touchEnd',
-      touchPoints: [],
-    });
-  } finally {
-    await input.detach();
-  }
-  await expect(aim).toHaveAccessibleName(/Thunderbolt/);
-  await expect(choices).toBeHidden();
-  expect((await draft(page)).attack.assignments).toEqual(
-    pair.attack.assignments,
-  );
-  await capture('swipe-390');
-  await checkAimLabels(page);
-  await aim.press('ArrowRight');
-  await expect(aim).toHaveAttribute('data-target-id', primary!);
-  await expect(aim).toBeFocused();
   await aim.tap();
   const thunderbolt = choices.getByRole('button', { name: /Thunderbolt/i });
   const second = await thunderbolt.getAttribute('data-target-unit');
+  await expect(
+    choices.locator(`[data-target-unit="${primary}"]`),
+  ).toHaveAttribute('data-aimed', String(shots));
+  // Going back lets go of the enemy and keeps every order.
+  expect((await draft(page)).attack.assignments).toEqual(
+    pair.attack.assignments,
+  );
   await capture('compare-390');
   const camera = page.getByTestId('map-viewport-sizer');
   const framing = await camera.getAttribute('viewBox');
@@ -2540,14 +3319,24 @@ test('aims a staged weapon from the ranked list, locks its torso and edits split
   expect((await draft(page)).attack.assignments).toEqual(
     pair.attack.assignments,
   );
-  const addNext = await add.getAttribute('data-weapon-id');
-  await add.tap();
-  await expect(fire).toHaveText('Fire 3');
+  // + takes a PPC from the first enemy: nothing else is free.
+  await expect(ppc).toHaveText('0/2');
+  await more.tap();
+  await expect(ppc).toHaveText('1/2');
   const split = await draft(page);
-  expect(split.attack.assignments).toEqual([
-    ...pair.attack.assignments,
-    { weaponId: addNext, targetId: second },
-  ]);
+  const moved = split.attack.assignments.find((a) => a.targetId === second)!;
+  const kept = pair.attack.assignments.filter(
+    (a) => a.weaponId !== moved.weaponId,
+  );
+  expect(split.attack.assignments).toHaveLength(shots);
+  expect(split.attack.assignments).toEqual(
+    expect.arrayContaining([...kept, moved]),
+  );
+  await expect(aim.locator('[data-shot-symbol="secondary_target"]')).toHaveText(
+    /^\+[12]$/,
+  );
+  const shotDetails = page.getByTestId('shot-details');
+  await shotDetails.tap();
   const splitPenalty = page
     .getByTestId('compact-shot-modifiers')
     .getByRole('img', { name: /Secondary Target \+[12]/i });
@@ -2557,6 +3346,8 @@ test('aims a staged weapon from the ranked list, locks its torso and edits split
   );
   await expect(splitPenalty).toHaveText(/^\+[12]$/);
   await expect(splitPenalty.locator('svg')).toBeVisible();
+  await closeBattlePanel(page);
+  await expect(fire).toHaveText(String(shots));
   await checkFiringRails(page);
   await capture('split-390');
   expect
@@ -2571,50 +3362,151 @@ test('aims a staged weapon from the ranked list, locks its torso and edits split
   await checkAimLabels(page);
   await expectTouchSquare(page.getByTestId('projection-rotate-left'));
   await expectTouchSquare(page.getByTestId('projection-rotate-right'));
-  await expectTouchSquare(straight);
+  await expect(straight).toBeHidden();
   await expectTouchSquare(page.getByTestId('compact-focus'));
-  await expectTouchSquare(page.getByRole('button', { name: 'Next ally' }));
+  await expectTouchSquare(shotDetails);
   await expectTouchSquare(undo);
   await expectTouchSquare(fire);
-  await expectTouchSquare(add);
   await undo.tap();
   expect((await draft(page)).attack.assignments).toEqual(
     pair.attack.assignments,
   );
   await expect(aim).toHaveAttribute('data-target-id', second!);
-  await expect(add).toHaveAttribute('data-weapon-id', addNext!);
-  await add.tap();
+  await more.tap();
   expect((await draft(page)).attack.assignments).toEqual(
     split.attack.assignments,
   );
+  await page.getByTestId('compact-menu').tap();
+  await page.getByRole('button', { name: 'Edit facing' }).tap();
   await left.tap();
   expect((await draft(page)).attack.assignments).toEqual(
     split.attack.assignments,
   );
   await straight.tap();
-  await page.getByTestId('compact-map').tap();
+  await confirmFacing(page);
+  await mapTools(page, 'View');
   await expect(mount).toBeHidden();
-  await page.getByTestId('compact-map').tap();
+  await closeBattlePanel(page);
   await expect(mount).toBeVisible();
   await expect(panel(page)).toBeHidden();
   expect(await draft(page)).toEqual(split);
   expect(split.events).toEqual(before.events);
 });
 
-test('drags the weapon wheel and aims on the map without moving the camera or changing an earlier shot @game', async ({
+test('no unit lies under the shooting controls at any size @game', async ({
+  page,
+}) => {
+  await page.setViewportSize(viewport(390, 844));
+  await readyToFire(page);
+  const sizes = [
+    ...BATTLE_SIZES,
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    { width: 320, height: 480 },
+    { width: 480, height: 320 },
+    { width: 1440, height: 900 },
+  ];
+  /** The units that a tap cannot reach, because a control takes it. */
+  const covered = () =>
+    page.evaluate(() => {
+      const controls = Array.from(
+        document.querySelectorAll(
+          '[data-testid="attack-intent-composer"] :is(button, [data-testid="weapon-types"] > *), [data-battle-panel="volley"]',
+        ),
+      )
+        .filter((e) => e.checkVisibility({ visibilityProperty: true }))
+        .map((e) => {
+          const box = e.getBoundingClientRect();
+          const list = e
+            .closest('[data-testid="weapon-types"]')
+            ?.getBoundingClientRect();
+          return {
+            left: box.left,
+            right: box.right,
+            top: Math.max(box.top, list?.top ?? 0),
+            bottom: Math.min(box.bottom, list?.bottom ?? innerHeight),
+          };
+        });
+      const units = Array.from(
+        document.querySelectorAll('[data-testid="tabletop-mech-model"]'),
+      );
+      if (units.length !== 8 || !controls.length) return ['not drawn'];
+      return units.flatMap((unit) => {
+        const box = unit.getBoundingClientRect();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        const under = controls.some(
+          (c) => x > c.left && x < c.right && y > c.top && y < c.bottom,
+        );
+        const id = unit
+          .closest('[data-testid^="unit-token-"]')
+          ?.getAttribute('data-testid');
+        return under ? [`${id} at ${Math.round(x)}, ${Math.round(y)}`] : [];
+      });
+    });
+  const expectFree = (stage: string) => {
+    const { width, height } = page.viewportSize()!;
+    return expect
+      .configure({ soft: true })
+      .poll(covered, {
+        message: `${stage} at ${width} × ${height}`,
+        timeout: 2000,
+      })
+      .toEqual([]);
+  };
+  const resize = async (size: { width: number; height: number }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await expect(page.getByTestId('hex-map-container')).toHaveCSS(
+      'width',
+      size.width + 'px',
+    );
+  };
+  const check = async (stage: string) => {
+    for (const size of sizes) {
+      await resize(size);
+      await expectFree(stage);
+    }
+  };
+  await check('Torso');
+  await confirmFacing(page);
+  await check('Enemies');
+  await page.setViewportSize(viewport(390, 844));
+  await page
+    .getByTestId('compact-targets')
+    .getByRole('button', { name: /Awesome/i })
+    .tap();
+  await expect(page.getByTestId('weapon-types')).toBeVisible();
+  await check('Weapons');
+  // On a phone the details open over the same corner.
+  const phones = sizes.filter(
+    (size) => Math.min(size.width, size.height) < 400,
+  );
+  for (const size of phones) {
+    await resize(size);
+    await expectFree('Weapons on a phone');
+    await page.getByTestId('shot-details').tap();
+    await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
+    await expectFree('Shot details');
+    await closeBattlePanel(page);
+  }
+});
+
+test('orders weapons on the map without moving the camera or changing an earlier shot @game', async ({
   page,
 }, info) => {
   await page.setViewportSize(viewport(390, 844));
   await readyToFire(page);
+  await confirmFacing(page);
+  await compareTargets(page);
   const capture = (name: string) =>
     page.screenshot({
       path: info.outputPath(name + '.png'),
       animations: 'disabled',
     });
-  const palette = page.getByTestId('attack-weapon-palette');
-  const grip = page.getByTestId('weapon-wheel-grip');
-  const current = palette.locator('[data-current]');
+  const aim = page.getByTestId('attack-focused-target');
   const choices = page.getByTestId('compact-targets');
+  const types = page.getByTestId('weapon-types');
+  const fire = page.getByTestId('volley-fire-button');
   const enemy = (name: RegExp) => choices.getByRole('button', { name });
   const before = await draft(page);
   const primary = (await enemy(/Awesome/).getAttribute('data-target-unit'))!;
@@ -2625,85 +3517,18 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
       .getByTestId('unit-token-' + id)
       .getByTestId('tabletop-mech-model')
       .tap();
-  const box = (await grip.boundingBox())!;
-  expect(box.x).toBeGreaterThan(330);
-  expect(Math.abs(box.y + box.height / 2 - 422)).toBeLessThan(10);
-  await expectTouchSquare(grip);
-  await expect(current).toHaveAccessibleName(/PPC.*Left Arm/);
   const camera = page.getByTestId('map-viewport-sizer');
   const framing = await camera.getAttribute('viewBox');
-  const input = await page.context().newCDPSession(page);
-  const readout = page.getByTestId('compact-shot-stats');
-  const odds = page.getByTestId('compact-target-odds-' + primary);
-  await expect(odds).toHaveText(/42%/);
-  // A second touch can start on the very first frame after cancellation.
-  // Measure each layout change before an animated grip has time to settle.
-  const gripPositions = await grip.evaluateHandle((button) => {
-    const positions: number[][] = [];
-    const observer = new MutationObserver(() => {
-      const { x, y } = button.getBoundingClientRect();
-      positions.push([x, y]);
-      if (button.getAttribute('aria-expanded') === 'false')
-        observer.disconnect();
-    });
-    observer.observe(button, { attributeFilter: ['aria-expanded'] });
-    return positions;
-  });
-  const drag = async (cancel: boolean) => {
-    for (const dy of [0, -16, -38, -72]) {
-      await input.send('Input.dispatchTouchEvent', {
-        type: dy === 0 ? 'touchStart' : 'touchMove',
-        touchPoints: [
-          { id: 2, x: box.x + box.width / 2, y: box.y + box.height / 2 + dy },
-        ],
-      });
-      if (dy === -38) {
-        await expect(current).toHaveAccessibleName(/Medium Laser.*Left Arm/);
-        await expect(readout).toContainText('M Laser · LA');
-        await expect(odds).toHaveText(/17%/);
-        await expect(enemy(/Awesome/)).toHaveAccessibleName(/17%/);
-        expect(await draft(page)).toEqual(before);
-      }
-    }
-    await expect(grip).toHaveAttribute('aria-expanded', 'true');
-    await expect(current).toHaveAccessibleName(/PPC.*Right Arm/i);
-    await expect(readout).toContainText('PPC · RA');
-    await expect(odds).toHaveText(/42%/);
-    if (!cancel) await capture('drag-390');
-    await input.send('Input.dispatchTouchEvent', {
-      type: cancel ? 'touchCancel' : 'touchEnd',
-      touchPoints: [],
-    });
-    await expect(grip).toHaveAttribute('aria-expanded', 'false');
-  };
-  try {
-    await drag(true);
-    expect(
-      await gripPositions.jsonValue(),
-      'grip on opening and cancelling',
-    ).toEqual([
-      [box.x, box.y],
-      [box.x, box.y],
-    ]);
-    await expect(current).toHaveAccessibleName(/PPC.*Left Arm/);
-    expect(await draft(page)).toEqual(before);
-    await drag(false);
-  } finally {
-    await input.detach();
-  }
-  await expect(current).toHaveAccessibleName(/PPC.*Right Arm/);
-  const weapon = (await current.getAttribute('data-testid'))!.slice(
-    'weapon-toggle-'.length,
+  await expect(page.getByTestId('compact-target-odds-' + primary)).toHaveText(
+    /42%/,
   );
-  await expect(current).toHaveAttribute('data-staged', 'true');
-  expect((await draft(page)).attack.assignments).toEqual([]);
-  expect(await camera.getAttribute('viewBox')).toEqual(framing);
   await aimAt(primary);
-  const first = [{ weaponId: weapon, targetId: primary }];
-  await expect
-    .poll(async () => (await draft(page)).attack.assignments)
-    .toEqual(first);
-  await grip.tap();
+  await expect(aim).toHaveAttribute('data-target-id', primary);
+  await expect(types.getByTestId('weapon-count-ppc')).toHaveText('2/2');
+  expect(await camera.getAttribute('viewBox')).toEqual(framing);
+  const first = (await draft(page)).attack.assignments;
+  expect(new Set(first.map((a) => a.targetId))).toEqual(new Set([primary]));
+  await expect(fire).toHaveText(String(first.length));
   for (const [w, h] of [
     [390, 844],
     [320, 568],
@@ -2711,13 +3536,10 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
     [568, 320],
   ]) {
     await page.setViewportSize(viewport(w, h));
-    await expect(grip).toHaveAttribute('aria-expanded', 'true');
-    await expectTouchSquare(grip);
-    const mounts = palette.locator('[data-wheel-offset] button');
-    await expect(mounts).toHaveCount(5);
-    for (const b of await mounts.all()) await expectFiringRow(b);
+    // Two PPCs, two medium lasers and an autocannon: a row for each type.
+    await expect(types.getByRole('group')).toHaveCount(3);
     await checkFiringRails(page);
-    await capture('wheel-' + w + 'x' + h);
+    await capture('weapons-' + w + 'x' + h);
     await checkAimLabels(page);
     await expect
       .soft(page.getByTestId('cover-shot-preview-need'))
@@ -2725,41 +3547,36 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
     await expect
       .soft(page.getByTestId('cover-shot-preview-cover'))
       .toBeVisible({ timeout: 1500 });
+    await expectMenuRow(aim, ...(await types.getByRole('button').all()));
   }
   await page.setViewportSize(viewport(390, 844));
-  const laser = palette.getByRole('button', {
-    name: /Medium Laser.*Right Arm/,
-  });
-  const other = (await laser.getAttribute('data-testid'))!.slice(
-    'weapon-toggle-'.length,
-  );
-  await laser.tap();
-  await expect(grip).toHaveAttribute('aria-expanded', 'true');
-  await expect(enemy(/Thunderbolt/)).toHaveAttribute(
-    'data-target-number',
-    number!,
-  );
-  expect((await draft(page)).attack.assignments).toEqual(first);
-  await capture('armed-390');
+  // A second enemy on the map keeps the orders of the first.
   await aimAt(second);
-  const split = [...first, { weaponId: other, targetId: second }];
-  await expect
-    .poll(async () => (await draft(page)).attack.assignments)
-    .toEqual(split);
-  await expect(page.getByTestId('volley-fire-button')).toHaveText('Fire 2');
-  await expect(page.getByTestId('weapon-assignment-' + other)).toHaveText(
-    '#' + number,
+  await expect(aim).toHaveAttribute('data-target-id', second);
+  await expect(aim).toContainText(number!);
+  expect((await draft(page)).attack.assignments).toEqual(first);
+  await capture('second-390');
+  await types.getByTestId('weapon-more-medium-laser').tap();
+  await expect(types.getByTestId('weapon-count-medium-laser')).toHaveText(
+    /^1\//,
   );
+  const split = (await draft(page)).attack.assignments;
+  expect(split).toHaveLength(first.length);
+  const moved = split.filter((a) => a.targetId === second);
+  expect(moved).toHaveLength(1);
+  expect(split.filter((a) => a.targetId === primary)).toEqual(
+    first.filter((a) => a.weaponId !== moved[0].weaponId),
+  );
+  await expect(fire).toHaveText(String(first.length));
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await capture('aimed-390');
-  await grip.tap();
-  await capture('wheel-split-390');
+  await capture('split-390');
+  const laser = types.getByTestId('weapon-pick-medium-laser');
   for (const width of [320, 360, 380, 390]) {
     await page.setViewportSize(viewport(width, width === 320 ? 568 : 844));
-    await expect(current).toHaveAccessibleName(/Medium Laser.*Right Arm.*#2/);
+    await expect(aim).toContainText(number!);
     for (const label of [
-      current.getByText('M Laser', { exact: true }),
-      page.getByTestId('attack-focused-target').getByText('Thunderbolt'),
+      laser.getByText('M Laser', { exact: true }),
+      aim.getByText('Thunderbolt'),
     ]) {
       await expect(label).toBeVisible();
       const fits = await label.evaluate(
@@ -2767,8 +3584,11 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
       );
       expect.soft(fits, 'Complete shot labels at ' + width + 'px').toBe(true);
     }
+    await checkAimLabels(page);
+    await expect(page.getByTestId('cover-shot-preview-cover')).toHaveText('+1');
+    await expect(page.getByRole('button', { name: 'Map Key' })).toBeHidden();
+    await expectClearBoard(page, 'Split fire');
     if (width === 320) {
-      await checkAimLabels(page);
       // The selected Thunderbolt stands directly in front of the Awesome.
       // Its price should stay beside its sights instead of above both.
       const need = page.getByTestId('cover-shot-preview-need');
@@ -2784,13 +3604,19 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
           );
         })
         .toBeLessThan(48);
-      await capture('wheel-split-320');
+      await capture('split-320');
     }
   }
-  await grip.press('ArrowDown');
-  await grip.press('Escape');
-  await expect(grip).toBeFocused();
-  await expect(grip).toHaveAttribute('aria-expanded', 'false');
+  // The keyboard turns the wheel, walks along it and turns it back.
+  await aim.press('Enter');
+  const thunderbolt = choices.locator(`[data-target-unit="${second}"]`);
+  await expect(thunderbolt).toBeFocused();
+  await thunderbolt.press('ArrowDown');
+  await expect(thunderbolt).not.toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(thunderbolt).toBeFocused();
+  await thunderbolt.press('Enter');
+  await expect(aim).toBeFocused();
   expect((await draft(page)).attack.assignments).toEqual(split);
   expect((await draft(page)).events).toEqual(before.events);
 });
@@ -2963,7 +3789,7 @@ test('focuses the floating label and another team unit without changing the draf
   await expect(unit).toContainText('Marauder');
   await checkPortraitAllies(page);
   await page.screenshot({ path: info.outputPath('marauder-portrait.png') });
-  await page.getByRole('button', { name: 'Previous ally' }).tap();
+  await swipeAlly(page, false);
   await expect(page.getByTestId('compact-battle')).toHaveAttribute(
     'data-focus-unit',
     staged.actor!,
@@ -2972,9 +3798,9 @@ test('focuses the floating label and another team unit without changing the draf
     path: info.outputPath('focus-portrait.png'),
     animations: 'disabled',
   });
-  await page.getByRole('button', { name: 'Next ally' }).tap();
+  await swipeAlly(page);
   await expect(unit).toContainText('Marauder');
-  await page.getByRole('button', { name: 'Previous ally' }).tap();
+  await swipeAlly(page, false);
   await expect(unit).toContainText('Atlas');
   await teamTrigger.tap();
   const list = (await team.boundingBox())!;
@@ -3018,15 +3844,16 @@ test('a pending choice replaces Map and the minimap shortcut matches its button 
 }, info) => {
   await page.setViewportSize(viewport(720, 320));
   await startInteractiveQuickSkirmish(page, undefined, 987);
-  await page.getByTestId('compact-map').tap();
+  await mapTools(page, 'View');
   await advance(page).tap();
   await expect(panel(page)).toBeHidden();
   await page.getByRole('button', { name: 'Go first', exact: true }).tap();
   await expect(orders(page)).toContainText(/plot or stay/i);
   await page.keyboard.press('m');
   await expect(page.getByTestId('minimap')).toBeVisible();
-  await page.getByTestId('compact-map').tap();
+  await mapTools(page, 'View');
   await page.getByRole('button', { name: 'Hide minimap' }).tap();
+  await closeBattlePanel(page);
   await expect(page.getByTestId('minimap')).toBeHidden();
   await page.getByTestId('compact-menu').tap();
   const log = page.getByTestId('event-log-toggle');
@@ -3073,7 +3900,8 @@ test('Help owns touches and keys while a route is open, then restores the opener
   await page.getByTestId('compact-status').tap();
   await trigger.tap();
   const help = panel(page).getByRole('button', { name: 'Help', exact: true });
-  await expect(help).toBeFocused();
+  await expect(panel(page).getByRole('button').first()).toBeFocused();
+  await expect(help).toBeVisible();
   await help.tap();
   await expect(close).toBeFocused();
   await page.keyboard.press('Escape');
@@ -3187,7 +4015,7 @@ test('a tablet inspection stays open across the breakpoint without changing the 
   await record.tap();
   await expect(sheet).toHaveAttribute('data-battle-panel', 'unit');
   const playerSheet = sheet.getByTestId('record-sheet');
-  await expect(playerSheet.getByTestId('record-sheet-unit-name')).toContainText(
+  await expect(sheet.getByTestId('record-sheet-unit-name')).toContainText(
     'Atlas',
   );
   await expect(playerSheet).not.toContainText(enemy.name);
@@ -3195,7 +4023,11 @@ test('a tablet inspection stays open across the breakpoint without changing the 
   expect(await draft(page)).toEqual(staged);
   await page.screenshot({ path: info.outputPath('tablet-record.png') });
   await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
+  await expectPanelClosed(page);
+  // The speeds of the drafted move stand there again by themselves.
+  await expect(page.getByTestId('budget-option-run')).toBeInViewport({
+    ratio: 1,
+  });
   await expect(record).toBeFocused();
   await checkTurnOrder(page);
   // The name opens the team roster here as it does on a phone.
@@ -3263,7 +4095,9 @@ test('empty hex taps and rotation preserve the melee target and a single confirm
   await page.getByTestId('physical-forecast-back-button').tap();
   await tapEmptyHex(page);
   await expect(target).toBeChecked();
-  await page.getByTestId('compact-panel-close').tap();
+  await expect(orders(page)).toHaveAccessibleName('Close orders');
+  await orders(page).tap();
+  await expect(panel(page)).toBeHidden();
   await tapEmptyHex(page);
   await orders(page).tap();
   await expect(target).toBeChecked();
@@ -3273,6 +4107,7 @@ test('empty hex taps and rotation preserve the melee target and a single confirm
   for (const frame of [viewport(320, 720), viewport(720, 320)]) {
     await page.setViewportSize(frame);
     await expect(preview).toBeVisible();
+    await expectClearBoard(page, 'Melee preview');
     expect(await handle!.evaluate((el) => el.isConnected)).toBe(true);
     expect(await preview.innerText()).toBe(description);
     expect(await draft(page)).toEqual(staged);

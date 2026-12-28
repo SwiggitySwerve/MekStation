@@ -7,6 +7,8 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
+import { CONTROL_SQUARE } from './controlSize';
+
 export type ViewMode = 'list' | 'table' | 'grid';
 
 interface ViewModeToggleProps {
@@ -40,9 +42,9 @@ function ViewModeButton({
       onClick={onClick}
       aria-label={`Switch to ${label} view`}
       aria-pressed={isActive}
-      className={`flex items-center justify-center rounded p-2 transition-all duration-150 pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${
+      className={`rounded-control flex ${CONTROL_SQUARE} items-center justify-center p-0 transition-colors ${
         isActive
-          ? 'bg-accent/20 text-accent border-accent/30 border'
+          ? 'bg-accent/15 text-accent border-accent border'
           : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 border border-transparent'
       } `}
     >
@@ -58,7 +60,7 @@ export function ViewModeToggle({
 }: ViewModeToggleProps): React.ReactElement {
   return (
     <div
-      className={`bg-surface-base/50 border-border-theme-subtle/50 inline-flex items-center gap-1 rounded-lg border p-1 ${className}`}
+      className={`ring-edge-press rounded-control inline-flex items-center ring-1 ring-inset ${className}`}
       role="group"
       aria-label="View mode selection"
     >

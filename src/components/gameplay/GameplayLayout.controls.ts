@@ -49,6 +49,8 @@ export function useMapActions(): readonly [
 }
 
 interface UseGameplayLayoutControlsParams {
+  /** Units the player may pick to act, where the turn does not name one. */
+  readonly choices?: readonly string[];
   readonly battleLayout?: IBattleLayoutToggle;
   readonly arrival?: IArrivalPick;
   readonly compact?: boolean;
@@ -77,6 +79,8 @@ export interface GameplayLayoutControls {
   readonly minimapVisible: boolean;
   readonly handleToggleMinimap: () => void;
   readonly helpOpen: boolean;
+  /** A tap picks this unit to act, instead of opening its sheet. */
+  readonly picksActor: (unitId: string) => boolean;
   readonly handleTokenClick: (unitId: string) => void;
   readonly handleTokenDoubleClick: (unitId: string) => void;
   readonly handleHexClick: (hex: { q: number; r: number }) => void;
@@ -90,6 +94,7 @@ export function useGameplayLayoutControls({
   compact = false,
   battleLayout,
   arrival,
+  choices,
   tokens,
   selectedUnitId,
   mapInteraction,
@@ -98,12 +103,8 @@ export function useGameplayLayoutControls({
 }: UseGameplayLayoutControlsParams): GameplayLayoutControls {
   // Share one toggle for keyboard and button, with an independent preference
   // for each layout so rotating a tablet never enables an unwanted overlay.
-  const mode = compact ? 'compact' : battleLayout ? 'battle' : 'desktop';
-  const [minimap, setMinimap] = useState({
-    compact: false,
-    battle: false,
-    desktop: true,
-  });
+  const mode = compact ? 'compact' : 'battle';
+  const [minimap, setMinimap] = useState({ compact: false, battle: false });
   const minimapVisible = minimap[mode];
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
 
@@ -128,6 +129,11 @@ export function useGameplayLayoutControls({
   );
   const handleCloseHelp = useCallback(() => setHelpOpen(false), []);
 
+  const picksActor = useCallback(
+    (unitId: string) =>
+      unitId !== selectedUnitId && choices?.includes(unitId) === true,
+    [choices, selectedUnitId],
+  );
   const handleTokenClick = useCallback(
     (unitId: string) => {
       onUnitSelect(unitId === selectedUnitId ? null : unitId);
@@ -227,6 +233,7 @@ export function useGameplayLayoutControls({
     minimapVisible,
     handleToggleMinimap,
     helpOpen,
+    picksActor,
     handleTokenClick,
     handleTokenDoubleClick,
     handleHexClick,

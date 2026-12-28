@@ -15,7 +15,8 @@ interface PageLayoutProps {
   children: React.ReactNode;
   title: string;
   subtitle?: string;
-  maxWidth?: 'default' | 'narrow' | 'wide' | 'full';
+  /** `narrow` is for forms and reading; lists and cards use the whole frame. */
+  maxWidth?: 'default' | 'narrow';
   /** Breadcrumb navigation - when provided, replaces backLink */
   breadcrumbs?: BreadcrumbItem[];
   /** The page has its own way back on a phone, so the breadcrumbs stay away. */
@@ -31,12 +32,32 @@ interface PageLayoutProps {
   'data-testid'?: string;
 }
 
-const maxWidthClasses: Record<string, string> = {
-  default: 'max-w-7xl',
-  narrow: 'max-w-5xl',
-  wide: 'max-w-screen-2xl',
-  full: 'max-w-full',
-};
+/** Title of a page that draws its own header inside a `PageFrame`. */
+export const pageTitleClasses = 'text-text-theme-primary text-page';
+
+interface PageFrameProps extends React.ComponentPropsWithRef<'div'> {
+  /** `narrow` is for forms and reading; lists and cards use the whole frame. */
+  width?: 'default' | 'narrow';
+}
+
+/**
+ * The edges of a page. One frame for every page, so the title never moves from
+ * page to page; a narrow page ends sooner on the right.
+ */
+export function PageFrame({
+  width = 'default',
+  className = '',
+  children,
+  ...props
+}: PageFrameProps): React.ReactElement {
+  return (
+    <div className={`page-edges py-6 ${className}`} {...props}>
+      <div className={width === 'narrow' ? 'max-w-5xl' : undefined}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export function PageLayout({
   children,
@@ -65,64 +86,63 @@ export function PageLayout({
   const showBackLink = !breadcrumbs && (normalizedBackLink || onBack);
 
   return (
-    <div
-      className="bg-surface-deep min-h-screen px-4 py-6 sm:px-6"
+    <PageFrame
+      width={maxWidth}
+      className="bg-surface-deep min-h-screen"
       data-testid={testId}
     >
-      <div className={`${maxWidthClasses[maxWidth]} mx-auto`}>
-        {/* Breadcrumb navigation - replaces backLink when provided */}
-        {breadcrumbs && breadcrumbs.length > 0 && (
-          <Breadcrumb
-            items={breadcrumbs}
-            className={`mb-4 ${hideBreadcrumbsOnPhone ? 'max-sm:hidden' : ''}`}
-          />
-        )}
+      {/* Breadcrumb navigation - replaces backLink when provided */}
+      {breadcrumbs && breadcrumbs.length > 0 && (
+        <Breadcrumb
+          items={breadcrumbs}
+          className={`mb-2 min-h-8 ${hideBreadcrumbsOnPhone ? 'max-sm:hidden' : ''}`}
+        />
+      )}
 
-        {/* Back navigation - only shown when no breadcrumbs, button if onBack provided, Link otherwise */}
-        {showBackLink &&
-          (onBack ? (
-            <button
-              onClick={onBack}
-              data-testid={backTestId}
-              className="text-text-theme-secondary hover:text-accent mb-3 inline-flex min-h-8 items-center transition-colors pointer-coarse:min-h-11"
+      {/* Back navigation - only shown when no breadcrumbs, button if onBack provided, Link otherwise */}
+      {showBackLink &&
+        (onBack ? (
+          <button
+            onClick={onBack}
+            data-testid={backTestId}
+            className="text-text-theme-secondary hover:text-accent mb-2 inline-flex min-h-8 items-center p-0 transition-colors pointer-coarse:min-h-11"
+          >
+            <BackIcon />
+            {normalizedBackLink?.label || backLabel}
+          </button>
+        ) : (
+          normalizedBackLink && (
+            <Link
+              prefetch={false}
+              href={normalizedBackLink.href}
+              className="text-text-theme-secondary hover:text-accent mb-2 inline-flex min-h-8 items-center transition-colors pointer-coarse:min-h-11"
             >
               <BackIcon />
-              {normalizedBackLink?.label || backLabel}
-            </button>
-          ) : (
-            normalizedBackLink && (
-              <Link
-                prefetch={false}
-                href={normalizedBackLink.href}
-                className="text-text-theme-secondary hover:text-accent mb-3 inline-flex min-h-8 items-center transition-colors pointer-coarse:min-h-11"
-              >
-                <BackIcon />
-                {normalizedBackLink.label}
-              </Link>
-            )
-          ))}
+              {normalizedBackLink.label}
+            </Link>
+          )
+        ))}
 
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h1
-                className="text-text-theme-primary mb-1 text-3xl font-bold [overflow-wrap:anywhere]"
-                data-testid="page-title"
-              >
-                {title}
-              </h1>
-              {subtitle && (
-                <p className="text-text-theme-secondary">{subtitle}</p>
-              )}
-            </div>
-            {headerContent}
+      {/* Header */}
+      <div className="mb-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1
+              className="text-text-theme-primary text-page mb-1 [overflow-wrap:anywhere]"
+              data-testid="page-title"
+            >
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="text-text-theme-secondary">{subtitle}</p>
+            )}
           </div>
+          {headerContent}
         </div>
-
-        {children}
       </div>
-    </div>
+
+      {children}
+    </PageFrame>
   );
 }
 

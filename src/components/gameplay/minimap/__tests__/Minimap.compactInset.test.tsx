@@ -88,24 +88,14 @@ describe('compactInsetPlacement', () => {
   });
 
   it('drops below the phase line when the centred band would touch it', () => {
-    const placement = compactInsetPlacement(
-      bounds,
-      { width: 360, height: 640 },
-      220,
-    );
+    const placement = compactInsetPlacement(bounds, {
+      width: 360,
+      height: 640,
+    });
     expect(placement?.belowPhase).toBe(true);
     expect(placement?.top).toBe(
       COMPACT_INSET_TOP + COMPACT_PHASE_BAND_HEIGHT + COMPACT_INSET_GAP,
     );
-  });
-
-  it('stays beside the band when a narrow band leaves room', () => {
-    const placement = compactInsetPlacement(
-      bounds,
-      { width: 360, height: 640 },
-      80,
-    );
-    expect(placement?.belowPhase).toBe(false);
   });
 
   it('never reaches into the right rail', () => {
@@ -139,7 +129,7 @@ describe('compactInsetPlacement', () => {
   });
 });
 
-describe('Minimap compact variant', () => {
+describe('Minimap inset', () => {
   function renderCompact(
     tokens: readonly IUnitToken[] = [],
     onCenterAt = jest.fn(),
@@ -154,13 +144,12 @@ describe('Minimap compact variant', () => {
           camera={{ zoom, pan: { x: 0, y: 0 } }}
           onCenterAt={onCenterAt}
           onDragPan={onDragPan}
-          compact
         />
       </div>,
     );
   }
 
-  it('renders top-left, translucent and borderless, without the desktop tray offset', () => {
+  it('renders top-left, translucent and borderless', () => {
     renderCompact();
     const minimap = screen.getByTestId('minimap');
     expect(minimap).toHaveAttribute('data-minimap-variant', 'compact');
@@ -170,7 +159,6 @@ describe('Minimap compact variant', () => {
     expect(minimap.className).toMatch(/\bbg-tactical-surface\/60\b/);
     expect(minimap.className).not.toMatch(/\bborder\b/);
     expect(minimap.className).not.toMatch(/\bp-1\b/);
-    expect(minimap.className).not.toMatch(/tactical-tray-width/);
   });
 
   it('shows no text at rest, even after a tap emulates hover on a contact', () => {
@@ -243,7 +231,6 @@ describe('Minimap compact variant', () => {
           camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
           onCenterAt={jest.fn()}
           onDragPan={jest.fn()}
-          compact
           visible={false}
         />
         <div data-testid="phase" data-minimap-avoid="" />
@@ -277,7 +264,6 @@ describe('Minimap compact variant', () => {
             camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
             onCenterAt={jest.fn()}
             onDragPan={jest.fn()}
-            compact
           />
           <div data-testid="phase" data-minimap-avoid="" />
         </div>,
@@ -289,21 +275,5 @@ describe('Minimap compact variant', () => {
     } finally {
       HTMLElement.prototype.getBoundingClientRect = proto;
     }
-  });
-
-  it('leaves the desktop panel unchanged when not compact', () => {
-    render(
-      <Minimap
-        radius={7}
-        tokens={[]}
-        camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
-        onCenterAt={jest.fn()}
-        onDragPan={jest.fn()}
-      />,
-    );
-    const minimap = screen.getByTestId('minimap');
-    expect(minimap).toHaveAttribute('data-minimap-variant', 'panel');
-    expect(minimap.style.right).toBe('12px');
-    expect(minimap.className).toMatch(/\bbg-tactical-surface\/90\b/);
   });
 });

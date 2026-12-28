@@ -52,7 +52,7 @@ export function SimpleHeatDisplay({
   return (
     <div className="px-3 pt-1 pb-2.5" data-testid="heat-display">
       <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="@container/scale min-w-0 flex-1">
           {/*
             Relative wrapper so the threshold tick marks can be
             absolute-positioned on top of the bar without disturbing
@@ -95,7 +95,7 @@ export function SimpleHeatDisplay({
             */}
             <div
               aria-hidden="true"
-              className={`pointer-events-none relative h-3.5 text-[9px] leading-none ${SHEET_TONE.muted}`}
+              className={`pointer-events-none relative h-8 text-xs leading-none @min-[17rem]/scale:h-[18px] ${SHEET_TONE.text}`}
               data-testid="heat-threshold-labels"
             >
               {HEAT_TICK_THRESHOLDS.map((tick) => {
@@ -103,13 +103,13 @@ export function SimpleHeatDisplay({
                 return (
                   <span
                     key={tick.value}
-                    className={`absolute -translate-x-1/2 whitespace-nowrap ${SHEET_NUMBER}`}
+                    className={`absolute flex -translate-x-1/2 flex-col items-center gap-0.5 whitespace-nowrap @min-[17rem]/scale:flex-row ${SHEET_NUMBER}`}
                     style={{ left: `${left}%`, top: 3 }}
                     data-testid={`heat-tick-label-${tick.value}`}
                     data-threshold={tick.value}
                   >
                     <span className="font-semibold">{tick.value}</span>
-                    <span className="ml-0.5 opacity-70">{tick.modifier}</span>
+                    <span>{tick.modifier}</span>
                   </span>
                 );
               })}
@@ -134,14 +134,14 @@ export function SimpleHeatDisplay({
         </div>
       </div>
       <div
-        className={`text-[11px] ${SHEET_TONE.muted}`}
+        className={`text-xs ${SHEET_TONE.muted}`}
         data-testid="heat-dissipation"
       >
         Dissipation: <span className={SHEET_NUMBER}>{heatSinks}</span> heat/turn
       </div>
       {effects.length > 0 && (
         <div
-          className={`mt-0.5 text-[11px] leading-snug ${SHEET_TONE.coral}`}
+          className={`mt-0.5 text-xs leading-snug ${SHEET_TONE.coral}`}
           data-testid="heat-effects"
         >
           {effects.join(' • ')}

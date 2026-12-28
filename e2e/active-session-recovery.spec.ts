@@ -221,25 +221,19 @@ async function expectRecoveredInteractiveSession(
   );
 
   await expect(page.getByTestId('game-error')).toHaveCount(0);
-  await expect(page.getByTestId('tactical-turn-rail')).toBeVisible();
+  await openBattleRoster(page);
+  await closeBattleRoster(page);
   await expectEventLogCount(page, expectedEventCount);
 }
 
 /**
- * The floating log (desktop play) keeps its count inside a native modal
- * drawer behind one icon toggle; the inline log shows it in its toggle. Read
- * the count, then shut the drawer so later clicks and screenshots are not
- * blocked by the modal.
+ * The log keeps its count inside a native modal drawer behind one icon
+ * toggle. Read the count, then shut the drawer so later clicks and
+ * screenshots are not blocked by the modal.
  */
 async function expectEventLogCount(page: Page, count: number): Promise<void> {
-  const toggle = page.getByTestId('event-log-toggle');
-  const floating = (await toggle.getAttribute('aria-haspopup')) === 'dialog';
-  if (!floating) {
-    await expect(page.getByTestId('event-log-count')).toHaveText(
-      `Event Log (${count})`,
-    );
-    return;
-  }
+  const toggle = await showEventLogToggle(page);
+  await expect(toggle).toHaveAttribute('aria-haspopup', 'dialog');
   const drawer = page.getByTestId('event-log-drawer');
   await expect(drawer).toHaveCount(0);
   await toggle.click();

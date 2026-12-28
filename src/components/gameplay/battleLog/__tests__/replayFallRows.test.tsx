@@ -318,7 +318,8 @@ it.each<[GameEventType, object, string]>([
     '<chevrons-right> <partly-backwards> 3 MP',
   ],
   [T.MovementDeclared, { movementType: 'sprint', mpUsed: 8 }, '<sprint> 8 MP'],
-  [T.UnitStood, { roll: 8, targetNumber: 6 }, '<arrow-up> <roll>8<to-hit>6+'],
+  [T.MovementDeclared, { movementType: 'evade', mpUsed: 8 }, '<evade> 8 MP'],
+  [T.UnitStood, { roll: 8, targetNumber: 6 }, '<stand-up> <roll>8<to-hit>6+'],
   [
     T.PSRResolved,
     {

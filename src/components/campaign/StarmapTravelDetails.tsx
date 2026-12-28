@@ -61,7 +61,7 @@ export function StarmapPreviewDetails({
       ) : null}
 
       {preview.routeContracts.length > 0 ? (
-        <div className="border-accent bg-accent/15 rounded border-l-4 px-3 py-2">
+        <div className="border-accent bg-accent/15 rounded-control border-l-4 px-3 py-2">
           <h3 className="text-accent text-xs font-semibold uppercase">
             Contracts on This Route
           </h3>
@@ -132,7 +132,7 @@ export function StarmapLensDetails({
   return (
     <div className="space-y-3 text-sm">
       <p
-        className="text-text-theme-primary text-lg font-semibold"
+        className="text-text-theme-primary text-card"
         data-testid="starmap-selected-system"
       >
         {isCurrentSystem ? (

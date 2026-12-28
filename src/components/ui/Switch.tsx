@@ -25,7 +25,7 @@ export function Switch({
       <div className="min-w-0 flex-1">
         <label
           htmlFor={id}
-          className="text-text-theme-primary block text-sm font-medium"
+          className="text-text-theme-primary block text-sm font-normal"
         >
           {label}
         </label>
@@ -47,15 +47,15 @@ export function Switch({
         disabled={disabled}
         data-testid={testId}
         onClick={() => onChange(!checked)}
-        className={`focus:ring-accent focus:ring-offset-surface-base relative h-7 w-12 flex-shrink-0 cursor-pointer rounded-md border-2 transition-colors duration-200 ease-in-out before:absolute before:inset-x-0 before:-inset-y-2.5 focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed pointer-fine:before:hidden ${
+        className={`focus:ring-accent focus:ring-offset-surface-base rounded-control relative h-7 w-12 flex-shrink-0 cursor-pointer border-2 transition-colors duration-200 ease-in-out before:absolute before:inset-x-0 before:-inset-y-2.5 focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed pointer-fine:before:hidden ${
           checked
             ? 'bg-accent border-accent-hover'
-            : 'bg-surface-raised border-border-theme-strong hover:bg-surface-raised/80 hover:border-border-theme-strong'
+            : 'bg-surface-raised border-edge-press hover:bg-surface-raised/80 hover:border-border-theme-strong'
         } `}
       >
         <span
           aria-hidden="true"
-          className={`border-border-theme absolute top-0.5 left-0.5 h-5 w-5 rounded border bg-white shadow-md transition-transform duration-200 ease-in-out ${checked ? 'translate-x-5' : 'translate-x-0'} `}
+          className={`border-edge-box rounded-tag absolute top-0.5 left-0.5 h-5 w-5 border bg-white shadow-md transition-transform duration-200 ease-in-out ${checked ? 'translate-x-5' : 'translate-x-0'} `}
         />
       </button>
     </div>

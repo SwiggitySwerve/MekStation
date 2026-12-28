@@ -8,7 +8,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 
 import { MovementType } from '@/types/gameplay';
 
-import styles from '../compactBattle/CompactBattle.module.css';
+import { battleStyles as styles } from '../compactBattle/battleStyles';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { formatMovementTypeLabel } from './HexCell.movementOptionSummaries';
 import { ZoneSwatch } from './HexMapDisplay.mpLegendGlyphs';
@@ -67,6 +67,11 @@ function useGivesWay(
     const look = (): void => {
       const list = key.current;
       if (!list) return;
+      // In the menu of a phone it covers nothing: the open panel does.
+      if (list.closest('[data-battle-panel]')) {
+        list.style.visibility = '';
+        return;
+      }
       const own = list.getBoundingClientRect();
       const covers = [
         ...svg.querySelectorAll([UNIT, PRICE, THRESHOLD].join()),

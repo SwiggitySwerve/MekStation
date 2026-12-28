@@ -23,9 +23,9 @@ export function ArmorSaveLossNotice({
           ? 'Armor configuration lost on save'
           : 'Source armor kept read-only'
       }
-      className="border-border-theme bg-surface-base text-text-theme-primary shrink-0 border-b p-3 text-sm"
+      className="border-edge-box bg-surface-base text-text-theme-primary shrink-0 border-b p-3 text-sm"
     >
-      <h3 className="font-medium">
+      <h3 className="font-semibold">
         {loss ? 'Armor configuration loss (1)' : 'Source armor kept read-only'}
       </h3>
       <p>
@@ -47,7 +47,7 @@ export function ArmorSaveLossNotice({
             aria-label={
               loss ? 'Armor types lost by location' : 'Source armor by location'
             }
-            className="list-disc pl-5"
+            className="list-disc pl-4"
           >
             {armor.locations.map(({ location, type }) => (
               <li key={location}>

@@ -19,7 +19,7 @@ export function ReplayCurrentEvent({
     <div
       data-testid="replay-current-event"
       data-event-type={event.type}
-      className="bg-surface-base border-border-theme rounded-lg border p-3"
+      className="bg-surface-base border-edge-box rounded-control border p-3"
     >
       <div className="text-text-theme-primary flex items-start gap-2 text-sm leading-5">
         <ReplayEventIcon line={line} />

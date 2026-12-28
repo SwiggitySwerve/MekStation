@@ -43,30 +43,30 @@ export function Breadcrumb({
   return (
     <nav
       aria-label="Breadcrumb"
-      className={`flex flex-wrap items-center gap-1.5 text-sm ${className}`}
+      className={`flex flex-wrap items-center gap-2 text-sm ${className}`}
     >
-      <ol className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
+      <ol className="m-0 flex list-none flex-wrap items-center gap-2 p-0">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           const isClickable = item.href && !isLast;
 
           return (
-            <li key={index} className="flex items-center gap-1.5">
+            <li key={index} className="flex items-center gap-2">
               {index > 0 && <ChevronSeparator />}
               {isClickable ? (
                 <Link
                   prefetch={false}
                   href={item.href!}
-                  className="hover:text-accent text-text-theme-secondary max-w-[150px] truncate transition-colors duration-150 sm:max-w-none pointer-coarse:-mx-1.5 pointer-coarse:px-1.5 pointer-coarse:py-3 max-sm:pointer-coarse:max-w-[162px]"
+                  className="hover:text-accent text-text-theme-secondary max-w-[150px] truncate transition-colors duration-150 sm:max-w-none pointer-coarse:-mx-2 pointer-coarse:px-2 pointer-coarse:py-3 max-sm:pointer-coarse:max-w-[166px]"
                   title={item.label}
                 >
                   {item.label}
                 </Link>
               ) : (
                 <span
-                  className={`max-w-[150px] truncate sm:max-w-none ${
+                  className={`max-w-[calc(100vw-4rem)] truncate sm:max-w-none ${
                     isLast
-                      ? 'text-text-theme-primary font-medium'
+                      ? 'text-text-theme-primary font-normal'
                       : 'text-text-theme-secondary'
                   }`}
                   title={item.label}

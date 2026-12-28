@@ -160,9 +160,10 @@ export function PhysicalAttackPlanningSection({
       {weapons.length > 0 && (
         <Disclosure
           title={
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2" title="Weapons (Locked)">
               <AppIcon name="lock" size="inline" />
-              Weapons<span className="sr-only"> (Locked)</span>
+              <AppIcon name="weapon" size="inline" />
+              <span className="sr-only">Weapons (Locked)</span>
             </span>
           }
           className="border-border-theme-subtle border-t"

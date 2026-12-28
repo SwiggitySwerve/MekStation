@@ -17,6 +17,7 @@ import {
   cutLaunchShort,
   expectOnlyHostCanConcede,
   launchAndWatch,
+  openGameMasterTools,
   pickForces,
   startCoopMissionCampaign,
   takeFirstTurn,
@@ -463,6 +464,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     }
 
     const [{ unitId }] = enemies;
+    await openGameMasterTools(host);
     const row = host.getByTestId(`reveal-player-${unitId}`);
     await row.locator('summary').click();
     await both(host, 'reveal');
@@ -475,8 +477,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     // A host who deploys nothing may also correct a value. The ally is a 'Mech;
     // the enemy can be a vehicle, which has no heat.
     const form = host.getByTestId('networked-gm-correction');
-    if (!(await form.isVisible()))
-      await host.getByRole('button', { name: /Reveal or Correct/ }).click();
+    await openGameMasterTools(host);
     await form.getByText('Correct a Value').click();
     await form.getByLabel('Correction').selectOption({ label: 'Heat or Ammo' });
     await form.getByLabel('Unit', { exact: true }).selectOption(ally);

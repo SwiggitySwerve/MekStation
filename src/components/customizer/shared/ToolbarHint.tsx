@@ -22,7 +22,7 @@ export function ToolbarHint({
     <span
       aria-hidden="true"
       data-toolbar-hint
-      className={`border-border-theme bg-surface-raised text-text-theme-primary pointer-events-none absolute top-full right-0 z-50 mt-1.5 hidden w-max max-w-64 rounded-md border px-2.5 py-1.5 text-left text-xs leading-4 font-medium whitespace-normal shadow-lg group-hover:block group-focus-visible:block group-aria-expanded:!hidden ${className}`}
+      className={`border-edge-box bg-surface-raised text-text-theme-primary rounded-control pointer-events-none absolute top-full right-0 z-50 mt-1 hidden w-max max-w-64 border px-3 py-1 text-left text-xs leading-4 font-normal whitespace-normal shadow-lg group-hover:block group-focus-visible:block group-aria-expanded:!hidden ${className}`}
     >
       {children}
     </span>

@@ -70,17 +70,17 @@ export function LocationGrid({
     <div
       role="group"
       aria-label={`${label} critical slots`}
-      className={`bg-surface-deep border-border-theme w-full min-w-0 overflow-hidden rounded-md border shadow-sm ${styles.criticalLocationGrid} ${className}`}
+      className={`bg-surface-deep border-edge-box rounded-control w-full min-w-0 overflow-hidden border shadow-sm ${styles.criticalLocationGrid} ${className}`}
     >
       {/* Consistent location header keeps the diagram scannable at any width. */}
       {!hideHeader && (
-        <div className="border-border-theme bg-surface-base/95 flex min-h-11 items-center justify-between border-b border-l-2 px-2 py-1.5 lg:pointer-fine:min-h-[30px] lg:pointer-fine:py-0.5">
+        <div className="border-edge-box bg-surface-base/95 flex min-h-11 items-center justify-between border-b border-l-2 px-2 py-1 lg:pointer-fine:min-h-[30px] lg:pointer-fine:py-0.5">
           <span className="text-text-theme-primary block min-w-0 text-sm font-semibold tracking-wide break-words whitespace-normal uppercase">
             {label}
           </span>
           {/* Used of total, as the phone location pills show it. */}
           <span
-            className="text-text-theme-muted ml-2 flex-shrink-0 text-sm tabular-nums lg:pointer-fine:text-[13px]"
+            className="text-text-theme-muted ml-2 flex-shrink-0 text-sm tabular-nums lg:pointer-fine:text-xs"
             title={`${used} of ${slotCount} slots used`}
             data-testid="location-slot-count"
           >

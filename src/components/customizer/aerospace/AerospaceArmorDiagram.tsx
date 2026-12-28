@@ -50,7 +50,7 @@ export function AerospaceArmorDiagram({
 
   return (
     <div
-      className={`bg-surface-base border-border-theme-subtle flex flex-col gap-4 rounded-lg border p-4 ${className}`}
+      className={`bg-surface-base border-edge-box rounded-box flex flex-col gap-4 border p-4 ${className}`}
       data-testid="aerospace-armor-diagram"
     >
       {/* SI bar — rendered separately above the arc diagram per spec */}
@@ -60,7 +60,7 @@ export function AerospaceArmorDiagram({
         data-testid="aerospace-si-bar"
       >
         <div className="flex items-baseline justify-between">
-          <span className="text-text-theme-secondary text-xs font-medium tracking-wide">
+          <span className="text-text-theme-secondary text-xs font-normal tracking-wide">
             Structural Integrity
           </span>
           <span className="font-mono text-xs text-amber-400 tabular-nums">
@@ -69,9 +69,9 @@ export function AerospaceArmorDiagram({
           </span>
         </div>
         {/* Horizontal progress bar */}
-        <div className="h-2 w-full overflow-hidden rounded bg-slate-700">
+        <div className="rounded-tag h-2 w-full overflow-hidden bg-slate-700">
           <div
-            className="h-full rounded bg-amber-500 transition-all"
+            className="rounded-control h-full bg-amber-500 transition-all"
             style={{
               width: siMax > 0 ? `${(si / siMax) * 100}%` : '0%',
             }}

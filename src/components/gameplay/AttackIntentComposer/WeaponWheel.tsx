@@ -1,265 +1,431 @@
 /**
- * The selected mount stays on the right rim. Its grip fans the neighbouring
- * mounts along an arc, leaving the field usable between the buttons. The
- * same control serves touch and a desktop mouse and keyboard.
+ * The wheel at the right rim. It lists the enemies the unit can hit. Choosing
+ * one, here or on the map, turns it over to the weapons, one row for each type,
+ * with that enemy at the top. Pressing the enemy turns it back.
  */
-import React, { useId, useLayoutEffect } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 
 import type { IWeaponStatus } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { plural } from '@/utils/formatting/plural';
 
-import type { IWeaponPaletteRow } from './composer.types';
+import type { IWeaponMenu } from './useWeaponMenu';
+import type { IMenuEnemy, IWeaponType } from './weaponMenu';
 
-import { useBattleSurface } from '../compactBattle/BattleSurface';
-import { readyMount, weaponStamp } from './compactShotFlow';
-import { useWeaponWheel, WEAPON_WHEEL_STEP } from './useWeaponWheel';
+import { weaponDisplayName } from '../weaponDisplayName';
+import { weaponStamp } from './compactShotFlow';
+import { ShotReading } from './ShotSymbols';
+import { spread } from './weaponMenu';
 import styles from './WeaponWheel.module.css';
 
 interface IWheelProps {
-  readonly weapons: readonly IWeaponStatus[];
-  readonly rows: readonly IWeaponPaletteRow[];
-  readonly selected?: IWeaponPaletteRow;
+  readonly menu: IWeaponMenu;
+  /** The chosen enemy; null lists the enemies. */
   readonly target: string | null;
-  readonly staleTarget: boolean;
+  readonly primary: string | undefined;
   readonly numbers?: ReadonlyMap<string, number>;
   readonly names: ReadonlyMap<string, string>;
-  readonly waiting: readonly string[];
+  readonly weapons: readonly IWeaponStatus[];
+  /** The mount that the shot details and the map describe. */
+  readonly selectedId?: string;
   readonly quad: boolean;
-  readonly onQuick: (id: string) => void;
-  readonly onAim: (id: string) => void;
-  readonly onPreview?: (id: string | null) => void;
+  /** Opens the details of the shot, where they have no place of their own. */
+  readonly look?: React.ReactNode;
+  readonly onEnemy: (id: string) => void;
+  readonly onBack: () => void;
+  readonly onSelect: (weaponId: string) => void;
+  readonly onPreview?: (weaponId: string | null) => void;
 }
 
-export function WeaponWheel({
+/** The part of a test id that says which type a row is about. */
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+/** How far a row stands from the rim: the middle of the arc the furthest. */
+function bend(index: number, count: number): React.CSSProperties {
+  const middle = (count - 1) / 2;
+  const away = (index - middle) / (middle + 0.6);
+  return { '--bend': 1 - away * away } as React.CSSProperties;
+}
+
+function EnemyReading({
+  enemy,
+  name,
+  number,
+  children,
+}: {
+  readonly enemy: IMenuEnemy;
+  readonly name: string;
+  readonly number?: number;
+  readonly children?: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <>
+      {number !== undefined && (
+        <span className={styles.number} data-aimed={!!enemy.aimed || undefined}>
+          {number}
+        </span>
+      )}
+      <span className={styles.about}>
+        <span className={styles.name}>{name}</span>
+        <span className={styles.readings}>
+          {enemy.distance !== undefined && (
+            <span className={styles.reading}>
+              <AppIcon name="range" size="inline" />
+              {enemy.distance}
+            </span>
+          )}
+          {children}
+        </span>
+      </span>
+    </>
+  );
+}
+
+/** The map keeps clear of the weapons before they are there: neither locking
+ * the facing nor choosing an enemy may move it. */
+export function MapReserve({
   weapons,
-  rows,
-  selected,
-  target,
-  staleTarget,
-  numbers,
-  names,
-  waiting,
-  quad,
-  onQuick,
-  onAim,
-  onPreview,
-}: IWheelProps): React.ReactElement {
-  const id = useId();
-  const desktop = useBattleSurface()?.desktop === true;
-  const available = rows.map(
-    (row, i) =>
-      !!row.assignedTargetId || (!!weapons[i] && readyMount(weapons[i])),
+}: Pick<IWheelProps, 'weapons'>): React.ReactElement {
+  const types = new Set(weapons.map(({ name }) => name)).size;
+  return (
+    <span
+      className={styles.reserve}
+      style={{ '--types': types } as React.CSSProperties}
+      data-map-fit-inset
+      aria-hidden="true"
+    />
   );
-  const wheel = useWeaponWheel(
-    selected ? rows.indexOf(selected) : 0,
-    target,
-    available,
-    (index) => onAim(rows[index].weaponId),
-  );
-  const { active, expanded, slots, grip } = wheel;
-  const current = rows[active];
-  const previewId =
-    expanded && available[active] ? current?.weaponId : undefined;
+}
+
+export function WeaponWheel(props: IWheelProps): React.ReactElement {
+  const { menu, target, primary, numbers, names, look, onEnemy, onBack } =
+    props;
+  const wheel = useRef<HTMLDivElement>(null);
+  // The pressed button goes away as the wheel turns: the keyboard moves on to
+  // the enemy at the top, and back to that enemy in the list.
+  const turned = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (!onPreview || !previewId) return;
-    onPreview(previewId);
-    return () => onPreview(null);
-  }, [onPreview, previewId]);
-  const stamp = current && weaponStamp(current, rows, quad);
-  const showGrip = rows.length > 1;
-  const number = String(active + 1) + '/' + rows.length;
+    const from = turned.current;
+    turned.current = null;
+    if (from === null) return;
+    wheel.current
+      ?.querySelector<HTMLElement>(
+        target ? '[data-target-id]' : `[data-target-unit="${from}"]`,
+      )
+      ?.focus({ preventScroll: true });
+  }, [target]);
+
+  const chosen = target
+    ? (menu.enemies.find(({ id }) => id === target) ?? {
+        id: target,
+        reach: 0,
+        aimed: 0,
+      })
+    : undefined;
+  const label = (id: string) => {
+    const number = numbers?.get(id);
+    return (number ? `Target ${number}, ` : '') + (names.get(id) ?? 'Target');
+  };
+  const penalty = menu.types
+    .flatMap(({ mounts }) => mounts)
+    .find(({ here, row }) => here && row.secondaryPenalty)
+    ?.row.secondaryPenalty;
+  const keys = (event: React.KeyboardEvent) => {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+    const held = (event.target as Element).closest('[data-wheel-part]');
+    const part = held?.getAttribute('data-wheel-part');
+    const parts = Array.from(
+      wheel.current?.querySelectorAll<HTMLElement>(
+        `[data-wheel-part="${part}"]`,
+      ) ?? [],
+    );
+    if (parts.length < 2) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = parts.indexOf(held as HTMLElement);
+    const next = parts[(at + step + parts.length) % parts.length];
+    next.focus();
+    next.scrollIntoView?.({ block: 'nearest' });
+  };
+
   return (
     <div
+      ref={wheel}
       className={styles.wheel}
-      style={{ '--rise': WEAPON_WHEEL_STEP + 'px' } as React.CSSProperties}
-      data-testid="attack-weapon-palette"
       role="group"
-      aria-label="Weapon palette"
-      data-expanded={expanded}
-      data-single={!showGrip || undefined}
-      data-desktop={desktop || undefined}
-      data-map-fit-inset
-      {...wheel.input}
+      aria-label={chosen ? 'Weapons' : 'Targets'}
+      data-testid="attack-weapon-palette"
+      data-wheel-side={chosen ? 'weapons' : 'enemies'}
+      onKeyDown={keys}
     >
-      {showGrip && (
-        <button
-          type="button"
-          ref={grip}
-          data-testid="weapon-wheel-grip"
-          data-wheel-drag
-          aria-label={'Weapon wheel · ' + number + ' · ' + stamp?.label}
-          aria-expanded={expanded}
-          aria-controls={id}
-          aria-keyshortcuts="ArrowUp ArrowDown Home End Enter Space Escape"
-          title={
-            desktop
-              ? 'Click to open the weapon wheel. Scroll, drag or use the arrow keys to turn it.'
-              : 'Tap to open the weapon wheel or drag up and down'
-          }
-          className={styles.grip}
-          onClick={wheel.toggle}
-        >
-          <svg
-            width="44"
-            height="44"
-            viewBox="0 0 44 44"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+      <MapReserve weapons={props.weapons} />
+      {chosen && (
+        <div className={styles.top} data-map-fit-inset>
+          {look}
+          <button
+            type="button"
+            className={styles.enemy}
+            data-testid="attack-focused-target"
+            data-target-id={chosen.id}
+            data-volley-primary={chosen.id === primary || undefined}
+            title={`${label(chosen.id)}. Back to the targets; the orders stay.`}
+            aria-label={`${label(chosen.id)}, back to the targets`}
+            onClick={() => {
+              turned.current = chosen.id;
+              onBack();
+            }}
           >
-            <path d="M17 11l5-4 5 4M17 33l5 4 5-4" />
-          </svg>
-          <span>{number}</span>
-        </button>
+            <AppIcon name="chevron-left" size="inline" />
+            <EnemyReading
+              enemy={chosen}
+              name={names.get(chosen.id) ?? 'Target'}
+              number={numbers?.get(chosen.id)}
+            >
+              {!!penalty && (
+                <ShotReading symbol="secondary_target" value={`+${penalty}`} />
+              )}
+            </EnemyReading>
+          </button>
+        </div>
       )}
-      {expanded && (
-        <>
-          <svg
-            className={styles.arc}
-            width="64"
-            height="180"
-            viewBox="0 0 64 180"
-            fill="none"
-            stroke="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M60 14Q-13 90 60 166" strokeWidth="2" />
-            <path
-              d="M57 14h5M57 166h5M18 90h6"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-          </svg>
-          {rows.length > 5 &&
-            [-1, 1].map((d) => (
+      <div className={styles.arc} data-map-fit-inset>
+        <svg
+          className={styles.line}
+          viewBox="0 0 10 100"
+          preserveAspectRatio="none"
+          fill="none"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M10 0Q-10 50 10 100" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {chosen ? (
+          <div className={styles.rows} data-testid="weapon-types">
+            {menu.types.map((type, i) => (
+              <TypeRow
+                key={type.name}
+                {...props}
+                type={type}
+                enemy={names.get(chosen.id) ?? 'the target'}
+                style={bend(i, menu.types.length)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className={styles.rows} data-testid="compact-targets">
+            {menu.enemies.map((enemy, i) => (
               <button
-                key={d}
+                key={enemy.id}
                 type="button"
-                className={styles.step}
-                data-step={d}
-                aria-label={d === -1 ? 'Previous weapon' : 'Next weapon'}
-                onClick={() => wheel.turn(d)}
+                className={styles.enemy}
+                style={bend(i, menu.enemies.length)}
+                data-wheel-part="enemy"
+                data-target-unit={enemy.id}
+                data-target-number={numbers?.get(enemy.id)}
+                data-reach={enemy.reach}
+                data-aimed={enemy.aimed || undefined}
+                data-volley-primary={
+                  (enemy.aimed > 0 && enemy.id === primary) || undefined
+                }
+                aria-label={[
+                  label(enemy.id),
+                  enemy.distance !== undefined &&
+                    plural(enemy.distance, 'hex', 'hexes'),
+                  plural(enemy.reach, 'weapon') + ' can reach',
+                  enemy.aimed > 0 && `${enemy.aimed} aimed`,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                title={
+                  `${label(enemy.id)}: ${plural(enemy.reach, 'weapon')} can reach` +
+                  (enemy.aimed
+                    ? `, ${enemy.aimed} aimed as the ${enemy.id === primary ? 'primary' : 'secondary'} target`
+                    : '')
+                }
+                onClick={() => {
+                  turned.current = enemy.id;
+                  onEnemy(enemy.id);
+                }}
               >
-                <AppIcon
-                  name={d === -1 ? 'chevron-up' : 'chevron-down'}
-                  size="inline"
-                />
+                <EnemyReading
+                  enemy={enemy}
+                  name={names.get(enemy.id) ?? 'Target'}
+                  number={numbers?.get(enemy.id)}
+                >
+                  <span className={styles.reading}>
+                    <AppIcon name="weapon" size="inline" />
+                    {enemy.aimed > 0 ? (
+                      <>
+                        <b>{enemy.aimed}</b>/{enemy.reach}
+                      </>
+                    ) : (
+                      enemy.reach
+                    )}
+                  </span>
+                </EnemyReading>
               </button>
             ))}
-        </>
-      )}
-      <div id={id}>
-        {!rows.length && <span>No weapons</span>}
-        {!!rows.length &&
-          slots.map(({ index, offset }) => {
-            const row = rows[index];
-            const wid = row.weaponId;
-            const assigned = row.assignedTargetId;
-            const staged = waiting.includes(wid);
-            const identity = weaponStamp(row, rows, quad);
-            const targetName = assigned ? names.get(assigned) : undefined;
-            // A draft can outlive visibility. Keep its check for removal
-            // but never reuse a price or failure from the former contact.
-            const hidden = assigned ? !names.has(assigned) : staleTarget;
-            const contact =
-              assigned && !hidden ? numbers?.get(assigned) : undefined;
-            const forecast = hidden ? undefined : assigned ? row : row.preview;
-            const blocked = hidden
-              ? 'Target no longer visible'
-              : ((assigned
-                  ? row.assignmentBlockedReason
-                  : row.toggleDisabledReason) ??
-                (!available[index] ? 'Unavailable' : undefined));
-            // A gun blocked on the current target can still be picked for another.
-            const disabled =
-              !available[index] ||
-              (!expanded && (staleTarget || (!!target && row.toggleDisabled)));
-            const description =
-              identity.label +
-              (assigned
-                ? ', assigned to ' +
-                  (contact ? '#' + contact + ' ' : '') +
-                  (targetName ?? 'target')
-                : '') +
-              (staged ? ', waiting for target' : '') +
-              (forecast?.finalToHit != null
-                ? ', TN ' +
-                  forecast.finalToHit +
-                  '+, ' +
-                  forecast.hitProbability +
-                  '%'
-                : '') +
-              (blocked ? ', ' + blocked : '');
-            return (
-              <div
-                key={wid}
-                data-wheel-offset={offset}
-                data-testid={'weapon-palette-row-' + wid}
-                data-weapon-assigned={assigned ? true : undefined}
-                className={styles.mount}
-              >
-                <button
-                  type="button"
-                  data-wheel-drag
-                  data-testid={'weapon-toggle-' + wid}
-                  data-weapon-blocked={!!blocked || undefined}
-                  aria-label={description}
-                  title={description}
-                  aria-pressed={!!assigned || staged}
-                  disabled={disabled}
-                  data-current={index === active || undefined}
-                  data-staged={staged || undefined}
-                  onClick={() =>
-                    expanded ? wheel.choose(index) : onQuick(wid)
-                  }
-                >
-                  {!contact && (staged || assigned) && (
-                    <b aria-hidden="true">
-                      <AppIcon name={staged ? 'add' : 'check'} size="inline" />
-                    </b>
-                  )}
-                  <span className={styles.name}>{identity.name}</span>
-                  <span
-                    className={styles.part}
-                    data-testid={'weapon-location-' + wid}
-                  >
-                    {identity.part}
-                  </span>
-                  {forecast?.finalToHit != null && (
-                    <strong
-                      data-testid={
-                        (assigned ? 'weapon-forecast-' : 'weapon-preview-') +
-                        wid
-                      }
-                    >
-                      <span className="sr-only">
-                        TN {forecast.finalToHit}+{' '}
-                      </span>
-                      {forecast.hitProbability}%
-                    </strong>
-                  )}
-                  {contact && (
-                    <span
-                      className={styles.contact}
-                      data-testid={'weapon-assignment-' + wid}
-                    >
-                      #{contact}
-                    </span>
-                  )}
-                  {blocked && (
-                    <span className={styles.blocked}>
-                      <AppIcon name="warning" size="inline" />
-                    </span>
-                  )}
-                </button>
-              </div>
-            );
-          })}
+            {!menu.enemies.length && (
+              <span className={styles.none} role="status">
+                No Valid Targets
+              </span>
+            )}
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+function TypeRow({
+  type,
+  enemy,
+  style,
+  menu,
+  numbers,
+  names,
+  weapons,
+  selectedId,
+  quad,
+  onSelect,
+  onPreview,
+}: IWheelProps & {
+  readonly type: IWeaponType;
+  readonly enemy: string;
+  readonly style: React.CSSProperties;
+}): React.ReactElement {
+  const { name, mounts, here, inReach, elsewhere } = type;
+  const id = slug(name);
+  const rows = mounts.map(({ row }) => row);
+  // What is aimed here is what the player pays for. Until something is, the
+  // row says what the weapons in reach would do.
+  const counted = mounts.filter((mount) =>
+    here ? mount.here : mount.chance > 0,
+  );
+  const chance = counted.some((mount) => mount.chance > 0)
+    ? spread(counted.map((mount) => mount.chance))
+    : undefined;
+  const rounds = spread(
+    mounts.flatMap(({ row }) => {
+      const left = weapons.find((w) => w.id === row.weaponId)?.ammoRemaining;
+      return left == null ? [] : [left];
+    }),
+  );
+  const blocked = mounts.find((mount) => mount.here && !mount.chance);
+  const reason = blocked
+    ? (blocked.row.assignmentBlockedReason ?? 'Cannot hit this target now')
+    : inReach
+      ? undefined
+      : (rows[0].toggleDisabledReason ?? 'Cannot reach this target');
+  const shown =
+    mounts.find(({ row }) => row.weaponId === selectedId) ??
+    counted[0] ??
+    mounts[0];
+  const canAdd = here < inReach && mounts.some((m) => !m.here && m.chance > 0);
+  // Every mount with its own chance, for the tooltip and assistive technology.
+  const each = (place: 'part' | 'full') =>
+    mounts
+      .map((own) => {
+        const { row } = own;
+        const at = row.assignedTargetId;
+        return (
+          weaponStamp(row, rows, quad)[place] +
+          (own.chance ? ` ${own.chance}%` : ' cannot hit') +
+          (at && !own.here ? ` → ${names.get(at) ?? 'hidden target'}` : '')
+        );
+      })
+      .join(', ');
+  const press = (action: IWeaponMenu['more']) => {
+    const changed = action(type);
+    if (changed) onSelect(changed);
+  };
+  return (
+    <div
+      className={styles.type}
+      style={style}
+      role="group"
+      aria-label={name}
+      data-testid={`weapon-type-${id}`}
+      data-weapon-type={name}
+      data-here={here || undefined}
+      data-aimed-weapons={
+        mounts
+          .flatMap((mount) => (mount.here ? [mount.row.weaponId] : []))
+          .join(' ') || undefined
+      }
+      data-out-of-reach={(!inReach && !here) || undefined}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') onPreview?.(shown.row.weaponId);
+      }}
+      onPointerLeave={() => onPreview?.(null)}
+    >
+      <button
+        type="button"
+        data-wheel-part="less"
+        data-testid={`weapon-less-${id}`}
+        aria-label={`One ${name} fewer at ${enemy}`}
+        title="One fewer. Takes the lowest chance first."
+        aria-disabled={!here || undefined}
+        onClick={() => press(menu.less)}
+      >
+        <AppIcon name="remove" size="inline" />
+      </button>
+      <button
+        type="button"
+        className={styles.weapon}
+        data-wheel-part="weapon"
+        data-testid={`weapon-pick-${id}`}
+        data-weapon-id={shown.row.weaponId}
+        aria-current={shown.row.weaponId === selectedId || undefined}
+        aria-label={
+          `${name}, ${here} of ${inReach} at ${enemy}, ${each('full')}` +
+          (rounds ? `, ammunition ${rounds}` : '') +
+          (reason ? `, ${reason}` : '')
+        }
+        title={reason ? `${name}: ${reason}` : `${name}: ${each('part')}`}
+        onClick={() => onSelect(shown.row.weaponId)}
+      >
+        <span className={styles.name}>{weaponDisplayName(name)}</span>
+        {rounds && (
+          <span className={styles.reading}>
+            <AppIcon name="ammo" size="inline" />
+            {rounds}
+          </span>
+        )}
+        <span className={styles.figures}>
+          {elsewhere.map(({ targetId, count }) => (
+            <small key={targetId} data-elsewhere={targetId}>
+              #{numbers?.get(targetId) ?? '?'}×{count}
+            </small>
+          ))}
+          {reason && (
+            <AppIcon
+              name="warning"
+              size="inline"
+              data-testid={`weapon-blocked-${id}`}
+            />
+          )}
+          <span data-testid={`weapon-count-${id}`}>
+            <b>{here}</b>/{inReach}
+          </span>
+          <strong data-testid={`weapon-chance-${id}`}>
+            {chance ? `${chance}%` : '–'}
+          </strong>
+        </span>
+      </button>
+      <button
+        type="button"
+        data-wheel-part="more"
+        data-testid={`weapon-more-${id}`}
+        aria-label={`One ${name} more at ${enemy}`}
+        title="One more. Takes a free one with the best chance, then one aimed elsewhere."
+        aria-disabled={!canAdd || undefined}
+        onClick={() => press(menu.more)}
+      >
+        <AppIcon name="add" size="inline" />
+      </button>
     </div>
   );
 }

@@ -60,7 +60,7 @@ export function UnitActionsMenu({
     action();
   };
   const itemClass =
-    'text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary flex min-h-11 w-full items-center rounded px-3 text-left text-sm focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-40';
+    'text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary flex min-h-11 w-full items-center rounded-tag px-3 text-left text-sm focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-40';
   return (
     <div ref={root} className="relative">
       <button
@@ -70,7 +70,7 @@ export function UnitActionsMenu({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
-        className="group text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary relative flex h-11 w-11 shrink-0 items-center justify-center rounded !p-0 focus-visible:outline-2"
+        className="group text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary rounded-control relative flex h-11 w-11 shrink-0 items-center justify-center !p-0 focus-visible:outline-2"
       >
         <AppIcon name="more" size="toolbar" />
         <ToolbarHint>
@@ -84,7 +84,7 @@ export function UnitActionsMenu({
         <div
           ref={panel}
           id={id}
-          className="bg-surface-base border-border-theme absolute top-full right-0 z-50 mt-1 w-64 max-w-[90vw] rounded-lg border p-1 shadow-xl"
+          className="bg-surface-base border-edge-box rounded-control absolute top-full right-0 z-50 mt-1 w-64 max-w-[90vw] border p-1 shadow-xl"
         >
           {tabs.length > 1 && (
             <div className="px-3 py-2">

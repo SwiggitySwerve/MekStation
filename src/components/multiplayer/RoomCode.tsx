@@ -44,7 +44,7 @@ export function RoomCode({
         <span
           ref={text}
           data-testid="room-code"
-          className="text-text-theme-primary font-mono text-2xl font-bold tracking-widest select-all"
+          className="text-text-theme-primary text-section font-mono tracking-widest select-all"
         >
           {code}
         </span>

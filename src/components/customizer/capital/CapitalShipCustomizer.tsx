@@ -61,7 +61,7 @@ function ArcChip({ arc }: { arc: string }): React.ReactElement {
   return (
     <span
       aria-hidden="true"
-      className={`inline-block h-2.5 w-2.5 shrink-0 rounded-sm ${ARC_TINTS[arc] ?? 'bg-slate-400'}`}
+      className={`rounded-tag inline-block h-2.5 w-2.5 shrink-0 ${ARC_TINTS[arc] ?? 'bg-slate-400'}`}
     />
   );
 }
@@ -74,7 +74,7 @@ function Section({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <section className="bg-surface-base border-border-theme-subtle rounded-lg border p-4">
+    <section className="bg-surface-base border-edge-box rounded-box border p-4">
       <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
         {title}
       </h3>
@@ -332,7 +332,7 @@ function CapitalStatusBar({
         />
       )}
       <span className="text-text-theme-secondary px-3 py-1 text-xs">
-        <span className="border-border-theme mr-2 rounded border px-1.5 py-0.5 font-semibold">
+        <span className="border-edge-box rounded-tag mr-2 border px-2 py-0.5 font-semibold">
           Read-Only
         </span>
         Capital ships cannot be edited yet.

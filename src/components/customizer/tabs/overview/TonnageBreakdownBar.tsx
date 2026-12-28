@@ -47,7 +47,7 @@ export function TonnageBreakdownBar({
       <div
         role="img"
         aria-label={`Tonnage breakdown: ${description}`}
-        className="bg-surface-deep ring-border-theme relative flex h-4 w-full overflow-hidden rounded ring-1 ring-inset"
+        className="bg-surface-deep ring-edge-box rounded-tag relative flex h-4 w-full overflow-hidden ring-1 ring-inset"
       >
         {segments.map((segment) => (
           <span
@@ -68,17 +68,17 @@ export function TonnageBreakdownBar({
           />
         )}
       </div>
-      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm @md:grid-cols-3">
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm @md:grid-cols-3">
         {segments.map((segment) => (
           <li key={segment.id} className="flex min-w-0 items-center gap-2">
             <span
               aria-hidden="true"
-              className={`${segment.colorClass} h-2.5 w-2.5 shrink-0 rounded-sm`}
+              className={`${segment.colorClass} rounded-tag h-2.5 w-2.5 shrink-0`}
             />
             <span className="text-text-theme-secondary min-w-0 truncate">
               {segment.label}
             </span>
-            <span className="text-text-theme-primary ml-auto font-medium tabular-nums">
+            <span className="text-text-theme-primary ml-auto font-normal tabular-nums">
               {formatTons(segment.tons)}
             </span>
           </li>
@@ -86,8 +86,8 @@ export function TonnageBreakdownBar({
         <li className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className={`h-2.5 w-2.5 shrink-0 rounded-sm ${
-              over > 0 ? '' : 'border-border-theme border'
+            className={`rounded-tag h-2.5 w-2.5 shrink-0 ${
+              over > 0 ? '' : 'border-edge-box border'
             }`}
             style={over > 0 ? OVER_LIMIT_HATCH : undefined}
           />
@@ -95,7 +95,7 @@ export function TonnageBreakdownBar({
             {remainderLabel}
           </span>
           <span
-            className={`ml-auto font-medium tabular-nums ${
+            className={`ml-auto font-normal tabular-nums ${
               STAT_STATUS_TEXT_CLASS[
                 unavailable || over > 0 ? 'error' : 'normal'
               ]

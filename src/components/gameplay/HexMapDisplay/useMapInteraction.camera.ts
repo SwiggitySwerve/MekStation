@@ -251,7 +251,7 @@ const FIT_MAX_ZOOM = 2;
 /**
  * The default camera: the given hexes (the units the viewer may know
  * about) framed with FIT_PADDING, zoomed in no further than a token of
- * FIT_MAX_TOKEN_PX or FIT_MAX_ZOOM. Only a hosted movement area or compact
+ * FIT_MAX_TOKEN_PX or FIT_MAX_ZOOM. Only a framed movement area or compact
  * units blocked by controls can pull back past whole-board zoom (1). The units are
  * framed inside the part of the viewport the map's own overlays (`insets`,
  * rects relative to the viewport) leave clear; with no clear area, the
@@ -267,6 +267,7 @@ export function fitCameraToHexes({
   compact = false,
   focus = false,
   aiming = false,
+  around = false,
   maxZoom = Infinity,
 }: {
   readonly hexes: readonly ICameraFitHex[];
@@ -278,6 +279,9 @@ export function fitCameraToHexes({
   readonly focus?: boolean;
   /** Reserve space for screen-sized shot badges at the viewport edge. */
   readonly aiming?: boolean;
+  /** Slide between the single controls. A pad in the corner of a small phone
+   * would otherwise cost the whole column above it. */
+  readonly around?: boolean;
   readonly maxZoom?: number;
 }): { readonly pan: CameraPoint; readonly zoom: number } | null {
   const framed = hexes.filter((hex) => !isClearOnlyFitHex(hex));
@@ -286,7 +290,8 @@ export function fitCameraToHexes({
   }
   // A wheel midway up one side leaves all the space above and below it
   // playable. Use individual control rectangles instead of losing a column.
-  const frame = insetFitViewport(viewport, focus || aiming ? [] : insets);
+  const slides = focus || aiming || around;
+  const frame = insetFitViewport(viewport, slides ? [] : insets);
   if (!frame) return { pan: { x: 0, y: 0 }, zoom: 1 };
   let minX = Infinity;
   let maxX = -Infinity;
@@ -354,7 +359,7 @@ export function fitCameraToHexes({
     const slid = pan ? { zoom: 1, pan } : whole;
     // The pan limit can push a piece back under the control it slid out from.
     const kept = pan && pan.x === slide.x && pan.y === slide.y;
-    if (kept || focus || aiming || framed.some(isDestination)) return slid;
+    if (kept || slides || framed.some(isDestination)) return slid;
     const cap = Math.min(maxZoom, tokenCapZoom);
     return (
       nearestClearView({
@@ -373,7 +378,7 @@ export function fitCameraToHexes({
     focus ? COMPACT_ZOOM_MAX : compact ? ZOOM_MAX : FIT_MAX_ZOOM,
   );
   let offset: CameraPoint = { x: 0, y: 0 };
-  if (focus || aiming) {
+  if (slides) {
     // Preserve the full centre of the screen. A destination or an adjacent
     // teammate under a measured corner control first slides the view within
     // the room the destinations leave; only then does the view shrink.
@@ -390,7 +395,7 @@ export function fitCameraToHexes({
     let placed = placement(zoom);
     if (!placed) {
       // A dock can leave less than a board between the controls. Only
-      // hosted destinations may pull the overview back past whole-board zoom.
+      // framed destinations may pull the overview back past whole-board zoom.
       let lo = framed.some(isDestination) ? ZOOM_MIN : 1,
         hi = zoom;
       for (let n = 0; n < 12; n++) {
@@ -443,7 +448,7 @@ interface IBoardFit {
 const TURN_GAIN = 1.05;
 
 export function fitBoardCamera(
-  input: Parameters<typeof fitCameraToHexes>[0],
+  input: Parameters<typeof fitCameraToHexes>[0] & { readonly phone?: boolean },
   mode: BoardFraming,
 ): IBoardFit | null {
   // Choose the heading from the units. A fast mover can reach the entire
@@ -490,7 +495,9 @@ export function fitBoardCamera(
     layers,
     compact: true,
     focus:
-      input.viewport.width < input.viewport.height || best.target.zoom === 1,
+      input.phone ||
+      input.viewport.width < input.viewport.height ||
+      best.target.zoom === 1,
     maxZoom: best.target.zoom,
   });
   return target ? { rotation: best.rotation, target } : best;

@@ -542,7 +542,7 @@ test('lists every location in a table that selects like the figure', () => {
   ]);
   const note = table.getByTestId('armor-location-table-note');
   expect(note.closest('thead')).not.toBeNull();
-  expect(note).toHaveClass('text-[13px]');
+  expect(note).toHaveClass('text-xs');
   expect(note).toHaveTextContent('Front + rear share the location max.');
   // Same data as the plates: 20 front, 8 rear, 28 of the 32 max.
   const torsoRow = table

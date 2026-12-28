@@ -232,7 +232,7 @@ export function GlobalLoadoutTray({
   if (!isExpanded) {
     return (
       <div
-        className={`bg-surface-base border-border-theme-subtle flex w-11 shrink-0 flex-col items-center border-l py-2 ${className}`}
+        className={`bg-surface-base border-edge-box flex w-11 shrink-0 flex-col items-center border-l py-2 ${className}`}
       >
         <button
           type="button"
@@ -242,7 +242,7 @@ export function GlobalLoadoutTray({
           title="Expand loadout"
         >
           <AppIcon name="chevrons-left" size="toolbar" />
-          <span className="bg-surface-raised text-text-theme-secondary min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs tabular-nums">
+          <span className="bg-surface-raised text-text-theme-secondary min-w-6 rounded-full px-2 py-0.5 text-center text-xs tabular-nums">
             {equipmentCount}
           </span>
           <span className="mt-1 rotate-180 text-xs tracking-[0.18em] [writing-mode:vertical-rl]">
@@ -257,7 +257,7 @@ export function GlobalLoadoutTray({
     <>
       <aside
         aria-label="Unit loadout"
-        className={`bg-surface-base border-border-theme-subtle flex w-[240px] shrink-0 flex-col border-l ${className}`}
+        className={`bg-surface-base border-edge-box flex w-[240px] shrink-0 flex-col border-l ${className}`}
       >
         <GlobalLoadoutTrayHeader
           equipmentCount={equipmentCount}

@@ -52,7 +52,7 @@ interface ViewProps {
 function OwnerBadges({ eq }: { eq: EquipmentEntry }): React.ReactElement {
   const troop = troopLabel(eq);
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
+    <span className="flex shrink-0 items-center gap-2">
       {troop && (
         <Badge variant="slate" size="sm">
           {troop}
@@ -85,10 +85,10 @@ export function EquipmentGridView({
             key={eq.id}
             href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
           >
-            <div className="group bg-surface-base/40 border-border-theme-subtle/50 hover:bg-surface-base/60 hover:border-accent/50 cursor-pointer rounded-lg border p-3 transition-all">
+            <div className="group bg-surface-base/40 border-edge-press hover:bg-surface-base/60 hover:border-accent/50 rounded-control cursor-pointer border p-3 transition-all">
               {/* Header row */}
               <div className="mb-2 flex items-start justify-between gap-2">
-                <h3 className="text-text-theme-primary group-hover:text-accent/90 line-clamp-1 text-sm leading-tight font-medium">
+                <h3 className="text-text-theme-primary group-hover:text-accent/90 line-clamp-1 text-sm leading-tight font-semibold">
                   {eq.name}
                 </h3>
                 <OwnerBadges eq={eq} />
@@ -166,7 +166,7 @@ export function EquipmentListView({
             key={eq.id}
             href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
           >
-            <div className="bg-surface-base/30 hover:bg-surface-base/50 hover:border-border-theme-subtle/50 group flex cursor-pointer items-center gap-3 rounded border border-transparent px-3 py-2 transition-all">
+            <div className="bg-surface-base/30 hover:bg-surface-base/50 hover:border-border-theme-strong group rounded-control flex cursor-pointer items-center gap-3 border border-transparent px-3 py-2 transition-all">
               {/* Category indicator bar - using centralized colors */}
               {colors && (
                 <div
@@ -197,7 +197,7 @@ export function EquipmentListView({
               </div>
 
               {/* Badges */}
-              <div className="flex flex-shrink-0 items-center gap-1.5">
+              <div className="flex flex-shrink-0 items-center gap-2">
                 {colors && (
                   <Badge
                     variant={colors.badgeVariant as BadgeVariant}
@@ -239,7 +239,7 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
         // The Tech column is outside the link, so the link's name carries it too.
         aria-label={`Open ${eq.name} equipment details${eq.techBase ? ` (${[equipmentTechLabel({ ...eq, techBase: eq.techBase }), troopLabel(eq)].filter(Boolean).join(', ')})` : ''}`}
         data-testid={`equipment-table-link-${eq.id}`}
-        className="text-text-theme-primary hover:text-accent focus-visible:ring-accent flex min-h-6 items-center rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
+        className="text-text-theme-primary hover:text-accent focus-visible:ring-accent rounded-control flex min-h-6 items-center font-normal focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
       >
         {eq.name}
       </Link>
@@ -329,7 +329,7 @@ export function EquipmentTableView({
   equipment,
 }: ViewProps): React.ReactElement {
   return (
-    <div className="bg-surface-base/30 border-border-theme-subtle/50 overflow-hidden rounded-lg border">
+    <div className="bg-surface-base/30 border-edge-box rounded-control overflow-hidden border">
       <DataTable
         label="Equipment"
         lines

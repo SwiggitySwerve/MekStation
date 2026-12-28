@@ -89,10 +89,10 @@ function ColorSwatch({
     >
       <div
         aria-hidden="true"
-        className={`${styles.criticalLegendBar} border-border-theme-strong shrink-0 rounded-sm border ${bgClass}`}
+        className={`${styles.criticalLegendBar} border-edge-box rounded-tag shrink-0 border ${bgClass}`}
         style={getSlotColorStyleFromClasses(bgClass)}
       />
-      <span className="text-text-theme-primary text-[13px]">{label}</span>
+      <span className="text-text-theme-primary text-xs">{label}</span>
     </div>
   );
 }
@@ -149,7 +149,7 @@ export function ColorLegend({
         <div
           role="group"
           aria-label="Colour key"
-          className="hidden flex-wrap items-center justify-end gap-x-2.5 gap-y-0.5 py-1 sm:flex"
+          className="hidden flex-wrap items-center justify-end gap-x-2 gap-y-0.5 py-1 sm:flex"
         >
           {/* Two balanced rows, one per group: the unit's equipment
               categories, then (after a full-width line break, which adds a
@@ -193,9 +193,9 @@ export function ColorLegend({
         onClick={() => setIsExpanded(!isExpanded)}
         // Boxed like the toolbar buttons beside it (secondary border and
         // fill, cream text), not bare text with a chevron.
-        className={`text-text-theme-primary border-border-theme bg-surface-raised hover:bg-border-theme focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border !px-3 !py-0 text-sm transition-colors focus-visible:outline-2 max-sm:gap-1 max-sm:!px-1 ${equipment ? 'sm:hidden' : ''}`}
+        className={`text-text-theme-primary border-edge-press bg-surface-raised hover:bg-border-theme focus-visible:outline-accent rounded-control flex min-h-11 w-full items-center justify-between gap-2 border !px-3 !py-0 text-sm transition-colors focus-visible:outline-2 max-sm:gap-1 max-sm:!px-1 ${equipment ? 'sm:hidden' : ''}`}
       >
-        <span className="font-medium sm:whitespace-nowrap">Colour Key</span>
+        <span className="font-normal sm:whitespace-nowrap">Colour Key</span>
         <span
           className={`transform transition-transform ${isExpanded ? 'rotate-180' : ''}`}
         >
@@ -206,7 +206,7 @@ export function ColorLegend({
       {isExpanded && (
         <div
           id={panelId}
-          className={`border-border-theme bg-surface-base absolute top-full right-0 z-20 max-h-[60dvh] w-[32rem] max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto rounded-lg border p-3 shadow-xl ${equipment ? 'sm:hidden' : ''}`}
+          className={`border-edge-box bg-surface-base rounded-control absolute top-full right-0 z-20 max-h-[60dvh] w-[32rem] max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto border p-3 shadow-xl ${equipment ? 'sm:hidden' : ''}`}
         >
           <p className="text-text-theme-secondary text-xs">
             Each slot is tinted in its equipment category or system colour, with

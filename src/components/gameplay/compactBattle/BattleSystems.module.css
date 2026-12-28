@@ -1,0 +1,189 @@
+/* The key stands above the effects of the unit's last move. */
+/* The question takes the target list's place until it is answered, and so do
+   the dump orders until they are closed. */
+.controls:has(.systems :is([data-order-confirmation], details[open]))
+  [data-testid='compact-targets'] {
+  visibility: hidden;
+}
+@container battle (orientation: portrait) and (height < 840px) {
+  .battle[data-panel='details'] .crew > .effectsRow,
+  .battle[data-panel='details'] .crew > .systems {
+    margin-left: 52px;
+  }
+}
+/* No active order should peek out from behind the record. Its owner and
+   draft remain mounted until the player closes the sheet. */
+.battle[data-panel='unit'] .crew > :is(.systems, .effectsRow) {
+  visibility: hidden;
+}
+.effectsRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 1px;
+}
+.effectsRow:empty {
+  display: none;
+}
+.systems {
+  composes: commands from './BattleButton.module.css';
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 4px;
+  pointer-events: auto;
+}
+.systems:empty {
+  display: none;
+}
+:is(.controls, .phoneEquipment) .systems [data-command-id] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+/* Leave the player room to read the modifiers and reach the next order.
+   Long inventories scroll within their column on short screens. */
+.battle[data-shooting] .crew > .systems {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  max-height: max(44px, 100cqh - var(--camera-space) - 164px);
+}
+@container battle (orientation: portrait) {
+  .battle[data-shooting] .crew > .systems {
+    max-height: max(44px, 100cqh - var(--camera-space) - 220px);
+  }
+}
+@container battle (orientation: landscape) and (height < 570px) {
+  .battle[data-shooting] .crew > .systems {
+    max-height: max(44px, 100cqh - 176px);
+  }
+  /* A focused target adds a button above the range and damage line. */
+  .controls:has([data-testid='compact-shot-modifiers']) .systems {
+    max-height: max(44px, 100cqh - 192px);
+  }
+}
+.systems [data-order-confirmation] {
+  width: min(248px, 50cqw - 10px);
+}
+.row .systems [data-order-confirmation] strong {
+  white-space: normal;
+}
+:is(.controls, .phoneEquipment) .systems [data-command-id] {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  color: var(--tactical-text-strong);
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container battle (width < 768px) {
+  /* Ammo orders include both mount and bin. Two lines fit a touch target.
+   Limit the whole scroll area to leave the heat row clear on a short phone. */
+  .controls .systems :is([data-command-id], summary) {
+    max-width: min(13rem, 100cqw - 180px);
+    padding-inline: 8px;
+    font-size: 12px;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+}
+.effectsRow [data-effect] {
+  padding: 0 4px;
+  min-width: 39px;
+}
+.effectsRow [data-effect='route'] {
+  color: var(--tactical-primary);
+}
+.effectsRow [data-effect='fire'] svg {
+  color: var(--tactical-primary);
+}
+.effectsRow [data-effect='evasion'] svg {
+  color: var(--tactical-allied);
+}
+@container battle (orientation:portrait) {
+  .controls .effectsRow,
+  .controls .effectsRow [data-testid='focused-movement-effects'] {
+    gap: 4px;
+  }
+  .controls .effectsRow [data-effect] {
+    min-width: 44px;
+    min-height: 30px;
+  }
+  .controls .effectsRow:empty {
+    display: none;
+  }
+}
+.battle[data-panel='team'] .controls .effectsRow {
+  visibility: hidden;
+}
+.phoneEquipment,
+.shotDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.phoneEquipment > :empty,
+.shotDetails > :empty {
+  display: none;
+}
+/* The menu is wider than it is high, so the orders stand in rows there. An open
+   list of dumps and a question take the full width. */
+.phoneEquipment .systems {
+  flex-flow: row wrap;
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+.phoneEquipment .systems > :is(details[open], [data-charge-list]) {
+  flex: 1 0 100%;
+}
+/* The menu scrolls, not the list in it. */
+.phoneEquipment .systems details[open] > div {
+  max-width: 100%;
+  max-height: none;
+}
+@container battle (orientation: portrait) and (height >= 560px) {
+  /* Three bins and a part of the fourth, which says that more follow. */
+  .battle
+    > section.panel[data-battle-panel='equipment'][data-phone-menu]:has(
+      details[open]
+    ) {
+    max-height: 176px;
+  }
+}
+@container battle (orientation: portrait) and (width < 360px) and (height >= 560px) {
+  /* The same three bins, no wider than they are: the board stays clear. */
+  .battle
+    > section.panel[data-battle-panel='equipment'][data-phone-menu]:has(
+      details[open]
+    ) {
+    width: 210px;
+    max-height: 164px;
+  }
+}
+.phoneEquipment .systems [data-order-confirmation] {
+  width: 100%;
+}
+.phoneEquipment .effectsRow {
+  flex-wrap: wrap;
+}
+.phoneEquipment .marks {
+  max-width: 100%;
+}
+/* A panel with no unit actions must not offer an empty gear button. */
+.body:not(
+    :has(
+      .phoneEquipment button,
+      .phoneEquipment summary,
+      .phoneEquipment [data-effect],
+      .phoneEquipment .marks > *
+    )
+  )
+  [data-testid='battle-equipment'] {
+  display: none;
+}

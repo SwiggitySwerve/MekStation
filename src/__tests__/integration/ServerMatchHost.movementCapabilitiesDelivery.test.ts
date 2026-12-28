@@ -35,14 +35,14 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { Facing, IGameSession, IUnitToken } from '@/types/gameplay';
 
 import {
-  deriveHostedBattleRoster,
-  NO_ASSIGNED_CATALOG_UNITS,
-} from '@/lib/multiplayer/hostedMovementCapabilities';
-import {
   networkedGroundRange,
   networkedMoverContext,
   previewNetworkedMove,
-} from '@/lib/multiplayer/hostedMovementPlan';
+} from '@/lib/multiplayer/__tests__/hostedMovementPlan.test-helpers';
+import {
+  deriveHostedBattleRoster,
+  NO_ASSIGNED_CATALOG_UNITS,
+} from '@/lib/multiplayer/hostedMovementCapabilities';
 import { publicCatalogFetch } from '@/lib/multiplayer/server/__tests__/publicCatalogFetch.test-helpers';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import {

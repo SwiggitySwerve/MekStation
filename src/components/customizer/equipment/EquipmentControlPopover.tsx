@@ -92,7 +92,7 @@ export function EquipmentControlPopover({
             id={id}
             role="group"
             aria-label={ariaLabel}
-            className="bg-surface-base border-border-theme fixed z-[70] max-h-[60dvh] w-[336px] max-w-[calc(100vw-1rem)] overflow-auto rounded-lg border p-3 shadow-xl"
+            className="bg-surface-base border-edge-box rounded-control fixed z-[70] max-h-[60dvh] w-[336px] max-w-[calc(100vw-1rem)] overflow-auto border p-3 shadow-xl"
             style={{
               ...position,
               maxHeight: `calc(100dvh - ${position.top + 8}px)`,
@@ -107,7 +107,7 @@ export function EquipmentControlPopover({
                   setOpen(false);
                   trigger.current?.focus();
                 }}
-                className="focus-visible:outline-accent hover:bg-surface-raised min-h-11 min-w-11 rounded text-lg focus-visible:outline-2"
+                className="focus-visible:outline-accent hover:bg-surface-raised rounded-control text-card min-h-11 min-w-11 focus-visible:outline-2"
               >
                 <AppIcon name="close" size="inline" aria-hidden="true" />
               </button>

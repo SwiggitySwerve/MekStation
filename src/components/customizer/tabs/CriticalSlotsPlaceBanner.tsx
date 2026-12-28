@@ -32,7 +32,7 @@ export function CriticalSlotsPlaceBanner({
         className="text-text-theme-secondary min-w-0 max-sm:flex-1 max-sm:truncate"
         title={firstUnassigned.name}
       >
-        <span className="font-medium text-red-400">
+        <span className="font-normal text-red-400">
           <SeverityIcon kind="error" className="mr-1 inline-block" />
           {unassignedEquipment.length}{' '}
           {unassignedEquipment.length === 1 ? 'item' : 'items'} to place:{' '}

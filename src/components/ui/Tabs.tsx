@@ -52,7 +52,7 @@ export function Tabs<Id extends string>({
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={`border-border-theme-subtle flex overflow-x-auto border-b ${className}`}
+      className={`border-edge-box flex overflow-x-auto border-b ${className}`}
     >
       {tabs.map((tab) => {
         const selected = tab.id === active;

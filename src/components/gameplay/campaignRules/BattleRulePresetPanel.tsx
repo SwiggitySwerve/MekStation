@@ -135,7 +135,7 @@ export function BattleRulePresetPanel({
     <div
       role="group"
       aria-labelledby={`${id}-heading`}
-      className="border-border-theme-subtle mt-4 border-t pt-4"
+      className="border-edge-box mt-4 border-t pt-4"
     >
       <h4
         id={`${id}-heading`}

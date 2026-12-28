@@ -29,7 +29,7 @@ const NARRATIVE_PLACEHOLDERS: Partial<Record<NarrativeField, string>> = {
  * clear of the pinned phone "Jump to Section" bar.
  */
 const NARRATIVE_TEXTAREA =
-  'min-h-18 scroll-mt-20 text-base leading-6 placeholder:text-text-theme-muted';
+  'min-h-18 scroll-mt-20 text-sm leading-6 placeholder:text-text-theme-muted';
 
 /** The history card's sections; the rest go in the side-column card. */
 const HISTORY_FIELDS: readonly NarrativeField[] = [
@@ -70,14 +70,14 @@ export function FluffNarrativeCard({
   const shown = NARRATIVE_FIELDS.filter(([field]) => fields.includes(field));
   return (
     <section
-      className={`${cs.panel.main} text-base ${className}`}
+      className={`${cs.panel.main} text-sm ${className}`}
       aria-labelledby={headingId}
     >
       {/* Every Fluff card title: the card title style, 12px below it. */}
       <h3 id={headingId} className={`${cs.text.cardTitle} mb-3`}>
         {title}
       </h3>
-      <div className="flex flex-col gap-5" data-testid={testId}>
+      <div className="flex flex-col gap-4" data-testid={testId}>
         {shown.map(([field, label]) => {
           const value = fluff[field] ?? '';
           return (

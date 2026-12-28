@@ -151,11 +151,11 @@ export function GmPreviewPanel({
           data-testid="gm-ledger-preview-state-summary"
         >
           <p>
-            <span className="text-text-theme-primary font-medium">Before:</span>{' '}
+            <span className="text-text-theme-primary font-normal">Before:</span>{' '}
             {words(preview.beforeSummary ?? 'No prior state summary')}
           </p>
           <p>
-            <span className="text-text-theme-primary font-medium">After:</span>{' '}
+            <span className="text-text-theme-primary font-normal">After:</span>{' '}
             {words(preview.afterSummary ?? 'No projected state summary')}
           </p>
         </div>
@@ -195,7 +195,7 @@ export function GmPreviewPanel({
           </p>
           {jumpCosts.length > 0 ? (
             <ul
-              className="text-text-theme-secondary mt-2 list-disc space-y-1 pl-5 text-sm"
+              className="text-text-theme-secondary mt-2 list-disc space-y-1 pl-4 text-sm"
               data-testid="gm-ledger-preview-costs"
             >
               {jumpCosts.map(({ label, cents }) => (
@@ -249,7 +249,7 @@ export function GmPreviewPanel({
       ) : null}
       {conflicts.length > 0 ? (
         <ul
-          className="mt-3 list-disc space-y-1 pl-5 text-sm text-amber-300"
+          className="mt-3 list-disc space-y-1 pl-4 text-sm text-amber-300"
           data-testid="gm-ledger-preview-conflicts"
         >
           {conflicts.map((conflict) => (
@@ -279,9 +279,9 @@ function JumpList({
 }): React.ReactElement {
   return (
     <div className="mt-3">
-      <h4 className="text-text-theme-primary text-sm font-medium">{title}</h4>
+      <h4 className="text-text-theme-primary text-sm font-semibold">{title}</h4>
       <ul
-        className="text-text-theme-secondary mt-1 max-h-80 list-disc space-y-1 overflow-y-auto pl-5 text-sm"
+        className="text-text-theme-secondary mt-1 max-h-80 list-disc space-y-1 overflow-y-auto pl-4 text-sm"
         data-testid={testId}
         // Scrollable without a focusable child, so it takes the keys itself.
         tabIndex={0}

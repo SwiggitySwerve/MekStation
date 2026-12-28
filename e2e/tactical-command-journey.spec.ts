@@ -22,10 +22,16 @@ import {
   preparePhysicalLayout,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
+import { showPad } from './helpers/mobileBattle';
 import {
   battleAdvance as phaseAdvance,
   declineActivation as passActivation,
+  closeBattlePanel,
   expectBattleRoot,
+  expectMovePrice,
+  expectPanelClosed,
+  leaveOrders,
+  openMovementKey,
   openOrders,
 } from './helpers/sharedBattle';
 import {
@@ -134,7 +140,10 @@ for (const viewport of [
       await inspect.click();
       await expect(inspect).toHaveAttribute('aria-expanded', 'true');
       await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
-      await expect(sheet).toContainText('Atlas');
+      await expect(sheet).toBeVisible();
+      await expect(panel.getByTestId('record-sheet-unit-name')).toContainText(
+        'Atlas',
+      );
       await expect(skip).toHaveCount(1);
       await expect(skip).toBeHidden();
       await page.keyboard.press('Escape');
@@ -253,7 +262,7 @@ async function selectActiveUnitAndDestination(
   const unitId = railTestId?.replace(/^rail-unit-/, '');
   if (!unitId) throw new Error('Active rail unit did not expose a unit id');
   await status.click();
-  await expect(panel).toBeHidden();
+  await expectPanelClosed(page);
 
   // The active mover selects itself for its activation. Nothing here selects
   // it through the roster, its miniature or the store.
@@ -500,7 +509,7 @@ async function expectEventLogShowsLiveCount(
   await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
   await expect(toggle).toHaveAttribute('aria-haspopup', 'dialog');
   await toggle.click();
-  await expect(panel).toBeHidden();
+  await expectPanelClosed(page);
   await expect(drawer).toBeVisible();
   await expect(page.getByTestId('event-log-search')).toBeFocused();
   const count = drawer.getByTestId('event-log-count');
@@ -523,14 +532,7 @@ async function expectEventLogShowsLiveCount(
   await expect(menu).toBeFocused();
 }
 
-/** Escape leaves Orders for the board and returns focus to its button. */
-async function closeOrders(page: Page): Promise<void> {
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('compact-panel')).toBeHidden();
-  await expect(page.getByTestId('compact-orders')).toBeFocused();
-}
-
-/** Pick a movement mode from the effort stops in Orders. */
+/** Pick a movement mode from the effort stops beside the pad. */
 async function pickBudget(page: Page, mode: string): Promise<void> {
   const panel = await openOrders(page);
   const option = panel.getByTestId('budget-option-' + mode);
@@ -538,26 +540,9 @@ async function pickBudget(page: Page, mode: string): Promise<void> {
   await expect(option).toHaveAttribute('aria-pressed', 'true');
 }
 
-/**
- * Orders keeps the movement cost ledger and the map key behind More. Open
- * one, read it, then step back to the mode stops. Orders stays open so the
- * caller chooses when to return to the board.
- */
-async function readOrdersTool(
-  page: Page,
-  tool: 'Movement Cost' | 'Movement Key',
-  read: (panel: Locator) => Promise<void>,
-): Promise<void> {
-  const panel = await openOrders(page);
-  const more = panel.getByRole('button', { name: 'More movement options' });
-  await more.click();
-  const button = panel.getByRole('button', { name: tool, exact: true });
-  await button.click();
-  await expect(button).toHaveAttribute('aria-expanded', 'true');
-  await read(panel);
-  await panel.getByRole('button', { name: 'Back to movement' }).click();
-  await expect(more).toBeVisible();
-}
+/** The chip with the route's price stands beside the unit once it moves. */
+const routeChip = (page: Page): Locator =>
+  page.getByTestId('focused-movement-effects').locator('[data-effect="route"]');
 
 interface IComposedLocomotion {
   readonly legs: readonly {
@@ -634,10 +619,13 @@ async function startWolverineMovement(page: Page) {
   await startInteractiveQuickSkirmish(page, [/Wolverine WVR-6R/i]);
   await beginPlayerMovement(page);
   await expectSharedBattle(page, true);
-  // The composer lives in the closed Orders panel, and the active mover
-  // selects itself. No roster click or store call starts the order.
+  // The composer stands on a wide board for the whole move, and the active
+  // mover selects itself. No roster click or store call starts the order.
   await expect(page.getByTestId('movement-intent-composer')).toBeAttached();
-  await expect(page.getByTestId('compact-panel')).toBeHidden();
+  await expect(page.getByTestId('compact-panel')).toHaveAttribute(
+    'data-battle-panel',
+    'orders',
+  );
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -734,27 +722,16 @@ test.describe('tactical command journey @game @command-screen', () => {
     expect((await readComposedLocomotion(page)).legs).toEqual([]);
     await page.mouse.click(pick.x, pick.y);
     await waitForComposedWaypoint(page, { destination: pick.destination });
+    // Wolverine WVR-6R: walk 5, jump 5.
     await pickBudget(page, 'walk');
-    await readOrdersTool(page, 'Movement Cost', async (orders) => {
-      const total = orders.getByTestId('movement-cost-ledger-total');
-      await expect(total).toBeVisible();
-      await expect(total).toContainText(pick.walk + ' MP');
-    });
+    await expectMovePrice(page, 'Walk', pick.walk, 5);
     await pickBudget(page, 'jump');
-    await readOrdersTool(page, 'Movement Cost', async (orders) => {
-      const total = orders.getByTestId('movement-cost-ledger-total');
-      await expect(total).toBeVisible();
-      await expect(total).toContainText(pick.jump + ' MP');
-      await expect(orders.getByTestId('ledger-row-0')).toBeVisible();
-      await expect(orders.getByTestId('ledger-row-0')).toHaveAttribute(
-        'data-ledger-row-mp',
-        String(pick.jump),
-      );
-      await expect(orders.getByTestId('ledger-budget-jump')).toContainText(
-        String(5 - pick.jump) + ' left',
-      );
-    });
-    await closeOrders(page);
+    await expectMovePrice(page, 'Jump', pick.jump, 5);
+    await expect(page.getByTestId('waypoint-route-total')).toHaveAttribute(
+      'data-route-total-mp',
+      String(pick.jump),
+    );
+    await leaveOrders(page);
     await page.getByTestId('movement-lock-in-btn').click();
     await waitForMovementCommit(page, {
       unitId: before.unitId,
@@ -869,12 +846,9 @@ test.describe('tactical command journey @game @command-screen', () => {
       'data-facing',
       String(drawn.finalFacing),
     );
-    await heading.click();
-    await expect(heading).toHaveAttribute('aria-expanded', 'true');
+    await showPad(page);
     await page.getByRole('button', { name: 'Turn right', exact: true }).click();
     await expect(glyph).toHaveAttribute('data-facing', String(facing));
-    await heading.click();
-    await expect(heading).toHaveAttribute('aria-expanded', 'false');
     expect((await readComposedLocomotion(page)).finalFacing).toBe(facing);
 
     await pickBudget(page, 'jump');
@@ -889,24 +863,10 @@ test.describe('tactical command journey @game @command-screen', () => {
       'data-route-total-mp',
       String(2 * LEG_HEXES),
     );
-    await readOrdersTool(page, 'Movement Cost', async (orders) => {
-      await expect(orders.getByTestId('movement-cost-ledger-total')).toHaveText(
-        new RegExp(
-          `^Jump route\\s*${2 * LEG_HEXES} MP\\s*· Landing costs ${LEG_HEXES} MP$`,
-        ),
-      );
-      await expect(orders.getByTestId('ledger-row-0')).toHaveAttribute(
-        'data-ledger-row-mp',
-        String(2 * LEG_HEXES),
-      );
-      const turn = orders.getByTestId('ledger-row-final-facing');
-      await expect(turn).toContainText('free on Jump');
-      await expect(turn).toHaveAttribute('data-ledger-row-mp', '0');
-      await expect(orders.getByTestId('ledger-budget-jump')).toContainText(
-        String(5 - 2 * LEG_HEXES) + ' left',
-      );
-    });
-    await closeOrders(page);
+    // The two legs are the whole price: the turn drafted above is free on
+    // Jump.
+    await expectMovePrice(page, 'Jump', 2 * LEG_HEXES, 5);
+    await leaveOrders(page);
 
     await page.getByTestId('movement-lock-in-btn').click();
     await waitForMovementCommit(page, {
@@ -936,23 +896,21 @@ test.describe('tactical command journey @game @command-screen', () => {
         () =>
           window.__ZUSTAND_STORES__?.gameplay.getState().session?.events.length,
       );
-    await readOrdersTool(page, 'Movement Key', async (orders) => {
-      const key = orders.getByTestId('mp-legend');
-      await expect(key).toBeVisible();
-      await expect(key).toHaveAttribute('data-legend-presentation', 'key');
-      // The key explains the bands; choosing a mode is not its job.
-      await expect(
-        key.getByRole('button', { name: /walk|run|jump/i }),
-      ).toHaveCount(0);
-    });
-    // With nothing drafted, Orders offers to hold position.
+    const key = await openMovementKey(page);
+    await expect(key).toHaveAttribute('data-legend-presentation', 'key');
+    // The key explains the bands; choosing a mode is not its job.
+    await expect(
+      key.getByRole('button', { name: /walk|run|jump/i }),
+    ).toHaveCount(0);
+    await closeBattlePanel(page);
+    await expect(page.getByTestId('compact-map')).toBeFocused();
+    // With nothing drafted, the board offers to hold position.
     await expect(lock).toBeVisible();
     await expect(lock).toHaveAttribute(
       'aria-label',
       'Hold Position (lock in as Stationary)',
     );
-    await closeOrders(page);
-    // The one Hold moves to the row of a wide board.
+    // The one Hold stands in the row of a wide board.
     await expect(lock).toHaveCount(1);
     await expect(
       page.getByTestId('compact-hold').getByTestId('movement-lock-in-btn'),
@@ -1031,12 +989,9 @@ test.describe('tactical command journey @game @command-screen', () => {
     }
     expect((await readComposedLocomotion(page)).legs).toEqual([]);
     expect(await eventCount()).toBe(before.count);
-    await readOrdersTool(page, 'Movement Cost', async (orders) => {
-      await expect(
-        orders.getByTestId('movement-cost-ledger-empty'),
-      ).toBeVisible();
-    });
-    await closeOrders(page);
+    // Nothing is drafted, so nothing has a price and there is no Undo.
+    await expect(routeChip(page)).toHaveCount(0);
+    await expect(page.getByTestId('undo-step')).toHaveCount(0);
     await parkPointer(page);
     await waitForStableBoard(page, before.origin);
 
@@ -1052,8 +1007,7 @@ test.describe('tactical command journey @game @command-screen', () => {
     await expect(trigger).toHaveAccessibleName(/^Turn in place /);
     await expect(glyph).toHaveAttribute('data-facing', String(before.facing));
     await expect(page.getByTestId('turn-in-place-toggle')).toHaveCount(0);
-    await trigger.click();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await showPad(page);
     const facing = (before.facing + 1) % 6;
     await page.getByRole('button', { name: 'Turn right', exact: true }).click();
     await expect(glyph).toHaveAttribute('data-facing', String(facing));
@@ -1073,15 +1027,19 @@ test.describe('tactical command journey @game @command-screen', () => {
         screenAngle(direction),
       ),
     ).toBeLessThanOrEqual(6);
-    await trigger.click();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await readOrdersTool(page, 'Movement Cost', async (orders) => {
-      const row = orders.getByTestId('ledger-row-turn-in-place');
-      await expect(row).toBeVisible();
-      await expect(row).toContainText('1 MP');
-    });
-    // Reading the ledger keeps the drafted turn. A same-hex turn is a ground
-    // move, so Jump is not offered and nothing locks before a mode is chosen.
+    // Each speed has the price of the turn before one is chosen.
+    for (const [mode, capacity] of [
+      ['walk', 5],
+      ['run', 8],
+    ] as const) {
+      const speed = page.getByTestId('budget-option-' + mode);
+      await expect(speed).toBeInViewport({ ratio: 1 });
+      await expect(speed).toHaveAccessibleDescription(
+        new RegExp(`Route uses 1 of ${capacity} MP\\.`),
+      );
+    }
+    // A same-hex turn is a ground move, so Jump is not offered and nothing
+    // locks before a mode is chosen.
     await expect(glyph).toHaveAttribute('data-facing', String(facing));
     await expect(page.getByTestId('budget-option-jump')).toHaveCount(0);
     await expect(lock).toBeDisabled();
@@ -1095,8 +1053,9 @@ test.describe('tactical command journey @game @command-screen', () => {
       'aria-label',
       'Lock in movement at Walk',
     );
+    await expectMovePrice(page, 'Walk', 1, 5);
     expect(await eventCount()).toBe(before.count);
-    await closeOrders(page);
+    await leaveOrders(page);
     await expect(lock).toBeEnabled();
     await lock.click();
     const proof = await waitForMovementCommit(page, {
@@ -1148,7 +1107,7 @@ test.describe('tactical command journey @game @command-screen', () => {
     await expect(destinationHex).toHaveAttribute('data-reachable', 'true');
 
     // Single Movement Authority: the Movement Intent Composer is the sole
-    // movement surface, mounted in the closed Orders panel, and the legacy
+    // movement surface, standing on the board, and the legacy
     // planning panel is gated off while it owns the unit.
     await expect(page.getByTestId('movement-intent-composer')).toHaveCount(1);
     await expect(
@@ -1179,10 +1138,8 @@ test.describe('tactical command journey @game @command-screen', () => {
       expect(
         await destinationHex.getAttribute('data-movement-option-costs'),
       ).toBe(restingCosts);
-      await heading.click();
-      await expect(heading).toHaveAttribute('aria-expanded', 'true');
-      await heading.click();
-      await expect(heading).toHaveAttribute('aria-expanded', 'false');
+      await showPad(page, false);
+      await showPad(page);
       expect((await readComposedLocomotion(page)).legs).toEqual([]);
 
       await destinationHex.click();
@@ -1202,13 +1159,6 @@ test.describe('tactical command journey @game @command-screen', () => {
     }
     await waitForComposedWaypoint(page, { destination: move.destination });
 
-    // The composed leg surfaces as the first Cost Ledger row (rules-derived MP).
-    await readOrdersTool(page, 'Movement Cost', async (orders) => {
-      await expect(
-        orders.getByTestId('movement-cost-ledger').getByTestId('ledger-row-0'),
-      ).toBeVisible();
-    });
-
     // Pick an affordable Movement Budget last (Walk when it affords the leg,
     // else the first affordable mode). The resolver never auto-picks, so
     // Lock-In stays disabled until a budget is chosen — then commit atomically.
@@ -1222,7 +1172,14 @@ test.describe('tactical command journey @game @command-screen', () => {
     await expect(budgetOption).toBeVisible();
     await budgetOption.click();
     await expect(budgetOption).toHaveAttribute('aria-pressed', 'true');
-    await closeOrders(page);
+    // The composed leg has its rules-derived price on the unit's chip.
+    const spent = await page
+      .getByTestId('waypoint-route-total')
+      .getAttribute('data-route-total-mp');
+    expect(Number(spent)).toBeGreaterThan(0);
+    await expect(routeChip(page)).toBeInViewport({ ratio: 1 });
+    await expect(routeChip(page)).toHaveText(new RegExp(`^${spent}/\\d+$`));
+    await leaveOrders(page);
 
     await expect(lockInButton).toBeEnabled();
     await expect(lockInButton).toBeInViewport({ ratio: 1 });
@@ -1633,7 +1590,7 @@ test.describe('battle history drawer @game @command-screen', () => {
     expect(await readHistoryTurn(page)).toMatchObject({ turn: 3 });
 
     // Turn 3 movement: draft a real route for the active seat, do not lock it.
-    // The active seat selects itself; the composer waits in closed Orders.
+    // The active seat selects itself; the composer stands on the board.
     await beginPlayerMovement(page);
     const turn3 = await readHistoryTurn(page);
     expect(turn3).toMatchObject({ turn: 3, phase: 'movement' });
@@ -1676,7 +1633,7 @@ test.describe('battle history drawer @game @command-screen', () => {
     await expect(toggle).toHaveAccessibleName('Event log');
     expect(((await toggle.textContent()) ?? '').trim()).toBe('');
     await toggle.click();
-    await expect(panel).toBeHidden();
+    await expectPanelClosed(page);
     await expect(drawer).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const search = drawer.getByTestId('event-log-search');
@@ -1696,7 +1653,12 @@ test.describe('battle history drawer @game @command-screen', () => {
     expect(box.x + box.width).toBeCloseTo(1920, 0);
 
     // Two turns fit a full-height screen, so scroll a shorter one.
+    const originalDrawer = await drawer.elementHandle();
     await page.setViewportSize({ width: 1920, height: 560 });
+    await expect(page.locator('[data-phone-battle]')).toBeVisible();
+    expect(await originalDrawer!.evaluate((node) => node.isConnected)).toBe(
+      true,
+    );
 
     // Independently scrollable: only the rows move, the page and heading stay.
     const scroller = drawer.getByTestId('event-log-content');
@@ -1773,6 +1735,9 @@ test.describe('battle history drawer @game @command-screen', () => {
 
     await page.setViewportSize({ width: 1920, height: 1080 });
 
+    await expect(page.locator('[data-phone-battle]')).toHaveCount(0);
+    await expect(search).toHaveValue('Initiative: Player');
+    await expect(current).toHaveAttribute('data-row-id', firstRoll!);
     // First Escape clears the search and keeps the drawer open.
     await page.keyboard.press('Escape');
     await expect(search).toHaveValue('');

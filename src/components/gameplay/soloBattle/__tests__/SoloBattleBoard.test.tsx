@@ -225,6 +225,19 @@ describe('alternating solo battles', () => {
   });
 });
 
+function openCampaign(): void {
+  fireEvent.click(screen.getByTestId('compact-menu'));
+  fireEvent.click(screen.getByRole('button', { name: 'Campaign' }));
+}
+
+/** The planned weapons of the active unit, aimed at the only enemy. */
+function aim(): void {
+  fireEvent.click(screen.getByTestId('lock-facing'));
+  fireEvent.click(
+    within(screen.getByTestId('compact-targets')).getAllByRole('button')[0],
+  );
+}
+
 describe('SoloBattleBoard', () => {
   it('renders nothing once the battle is no longer active', () => {
     const session = {
@@ -241,105 +254,14 @@ describe('SoloBattleBoard', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('does not count a mirrored internal location as additional structure in the inspector', () => {
-    const { session } = initial;
-    const { currentState } = session;
-    const player = {
-      ...currentState.units[playerId],
-      structure: { left_torso: 5, left_torso_rear: 5, head: 3 },
-      armor: { left_torso: 7, left_torso_rear: 4, head: 2 },
-    };
-    renderBoard(initial, {
-      session: {
-        ...session,
-        units: session.units.map((unit) => ({
-          ...unit,
-          structureByLocation: { left_torso: 10, head: 3 },
-        })),
-        currentState: {
-          ...currentState,
-          units: { ...currentState.units, [playerId]: player },
-        },
-      },
-    });
-    expect(screen.getByText('Structure').nextElementSibling).toHaveTextContent(
-      /^8$/,
-    );
-    expect(screen.getByText('Armor').nextElementSibling).toHaveTextContent(
-      /^13$/,
-    );
-  });
-
-  it('opens on the terrain and lets the player add firing arcs independently', () => {
-    renderBoard(initial);
-    const arcs = screen.getByRole('button', { name: 'Firing arcs' });
-    expect(arcs).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByTestId('firing-arc-overlay')).toBeNull();
-    fireEvent.click(arcs);
-    expect(screen.getByTestId('firing-arc-overlay')).toBeInTheDocument();
-    expect(arcs).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(arcs);
-    expect(screen.queryByTestId('firing-arc-overlay')).toBeNull();
-  });
-
   it('offers only Advance Phase when no unit is waiting at the opening', () => {
     expect(campaignActivation(initial.session)).toBeNull();
     const { onAction, onOpponent } = renderBoard(initial);
-    expect(screen.getByTestId('map-projection-layer')).toHaveAttribute(
-      'data-projection-mode',
-      'tabletop',
-    );
-    expect(screen.getByTestId('tabletop-labels')).toBeInTheDocument();
-    expect(screen.getByText('No activation pending')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Pass Activation' }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Advance Phase' }));
+    expect(screen.queryByTestId('compact-hold')).toBeNull();
+    expect(screen.queryByTestId('compact-pass')).toBeNull();
+    fireEvent.click(screen.getByTestId('sp-advance-phase-button'));
     expect(onAction).toHaveBeenCalledWith({ kind: 'AdvancePhase' });
     expect(onOpponent).not.toHaveBeenCalled();
-  });
-
-  it('proposes a keyboard-chosen legal move with the chosen mode and facing', () => {
-    const { onAction } = renderBoard(playerMovement);
-    expect(screen.getByText(/Your activation/)).toHaveTextContent('Leader');
-    expect(screen.getByRole('button', { name: 'Move Unit' })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('radio', { name: /^Run/ }));
-    const destination = screen.getByRole('combobox', { name: 'Destination' });
-    const options = within(destination).getAllByRole('option');
-    // A placeholder plus at least one reachable hex.
-    expect(options.length).toBeGreaterThan(1);
-    // The farthest hex the server accepts with a final facing of SE.
-    const chosen = (options.slice(1) as HTMLOptionElement[]).findLast(
-      (option) => {
-        const [q, r] = option.value.split(',').map(Number);
-        try {
-          resolveCampaignAction(playerMovement, {
-            kind: 'Move',
-            unitId: playerId,
-            to: { q, r },
-            facing: 2,
-            movementType: MovementType.Run,
-          });
-          return true;
-        } catch {
-          return false;
-        }
-      },
-    )!;
-    fireEvent.change(destination, { target: { value: chosen.value } });
-    fireEvent.click(screen.getByRole('button', { name: 'SE' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Move Unit' }));
-
-    const [q, r] = chosen.value.split(',').map(Number);
-    expect(onAction).toHaveBeenCalledTimes(1);
-    expect(onAction).toHaveBeenCalledWith({
-      kind: 'Move',
-      unitId: playerId,
-      to: { q, r },
-      facing: 2,
-      movementType: MovementType.Run,
-    });
   });
 
   it('plans the move when the unit standing in a reachable hex is clicked', () => {
@@ -364,12 +286,14 @@ describe('SoloBattleBoard', () => {
         },
       },
     });
-    const destination = screen.getByRole('combobox', { name: 'Destination' });
+    fireEvent.click(screen.getByTestId('budget-option-walk'));
     fireEvent.click(screen.getByTestId(`unit-token-${opponentId}`));
-    expect(destination).toHaveValue(`${hex.q},${hex.r}`);
+    expect(screen.getByTestId('budget-option-walk')).toHaveTextContent(
+      '1 of 3 MP',
+    );
   });
 
-  it('prices the chosen final facing as the server charges it before Move Unit', () => {
+  it('prices the chosen final facing as the server charges it before the move is locked in', () => {
     const { onAction } = renderBoard(playerMovement);
     const unit = playerMovement.session.currentState.units[playerId];
     const to = { q: unit.position.q, r: unit.position.r - 1 };
@@ -393,54 +317,31 @@ describe('SoloBattleBoard', () => {
       /4 MP/,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: /^Walk/ }));
-    const destination = screen.getByRole('combobox', { name: 'Destination' });
-    fireEvent.change(destination, { target: { value: `${to.q},${to.r}` } });
-    // The generic offer still names the path price.
-    expect(
-      within(destination).getByRole('option', {
-        name: `Hex ${to.q}, ${to.r} · 1 MP · +1 heat`,
-      }),
-    ).toBeInTheDocument();
-    const move = screen.getByRole('button', { name: 'Move Unit' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'SE' }));
-    expect(screen.getByText(/along path/)).toHaveTextContent(
-      '1 hex along path · 3 of 3 MP with final facing SE',
+    const lock = () => screen.getByTestId('movement-lock-in-btn');
+    const turn = (times: number) => {
+      for (let step = 0; step < times; step += 1)
+        fireEvent.click(screen.getByRole('button', { name: 'Turn right' }));
+    };
+    fireEvent.click(screen.getByTestId('budget-option-walk'));
+    fireEvent.click(screen.getByTestId(`hex-${to.q}-${to.r}`));
+    turn(2);
+    expect(screen.getByTestId('budget-option-walk')).toHaveTextContent(
+      '3 of 3 MP',
     );
-    expect(move).toBeEnabled();
-    const map = screen.getByTestId('hex-map-container');
-    const heading = map.querySelector('[data-route-facing]');
-    expect(heading).toHaveAttribute('data-route-facing', '2');
-    expect(
-      heading?.closest('[data-testid^="waypoint-marker-"]'),
-    ).toHaveAttribute('data-testid', `waypoint-marker-${to.q}-${to.r}`);
-    expect(
-      map.querySelector(`[data-testid="hex-movement-badge-${to.q}-${to.r}"]`),
-    ).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'S' }));
-    expect(map.querySelector('[data-route-facing]')).toBeNull();
-    expect(screen.getByText(/along path/)).toHaveTextContent(
-      '1 hex along path · 4 of 3 MP with final facing S',
-    );
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'With final facing S this order costs 4 MP, more than Walk allows. Choose another facing or a closer hex.',
-    );
-    expect(move).toBeDisabled();
-    fireEvent.click(move);
+    expect(lock()).toBeEnabled();
+    turn(1);
+    expect(screen.queryByTestId('budget-option-walk')).toBeNull();
+    expect(lock()).toBeDisabled();
+    fireEvent.click(lock());
     expect(onAction).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'N' }));
-    expect(screen.getByText(/along path/)).toHaveTextContent(
-      '1 hex along path · 1 of 3 MP with final facing N',
-    );
-    fireEvent.click(move);
-    expect(onAction).toHaveBeenCalledWith(order(0));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn left' }));
+    fireEvent.click(screen.getByTestId('budget-option-walk'));
+    fireEvent.click(lock());
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining(order(2)));
   });
 
   it('proposes Pass for the active unit again after the server keeps the same activation', () => {
-    const view = renderBoard(playerMovement);
+    const view = renderBoard(playerPhysical);
     fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
     // A refused proposal leaves the same session and activation in place.
     view.rerender(<SoloBattleBoard {...view.props} />);
@@ -454,109 +355,35 @@ describe('SoloBattleBoard', () => {
 
   it('clears a planned move when the server advances the same unit to its next action', () => {
     const view = renderBoard(playerMovement);
-    const destination = screen.getByRole('combobox', { name: 'Destination' });
-    const option = within(destination).getAllByRole('option')[1];
-    fireEvent.change(destination, {
-      target: { value: (option as HTMLOptionElement).value },
-    });
-    expect(screen.getByRole('button', { name: 'Move Unit' })).toBeEnabled();
-    const later = {
-      ...playerMovement.session,
-      events: [
-        ...playerMovement.session.events,
-        playerMovement.session.events[0],
-      ],
-    };
-    view.rerender(<SoloBattleBoard {...view.props} session={later} />);
-    expect(screen.getByRole('combobox', { name: 'Destination' })).toHaveValue(
-      '',
+    const { q, r } =
+      playerMovement.session.currentState.units[playerId].position;
+    fireEvent.click(screen.getByTestId('budget-option-walk'));
+    fireEvent.click(screen.getByTestId(`hex-${q}-${r - 1}`));
+    expect(screen.getByTestId('budget-option-walk')).toHaveTextContent(
+      '1 of 3 MP',
     );
-    expect(screen.getByRole('button', { name: 'Move Unit' })).toBeDisabled();
+    // The server takes the move and asks for the unit's next one a turn later.
+    const later = activation(GamePhase.Movement, playerId);
+    const moved = resolveCampaignAction(playerMovement, {
+      kind: 'Pass',
+      unitId: playerId,
+    });
+    const next = drive(moved, later);
+    view.rerender(<SoloBattleBoard {...view.props} session={next.session} />);
+    expect(screen.getByTestId('budget-option-walk')).toHaveTextContent(
+      '0 of 3 MP',
+    );
   });
 
   it('hands an enemy activation to the opponent without exposing player commands', () => {
     const { onAction, onOpponent } = renderBoard(opponentMovement);
-    expect(screen.getByText(/Enemy activation/)).toHaveTextContent('Defender');
-    expect(
-      screen.queryByRole('button', { name: 'Move Unit' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Pass Activation' }),
-    ).not.toBeInTheDocument();
+    for (const id of ['movement-lock-in-btn', 'compact-hold', 'compact-pass'])
+      expect(screen.queryByTestId(id)).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Resolve Enemy Activation' }),
     );
     expect(onOpponent).toHaveBeenCalledTimes(1);
     expect(onAction).not.toHaveBeenCalled();
-  });
-
-  it('explains when sealed enemy choices become visible', () => {
-    renderBoard(opponentMovement);
-    const guidance = screen.getByText(/enemy commander decides/);
-    expect(guidance).toHaveTextContent(
-      'Moves and physical attacks stay sealed until their phase ends; weapon attacks stay sealed until all attacks are revealed.',
-    );
-    expect(guidance).not.toHaveTextContent(/once the server accepts/);
-  });
-
-  it('fires only the weapons the player aimed at the chosen target', () => {
-    const { onAction } = renderBoard(playerWeapons);
-    const fire = screen.getByRole('button', { name: 'Fire Weapons' });
-    expect(fire).toBeDisabled();
-    fireEvent.click(screen.getByRole('radio', { name: /Defender/ }));
-
-    const weapons = screen
-      .getAllByRole('checkbox')
-      .filter((box) => !(box as HTMLInputElement).disabled);
-    const units = playerWeapons.session.currentState.units;
-    const distance = hexDistance(
-      units[playerId].position,
-      units[opponentId].position,
-    );
-    // The long-range PPCs reach across the deployment gap.
-    expect(distance).toBeGreaterThan(3);
-    expect(weapons.length).toBeGreaterThan(0);
-    // Aiming preselects every weapon that can reach.
-    expect(weapons.every((box) => (box as HTMLInputElement).checked)).toBe(
-      true,
-    );
-    expect(fire).toBeEnabled();
-    for (const box of weapons) {
-      if ((box as HTMLInputElement).checked) fireEvent.click(box);
-    }
-    expect(fire).toBeDisabled();
-    fireEvent.click(weapons[0]);
-    fireEvent.click(fire);
-    const call = onAction.mock.calls[0][0];
-    expect(call).toMatchObject({
-      kind: 'Attack',
-      attackerId: playerId,
-      targetId: opponentId,
-    });
-    expect(call.weaponIds).toHaveLength(1);
-  });
-
-  it('lists weapons out of range as unavailable with the reason', () => {
-    renderBoard(playerWeapons);
-    fireEvent.click(screen.getByRole('radio', { name: /Defender/ }));
-    const adapted = playerWeapons.deployment.playerAdapted[0];
-    const units = playerWeapons.session.currentState.units;
-    const distance = hexDistance(
-      units[playerId].position,
-      units[opponentId].position,
-    );
-    const outOfRange = adapted.weapons.filter(
-      (weapon) => distance > (weapon.extremeRange ?? weapon.longRange),
-    );
-    // The small laser cannot reach across the deployment gap.
-    expect(outOfRange.length).toBeGreaterThan(0);
-    for (const weapon of outOfRange) {
-      const box = screen.getAllByRole('checkbox', {
-        name: new RegExp(weapon.name),
-      })[0];
-      expect(box).toBeDisabled();
-    }
-    expect(screen.getAllByText('Out of range')).toHaveLength(outOfRange.length);
   });
 
   it('explains Evade and passes the activation with no declaration', () => {
@@ -595,33 +422,11 @@ describe('SoloBattleBoard', () => {
     expect(onAction).toHaveBeenCalledWith({ kind: 'Pass', unitId: playerId });
   });
 
-  it('declares a legal physical attack chosen by the player', () => {
-    const session = adjacentPhysicalSession(playerPhysical);
-    const { onAction } = renderBoard(playerPhysical, { session });
-    const declare = screen.getByRole('button', {
-      name: 'Declare Physical Attack',
-    });
-    expect(declare).toBeDisabled();
-    fireEvent.click(screen.getByRole('radio', { name: /Defender/ }));
-    const attack = within(
-      screen.getByRole('radiogroup', { name: 'Physical Attack' }),
-    ).getAllByRole('radio')[0];
-    fireEvent.click(attack);
-    fireEvent.click(declare);
-    const call = onAction.mock.calls[0][0];
-    expect(call).toMatchObject({
-      kind: 'Physical',
-      attackerId: playerId,
-      targetId: opponentId,
-    });
-    expect(typeof call.attackType).toBe('string');
-  });
-
   it('concedes only after confirmation', () => {
     const { onAction } = renderBoard(playerMovement);
+    openCampaign();
     fireEvent.click(screen.getByRole('button', { name: 'Concede Battle' }));
     const review = screen.getByRole('group', { name: 'Concede Battle?' });
-    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(within(review).getByRole('button', { name: 'Cancel' }));
     expect(onAction).not.toHaveBeenCalled();
 
@@ -633,6 +438,7 @@ describe('SoloBattleBoard', () => {
 
   it('finishes with AI only after confirmation', () => {
     const { onSimulate, onAction } = renderBoard(playerMovement);
+    openCampaign();
     fireEvent.click(screen.getByRole('button', { name: 'Finish with AI' }));
     expect(onSimulate).not.toHaveBeenCalled();
     fireEvent.click(
@@ -646,14 +452,10 @@ describe('SoloBattleBoard', () => {
     const { onAction, onSimulate } = renderBoard(playerMovement, {
       busy: true,
     });
-    for (const name of [
-      'Pass Activation',
-      'Move Unit',
-      'Concede Battle',
-      'Finish with AI',
-    ]) {
+    expect(screen.getByTestId('movement-lock-in-btn')).toBeDisabled();
+    openCampaign();
+    for (const name of ['Concede Battle', 'Finish with AI'])
       expect(screen.getByRole('button', { name })).toBeDisabled();
-    }
     expect(screen.getByRole('region', { name: /Solo Battle/ })).toHaveAttribute(
       'aria-busy',
       'true',
@@ -662,7 +464,7 @@ describe('SoloBattleBoard', () => {
     expect(onSimulate).not.toHaveBeenCalled();
   });
 
-  it('opens searchable solo history behind one icon and withholds sealed orders', () => {
+  it('shows no board when the log holds an order that is still sealed', () => {
     const base = playerWeapons.session;
     const last = base.events[base.events.length - 1];
     const sealed = {
@@ -681,30 +483,12 @@ describe('SoloBattleBoard', () => {
         modifiers: [],
       },
     };
-    const { onAction } = renderBoard(playerWeapons, {
+    renderBoard(playerWeapons, {
       session: { ...base, events: [...base.events, sealed] },
     });
-    const trigger = screen.getByRole('button', { name: 'Event log' });
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(trigger).toHaveTextContent(/^$/);
-    expect(screen.queryByRole('region', { name: 'Recent Combat' })).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(trigger);
-    const drawer = screen.getByRole('dialog', { name: 'Event Log' });
-    const search = within(drawer).getByLabelText('Search Event Log');
-    expect(search).toHaveFocus();
-    expect(within(drawer).getAllByRole('listitem').length).toBeGreaterThan(0);
-    expect(drawer).not.toHaveTextContent('TN 7');
-    fireEvent.change(search, { target: { value: 'TN 7' } });
-    expect(
-      within(drawer).getByTestId('event-log-search-count'),
-    ).toHaveTextContent('No Matches');
-    fireEvent.keyDown(search, { key: 'Escape' });
-    expect(search).toHaveValue('');
-    fireEvent.keyDown(search, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(trigger).toHaveFocus();
-    expect(onAction).not.toHaveBeenCalled();
+    expect(screen.getByText(/out of sync/)).toBeVisible();
+    expect(screen.queryByTestId('desktop-battle')).toBeNull();
+    expect(document.body).not.toHaveTextContent('TN 7');
   });
 
   it('finds a shot older than the eight most recent hits and names both units', () => {
@@ -775,7 +559,7 @@ describe('SoloBattleBoard', () => {
       events: [...base.events, declared, revealed, resolved, damaged, ...later],
     };
     renderBoard(playerWeapons, { session });
-    fireEvent.click(screen.getByRole('button', { name: 'Event log' }));
+    fireEvent.click(screen.getByTestId('event-log-toggle'));
     const drawer = screen.getByRole('dialog', { name: 'Event Log' });
     const latest = within(drawer).getAllByTestId('event-row')[0];
     expect(latest).toHaveAttribute('data-unit-id', playerId);
@@ -790,39 +574,46 @@ describe('SoloBattleBoard', () => {
     const shot = drawer.querySelector<HTMLElement>('[data-event-id="feed-3"]')!;
     expect(shot).toHaveAttribute('data-unit-id', opponentId);
     expect(shot.title).toMatch(
-      /Medium Laser hit .* \(rolled 7, needed 6\+\): 5 damage to Right Torso, front arc$/,
+      /Medium Laser hit .* \(rolled 7, needed 6\+\): 5 damage to Right Torso, front arc/,
     );
   });
 
-  it('forecasts the to-hit number the server records for each weapon', () => {
+  it('forecasts the to-hit number the server records', () => {
     renderBoard(playerWeapons);
-    fireEvent.click(screen.getByRole('radio', { name: /Defender/ }));
-    const ready = screen
-      .getAllByRole('checkbox')
-      .filter((box) => !(box as HTMLInputElement).disabled);
-    expect(ready.length).toBeGreaterThan(0);
-    const adapted = playerWeapons.deployment.playerAdapted[0];
-    for (const box of ready) {
-      const weapon = adapted.weapons.find((candidate) =>
-        (
-          box.getAttribute('aria-label') ?? box.closest('label')!.textContent!
-        ).startsWith(candidate.name),
-      )!;
-      const accepted = resolveCampaignAction(playerWeapons, {
-        kind: 'Attack',
-        attackerId: playerId,
-        targetId: opponentId,
-        weaponIds: [weapon.id],
-      });
-      const declared = accepted.session.events
-        .slice(playerWeapons.session.events.length)
-        .find((event) => event.type === GameEventType.AttackDeclared)!
-        .payload as IAttackDeclaredPayload;
-      const recorded =
-        declared.weaponAttacks?.find((attack) => attack.weaponId === weapon.id)
-          ?.toHitNumber ?? declared.toHitNumber;
-      expect(box.closest('label')).toHaveTextContent(`TN ${recorded}`);
-    }
+    aim();
+    const [ppc] = playerWeapons.deployment.playerAdapted[0].weapons.filter(
+      ({ name }) => name === 'PPC',
+    );
+    const declared = resolveCampaignAction(playerWeapons, {
+      kind: 'Attack',
+      attackerId: playerId,
+      targetId: opponentId,
+      weaponIds: [ppc.id],
+    })
+      .session.events.slice(playerWeapons.session.events.length)
+      .find((event) => event.type === GameEventType.AttackDeclared)!
+      .payload as IAttackDeclaredPayload;
+    const recorded =
+      declared.weaponAttacks?.find((attack) => attack.weaponId === ppc.id)
+        ?.toHitNumber ?? declared.toHitNumber;
+    expect(
+      screen.getByRole('img', { name: `Roll needed ${recorded}+` }),
+    ).toBeInTheDocument();
+  });
+
+  it('fires only the weapons left at the target, none out of range', () => {
+    const { onAction } = renderBoard(playerWeapons);
+    aim();
+    // The small laser cannot reach across the deployment gap.
+    expect(screen.getByTestId('weapon-pick-small-laser')).toHaveAccessibleName(
+      /0 of 0 .*out of range/,
+    );
+    fireEvent.click(screen.getByTestId('weapon-less-ppc'));
+    fireEvent.click(screen.getByTestId('weapon-less-ppc'));
+    fireEvent.click(screen.getByTestId('volley-fire-button'));
+    const [call] = onAction.mock.calls[0];
+    expect(call).toMatchObject({ kind: 'Attack', attackerId: playerId });
+    expect(call.weaponIds).toHaveLength(1);
   });
 
   it('withholds weapons that cannot bear on a target behind the attacker', () => {
@@ -862,13 +653,9 @@ describe('SoloBattleBoard', () => {
       session: turned,
       playerAdapted: frontMounted,
     });
-    fireEvent.click(screen.getByRole('radio', { name: /Defender/ }));
-    for (const box of screen.getAllByRole('checkbox')) {
-      expect(box).toBeDisabled();
-      expect(box).not.toBeChecked();
-    }
-    expect(screen.getAllByText(/arc/i).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Fire Weapons' })).toBeDisabled();
+    fireEvent.click(screen.getByTestId('lock-facing'));
+    expect(screen.getByTestId('volley-fire-button')).toBeDisabled();
+    expect(document.querySelector('[data-testid^="weapon-pick-"]')).toBeNull();
   });
 
   it('previews physical damage from the attacker’s real tonnage', () => {
@@ -878,16 +665,18 @@ describe('SoloBattleBoard', () => {
     expect(adapted.tonnage).toBe(80);
     const session = adjacentPhysicalSession(playerPhysical);
     renderBoard(playerPhysical, { session });
-    fireEvent.click(screen.getByRole('radio', { name: /Defender/ }));
-    const group = screen.getByRole('radiogroup', { name: 'Physical Attack' });
-    const kicks = within(group).getAllByRole('radio', { name: /^Kick/ });
-    const punches = within(group).getAllByRole('radio', { name: /^Punch/ });
-    expect(kicks.length).toBeGreaterThan(0);
-    expect(punches.length).toBeGreaterThan(0);
-    for (const kick of kicks)
-      expect(kick.closest('label')).toHaveTextContent('16 dmg');
-    for (const punch of punches)
-      expect(punch.closest('label')).toHaveTextContent(' 8 dmg');
+    fireEvent.click(screen.getByTestId(`physical-attack-target-${opponentId}`));
+    const panel = screen.getByTestId('physical-attack-panel');
+    for (const [name, damage] of [
+      [/^Kick/, '16 dmg'],
+      [/^Punch \((L|R)/, '8 dmg'],
+    ] as const) {
+      const rows = within(panel).getAllByRole('group', {
+        name,
+        hidden: true,
+      });
+      for (const row of rows) expect(row).toHaveTextContent(damage);
+    }
   });
 
   it('opens a live battle at the top of its scrolling page without taking focus, then never moves on actions, re-renders or focused orders', () => {
@@ -916,7 +705,7 @@ describe('SoloBattleBoard', () => {
 
     // The player scrolls to the orders and works them; the server answers.
     main.scrollTop = 400;
-    const pass = screen.getByRole('button', { name: 'Pass Activation' });
+    const pass = screen.getByTestId('movement-lock-in-btn');
     pass.focus();
     fireEvent.click(pass);
     view.rerender(<SoloBattleBoard {...props} busy />);
@@ -926,22 +715,9 @@ describe('SoloBattleBoard', () => {
     };
     view.rerender(<SoloBattleBoard {...props} session={later} />);
     expect(main.scrollTop).toBe(400);
-    expect(
-      screen.getByRole('button', { name: 'Pass Activation' }),
-    ).toHaveFocus();
+    expect(screen.getByTestId('movement-lock-in-btn')).toHaveFocus();
     view.unmount();
     main.remove();
     departure.remove();
-  });
-
-  it('lets the player inspect any unit from the keyboard', () => {
-    renderBoard(playerMovement);
-    // The stock opponent is named by its design, its pilot telling copies apart.
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Inspect Locust LCT-1V (Defender)' }),
-    );
-    expect(
-      screen.getByRole('heading', { name: 'Locust LCT-1V (Defender)' }),
-    ).toBeInTheDocument();
   });
 });

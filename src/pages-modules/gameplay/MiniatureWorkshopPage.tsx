@@ -55,9 +55,9 @@ function namesMount(designId: string, query: string): boolean {
   return !!text && !!armMountTrial(designId)?.name.toLowerCase().includes(text);
 }
 const field =
-  'bg-tactical-surface border-tactical-border focus-visible:ring-tactical-primary text-tactical-text h-11 min-w-0 rounded-lg border px-3 text-sm focus-visible:ring-2';
+  'bg-tactical-surface border-tactical-border focus-visible:ring-tactical-primary text-tactical-text h-11 min-w-0 rounded-control border px-3 text-sm focus-visible:ring-2';
 const pageButton =
-  'border-tactical-border focus-visible:ring-tactical-primary hover:bg-tactical-surface-raised grid size-11 place-items-center rounded-lg border disabled:opacity-40 focus-visible:ring-2';
+  'border-tactical-border focus-visible:ring-tactical-primary hover:bg-tactical-surface-raised grid size-11 place-items-center rounded-control border disabled:opacity-40 focus-visible:ring-2';
 
 /** What the page says once a model file is confirmed missing. Only a
  * development checkout can run the fetch command; a packaged or hosted
@@ -66,7 +66,7 @@ export function modelFilesNotice(development: boolean): React.ReactNode {
   return development ? (
     <>
       Some 3D model files are not installed. Run{' '}
-      <code className="bg-tactical-surface-raised text-tactical-text rounded px-1.5 py-0.5 font-mono text-xs">
+      <code className="bg-tactical-surface-raised text-tactical-text rounded-tag px-2 py-0.5 font-mono text-xs">
         npm run miniatures:fetch
       </code>{' '}
       to download them.
@@ -138,7 +138,7 @@ export default function MiniatureWorkshopPage({
     setVariantChoice('');
   };
   return (
-    <div className="text-tactical-text mx-auto max-w-[108rem] space-y-4 px-3 py-4 sm:px-5">
+    <div className="text-tactical-text mx-auto max-w-[108rem] space-y-4 px-3 py-4 sm:px-4">
       <header className="flex flex-wrap items-center gap-3">
         <Link
           href="/gameplay"
@@ -148,10 +148,10 @@ export default function MiniatureWorkshopPage({
           <AppIcon name="chevron-left" />
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="text-tactical-primary text-[0.6875rem] font-semibold tracking-[0.17em] uppercase">
+          <p className="text-tactical-primary text-xs font-semibold tracking-[0.17em] uppercase">
             Model review
           </p>
-          <h1 className="text-tactical-text-strong text-xl font-semibold tracking-tight sm:text-2xl">
+          <h1 className="text-tactical-text-strong text-section sm:text-page tracking-tight">
             Miniature Workshop
           </h1>
         </div>
@@ -159,7 +159,7 @@ export default function MiniatureWorkshopPage({
       {filesMissing && (
         <p
           role="status"
-          className="text-tactical-text-secondary border-tactical-border rounded-xl border px-4 py-3 text-sm"
+          className="text-tactical-text-secondary border-tactical-border rounded-box border px-4 py-3 text-sm"
         >
           {modelFilesNotice(development)}
         </p>
@@ -181,7 +181,7 @@ export default function MiniatureWorkshopPage({
           ) : (
             <div
               role="status"
-              className="text-tactical-text-secondary border-tactical-border flex flex-col items-center gap-4 rounded-xl border py-10"
+              className="text-tactical-text-secondary border-tactical-border rounded-box flex flex-col items-center gap-4 border py-8"
             >
               No matching miniatures
               <button
@@ -252,7 +252,7 @@ export default function MiniatureWorkshopPage({
                 }}
                 className={
                   field +
-                  ' aria-pressed:border-tactical-primary aria-pressed:text-tactical-primary aria-pressed:bg-tactical-primary/10 flex shrink-0 items-center gap-1.5 px-2 text-xs'
+                  ' aria-pressed:border-tactical-primary aria-pressed:text-tactical-primary aria-pressed:bg-tactical-primary/10 flex shrink-0 items-center gap-1 px-2 text-xs'
                 }
               >
                 {mode === 'models' ? (
@@ -343,7 +343,7 @@ export default function MiniatureWorkshopPage({
                         item.tonnage +
                         ' t'
                   }
-                  className="border-tactical-border bg-tactical-surface hover:border-tactical-primary/60 aria-pressed:border-tactical-primary aria-pressed:bg-tactical-primary/10 focus-visible:ring-tactical-primary flex min-w-0 flex-col items-center rounded-xl border px-1.5 pb-2 text-center focus-visible:ring-2"
+                  className="border-tactical-border bg-tactical-surface hover:border-tactical-primary/60 aria-pressed:border-tactical-primary aria-pressed:bg-tactical-primary/10 focus-visible:ring-tactical-primary rounded-box flex min-w-0 flex-col items-center border px-2 pb-2 text-center focus-visible:ring-2"
                   aria-pressed={selected?.id === item.id}
                   onClick={() => {
                     if (mount) setMountVisit((visit) => visit + 1);
@@ -368,7 +368,7 @@ export default function MiniatureWorkshopPage({
                     ) : (
                       <span
                         data-tactical-placeholder="true"
-                        className="border-tactical-border/60 bg-tactical-surface-raised/40 text-tactical-text-secondary flex size-full items-center justify-center rounded-lg border text-xs"
+                        className="border-tactical-border/60 bg-tactical-surface-raised/40 text-tactical-text-secondary rounded-control flex size-full items-center justify-center border text-xs"
                       >
                         No 3D model
                       </span>

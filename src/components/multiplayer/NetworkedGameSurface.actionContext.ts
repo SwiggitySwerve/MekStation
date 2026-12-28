@@ -41,11 +41,7 @@ export function networkedOrderAvailability(
 export interface IActionControlContext {
   readonly session: IGameSession;
   readonly enabled: boolean;
-  readonly canAdvancePhase: boolean;
   readonly authorPeerId: string;
-  readonly selectedUnitId: string | null;
-  readonly selectedHex: { readonly q: number; readonly r: number } | null;
-  readonly targetUnitId: string | null;
   readonly onSendIntent: NetworkedIntentSender;
   /** True while the lifecycle gate refuses commands on this surface. */
   readonly refused: boolean;
@@ -56,31 +52,22 @@ export interface IActionControlContext {
   readonly refusalReason: string | null;
   /** `aria-describedby` while `refusalReason` is set; `undefined` otherwise. */
   readonly describedBy: string | undefined;
-  /** The teammate who commands a unit, where this player does not. */
-  readonly commandedBy?: (unitId: string) => string | undefined;
-  /** Server recoveryAction, verbatim, or null when the frame named none. */
-  readonly recoveryAction: string | null;
 }
 
 export interface IActionControlContextInput {
   readonly session: IGameSession;
   /** Pre-gate enablement: turn ownership and pause only. */
   readonly enabled: boolean;
-  /** Pre-gate phase-advance enablement. */
-  readonly canAdvancePhase: boolean;
   /**
    * Whether the match is paused. Describes the disabled controls only;
-   * `enabled` / `canAdvancePhase` already carry the pause itself.
+   * `enabled` already carries the pause itself.
    */
   readonly paused?: boolean;
   readonly authorPeerId: string;
-  readonly selectedUnitId: string | null;
-  readonly selectedHex: { readonly q: number; readonly r: number } | null;
-  readonly targetUnitId: string | null;
+  /** The unit the orders are for. */
+  readonly unitId: string | null;
   readonly onSendIntent: NetworkedIntentSender;
   readonly commandGate: CommandAvailability | undefined;
-  readonly commandedBy?: IActionControlContext['commandedBy'];
-  readonly recoveryAction?: string | null;
 }
 
 /**
@@ -112,25 +99,16 @@ export function buildActionControlContext(
       input.enabled &&
       !refused &&
       isPhaseActivationEligible(
-        input.selectedUnitId
-          ? input.session.currentState.units[input.selectedUnitId]
+        input.unitId
+          ? input.session.currentState.units[input.unitId]
           : undefined,
         input.session.currentState.phase,
       ),
-    canAdvancePhase: input.canAdvancePhase && !refused,
     authorPeerId: input.authorPeerId,
-    selectedUnitId: input.selectedUnitId,
-    selectedHex: input.selectedHex,
-    targetUnitId: input.targetUnitId,
     onSendIntent: refused ? () => {} : input.onSendIntent,
     refused,
     refusalReason,
-    commandedBy: input.commandedBy,
     describedBy:
       refusalReason !== null ? NETWORKED_ACTION_REFUSAL_ID : undefined,
-    recoveryAction:
-      input.recoveryAction === undefined || input.recoveryAction === ''
-        ? null
-        : input.recoveryAction,
   };
 }

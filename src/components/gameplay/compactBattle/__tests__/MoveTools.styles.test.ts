@@ -2,20 +2,27 @@ import fs from 'fs';
 import path from 'path';
 import postcss from 'postcss';
 
-const css = postcss.parse(
-  fs.readFileSync(
-    path.join(
-      process.cwd(),
-      'src/components/gameplay/compactBattle/MoveTools.module.css',
+const read = (file: string) =>
+  postcss.parse(
+    fs.readFileSync(
+      path.join(process.cwd(), 'src/components/gameplay/compactBattle', file),
+      'utf8',
     ),
-    'utf8',
-  ),
-);
+  );
+const css = read('MoveTools.module.css');
+const corner = read('OrderCorner.module.css');
+/** The look `.strip` takes over from the shared button. */
+const shared = read('BattleButton.module.css');
 
 /** The value a selector sets, inside a container query or outside of any. */
-function value(selector: string, prop: string, query = ''): string | undefined {
+function value(
+  selector: string,
+  prop: string,
+  query = '',
+  sheet = css,
+): string | undefined {
   let found: string | undefined;
-  css.walkRules((rule) => {
+  sheet.walkRules((rule) => {
     const parent = rule.parent;
     const params = parent?.type === 'atrule' ? String(parent.params) : '';
     if (
@@ -34,31 +41,98 @@ function value(selector: string, prop: string, query = ''): string | undefined {
   return found;
 }
 
-it('sets Pass apart from Hold in the row and in the phone column', () => {
-  const pass =
-    ".strip[data-battle-panel] > div > div:has(> [aria-label='Pass Activation'])";
-  expect(value(pass, 'margin-inline-start')).toBe('8px');
-  const portrait = 'battle (orientation:portrait)';
-  expect(value(pass, 'margin-inline-start', portrait)).toBe('0');
-  // The touch pitch already leaves 8px.
-  expect(value(pass, 'margin-block-end', portrait)).toBe(
-    'calc(52px - var(--tool-step))',
-  );
-});
+const portrait = 'battle (orientation: portrait)';
+const areas = (query = '') =>
+  value('.corner', 'grid-template', query, corner)!
+    .match(/'[^']*'/g)!
+    .map((row) => row.slice(1, -1).split(' '));
 
-it('names Hold, Pass and More at 12px inside their 44px circles', () => {
-  const words =
-    "section.strip[data-battle-panel='orders'] :is(button:not([data-budget-mode]) > [data-button-word], [data-commit-name]:has([data-long-name]))";
-  expect(value(words, 'font-size')).toBe('12px');
+it('puts every order button in the one grid', () => {
   for (const button of [
-    ".strip [aria-label='Pass Activation']",
-    ".strip [data-testid='movement-lock-in-btn']",
+    '.review',
+    '.risk',
+    '.facing',
+    '.takeBack',
+    '.passTurn',
+    '.opener',
+    '.advance',
+    '.commitSlot',
   ]) {
-    expect(value(button, 'width')).toBe('44px');
-    expect(value(button, 'height')).toBe('44px');
+    const area = value(button, 'grid-area', '', corner)!;
+    expect(areas().flat()).toContain(area);
+    expect(areas(portrait).flat()).toContain(area);
+    expect(value(button, 'position', '', corner)).not.toBe('absolute');
   }
 });
 
-it('fills the whole 44px circle of Pass and More', () => {
-  expect(value(".strip [aria-label='Pass Activation']", 'border')).toBe('0');
+it('keeps Undo in the bottom row beside the main order, away from the pad', () => {
+  for (const grid of [areas(), areas(portrait)]) {
+    const last = grid.at(-1)!;
+    expect(last).toContain('undo');
+    expect(last.at(-1)).toBe('main');
+    for (const row of grid.slice(0, -1)) expect(row).not.toContain('undo');
+  }
+});
+
+it('counts no rows or columns for the place of a button', () => {
+  for (const file of [
+    'OrderCorner.module.css',
+    'MoveTools.module.css',
+    'CompactBattle.module.css',
+  ])
+    read(file).walkDecls((decl) =>
+      expect(decl.toString()).not.toMatch(
+        /--(order-rows|pad-space|pad-rise|pass-space)/,
+      ),
+    );
+});
+
+it('sets Pass apart from Hold in the row and in the column', () => {
+  expect(value('.passTurn', 'margin-inline-end', '', corner)).toBe('8px');
+  expect(
+    value(
+      '.corner[data-moving] > :is(.passTurn, .commitSlot:not([data-round-commit]))',
+      'margin-block-start',
+      portrait,
+      corner,
+    ),
+  ).toBe('8px');
+});
+
+it('gives each order a whole 44px square to touch', () => {
+  for (const button of [
+    '.corner > :is(.opener, .takeBack)',
+    // Beside the unit on a wide board, in the corner on a phone.
+    ':is(.corner, .row) .risk',
+    '.passTurn button',
+    '.commitSlot button',
+    '.advance button',
+  ]) {
+    expect(value(button, 'width', '', corner)).toBe('44px');
+    expect(value(button, 'height', '', corner)).toBe('44px');
+  }
+});
+
+it('gives the words of a wait their own width, on a wide board as well', () => {
+  const wait = ".corner .advance [role='status'] button";
+  expect(value(wait, 'width', '', corner)).toBe('auto');
+  // As specific as the rule that makes the yellow button wide, and later.
+  const sheet = corner.toString();
+  expect(sheet.indexOf(wait)).toBeGreaterThan(
+    sheet.indexOf('.corner[data-wide] :is(.commitSlot, .advance) button'),
+  );
+});
+
+it('stands each posture order on the map as its own square of glass', () => {
+  expect(value('.strip', 'composes')).toBe(
+    "moveOrders from './BattleButton.module.css'",
+  );
+  const posture = '.moveOrders [data-posture-action]';
+  expect(value(posture, 'background', '', shared)).toBe('var(--tool-glass)');
+  expect(value(posture, 'border', '', shared)).toBe('0');
+  // No panel stands behind them.
+  expect(value('.strip', 'background')).toBeUndefined();
+  expect(
+    value(".strip [data-testid='movement-posture-palette']", 'background'),
+  ).toBe('none');
 });

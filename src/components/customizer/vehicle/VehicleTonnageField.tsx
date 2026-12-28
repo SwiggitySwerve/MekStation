@@ -59,7 +59,7 @@ export function VehicleTonnageField({
       {problem && (
         <p
           id={`${id}-weight`}
-          className={`${cs.text.valueNegative} mt-1 text-[0.8125rem]`}
+          className={`${cs.text.valueNegative} mt-1 text-xs`}
         >
           {problem}
         </p>

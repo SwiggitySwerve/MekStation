@@ -111,7 +111,7 @@ export function AdvancedTab({
 
   return (
     <div className="space-y-4">
-      <h3 className="text-text-theme-primary mb-4 text-lg font-semibold">
+      <h3 className="text-text-theme-primary text-card mb-4">
         Advanced Settings
       </h3>
 
@@ -138,8 +138,8 @@ export function AdvancedTab({
         onChange={(checked) => updateLocalSetting('enableDevTools', checked)}
       />
 
-      <div className="border-border-theme-subtle space-y-3 border-t pt-4">
-        <h4 className="text-text-theme-secondary text-sm font-medium">
+      <div className="border-edge-box space-y-3 border-t pt-4">
+        <h4 className="text-text-theme-secondary text-sm font-semibold">
           Cache Management
         </h4>
         <div className="flex items-center gap-3">
@@ -207,7 +207,7 @@ export function AdvancedTab({
       </Dialog>
 
       <div className="mt-4 border-t border-red-900/50 pt-4">
-        <h4 className="mb-3 text-sm font-medium text-red-400">Danger Zone</h4>
+        <h4 className="mb-3 text-sm font-semibold text-red-400">Danger Zone</h4>
         <Button variant="danger" onClick={handleReset}>
           Reset All Settings
         </Button>

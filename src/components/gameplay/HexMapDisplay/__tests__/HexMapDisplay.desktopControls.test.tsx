@@ -465,40 +465,6 @@ describe('Edge map view controls without a battle surface', () => {
     },
   );
 
-  it('keeps keyboard focus and the stowed preference across changes in solo map width', () => {
-    const base = stubInteraction('tabletop');
-    const board = (width: number) => (
-      <div>
-        <MapControls
-          interaction={{ ...base, viewportSize: { width, height: 650 } }}
-          edgeControls="wide"
-          showDetails={false}
-          onToggleDetails={jest.fn()}
-        />
-        <button type="button">Orders</button>
-      </div>
-    );
-    const { rerender } = render(board(900));
-    const cover = () => screen.getByRole('button', { name: 'Cover' });
-    cover().focus();
-    rerender(board(740));
-    expect(cover()).toHaveFocus();
-    rerender(board(900));
-    expect(cover()).toHaveFocus();
-    fireEvent.keyDown(cover(), { key: 'Escape' });
-    expect(screen.getByRole('button', { name: 'Layers' })).toHaveFocus();
-    screen.getByRole('button', { name: 'Orders' }).focus();
-    rerender(board(740));
-    expect(cover()).toBeVisible();
-    rerender(board(900));
-    expect(screen.getByRole('button', { name: 'Orders' })).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Layers' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(screen.queryByRole('button', { name: 'Cover' })).toBeNull();
-  });
-
   it('hands focus to Map when a compact rail stops fitting and offers its preference only when it fits', () => {
     const base = stubInteraction('tabletop');
     const panel = render(<div />).container;
@@ -550,9 +516,15 @@ describe('Edge map view controls without a battle surface', () => {
   it('pins the stowed rail from a floating Map overlay over the same tablet field', () => {
     const base = stubInteraction('tabletop');
     const map = render(<div />).container;
-    const board = (open: boolean) => (
+    const board = (open: boolean, orders?: 'standing' | 'opened') => (
       <BattleSurface.Provider
-        value={{ map, panel: open ? 'map' : null } as unknown as Surface}
+        value={
+          {
+            map,
+            panel: orders === 'opened' ? 'orders' : open ? 'map' : null,
+            standing: orders === 'standing',
+          } as unknown as Surface
+        }
       >
         <MapControls
           interaction={{ ...base, viewportSize: { width: 900, height: 720 } }}
@@ -573,6 +545,12 @@ describe('Edge map view controls without a battle surface', () => {
     expect(restore).toHaveAttribute('aria-pressed', 'true');
     rerender(board(false));
     expect(screen.getByRole('button', { name: 'Cover' })).toBeVisible();
+    const rail = () => document.querySelector('[data-layer-layout="rail"]');
+    // Speeds that stand on the board leave the rail; an opened panel does not.
+    rerender(board(false, 'standing'));
+    expect(rail()).toBeVisible();
+    rerender(board(false, 'opened'));
+    expect(rail()).toBeNull();
   });
 
   it('offers Back to Tabletop and the overlay hint in Orbit', () => {

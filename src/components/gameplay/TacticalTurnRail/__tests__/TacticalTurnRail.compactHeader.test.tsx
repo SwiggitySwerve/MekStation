@@ -1,6 +1,6 @@
 /**
- * Compact battle header: viewer-relative force tones, inline morale and the
- * single primary phase-advance action.
+ * The turn order has viewer-relative force tones and the morale, and leaves
+ * the phase and its actions to the battle controls.
  */
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';
@@ -91,97 +91,15 @@ describe('TacticalTurnRail compact battle header', () => {
     expect(screen.queryByTestId('morale-indicator')).toBeNull();
   });
 
-  it('shows one primary advance action with its keyboard hint', () => {
-    render(
-      <TacticalTurnRail
-        {...props({
-          phaseAdvanceControl: {
-            label: 'End Phase',
-            disabled: false,
-            hotkey: 'Enter',
-            onAdvance: jest.fn(),
-          },
-        })}
-      />,
-    );
-    const advance = screen.getByTestId('sp-advance-phase-button');
-    expect(advance).toHaveAttribute('aria-keyshortcuts', 'Enter');
-    expect(advance).toHaveAttribute('data-emphasis', 'primary');
-    expect(within(advance).getByText('Enter').tagName).toBe('KBD');
-    expect(screen.getAllByRole('button', { name: /End Phase/ })).toHaveLength(
-      1,
-    );
-  });
-
-  // Keep the phase and action groups intact when the row needs to wrap.
-  it('wraps header actions below the phase status when space runs out', () => {
-    render(
-      <TacticalTurnRail
-        {...props({
-          projection: {
-            ...props().projection,
-            blockers: [GameSide.Player, GameSide.Opponent].map((side, i) => ({
-              unitId: ['p1', 'o1'][i],
-              side,
-              phase: GamePhase.WeaponAttack,
-              missingAction: 'weapon attack',
-            })),
-          },
-          drawer: { isDrawerOpen: false, onToggleDrawer: jest.fn() },
-          phaseAdvanceControl: {
-            label: 'End Phase',
-            disabled: false,
-            onAdvance: jest.fn(),
-          },
-        })}
-      />,
-    );
-    const status = screen.getByTestId('rail-header-status');
-    const actions = screen.getByTestId('rail-header-actions');
-    const header = status.parentElement as HTMLElement;
-    expect(actions.parentElement).toBe(header);
-    expect(header).toHaveClass('flex-wrap');
-    expect(status).toHaveClass('flex-[1_1_auto]', 'lg:flex-none');
-    expect(status).not.toHaveClass('flex-1');
+  it('leaves the phase and every action to the battle controls', () => {
+    render(<TacticalTurnRail {...props()} />);
+    const rail = screen.getByTestId('tactical-turn-rail');
+    expect(rail).toHaveAccessibleName(/Turn 3 .*Weapon Attack/);
+    expect(within(rail).queryByTestId('phase-name')).toBeNull();
     expect(
-      within(status).getByTestId('rail-blocker-badge'),
-    ).toHaveAccessibleName('2 units awaiting weapon attack');
-    expect(within(status).getByTestId('phase-name')).toHaveTextContent(
-      'Weapon Attack',
-    );
-    // Desktop: both wrappers dissolve so the strip layout is unchanged.
-    expect(header).toHaveClass('lg:contents');
-    expect(actions).toHaveClass('ml-auto', 'lg:contents');
-    expect(
-      within(actions).getByRole('button', { name: 'Record Sheet' }),
-    ).toHaveAttribute('title', 'Record Sheet');
-    expect(within(actions).getByTestId('sp-advance-phase-button')).toHaveClass(
-      'h-11',
-    );
-    expect(
-      within(actions).getByTestId('record-sheet-drawer-toggle'),
-    ).toHaveClass('h-11');
-  });
-
-  it('describes the disabled reason and hides the hotkey while blocked', () => {
-    render(
-      <TacticalTurnRail
-        {...props({
-          phaseAdvanceControl: {
-            label: 'End Phase',
-            disabled: true,
-            disabledReason: 'Atlas AS7-D: weapon attack',
-            hotkey: 'Enter',
-            onAdvance: jest.fn(),
-          },
-        })}
-      />,
-    );
-    const advance = screen.getByTestId('sp-advance-phase-button');
-    expect(advance).toBeDisabled();
-    expect(advance).toHaveAccessibleDescription('Atlas AS7-D: weapon attack');
-    // A blocked advance must not advertise a shortcut that would do nothing.
-    expect(advance).not.toHaveAttribute('aria-keyshortcuts');
-    expect(within(advance).queryByText('Enter')).toBeNull();
+      within(rail)
+        .getAllByRole('button')
+        .map((button) => button.dataset.testid),
+    ).toEqual(['rail-unit-p1', 'rail-unit-o1']);
   });
 });

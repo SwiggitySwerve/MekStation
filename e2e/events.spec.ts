@@ -13,7 +13,7 @@ import { beginPlayerMovement } from './helpers/interactiveQuickSkirmish';
 import {
   battleAdvance,
   battleMenu,
-  battlePanel,
+  expectPanelClosed,
   showEventLogToggle,
 } from './helpers/sharedBattle';
 
@@ -54,7 +54,7 @@ test.describe('Event Log Display @events @gameplay', () => {
     await expect(drawer).toBeVisible();
     await expect(drawer).toHaveAccessibleName('Event Log');
     // Reading history replaces the menu rather than stacking on it.
-    await expect(battlePanel(page)).toBeHidden();
+    await expectPanelClosed(page);
     await expect(drawer.getByTestId('event-log-count')).toHaveText(
       /^Event Log \([1-9]\d*\)$/,
     );

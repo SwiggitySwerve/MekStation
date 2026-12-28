@@ -21,7 +21,7 @@ import {
   Select,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { pressedTint } from '@/components/units/pressedTint';
+import { pressedTint } from '@/components/ui/choice';
 import { NoStockMatches } from '@/pages-modules/compare/DesignCompareNotice';
 import {
   buildDesignCompareHref,
@@ -144,7 +144,7 @@ function StockSearch({
         ) : (
           <ul
             aria-label="Stock units"
-            className="divide-border-theme/50 border-border-theme divide-y rounded-lg border"
+            className="divide-edge-box border-edge-box rounded-control divide-y border"
           >
             {state.items.map((entry) => (
               <li key={`${entry.family ?? family}:${entry.id}`}>
@@ -228,11 +228,11 @@ export function DesignComparePickers({
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       data-testid="design-compare-pickers"
-      className="group bg-surface-base/30 border-border-theme-subtle rounded-xl border"
+      className="group bg-surface-base/30 border-edge-box rounded-box border"
     >
       <summary
         ref={summaryRef}
-        className="text-text-theme-primary focus-visible:ring-accent flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+        className="text-text-theme-primary focus-visible:ring-accent rounded-box flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-normal focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden"
       >
         {state === 'attention' ? 'Choose Units' : 'Change Units'}
         <AppIcon
@@ -242,7 +242,7 @@ export function DesignComparePickers({
           aria-hidden="true"
         />
       </summary>
-      <div className="border-border-theme-subtle grid gap-3 border-t p-3 lg:grid-cols-2">
+      <div className="border-edge-box grid gap-3 border-t p-3 lg:grid-cols-2">
         {savedDesigns.status === 'error' ? (
           <Notice>{savedDesigns.message}</Notice>
         ) : savedDesigns.status === 'ready' && designs.length === 0 ? (

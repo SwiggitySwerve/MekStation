@@ -69,7 +69,7 @@ function InProgress({
 }): React.ReactElement {
   return (
     <div className="space-y-3 text-center">
-      <h1 className="text-xl font-semibold">Importing Your Data</h1>
+      <h1 className="text-section">Importing Your Data</h1>
       <div className="flex items-center gap-3">
         <div
           role="progressbar"
@@ -100,7 +100,7 @@ function Stuck(): React.ReactElement {
       <Notice
         title="The Import Is Not Finished"
         asPageHeading
-        className="items-start [&_h1]:text-xl [&>svg]:mt-1.5"
+        className="[&_h1]:text-section items-start [&>svg]:mt-1"
       >
         <p>Your earlier data is kept.</p>
         <p className="mt-2">

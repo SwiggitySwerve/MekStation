@@ -31,11 +31,11 @@ export function ArmorTabReadouts({
   wastedPoints,
 }: ArmorTabReadoutsProps): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle border-t pt-2">
+    <div className="border-edge-box border-t pt-2">
       <div className={`${cs.layout.rowBetween} text-sm`}>
         <span className={cs.text.label}>Unallocated Armor Points</span>
         <span
-          className={`inline-flex items-center gap-1.5 font-medium tabular-nums ${
+          className={`inline-flex items-center gap-2 font-normal tabular-nums ${
             unallocatedPoints < 0
               ? 'text-red-400'
               : unallocatedPoints > 0
@@ -59,7 +59,7 @@ export function ArmorTabReadouts({
         className="-mx-3 mt-3"
         open
       >
-        <div className="border-border-theme-subtle space-y-2 border-l pl-3">
+        <div className="border-edge-box space-y-2 border-l pl-3">
           <div className={`${cs.layout.rowBetween} text-sm`}>
             <span className={cs.text.label}>Allocated Armor Points</span>
             <span className={`${cs.text.value} tabular-nums`}>
@@ -74,14 +74,14 @@ export function ArmorTabReadouts({
           </div>
           <div className={`${cs.layout.rowBetween} text-sm`}>
             <span className={cs.text.label}>Maximum Possible Armor Points</span>
-            <span className="text-text-theme-secondary font-medium tabular-nums">
+            <span className="text-text-theme-secondary font-normal tabular-nums">
               {maxTotalArmor}
             </span>
           </div>
           {wastedPoints > 0 && (
             <div className={`${cs.layout.rowBetween} text-sm`}>
               <span className={cs.text.label}>Wasted Armor Points</span>
-              <span className="text-warning inline-flex items-center gap-1.5 font-medium tabular-nums">
+              <span className="text-warning inline-flex items-center gap-2 font-normal tabular-nums">
                 <SeverityIcon kind="warning" />
                 {wastedPoints}
               </span>

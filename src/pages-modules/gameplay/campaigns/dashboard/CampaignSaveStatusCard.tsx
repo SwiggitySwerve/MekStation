@@ -203,7 +203,7 @@ export function CampaignSaveStatusCard({
         heldEdits && (
           <a
             href="#campaign-repair"
-            className="text-text-theme-secondary hover:text-text-theme-primary inline-flex min-h-11 items-center gap-2 rounded focus-visible:ring-2 md:pointer-fine:min-h-8"
+            className="text-text-theme-secondary hover:text-text-theme-primary rounded-control inline-flex min-h-11 items-center gap-2 focus-visible:ring-2 md:pointer-fine:min-h-8"
           >
             <AppIcon name="arrow-left" size="inline" />
             Back to Recovery Options
@@ -264,7 +264,7 @@ export function CampaignSaveStatusCard({
       <div className={heldEdits ? 'max-w-2xl space-y-2' : 'space-y-2'}>
         {heldEdits && (
           <>
-            <div role="status" className="space-y-1 text-base">
+            <div role="status" className="space-y-1 text-sm">
               <p className="flex items-center gap-2 font-semibold text-amber-400">
                 <AppIcon name="warning" />
                 {pendingWriteConflict
@@ -389,7 +389,7 @@ export function CampaignSaveStatusCard({
           />
         )}
         {heldEdits && (
-          <p className="text-text-theme-primary text-base">
+          <p className="text-text-theme-primary text-sm">
             Repair leaves out edits held only in this browser. There’s no
             complete list of edits. Check the campaign sections you changed and
             note what to repeat before opening the copy.
