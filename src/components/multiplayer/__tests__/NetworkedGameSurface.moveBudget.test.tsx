@@ -464,6 +464,43 @@ describe('hosted move commit follows the drafted mode budget', () => {
     expect(applied).toEqual([expect.objectContaining({ stayProne: true })]);
   });
 
+  // MoveStep.java:2437-2445: a turn does not get a hull-down unit up.
+  it('turns a hull-down unit in its own hex without getting it up', () => {
+    const host = hostedMovementSession();
+    const mirrorSession = withMover(buildMirrorSession(host.events)!, {
+      hullDown: true,
+    });
+    const send = jest.fn((_intent: IGameIntent) => true);
+    render(
+      <NetworkedGameSurface
+        mirrorSession={mirrorSession}
+        mirrorEvents={host.events}
+        seats={SEATS}
+        playerId="pid_host"
+        hostPlayerId="pid_host"
+        status="ready"
+        pausedInfo={null}
+        closedInfo={null}
+        intentError={null}
+        onClearIntentError={jest.fn()}
+        onSendGameIntent={send}
+        movementCapabilities={CAPABILITIES}
+      />,
+    );
+    const { position, facing } = mirrorSession.currentState.units['player-1'];
+    const turned = FACING_ORDER.find((direction) => direction !== facing)!;
+    fireEvent.click(screen.getByTestId(`hex-${position.q}-${position.r}`));
+    fireEvent.click(screen.getByTestId('facing-' + turned));
+    fireEvent.click(declare());
+
+    expect(toServerIntent(send.mock.calls[0][0])).toMatchObject({
+      kind: 'Move',
+      to: position,
+      facing: turned,
+      stayProne: true,
+    });
+  });
+
   it('leaves the server to decide when no capability was supplied', () => {
     const { mirrorSession, send } = renderSurface(undefined);
     const to = freeNeighbour(mirrorSession);

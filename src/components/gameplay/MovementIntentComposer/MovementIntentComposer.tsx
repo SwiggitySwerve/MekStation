@@ -30,6 +30,7 @@ import {
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
+  staysDown,
   turnsWhileProne,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
@@ -296,6 +297,7 @@ export function MovementIntentComposer({
       cargoMode,
       unit.position,
       unit.facing,
+      unit,
     )?.destination;
 
   // Say which order stands in the way of the draft.
@@ -306,7 +308,7 @@ export function MovementIntentComposer({
     : null;
 
   const stayingProne = turnsWhileProne(movementIntent);
-  const implicitStandingRow = stayingProne
+  const implicitStandingRow = staysDown(movementIntent, unit ?? undefined)
     ? USED_BEFORE_FALL_ROW
     : unit?.hullDown && !unit.prone
       ? IMPLICIT_HULL_DOWN_EXIT_ROW

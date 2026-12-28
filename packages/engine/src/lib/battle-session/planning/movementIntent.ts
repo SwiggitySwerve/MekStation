@@ -23,6 +23,7 @@ import {
   draftRefusal,
   draftsPosture,
   isProneTurnItem,
+  staysDown,
   turnsWhileProne,
   composedJumpHexes,
   draftFacing,
@@ -88,6 +89,7 @@ export {
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
+  staysDown,
   turnsWhileProne,
   type IComposedMovementDeclaration,
 } from '@/lib/battle-session/planning/movementIntent.composition';
@@ -452,7 +454,7 @@ export function selectBudgetOptions(
   );
   const { environmentalConditions, resolvedUnit, hasJustStood } =
     resolveBudgetProjectionFacts(context);
-  const stayProne = turnsWhileProne(state);
+  const stays = staysDown(state, resolvedUnit);
   const standUpInLedger = hasStandUpPostureInLedger(state);
   const hasLocomotion = hasGroundMovementInIntent(state);
   // A Jump turns free and declares no hexes, so a drafted same-hex turn is a
@@ -483,8 +485,13 @@ export function selectBudgetOptions(
   const options: IBudgetOption[] = [];
   for (const mode of draftModes(state)) {
     if (goesBackward && !mayMoveBackward(capability, mode)) continue;
-    // A prone turn is a walk or a run.
-    if (stayProne && mode !== MovementType.Walk && mode !== MovementType.Run) {
+    // A unit that stays down turns at a walk or a run, or evades.
+    if (
+      stays &&
+      mode !== MovementType.Walk &&
+      mode !== MovementType.Run &&
+      mode !== MovementType.Evade
+    ) {
       continue;
     }
     if (
@@ -526,7 +533,7 @@ export function selectBudgetOptions(
       }
     }
     const implicitStandingCost =
-      !stayProne &&
+      !stays &&
       !standUpInLedger &&
       (accounting.stoodEarlierInPhase || hasLocomotion)
         ? accounting.standingCost
@@ -541,7 +548,7 @@ export function selectBudgetOptions(
           (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0),
         jumpHexes,
         standingHeat:
-          !stayProne &&
+          !stays &&
           orderUnit &&
           (standUpInLedger || hasLocomotion) &&
           getsUpForOrder(orderUnit, mode)
@@ -602,12 +609,14 @@ export function selectRouteCheckedBudgetOptions(
           option.mode,
           unit.position,
           draftFacing(state, resolvedUnit.facing),
+          resolvedUnit,
         )
       : plannedMovementDeclaration(
           state,
           option.mode,
           unit.position,
           unit.facing,
+          resolvedUnit,
         );
     if (!declaration) return option;
     const lockIn = validateCommittedMovement({

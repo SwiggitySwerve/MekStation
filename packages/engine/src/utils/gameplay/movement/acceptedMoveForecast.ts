@@ -147,7 +147,7 @@ export function forecastAcceptedMove({
       stayProne,
       goProneAttempt,
       hullDownExitAttempt:
-        getHullDownExitCost(mover, capability, movementType) > 0,
+        !stayProne && getHullDownExitCost(mover, capability, movementType) > 0,
     },
   });
   const moved = entryAt(

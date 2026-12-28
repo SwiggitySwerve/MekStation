@@ -579,4 +579,91 @@ describe('posture orders drafted in the movement composer', () => {
     expect(declared(atlas)).toBeUndefined();
     expect(atlas.unit().isEvading).not.toBe(true);
   });
+
+  // MoveStep.java:2437-2445: a turn or an Evade in its hex does not get a unit
+  // up; each hexside costs 1 MP (TurnStep.java:76-99).
+  it('turns in its hex and stays hull down', () => {
+    const atlas = movingAtlas('hullDown');
+    const { facing, cost, intent } = turned(atlas, draft(atlas, []), 2);
+
+    expect(cost).toBe(2);
+    expect(lockable(atlas, intent)).toEqual([
+      MovementType.Walk,
+      MovementType.Run,
+    ]);
+    lockIn(intent, MovementType.Walk);
+    expect(declared(atlas)).toMatchObject({ facing, mpUsed: 2 });
+    expect(declared(atlas)?.hullDownExitAttempt).toBeUndefined();
+    expect(atlas.unit()).toMatchObject({
+      facing,
+      hullDown: true,
+      prone: false,
+    });
+  });
+
+  it.each(['hullDown', 'prone'] as const)(
+    'evades in its hex and stays %s',
+    (posture) => {
+      const atlas = movingAtlas(posture);
+      const intent = draft(atlas, [['EVADE', 0]]);
+
+      expect(lockable(atlas, intent)).toEqual([MovementType.Evade]);
+      lockIn(intent, MovementType.Evade);
+      expect(declared(atlas)).toMatchObject({
+        movementType: MovementType.Evade,
+        mpUsed: 0,
+        heatGenerated: 4,
+      });
+      expect(
+        newEvents(atlas).some(
+          (event) => event.type === GameEventType.UnitStood,
+        ),
+      ).toBe(false);
+      expect(atlas.unit()).toMatchObject({ isEvading: true });
+      expect(atlas.unit().hullDown === true).toBe(posture === 'hullDown');
+      expect(atlas.unit().prone === true).toBe(posture === 'prone');
+    },
+  );
+
+  it.each(['hullDown', 'prone'] as const)(
+    'turns and evades in its hex and stays %s',
+    (posture) => {
+      const atlas = movingAtlas(posture);
+      const { facing, cost, intent } = turned(
+        atlas,
+        draft(atlas, [['EVADE', 0]]),
+        1,
+      );
+
+      expect(cost).toBe(1);
+      expect(lockable(atlas, intent)).toEqual([MovementType.Evade]);
+      lockIn(intent, MovementType.Evade);
+      expect(declared(atlas)).toMatchObject({ facing, mpUsed: 1 });
+      expect(atlas.unit().hullDown === true).toBe(posture === 'hullDown');
+      expect(atlas.unit().prone === true).toBe(posture === 'prone');
+    },
+  );
+
+  it.each(['hullDown', 'prone'] as const)(
+    'gets a %s unit up to evade when told to stand or to leave its hex',
+    (posture) => {
+      for (const [orders, hexes, mpUsed] of [
+        [['STAND_UP', 'EVADE'], 0, 2],
+        [['EVADE'], 1, 3],
+      ] as const) {
+        useGameplayStore.getState().reset();
+        const atlas = movingAtlas(posture);
+        const intent = draft(
+          atlas,
+          orders.map((action) => [action, action === 'STAND_UP' ? 2 : 0]),
+          hexes,
+        );
+
+        lockIn(intent, MovementType.Evade);
+        expect(declared(atlas)).toMatchObject({ mpUsed });
+        expect(atlas.unit()).toMatchObject({ prone: false, isEvading: true });
+        expect(atlas.unit().hullDown === true).toBe(false);
+      }
+    },
+  );
 });

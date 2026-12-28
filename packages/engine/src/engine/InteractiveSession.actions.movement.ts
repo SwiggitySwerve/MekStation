@@ -387,6 +387,7 @@ export function applyInteractiveSessionMovement(
     movementCapability !== undefined &&
     movementAttemptsStandUp(unit, input.movementType, input.stayProne);
   const hullDownExitAttempt =
+    !input.stayProne &&
     movementCapability !== undefined &&
     getHullDownExitCost(
       moverBeforeProne(unit, input.goProneAttempt),

@@ -63,27 +63,33 @@ export function applyMovementDeclared(
   const prone =
     payload.hullDownEntryAttempt === true
       ? false
-      : goProneMovement || payload.stayProne === true
+      : goProneMovement
         ? true
-        : payload.standUpAttempt === true
-          ? payload.standUpSucceeded !== true
-          : unit.prone && payload.movementType !== MovementType.Stationary
-            ? false
-            : unit.prone;
+        : // A unit that stays down is prone, unless it is hull down.
+          payload.stayProne === true
+          ? unit.hullDown !== true
+          : payload.standUpAttempt === true
+            ? payload.standUpSucceeded !== true
+            : unit.prone && payload.movementType !== MovementType.Stationary
+              ? false
+              : unit.prone;
   const hullDown =
     payload.hullDownEntryAttempt === true
       ? true
       : goProneMovement
         ? false
-        : payload.hullDownExitAttempt === true
-          ? false
-          : payload.standUpAttempt === true && payload.standUpSucceeded === true
+        : payload.stayProne === true
+          ? unit.hullDown
+          : payload.hullDownExitAttempt === true
             ? false
-            : unit.hullDown &&
-                payload.movementType !== MovementType.Stationary &&
-                payload.standUpAttempt !== true
+            : payload.standUpAttempt === true &&
+                payload.standUpSucceeded === true
               ? false
-              : unit.hullDown;
+              : unit.hullDown &&
+                  payload.movementType !== MovementType.Stationary &&
+                  payload.standUpAttempt !== true
+                ? false
+                : unit.hullDown;
   const hullDownEnteredBackwards =
     payload.hullDownEntryAttempt === true
       ? pathContainsBackwardStep(payload.steps)
