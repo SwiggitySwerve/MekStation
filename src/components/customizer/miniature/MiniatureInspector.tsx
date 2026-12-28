@@ -6,6 +6,7 @@ import React, {
   useCallback,
   Suspense,
   lazy,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -130,9 +131,22 @@ function MiniatureInspector({
   const bodyId = useId();
   const detailName = useId();
   const creditId = useId();
-  const showCredit = creditOpen && Boolean(credit) && !collapsed;
+  const creditView = useRef<HTMLDivElement>(null);
+  const creditToggle = useRef<HTMLButtonElement>(null);
+  // Another model, none, or a collapsed panel also closes the opened credit.
+  const showCreditOf = useCallback((next?: IMiniatureCredit) => {
+    setCredit(next);
+    setCreditOpen(false);
+  }, []);
+  // The view stands before the panel in the page, so its button hands the
+  // focus over; Tab then reaches the links, and Escape goes back.
+  useEffect(() => {
+    if (creditOpen) creditView.current?.focus({ preventScroll: true });
+  }, [creditOpen]);
   const closeOnEscape = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape') setCreditOpen(false);
+    if (event.key !== 'Escape' || !creditOpen) return;
+    setCreditOpen(false);
+    creditToggle.current?.focus({ preventScroll: true });
   };
 
   const rotate = (next: number) => setAngle(normalizeMiniatureAngle(next));
@@ -180,10 +194,12 @@ function MiniatureInspector({
       {/* Above the panel, over the editor: the model stays whole and no
           control moves. A phone only; beside the workspace the panel shows the
           credit itself. */}
-      {showCredit && credit && (
+      {creditOpen && credit && (
         <div className={styles.creditDock}>
           <div
             id={creditId}
+            ref={creditView}
+            tabIndex={-1}
             role="region"
             aria-label="Model Credit"
             className={styles.creditView}
@@ -263,17 +279,18 @@ function MiniatureInspector({
                     configuration={configuration}
                     loadout={loadout}
                     angle={angle}
-                    onCredit={setCredit}
+                    onCredit={showCreditOf}
                   />
                 </Suspense>
               </ErrorBoundary>
               {credit && (
                 <button
+                  ref={creditToggle}
                   type="button"
                   className={styles.creditToggle}
                   aria-label="Model Credit"
-                  aria-expanded={showCredit}
-                  aria-controls={showCredit ? creditId : undefined}
+                  aria-expanded={creditOpen}
+                  aria-controls={creditOpen ? creditId : undefined}
                   // Or the stage would take the press as the start of a turn.
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => setCreditOpen((value) => !value)}
@@ -283,7 +300,7 @@ function MiniatureInspector({
                     <span className={styles.creditModel}>Model </span>Credit
                   </span>
                   <AppIcon
-                    name={showCredit ? 'chevron-down' : 'chevron-up'}
+                    name={creditOpen ? 'chevron-down' : 'chevron-up'}
                     size="control"
                   />
                 </button>

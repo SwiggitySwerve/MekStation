@@ -280,16 +280,15 @@ it('credits the model it shows, in the panel, and nothing without one', async ()
   const panel = screen.getByRole('region', { name: 'Live Model' });
   expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
 
-  act(() =>
-    lastProps().onCredit({
-      title: 'Cicada 3M for Battletech',
-      author: 'JediMaveriC',
-      originalAuthor: 'olve3dtlac',
-      listing: 'https://makerworld.com/en/models/2116719',
-      license: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
-      licenseCovers: 'changes',
-    }),
-  );
+  const cicada = {
+    title: 'Cicada 3M for Battletech',
+    author: 'JediMaveriC',
+    originalAuthor: 'olve3dtlac',
+    listing: 'https://makerworld.com/en/models/2116719',
+    license: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    licenseCovers: 'changes' as const,
+  };
+  act(() => lastProps().onCredit(cicada));
   expect(panel).toHaveTextContent('Cicada 3M for Battletech');
   expect(panel).toHaveTextContent('after a design by olve3dtlac');
   expect(
@@ -319,13 +318,29 @@ it('credits the model it shows, in the panel, and nothing without one', async ()
   expect(
     within(opened).getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
   ).toHaveTextContent('for MekStation’s changes');
+  // The keyboard goes from the button into the credit and back.
+  expect(opened).toHaveFocus();
+  await userEvent.tab();
+  expect(
+    within(opened).getByRole('link', { name: 'JediMaveriC' }),
+  ).toHaveFocus();
+  await userEvent.tab();
+  expect(
+    within(opened).getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+  ).toHaveFocus();
   await userEvent.keyboard('{Escape}');
+  expect(disclosure).toHaveFocus();
   expect(disclosure).toHaveAttribute('aria-expanded', 'false');
   expect(view()).not.toBeInTheDocument();
   await userEvent.click(disclosure);
   await userEvent.click(disclosure);
   expect(view()).not.toBeInTheDocument();
   await userEvent.click(disclosure);
+
+  // Another model's credit waits until it is asked for.
+  act(() => lastProps().onCredit({ ...cicada, title: 'Another print' }));
+  expect(view()).not.toBeInTheDocument();
+  expect(disclosure).toHaveAttribute('aria-expanded', 'false');
 
   act(() => lastProps().onCredit(undefined));
   expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
