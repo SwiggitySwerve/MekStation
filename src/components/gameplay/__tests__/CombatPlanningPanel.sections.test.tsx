@@ -7,10 +7,7 @@ import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/sele
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import * as ammoOwner from '@/utils/gameplay/ammoTracking/weapons';
 
-import {
-  MovementPlanningSection,
-  PhysicalAttackPlanningSection,
-} from '../CombatPlanningPanel.sections';
+import { PhysicalAttackPlanningSection } from '../CombatPlanningPanel.sections';
 import { lrm10 } from './lrm10.fixtures';
 
 // Count calls while running the real owner; SWC exports cannot be spied on in place.
@@ -51,33 +48,6 @@ const selected: ISelectedUnitProjection = {
     lockState: LockState.Pending,
   },
 };
-
-describe('MovementPlanningSection command surface', () => {
-  it('uses a readout instead of duplicating the movement mode buttons', () => {
-    render(
-      <MovementPlanningSection
-        className=""
-        movementType={MovementType.Run}
-        walkMP={4}
-        runMP={6}
-        jumpMP={0}
-        plannedMovement={null}
-        planReady={false}
-        mpCost={0}
-        onFacingSelect={jest.fn()}
-        onCommit={jest.fn()}
-      />,
-    );
-
-    expect(screen.queryByTestId('movement-type-switcher')).toBeNull();
-    expect(screen.getByTestId('movement-mode-readout')).toHaveTextContent(
-      'Mode: Run',
-    );
-    expect(screen.getByTestId('movement-mode-readout')).toHaveTextContent(
-      'Walk 4 MP / Run 6 MP / Jump 0 MP',
-    );
-  });
-});
 
 function selectedWithRounds(rounds: number): ISelectedUnitProjection {
   return {

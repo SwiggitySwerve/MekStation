@@ -260,7 +260,6 @@ export default function GameSessionPage(): React.ReactElement {
             session={session}
             planningPanel={
               <GameSessionPlanningPanel
-                movement={movement}
                 onPhysicalAttackIntentChange={setPhysicalAttackIntent}
                 selectedPlanningWeapons={selectedPlanningWeapons}
                 selectedUnitId={ui.selectedUnitId}

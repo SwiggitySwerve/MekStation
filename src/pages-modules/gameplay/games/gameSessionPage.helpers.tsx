@@ -217,11 +217,7 @@ export function shouldShowPlanningPanel({
   readonly phase: GamePhase | undefined;
 }): boolean {
   return (
-    isInteractive &&
-    isPlayerControlled &&
-    (phase === GamePhase.Movement ||
-      phase === GamePhase.WeaponAttack ||
-      phase === GamePhase.PhysicalAttack)
+    isInteractive && isPlayerControlled && phase === GamePhase.PhysicalAttack
   );
 }
 

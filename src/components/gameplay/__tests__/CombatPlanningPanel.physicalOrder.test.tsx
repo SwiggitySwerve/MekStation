@@ -19,6 +19,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 
+import { CombatPlanningPanel } from '../CombatPlanningPanel';
 import { PhysicalAttackPlanningSection } from '../CombatPlanningPanel.sections';
 import { lrm10 } from './lrm10.fixtures';
 
@@ -109,6 +110,31 @@ function precedes(first: HTMLElement, second: HTMLElement): boolean {
 }
 
 describe('PhysicalAttackPlanningSection layout', () => {
+  it('does not reopen a second movement panel for an already moved selection', () => {
+    seed({ q: 0, r: 1 });
+    const session = useGameplayStore.getState().session!;
+    const state = session.currentState;
+    useGameplayStore.setState({
+      session: {
+        ...session,
+        currentState: {
+          ...state,
+          phase: GamePhase.Movement,
+          units: {
+            ...state.units,
+            attacker: {
+              ...state.units.attacker,
+              movementThisTurn: MovementType.Walk,
+              hexesMovedThisTurn: 1,
+            },
+          },
+        },
+      },
+    });
+    const { container } = render(<CombatPlanningPanel />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   beforeEach(() => {
     useGameplayStore.getState().reset();
     usePhysicalAttackPlanStore.getState().clearPhysicalAttackPlan();
