@@ -89,8 +89,9 @@ export function strikeInfantry<Log extends ICombatLog>(
       fromFront: true,
       d6Roller,
       grid,
-      // A platoon's losses skip the open-ground doubling.
-      gas: true,
+      // No open-ground doubling; the air still counts (TWDamageManager.java:
+      // 2444-2475).
+      indoors: true,
     });
     next = (events ?? []).reduce(appendEvent, next);
   }
