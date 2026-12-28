@@ -201,6 +201,24 @@ describe('Post-battle review panels', () => {
     ).toHaveTextContent('Medium Laser');
   });
 
+  it('CasualtyPanel says a carried-off unit was captured', () => {
+    const outcome = makeOutcome();
+    render(
+      <CasualtyPanel
+        outcome={{
+          ...outcome,
+          unitDeltas: outcome.unitDeltas.map((delta) => ({
+            ...delta,
+            exitReason: 'captured' as const,
+          })),
+        }}
+      />,
+    );
+    expect(screen.getByTestId('casualty-exit-unit-player-1')).toHaveTextContent(
+      'Captured',
+    );
+  });
+
   it('CasualtyPanel names the unit, with its pilot below', () => {
     const outcome = makeOutcome();
     const row = () => screen.getByTestId('casualty-row-unit-player-1');

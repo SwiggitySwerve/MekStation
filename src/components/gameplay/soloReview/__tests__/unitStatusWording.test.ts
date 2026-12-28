@@ -13,7 +13,7 @@ import {
 
 type Flags = Pick<
   IUnitGameState,
-  'destroyed' | 'hasEjected' | 'hasRetreated' | 'shutdown'
+  'destroyed' | 'hasEjected' | 'hasRetreated' | 'capturedBy' | 'shutdown'
 >;
 const unit = (flags: Partial<Flags>): IUnitGameState =>
   ({
@@ -29,6 +29,7 @@ const VICTORY_CASES: readonly [Partial<Flags>, UnitStatusKind, string][] = [
   [{}, 'operational', 'Operational'],
   [{ shutdown: true }, 'shutdown', 'Shutdown'],
   [{ hasRetreated: true }, 'retreated', 'Retreated'],
+  [{ hasRetreated: true, capturedBy: 'host' }, 'captured', 'Captured'],
   [{ hasEjected: true }, 'ejected', 'Ejected'],
   [
     { hasEjected: true, hasRetreated: true, shutdown: true },
