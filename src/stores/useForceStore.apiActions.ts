@@ -61,12 +61,16 @@ function postNewForce(
   return runLoadingStoreAction(
     set,
     async () => {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await readJson<CreateForceResponse>(response);
+      // Sent as a change, so a list asked for before it is read again.
+      const { data } = await sendChange(async () =>
+        readJson<CreateForceResponse>(
+          await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          }),
+        ),
+      );
       if (!data.success || !data.id) {
         set({ error: data.error ?? errorMessage, isLoading: false });
         return null;

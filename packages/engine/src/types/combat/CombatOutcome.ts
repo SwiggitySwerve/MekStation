@@ -136,6 +136,12 @@ export interface IUnitCombatDelta {
    * `destroyedLocations`; results from before that say 0.
    */
   readonly internalsRemaining: Readonly<Record<string, number>>;
+  /**
+   * Structure per location at the start of this battle, which salvage measures
+   * the loss against. Omitted for a unit that lost none and on outcomes from
+   * before it was recorded.
+   */
+  readonly openingStructure?: Readonly<Record<string, number>>;
   /** Locations destroyed or blown off. */
   readonly destroyedLocations: readonly string[];
   /** Component IDs / names destroyed by criticals (engine, gyro, weapons, ...). */

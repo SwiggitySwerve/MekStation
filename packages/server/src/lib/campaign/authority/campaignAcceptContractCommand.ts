@@ -47,6 +47,7 @@ import {
   toJournalBatch,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
+import { campaignWorkFingerprint } from './campaignCommandProjection';
 import { canWriteCampaignMarket } from './campaignHealth';
 import { bodyWithSignedContract } from './signedContractBody';
 import { asRecord, readStoredSourceRecord } from './storedSourceRecord';
@@ -506,6 +507,7 @@ export async function appendDurableAcceptContract(
           commandId: request.commandId,
           events: sequenced,
           expectedPostStateDigest: digest,
+          intentFingerprint: campaignWorkFingerprint(intent),
           sourcePrivate: buildCampaignSourcePrivateEnvelope({
             baseline: {
               sourceRecordBody: source.sourceRecordBody,

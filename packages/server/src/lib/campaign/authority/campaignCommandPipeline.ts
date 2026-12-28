@@ -76,6 +76,7 @@ import {
 import { recordFirstJournalAuthorityCommand } from './campaignAuthorityMigration';
 import {
   checkCampaignCommandProjection,
+  campaignWorkFingerprint,
   prepareCampaignCommand,
 } from './campaignCommandProjection';
 import { durableCampaignMarkerIo } from './campaignCutoverMarkerIo';
@@ -394,6 +395,29 @@ async function acknowledgeCommit(
 }
 
 /**
+ * The answer for a command id the journal already holds: a retry only when
+ * this campaign holds it, from the same author, for the same work. A batch
+ * stored without a fingerprint cannot be compared by work.
+ */
+async function answerRepeatedCommand(
+  journal: IEventJournal<ICampaignJournalEnvelope>,
+  { campaignId, commandId, authorPlayerId, intent }: ICampaignCommandRequest,
+): Promise<CampaignCommandResult> {
+  const prior = await new JournalCampaignEventStore(journal).getCommandReceipt(
+    campaignId,
+    commandId,
+  );
+  const retry =
+    prior !== null &&
+    prior.events[0]?.authorPlayerId === authorPlayerId &&
+    (prior.intentFingerprint === null ||
+      prior.intentFingerprint === campaignWorkFingerprint(intent));
+  return retry
+    ? { kind: 'duplicate', commandId }
+    : { kind: 'rejected', reason: 'command-id-reused' };
+}
+
+/**
  * Runs one command against the campaign's journal; on a SQLite journal a
  * committed batch also rewrites the campaign's saved record in the append's
  * transaction (AcceptContract rewrites it in its own).
@@ -404,6 +428,18 @@ async function acknowledgeCommit(
  * beats a generic refusal a caller would read as a fault.
  */
 export async function executeCampaignCommand(
+  deps: ICampaignCommandDeps,
+  request: ICampaignCommandRequest,
+): Promise<CampaignCommandResult> {
+  const result = await runCampaignCommand(deps, request);
+  // Every path that finds the id taken ends here, a lost race included.
+  return result.kind === 'duplicate'
+    ? answerRepeatedCommand(deps.journal, request)
+    : result;
+}
+
+/** The command itself; `duplicate` here only says the id is taken. */
+async function runCampaignCommand(
   deps: ICampaignCommandDeps,
   request: ICampaignCommandRequest,
 ): Promise<CampaignCommandResult> {
@@ -562,7 +598,7 @@ export async function executeCampaignCommand(
   // whole-envelope save built before it is refused instead of erasing it.
   const appended = await appendCampaignCommandBatch(
     deps.journal,
-    batch,
+    { ...batch, intentFingerprint: campaignWorkFingerprint(request.intent) },
     rewriteCampaignRecordAfterCommand,
     canAppendCampaignCommand,
   );

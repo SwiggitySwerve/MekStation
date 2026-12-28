@@ -408,6 +408,11 @@ function unitToDelta(
     if (!isPodRound(slot)) ammoRemaining[binId] = slot.remainingRounds;
   }
 
+  const opening = unit.structureByLocation ?? {};
+  const lostStructure =
+    sumLocationValues(structureForConstruction(structure, opening)) <
+    sumLocationValues(opening);
+
   return {
     unitId: unit.id,
     unitRef: unit.unitRef,
@@ -447,6 +452,7 @@ function unitToDelta(
       ]),
     ),
     internalsRemaining: structure,
+    ...(lostStructure && { openingStructure: opening }),
     destroyedLocations: lostLocationsByName(state?.destroyedLocations ?? []),
     destroyedComponents: (state?.destroyedEquipment ?? []).filter(
       (name) =>
