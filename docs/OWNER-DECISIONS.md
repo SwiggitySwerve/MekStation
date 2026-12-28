@@ -185,7 +185,7 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 - **Beast-mounted infantry has no Mount or Dismount.** 24 December 2026.
 - **Piloting checks are rolled after every phase, as in MegaMek.** 25 December 2026. Finished replays stay as they were.
 - **Laying charges and detonating stay hidden from the other side until they happen.** 24 December 2026.
-- **A carried-off squad is captured.** 27 December 2026, "Captured, as MegaMek". A squad swarming a unit that flees leaves the map with it, captured (`TWGameManager.java:6411-6432`). In a campaign its owner has it back only by holding the field, and the side that captured it gets what captured units already give (MekHQ `ResolveScenarioTracker.java:610-680`). Built.
+- **A carried-off squad is captured.** 27 December 2026, "Captured, as MegaMek". A squad swarming a unit that flees leaves the map with it, captured (`TWGameManager.java:6411-6432`). One on a unit that a skid or sideslip pushes off the map leaves with it too, but is not captured (`:4765-4775`), so its owner always has it back. In a campaign its owner has it back only by holding the field, and the side that captured it gets what captured units already give (MekHQ `ResolveScenarioTracker.java:610-680`). Built.
 - **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes". The later answer on [a player who steps away](#joining-and-returning) also applies.
 - **Replays and online matches draw mechs at their real size.** 22 December 2026, "yes".
 
