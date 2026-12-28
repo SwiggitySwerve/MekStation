@@ -695,4 +695,31 @@ describe('useIntentComposerMap steps', () => {
     act(() => map.current.steps.take('forward'));
     expect(map.current.steps.can.forward).toBe(false);
   });
+
+  it.each([
+    ['GO_PRONE', 1],
+    ['HULL_DOWN', 2],
+  ] as const)(
+    'runs to a hex the walk cannot pay for when %s was ordered first',
+    (posture, mpCost) => {
+      // Two levels up: 3 MP. Walking 3 leaves too little beside the posture.
+      const rise = setHex(grid, { q: 0, r: -1 }, 'clear', 2);
+      const map = plan(rise, { walkMP: 3, runMP: 5, jumpMP: 0 });
+      act(() => useGameplayStore.getState().addPostureAction(posture, mpCost));
+      expect(map.current.budgetOptions?.map(({ mode }) => mode)).toEqual([
+        MovementType.Walk,
+      ]);
+      expect(
+        map.current.envelopeHexes.some(
+          ({ hex }) => hex.q === 0 && hex.r === -1,
+        ),
+      ).toBe(true);
+      expect(map.current.steps.can.forward).toBe(true);
+      act(() => map.current.steps.take('forward'));
+      expect(map.current.lastWaypointHex).toEqual({ q: 0, r: -1 });
+      expect(map.current.budgetOptions).toContainEqual(
+        expect.objectContaining({ mode: MovementType.Run, affordable: true }),
+      );
+    },
+  );
 });

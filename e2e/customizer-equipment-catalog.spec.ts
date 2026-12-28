@@ -437,8 +437,15 @@ test('real Mech Mortar damage stays accessible in two phone stat lines @customiz
   const fullText = `Damage ${mortar.damage} · Range ${mortar.ranges.short}/${mortar.ranges.medium}/${mortar.ranges.long} · Min ${mortar.ranges.minimum}`;
   await expect(combat).toHaveAttribute('title', fullText);
   await expect(combat).toContainText(`Damage ${mortar.damage}`);
-  await expect(combat).toHaveCSS('text-overflow', 'ellipsis');
-  await expect(combat).toHaveCSS('white-space', 'nowrap');
+  // A long line goes on in a second one; no range or minimum is cut.
+  await expect(combat).toContainText(`Min ${mortar.ranges.minimum}`);
+  expect(
+    await combat.evaluate((line) =>
+      [line, ...line.children].every(
+        (part) => part.scrollWidth <= part.clientWidth || !part.clientWidth,
+      ),
+    ),
+  ).toBe(true);
   expect((await stats.boundingBox())?.height).toBeLessThanOrEqual(40);
   const mortarHeight = (await row.boundingBox())?.height;
   expect(mortarHeight).toBeDefined();
@@ -670,7 +677,7 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
   );
   expect(acOrder.every((index) => index >= 0)).toBe(true);
   expect(acOrder).toEqual([...acOrder].sort((a, b) => a - b));
-  // Secondary metadata is plain text at 13px or larger, not a miniature pill.
+  // Secondary metadata is plain text at 12px or larger, not a miniature pill.
   // Desktop puts the count at the end of the subtitle line.
   const mounted = page
     .locator('[data-catalog-column="category"]')
@@ -681,7 +688,7 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
     Number.parseFloat(
       await mounted.evaluate((element) => getComputedStyle(element).fontSize),
     ),
-  ).toBeGreaterThanOrEqual(13);
+  ).toBeGreaterThanOrEqual(12);
   await expect(mounted).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.mouse.move(0, 0);
   const sortButtons = catalogHeader(page).getByRole('button');

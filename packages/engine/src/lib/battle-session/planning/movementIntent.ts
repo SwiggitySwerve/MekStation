@@ -604,9 +604,11 @@ export function selectBudgetOptions(
       selectLedgerTotalMpForMode(state, mode) +
       implicitStandingCost +
       (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0);
-    // A drop or hull down in place has the one gait its MP gives it.
+    // A drop or hull down in place has the one gait its MP gives it. A route
+    // still to be plotted may take any.
     if (
       resolvedUnit &&
+      !context.plottingRoute &&
       inPlacePostureDraft(state) &&
       (mode === MovementType.Walk || mode === MovementType.Run) &&
       mode !==
