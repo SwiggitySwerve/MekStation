@@ -559,10 +559,11 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
   });
 
   it('retains paid stand MP when entering hull-down after standalone stand and consumes standalone stand on goProne', () => {
-    // Walk 3 biped: 2 (paid stand) + 2 (standing hull-down entry) = 4 > 3 -> rejected.
+    // 2 (paid stand) + 2 (standing hull-down entry) = 4 of the turn. Past the
+    // walk MP that is a run (MoveStep.java:2460-2540); run 3 cannot pay it.
     const walk3 = createHumanMovementSession({
-      walkMP: 3,
-      runMP: 5,
+      walkMP: 2,
+      runMP: 3,
       rollSequence: [6, 6],
     });
     makeUnitProneFacingNorth(walk3, 'p0');

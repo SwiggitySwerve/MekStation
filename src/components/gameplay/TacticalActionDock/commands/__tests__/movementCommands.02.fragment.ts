@@ -168,6 +168,8 @@ describe('movementCommands', () => {
               left_leg: { [ActuatorType.HIP]: true },
             },
           }),
+          // With 1 MP used, the run has too little left.
+          activeUnitMpSpentBeforeFall: 1,
           movementCapability: {
             walkMP: 2,
             runMP: 3,

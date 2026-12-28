@@ -1095,3 +1095,43 @@ describe('posture orders drafted in the movement composer', () => {
     expect(atlas.unit()).toMatchObject({ prone: true });
   });
 });
+
+// Hull down where the unit is costs 2 MP, and counts with the MP already used
+// against the run MP (MoveStep.java:2460-2540).
+describe('hull down drafted after a move over a mine', () => {
+  beforeEach(() => useGameplayStore.getState().reset());
+
+  it('is locked as a run once the walk MP is used up', () => {
+    const start = catalogBattle(ATLAS, 5).session.getSession().currentState
+      .units.attacker.position;
+    const atlas = movingAtlas(undefined, {
+      minefields: {
+        [`${start.q},${start.r - 1}`]: {
+          type: 'conventional',
+          damagePerLeg: 6,
+          source: 'scenario',
+        },
+      },
+    });
+    atlas.battle.load(Array(12).fill(6));
+    const { position, facing } = atlas.unit();
+    atlas.session.applyMovement(
+      'attacker',
+      { q: position.q, r: position.r - 3 },
+      facing,
+      MovementType.Walk,
+    );
+    expect(atlas.unit().movingOnAfterFall).toMatchObject({ mpSpent: 3 });
+    useGameplayStore.setState({ session: atlas.session.getSession() });
+    const from = atlas.session.getSession().events.length;
+    const intent = draft(atlas, [['HULL_DOWN', 2]]);
+
+    expect(lockable(atlas, intent)).toEqual([MovementType.Run]);
+    lockIn(intent, MovementType.Run);
+    expect(declared({ ...atlas, from })).toMatchObject({
+      movementType: MovementType.Run,
+      mpUsed: 5,
+      hullDownEntryAttempt: true,
+    });
+  });
+});

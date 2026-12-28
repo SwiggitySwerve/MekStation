@@ -167,16 +167,14 @@ const MovementHullDownCommand: ITacticalCommand = {
       ctx.movementCapability,
     );
     const heatPenalty = getHeatMovementPenalty(ctx.activeUnitHeat ?? 0);
-    const effectiveWalkMP = getMaxMP(
+    // The MP the turn used counts, and past the walk MP hull down is a run
+    // (MoveStep.java:2460-2540). An evading 'Mech has the same MP.
+    const runMP = getMaxMP(
       ctx.movementCapability,
-      MovementType.Walk,
+      MovementType.Run,
       heatPenalty,
     );
-    // An evading 'Mech is running (MoveStep.java:2256), so it has that MP.
-    const evadeMP = ctx.movementCapability.evadeBarred
-      ? 0
-      : getMaxMP(ctx.movementCapability, MovementType.Evade, heatPenalty);
-    if (Math.max(effectiveWalkMP, evadeMP) < hullDownEntryCost) {
+    if ((ctx.activeUnitMpSpentBeforeFall ?? 0) + hullDownEntryCost > runMP) {
       return {
         available: false,
         reason:

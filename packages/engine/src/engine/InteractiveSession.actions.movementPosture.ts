@@ -1,7 +1,11 @@
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { CommittedMovementValidationResult } from '@/utils/gameplay/movement/commitValidation';
 
-import { getHeatMovementPenalty } from '@/constants/heat';
+import {
+  type IEnvironmentalConditions,
+  type IUnitGameState,
+} from '@/types/gameplay';
 import {
   type Facing,
   MovementType,
@@ -12,12 +16,12 @@ import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
+import { hexEquals } from '@/utils/gameplay/hexMath';
 import {
-  getHullDownEntryCost,
-  getMaxMP,
   hullDownSupportDestroyedReason,
   isMekStyleHullDownExitCapability,
 } from '@/utils/gameplay/movement';
+import { inPlacePostureGait } from '@/utils/gameplay/movement/postureMove';
 
 export function hullDownEntryInvalidDetails(input: {
   readonly unit: IGameSession['currentState']['units'][string];
@@ -25,13 +29,14 @@ export function hullDownEntryInvalidDetails(input: {
   /** The unit goes somewhere or turns before it goes hull down. */
   readonly movesFirst: boolean;
   readonly movementType: MovementType;
+  /** The walk or run the MP of the turn makes of a hull down in place. */
+  readonly gait?: MovementType;
   readonly optionalRules?: readonly string[];
 }): string | null {
-  const evades = input.movementType === MovementType.Evade;
   if (
     !input.movesFirst &&
-    input.movementType !== MovementType.Walk &&
-    !evades
+    input.movementType !== MovementType.Evade &&
+    input.movementType !== input.gait
   ) {
     return 'Enter hull-down is a same-hex walk posture action';
   }
@@ -62,24 +67,41 @@ export function hullDownEntryInvalidDetails(input: {
     return destroyedSupportReason;
   }
 
-  const hullDownEntryCost = getHullDownEntryCost(
-    input.unit,
-    input.movementCapability,
-  );
-  const heatPenalty = getHeatMovementPenalty(input.unit.heat);
-  // An evading unit is running, so it has its running MP.
-  const allowedMP = getMaxMP(
-    input.movementCapability,
-    evades ? MovementType.Evade : MovementType.Walk,
-    heatPenalty,
-  );
-  if (allowedMP < hullDownEntryCost) {
-    return heatPenalty > 0
-      ? `Needs ${hullDownEntryCost} MP to enter hull-down after heat penalty`
-      : `Needs ${hullDownEntryCost} MP to enter hull-down`;
-  }
-
   return null;
+}
+
+/**
+ * The gait to record for a drop or hull down ordered where a 'Mech stands. A
+ * walk order stands for either: it is priced with the run MP, and the MP of the
+ * whole turn says which it was (MoveStep.java:2460-2540).
+ */
+export function orderedPostureGait(
+  input: {
+    readonly movementType: MovementType;
+    readonly to: IHexCoordinate;
+    readonly facing: Facing;
+    readonly hullDownEntryAttempt?: boolean;
+    readonly goProneAttempt?: boolean;
+  },
+  unit: IUnitGameState,
+  capability: IMovementCapability | undefined,
+  price: (movementType: MovementType) => CommittedMovementValidationResult,
+  conditions?: IEnvironmentalConditions,
+): MovementType {
+  if (
+    !capability ||
+    !(input.hullDownEntryAttempt || input.goProneAttempt) ||
+    input.movementType !== MovementType.Walk ||
+    unit.hullDown ||
+    input.facing !== unit.facing ||
+    !hexEquals(unit.position, input.to)
+  ) {
+    return input.movementType;
+  }
+  const asRun = price(MovementType.Run);
+  return asRun.valid
+    ? inPlacePostureGait(unit, capability, asRun.mpCost, conditions)
+    : input.movementType;
 }
 
 export function appendInteractiveMovementInvalid(input: {

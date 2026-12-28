@@ -476,7 +476,12 @@ function applyUnitFellEvent(
 ): void {
   const payload = event.payload as IUnitFellPayload;
   const acc = context.accumulators.get(payload.unitId);
-  if (acc) Object.assign(acc, { prone: true, hullDown: false });
+  if (!acc) return;
+  Object.assign(acc, {
+    prone: true,
+    hullDown: false,
+    facing: payload.newFacing,
+  });
 }
 
 function applyUnitStoodEvent(

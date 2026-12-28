@@ -98,7 +98,6 @@ import {
   type AltitudeDirection,
 } from '@/utils/gameplay/movement/altitudeOrder';
 import { getGoProneMpCost } from '@/utils/gameplay/movement/hullDownExit';
-import { goProneGait } from '@/utils/gameplay/movement/postureMove';
 import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
 import { type VictoryWinner } from '@/utils/gameplay/objectives/customVictory';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -864,15 +863,9 @@ export class InteractiveSession
     const unit = units[unitId];
     if (!unit || phase !== GamePhase.Movement || !canUnitGoProne(unit)) return;
     const { position, facing } = unit;
-    const capability = this.getMovementCapability(unitId);
+    // A walk order stands for the gait the MP of the turn gives it.
     const gait =
-      capability && getGoProneMpCost(unit) > 0
-        ? goProneGait(
-            unit,
-            capability,
-            this.session.config.environmentalConditions,
-          )
-        : MovementType.Stationary;
+      getGoProneMpCost(unit) > 0 ? MovementType.Walk : MovementType.Stationary;
     this.applyMovement(unitId, position, facing, gait, [position], undefined, {
       goProneAttempt: true,
     });

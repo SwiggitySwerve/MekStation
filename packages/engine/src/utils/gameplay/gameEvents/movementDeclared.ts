@@ -146,7 +146,9 @@ export function movementDeclaredPayload(
       ...conversionSteps,
       { kind, index: conversionSteps.length, at: from, mpCost },
     ],
-    hexesMoved: 0,
+    // The hexes of an order cut short earlier in the turn stay
+    // (MovePathHandler.java:1070).
+    hexesMoved: options?.hexesMoved ?? 0,
     straightHexes: 0,
     turningMpCost: 0,
     netDisplacement: 0,

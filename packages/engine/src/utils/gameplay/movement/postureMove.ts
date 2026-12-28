@@ -9,12 +9,8 @@ import {
 } from '@/types/gameplay';
 
 import { canUnitGoProne } from '../gameSessionProne';
-import {
-  isMekStyleHullDownExitCapability,
-  getGoProneMpCost,
-} from './hullDownExit';
+import { isMekStyleHullDownExitCapability } from './hullDownExit';
 import { resolveMovementCapabilityWithUnitLegProfile } from './lateralShift';
-import { mpSpentBeforeFall } from './movingOnAfterFall';
 import { getEnvironmentalMaxMP } from './validation';
 
 /**
@@ -98,12 +94,14 @@ export function goProneRefusal(order: {
 }
 
 /**
- * The gait of a drop ordered alone, from the unit's feet: a walk, or a run
- * once the walk MP is used up (MoveStep.java:2460-2540).
+ * The gait of a drop or a hull down ordered where the unit stands: a walk, or a
+ * run once `turnMp`, the MP of the whole turn, passes the walk MP
+ * (MoveStep.java:2460-2540).
  */
-export function goProneGait(
+export function inPlacePostureGait(
   unit: IUnitGameState,
   capability: IMovementCapability,
+  turnMp: number,
   conditions?: IEnvironmentalConditions,
 ): MovementType {
   const legs =
@@ -114,7 +112,5 @@ export function goProneGait(
     getHeatMovementPenalty(unit.heat),
     conditions,
   );
-  return mpSpentBeforeFall(unit) + getGoProneMpCost(unit) > walkMP
-    ? MovementType.Run
-    : MovementType.Walk;
+  return turnMp > walkMP ? MovementType.Run : MovementType.Walk;
 }

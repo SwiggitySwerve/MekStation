@@ -36,11 +36,8 @@ import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSe
 import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import {
-  getMaxMP,
   gridWithUnitOccupants,
-  getHullDownEntryCost,
   getHullDownExitCost,
-  getStandingCost,
   hasPendingStandaloneStandUp,
   movementDeclarationLockInvalidState,
   resolveRuntimeMovementCapability,
@@ -52,7 +49,10 @@ import { pendingConversionMovementCost } from '@/utils/gameplay/movement/convers
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
 import { getGoProneMpCost } from '@/utils/gameplay/movement/hullDownExit';
 import { hexesMovedSinceGearChange } from '@/utils/gameplay/movement/mixedMove';
-import { moverBeforeProne } from '@/utils/gameplay/movement/postureMove';
+import {
+  inPlacePostureGait,
+  moverBeforeProne,
+} from '@/utils/gameplay/movement/postureMove';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 import {
@@ -63,14 +63,12 @@ import {
   standsForCargo,
 } from '@/utils/gameplay/transport/cargoOrder';
 
-import {
-  commitFailedStandUpMovement,
-  inPlaceWalkHeat,
-} from './InteractiveSession.actions.failedStand';
+import { commitFailedStandUpMovement } from './InteractiveSession.actions.failedStand';
 import { lockMovementOrFlyOn } from './InteractiveSession.actions.flight';
 import {
   appendInteractiveMovementInvalid,
   hullDownEntryInvalidDetails,
+  orderedPostureGait,
 } from './InteractiveSession.actions.movementPosture';
 
 export interface IApplyMovementInput {
@@ -137,7 +135,7 @@ export function applyInteractiveSessionMovement(
 ): IGameSession {
   const unit = order.session.currentState.units[order.unitId];
   if (!unit) return order.session;
-  const input = order.cargo
+  let input = order.cargo
     ? { ...order, movementType: cargoMovementType(order, unit) }
     : order;
 
@@ -178,26 +176,38 @@ export function applyInteractiveSessionMovement(
       rawMovementCapability)
     : undefined;
   const hasJustStood = hasPendingStandaloneStandUp(input.session, input.unitId);
-  const validation = standsForCargo(input, unit)
-    ? standingOrderValidation(unit)
-    : validateCommittedMovement({
-        grid: gridWithOccupants,
-        unit,
-        to: input.to,
-        facing: input.facing,
-        movementType: input.movementType,
-        capability: movementCapability,
-        path: input.path,
-        backward: input.backward,
-        backwardHexes: input.backwardHexes,
-        standUpMode: input.standUpMode,
-        stayProne: input.stayProne,
-        hullDownEntryAttempt: input.hullDownEntryAttempt,
-        goProneAttempt: input.goProneAttempt,
-        hasJustStood,
-        environmentalConditions: input.session.config.environmentalConditions,
-        optionalRules: input.session.config.optionalRules,
-      });
+  const price = (movementType: MovementType) =>
+    standsForCargo(input, unit)
+      ? standingOrderValidation(unit)
+      : validateCommittedMovement({
+          grid: gridWithOccupants,
+          unit,
+          to: input.to,
+          facing: input.facing,
+          movementType,
+          capability: movementCapability,
+          path: input.path,
+          backward: input.backward,
+          backwardHexes: input.backwardHexes,
+          standUpMode: input.standUpMode,
+          stayProne: input.stayProne,
+          hullDownEntryAttempt: input.hullDownEntryAttempt,
+          goProneAttempt: input.goProneAttempt,
+          hasJustStood,
+          environmentalConditions: input.session.config.environmentalConditions,
+          optionalRules: input.session.config.optionalRules,
+        });
+  input = {
+    ...input,
+    movementType: orderedPostureGait(
+      input,
+      unit,
+      movementCapability,
+      price,
+      input.session.config.environmentalConditions,
+    ),
+  };
+  const validation = price(input.movementType);
 
   if (!validation.valid) {
     return appendInteractiveMovementInvalid({
@@ -283,28 +293,17 @@ export function applyInteractiveSessionMovement(
       movementCapability,
       movesFirst,
       movementType: input.movementType,
+      gait:
+        movementCapability &&
+        inPlacePostureGait(
+          unit,
+          movementCapability,
+          validation.mpCost,
+          input.session.config.environmentalConditions,
+        ),
       optionalRules: input.session.config.optionalRules,
     });
-    const priorStandingCost =
-      !movesFirst && hasJustStood && movementCapability
-        ? getStandingCost(movementCapability, 'normal')
-        : 0;
-    const hullDownEntryCost = movementCapability
-      ? getHullDownEntryCost(unit, movementCapability) + priorStandingCost
-      : 0;
-    const allowedMp = movementCapability
-      ? getMaxMP(
-          movementCapability,
-          evades ? MovementType.Evade : MovementType.Walk,
-          getHeatMovementPenalty(unit.heat),
-        )
-      : 0;
-    const combinedHullDownInvalidDetails =
-      invalidHullDownEntryDetails ??
-      (priorStandingCost > 0 && allowedMp < hullDownEntryCost
-        ? `Needs ${hullDownEntryCost} MP to stand and enter hull-down`
-        : null);
-    if (combinedHullDownInvalidDetails) {
+    if (invalidHullDownEntryDetails) {
       return appendInteractiveMovementInvalid({
         session: input.session,
         unitId: input.unitId,
@@ -312,12 +311,9 @@ export function applyInteractiveSessionMovement(
         to: input.to,
         facing: input.facing,
         movementType: input.movementType,
-        reason:
-          invalidHullDownEntryDetails === null
-            ? 'InsufficientMP'
-            : 'InvalidDestination',
-        details: combinedHullDownInvalidDetails,
-        mpCost: movesFirst ? validation.mpCost : hullDownEntryCost,
+        reason: 'InvalidDestination',
+        details: invalidHullDownEntryDetails,
+        mpCost: validation.mpCost,
         heatGenerated: 0,
       });
     }
@@ -330,14 +326,14 @@ export function applyInteractiveSessionMovement(
         from,
         from,
         unit.facing,
-        evades ? MovementType.Evade : MovementType.Walk,
-        hullDownEntryCost,
-        evades ? validation.heatGenerated : inPlaceWalkHeat(movementCapability),
+        input.movementType,
+        validation.mpCost,
+        validation.heatGenerated,
         [from],
         { hullDownEntryAttempt: true },
       );
-      // Evading is running, and a hull-down 'Mech can fall.
-      if (evades) {
+      // Running or evading, a hull-down 'Mech can fall.
+      if (input.movementType !== MovementType.Walk) {
         session = appendInteractiveMovementTerrainEffects(session, {
           grid: input.grid,
           unitId: input.unitId,
