@@ -5,7 +5,7 @@ const { buildMovementCommands, makeCtx } = H;
 describe('movementCommands', () => {
   const commands = buildMovementCommands();
 
-  it('hull down explains existing hull-down, non-Mek, and MP blockers', () => {
+  it('hull down explains existing hull-down and non-Mek blockers', () => {
     const hullDown = commands.find((c) => c.id === 'movement.hullDown')!;
 
     expect(
@@ -36,48 +36,7 @@ describe('movementCommands', () => {
       available: false,
       reason: 'Hull-down entry is only available for Mek-style movement.',
     });
-    expect(
-      hullDown.availability(
-        makeCtx({
-          activeUnitProne: false,
-          // With 1 MP used, the run has too little left.
-          activeUnitMpSpentBeforeFall: 1,
-          movementCapability: {
-            walkMP: 1,
-            runMP: 2,
-            jumpMP: 0,
-            evadeBarred: 'A unit with a hip critical cannot evade',
-          },
-        }),
-      ),
-    ).toEqual({
-      available: false,
-      reason: 'Needs 2 MP to enter hull-down.',
-    });
   });
-
-  // The MP already used counts, and past the walk MP hull down is a run
-  // (MoveStep.java:2460-2540).
-  it.each([
-    [0, true],
-    [3, true],
-    [4, false],
-  ])(
-    'offers hull down to a unit that used %i of 5 MP: %s',
-    (used, available) => {
-      const hullDown = commands.find((c) => c.id === 'movement.hullDown')!;
-
-      expect(
-        hullDown.availability(
-          makeCtx({
-            activeUnitProne: false,
-            activeUnitMpSpentBeforeFall: used,
-            movementCapability: { walkMP: 3, runMP: 5, jumpMP: 0 },
-          }),
-        ).available,
-      ).toBe(available);
-    },
-  );
 
   // An evading 'Mech is running (MoveStep.java:2256), so hull down may take its
   // running MP.

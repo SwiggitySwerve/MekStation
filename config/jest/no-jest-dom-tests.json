@@ -4256,6 +4256,7 @@
   "src/components/gameplay/__tests__/perfBudgets.test.tsx",
   "src/components/gameplay/__tests__/physicalAttackTerrain.test.ts",
   "src/components/gameplay/__tests__/physicalAttackWeaponUsageCallers.test.ts",
+  "src/components/gameplay/__tests__/postureInPlaceSurfaces.test.ts",
   "src/components/gameplay/__tests__/protoSensorForecast.test.tsx",
   "src/components/gameplay/__tests__/quadLegPresentation.parity.test.ts",
   "src/components/gameplay/__tests__/quickGameTokenTonnage.test.ts",

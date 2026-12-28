@@ -158,30 +158,15 @@ describe('movementCommands', () => {
   it('hull down explains prone actuator cost and destroyed support blockers', () => {
     const hullDown = commands.find((c) => c.id === 'movement.hullDown')!;
 
+    // MP, heat and a destroyed gyro are the battle's rules; its answer shows.
     expect(
       hullDown.availability(
         makeCtx({
           activeUnitProne: true,
-          activeUnitComponentDamage: makeComponentDamage({
-            actuatorsByLocation: {
-              right_leg: { [ActuatorType.UPPER_LEG]: true },
-              left_leg: { [ActuatorType.HIP]: true },
-            },
-          }),
-          // With 1 MP used, the run has too little left.
-          activeUnitMpSpentBeforeFall: 1,
-          movementCapability: {
-            walkMP: 2,
-            runMP: 3,
-            jumpMP: 0,
-            evadeBarred: 'A unit with a hip critical cannot evade',
-          },
+          activeUnitPostureRefusals: { hullDown: 'Going hull down costs 3 MP' },
         }),
       ),
-    ).toEqual({
-      available: false,
-      reason: 'Needs 3 MP to enter hull-down.',
-    });
+    ).toEqual({ available: false, reason: 'Going hull down costs 3 MP.' });
     expect(
       hullDown.availability(
         makeCtx({

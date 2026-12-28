@@ -3,19 +3,17 @@ import { runtimeStateUnavailableReason } from '@/lib/battle-session/planning/run
 import {
   GamePhase,
   MovementType,
+  type CommandAvailability,
   type ITacticalCommand,
 } from '@/types/gameplay';
 import {
-  getHullDownEntryCost,
   getMaxMP,
   getStandingCost,
   hullDownSupportDestroyedReason,
   isMekStyleHullDownExitCapability,
 } from '@/utils/gameplay/movement';
-import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 import { carefulStandRefusal } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { proneTurnRefusal } from '@/utils/gameplay/movement/proneTurn';
-import { destroyedGyroBlockedReason } from '@/utils/gameplay/movement/runtimeCapability';
 
 import { commitStaticAction } from './commandDescriptorHelpers';
 
@@ -127,6 +125,16 @@ const MovementCarefulStandCommand: ITacticalCommand = {
   commit: commitStaticAction('stand-careful', { mode: 'careful' }),
 };
 
+/**
+ * What the battle says of an order where the unit is (`postureInPlace.ts`): its
+ * MP, a stand-up's and heat's included, and a destroyed gyro are its rules.
+ */
+function battleAnswer(refusal: string | undefined): CommandAvailability {
+  return refusal
+    ? { available: false, reason: `${refusal}.` }
+    : { available: true };
+}
+
 const MovementHullDownCommand: ITacticalCommand = {
   id: 'movement.hullDown',
   category: 'movement',
@@ -162,28 +170,7 @@ const MovementHullDownCommand: ITacticalCommand = {
     if (destroyedSupportReason) {
       return { available: false, reason: `${destroyedSupportReason}.` };
     }
-    const hullDownEntryCost = getHullDownEntryCost(
-      entryUnit,
-      ctx.movementCapability,
-    );
-    const heatPenalty = getHeatMovementPenalty(ctx.activeUnitHeat ?? 0);
-    // The MP the turn used counts, and past the walk MP hull down is a run
-    // (MoveStep.java:2460-2540). An evading 'Mech has the same MP.
-    const runMP = getMaxMP(
-      ctx.movementCapability,
-      MovementType.Run,
-      heatPenalty,
-    );
-    if ((ctx.activeUnitMpSpentBeforeFall ?? 0) + hullDownEntryCost > runMP) {
-      return {
-        available: false,
-        reason:
-          heatPenalty > 0
-            ? `Needs ${hullDownEntryCost} MP to enter hull-down after heat penalty.`
-            : `Needs ${hullDownEntryCost} MP to enter hull-down.`,
-      };
-    }
-    return { available: true };
+    return battleAnswer(ctx.activeUnitPostureRefusals?.hullDown);
   },
   commit: commitStaticAction('hull-down'),
 };
@@ -210,20 +197,7 @@ const MovementGoProneCommand: ITacticalCommand = {
         reason: 'Go Prone is only available for Mek-style movement.',
       };
     }
-    // From hull down the drop costs no MP, so a destroyed gyro allows it.
-    const gyroLost =
-      ctx.activeUnitHullDown !== true &&
-      destroyedGyroBlockedReason(
-        {
-          prone: false,
-          componentDamage: ctx.activeUnitComponentDamage,
-          gyroType: ctx.activeUnitGyroType,
-        },
-        movementModeForPath(MovementType.Walk, ctx.movementCapability),
-        ctx.optionalRules,
-      );
-    if (gyroLost) return { available: false, reason: `${gyroLost}.` };
-    return { available: true };
+    return battleAnswer(ctx.activeUnitPostureRefusals?.goProne);
   },
   commit: commitStaticAction('go-prone'),
 };

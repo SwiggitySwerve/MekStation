@@ -58,10 +58,6 @@ import {
   getsUpForOrder,
   standUpHeatCost,
 } from '@/utils/gameplay/movement/declaredHeat';
-import {
-  getGoProneMpCost,
-  getHullDownEntryCost,
-} from '@/utils/gameplay/movement/hullDownExit';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 import {
@@ -72,6 +68,7 @@ import {
   movingOnRefusal,
   mpSpentBeforeFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { postureInPlaceAnswer } from '@/utils/gameplay/movement/postureInPlace';
 import {
   inPlacePostureGait,
   moverBeforeProne,
@@ -348,13 +345,11 @@ const CANDIDATE_MODES: readonly MovementType[] = [
 
 /**
  * The budgets a draft can be declared with. Evading is its own kind of
- * movement. Going prone, or hull down, where the unit is has one way to be
- * declared. Orders that cannot share a move have none.
+ * movement. Orders that cannot share a move have none.
  */
 function draftModes(
   state: IMovementIntentState,
   unit: IUnitGameState | undefined,
-  { capability, environmentalConditions }: IBudgetProjectionContext,
 ): readonly MovementType[] {
   if (draftRefusal(state, unit)) return [];
   if (draftsPosture(state, 'EVADE')) return [MovementType.Evade];
@@ -362,25 +357,28 @@ function draftModes(
   if (state.items.some((item) => item.kind === 'locomotion')) {
     return CANDIDATE_MODES;
   }
-  // In place the drop is free from hull down; from the feet it is a walk, or
-  // a run once the walk MP is used up.
-  const drops = draftsPosture(state, 'GO_PRONE');
-  if (drops && unit?.hullDown) return [MovementType.Stationary];
-  if (drops || draftsPosture(state, 'HULL_DOWN')) {
-    if (!unit) return [MovementType.Walk];
-    const ownMp = drops
-      ? getGoProneMpCost(unit)
-      : getHullDownEntryCost(unit, capability);
-    return [
-      inPlacePostureGait(
-        unit,
-        capability,
-        mpSpentBeforeFall(unit) + ownMp,
-        environmentalConditions,
-      ),
-    ];
+  // Where the unit is, the drop out of hull down is free. Any other drop or
+  // hull down is a walk or a run, by the MP of the turn.
+  if (draftsPosture(state, 'GO_PRONE') && unit?.hullDown) {
+    return [MovementType.Stationary];
   }
+  if (inPlacePostureDraft(state)) return [MovementType.Walk, MovementType.Run];
   return CANDIDATE_MODES;
+}
+
+/** The drop or hull down a draft orders where the unit is, if any. */
+function inPlacePostureDraft(
+  state: IMovementIntentState,
+): 'goProne' | 'hullDown' | undefined {
+  if (
+    hasGroundMovementInIntent(state) ||
+    hasStandUpPostureInLedger(state) ||
+    draftRefusal(state, undefined)
+  ) {
+    return undefined;
+  }
+  if (draftsPosture(state, 'GO_PRONE')) return 'goProne';
+  return draftsPosture(state, 'HULL_DOWN') ? 'hullDown' : undefined;
 }
 
 /**
@@ -523,8 +521,7 @@ export function selectBudgetOptions(
     ((hasLocomotion || context.plottingRoute === true) &&
       capability.backward === true);
   const options: IBudgetOption[] = [];
-  const draftFacts = { ...context, environmentalConditions };
-  for (const mode of draftModes(state, resolvedUnit, draftFacts)) {
+  for (const mode of draftModes(state, resolvedUnit)) {
     if (goesBackward && !mayMoveBackward(capability, mode)) continue;
     // A unit that stays down turns at a walk or a run, or evades.
     if (
@@ -603,14 +600,30 @@ export function selectBudgetOptions(
       (accounting.stoodEarlierInPhase || hasLocomotion)
         ? accounting.standingCost
         : 0;
+    const ledgerMp =
+      selectLedgerTotalMpForMode(state, mode) +
+      implicitStandingCost +
+      (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0);
+    // A drop or hull down in place has the one gait its MP gives it.
+    if (
+      resolvedUnit &&
+      inPlacePostureDraft(state) &&
+      (mode === MovementType.Walk || mode === MovementType.Run) &&
+      mode !==
+        inPlacePostureGait(
+          resolvedUnit,
+          effectiveCapability,
+          ledgerMp,
+          environmentalConditions,
+        )
+    ) {
+      continue;
+    }
     options.push(
       buildBudgetOption({
         mode,
         budgetMp,
-        ledgerMp:
-          selectLedgerTotalMpForMode(state, mode) +
-          implicitStandingCost +
-          (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0),
+        ledgerMp,
         jumpHexes,
         heatMode: carefulStand ? MovementType.Walk : mode,
         standingHeat:
@@ -643,7 +656,8 @@ export interface IComposedRouteCheckContext {
  * goes through the engine's own commit check (`validateCommittedMovement`,
  * called as `applyInteractiveSessionMovement` calls it). A budget Lock In
  * rejects is not affordable, and an accepted budget reports Lock In's heat.
- * Posture-only compositions, and callers without a grid, keep the ledger
+ * A drop or hull down in place is checked by the battle's own answer. Other
+ * posture-only compositions, and callers without a grid, keep the ledger
  * projection unchanged.
  */
 export function selectRouteCheckedBudgetOptions(
@@ -652,6 +666,10 @@ export function selectRouteCheckedBudgetOptions(
   routeCheck: IComposedRouteCheckContext | null,
 ): readonly IBudgetOption[] {
   const options = selectBudgetOptions(state, context);
+  const posture = inPlacePostureDraft(state);
+  if (routeCheck && posture) {
+    return checkPostureBudgets(options, context, routeCheck.grid, posture);
+  }
   if (!routeCheck || !hasGroundMovementInIntent(state)) return options;
   const { environmentalConditions, resolvedUnit, hasJustStood } =
     resolveBudgetProjectionFacts(context);
@@ -735,6 +753,32 @@ export function selectRouteCheckedBudgetOptions(
       ...forecast,
       ...(separateLanding ? { jumpLandingMp: lockIn.mpCost } : {}),
     };
+  });
+}
+
+/** A budget is affordable only if the battle records the order with its mode. */
+function checkPostureBudgets(
+  options: readonly IBudgetOption[],
+  context: IBudgetProjectionContext,
+  grid: IHexGrid,
+  order: 'goProne' | 'hullDown',
+): readonly IBudgetOption[] {
+  const { session, capability } = context;
+  const unitId = context.unitId ?? context.unit?.id;
+  if (!session || !unitId) return options;
+  return options.map((option) => {
+    if (!option.affordable) return option;
+    const answer = postureInPlaceAnswer({
+      session,
+      grid,
+      unitId,
+      capability,
+      order,
+      movementType: option.mode,
+    });
+    return answer.movementType === option.mode
+      ? option
+      : { ...option, affordable: false };
   });
 }
 

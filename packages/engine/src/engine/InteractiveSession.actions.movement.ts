@@ -50,6 +50,10 @@ import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declare
 import { getGoProneMpCost } from '@/utils/gameplay/movement/hullDownExit';
 import { hexesMovedSinceGearChange } from '@/utils/gameplay/movement/mixedMove';
 import {
+  hullDownEntryInvalidDetails,
+  orderedPostureGait,
+} from '@/utils/gameplay/movement/postureInPlace';
+import {
   inPlacePostureGait,
   moverBeforeProne,
 } from '@/utils/gameplay/movement/postureMove';
@@ -65,11 +69,7 @@ import {
 
 import { commitFailedStandUpMovement } from './InteractiveSession.actions.failedStand';
 import { lockMovementOrFlyOn } from './InteractiveSession.actions.flight';
-import {
-  appendInteractiveMovementInvalid,
-  hullDownEntryInvalidDetails,
-  orderedPostureGait,
-} from './InteractiveSession.actions.movementPosture';
+import { appendInteractiveMovementInvalid } from './InteractiveSession.actions.movementPosture';
 
 export interface IApplyMovementInput {
   readonly session: IGameSession;

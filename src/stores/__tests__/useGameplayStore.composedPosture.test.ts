@@ -41,6 +41,7 @@ import {
   createUnitFellEvent,
 } from '@/utils/gameplay/gameEvents';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
+import { postureRefusalsInPlace } from '@/utils/gameplay/movement/postureInPlace';
 import { calculateTargetEvasionModifier } from '@/utils/gameplay/toHit/movementModifiers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -1036,6 +1037,12 @@ describe('posture orders drafted in the movement composer', () => {
       activeUnitHeat: 0,
       activeUnitComponentDamage: atlas.unit().componentDamage,
       movementCapability: atlas.session.getMovementCapability('attacker')!,
+      activeUnitPostureRefusals: postureRefusalsInPlace({
+        session: atlas.session.getSession(),
+        grid: atlas.session.getGrid(),
+        unitId: 'attacker',
+        capability: atlas.session.getMovementCapability('attacker')!,
+      }),
       ...facts,
     } as ITacticalCommandContext);
 
