@@ -16,7 +16,11 @@ jest.mock('electron', () => ({
 
 import { exportUserData } from '../../services/local/dataExport';
 import { readJournal, STAGING_DIR } from '../../services/local/dataSwap';
-import { DEFAULT_DESKTOP_SETTINGS } from '../../types/BaseTypes';
+import {
+  DEFAULT_DESKTOP_SETTINGS,
+  Result,
+  ResultType,
+} from '../../types/BaseTypes';
 import { DataImport, resumeImport } from '../main.import';
 
 describe('desktop data import', () => {
@@ -24,7 +28,9 @@ describe('desktop data import', () => {
   let mine: string;
   let zip: string;
   const restart = jest.fn();
-  const applySettings = jest.fn(async () => undefined);
+  const applySettings = jest.fn(
+    async (): Promise<ResultType<void, string>> => Result.success(undefined),
+  );
   const setCookies = jest.fn(async (_: unknown) => undefined);
   const asking = {} as never;
   const release = jest.fn();
@@ -269,6 +275,22 @@ describe('desktop data import', () => {
     });
     await (await confirmAndRestart()).finishPageData(null);
     expect(units(mine)).toEqual([{ id: 'locust' }]);
+  });
+
+  it('says why imported settings were not applied, and keeps the data', async () => {
+    const after = await confirmAndRestart();
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+    applySettings.mockResolvedValueOnce(Result.error('disk is full'));
+
+    await after.finishPageData(null);
+
+    expect(logged).toHaveBeenCalledWith(
+      'Imported settings were not applied:',
+      new Error('disk is full'),
+    );
+    logged.mockRestore();
+    expect(units(mine)).toEqual([{ id: 'atlas' }]);
+    expect(await readJournal(mine)).toBeNull();
   });
 
   it('signs this app in to the solo campaigns of the file, and undoes the import when it cannot', async () => {

@@ -315,6 +315,20 @@ export function rescueFolders(): string[] {
     .map((name) => path.join(userData, name));
 }
 
+/**
+ * Gives the new app a database, as 2.1.3 leaves it before the first match. The
+ * new app makes none itself until somebody plays online.
+ */
+export function copyToUserData(database: string): void {
+  const target = path.join(userData, 'matches', MATCH_DB);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  for (const suffix of ['', '-wal']) {
+    if (fs.existsSync(database + suffix)) {
+      fs.copyFileSync(database + suffix, target + suffix);
+    }
+  }
+}
+
 /** The database the new app uses; it must be the only one in user data. */
 export function currentDatabase(): string {
   const found = fs

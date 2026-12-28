@@ -462,12 +462,13 @@ export function decide(root, changed) {
 }
 
 function changedFiles(root, base, head) {
+  // Without -z Git quotes a non-ASCII name, and then no rule matches it.
   return execFileSync(
     'git',
-    ['diff', '--name-only', '--no-renames', base, head],
+    ['diff', '--name-only', '--no-renames', '-z', base, head],
     { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   )
-    .split('\n')
+    .split('\0')
     .filter(Boolean);
 }
 

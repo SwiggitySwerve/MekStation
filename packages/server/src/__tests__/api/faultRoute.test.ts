@@ -8,7 +8,14 @@
  * the failure point: exactly one append fails, the next succeeds.
  */
 
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import handler from '@/api-routes/e2eFaultRoute';
@@ -34,6 +41,21 @@ async function send(body: object, headers: Record<string, string>) {
 }
 
 const RUN_ID = 'fault-suite-run';
+
+// The sentinel root is a relative path, and the start-up sweep deletes every
+// other run's folder in it, so this file works in a folder of its own.
+const repository = process.cwd();
+let workingFolder: string;
+
+beforeAll(() => {
+  workingFolder = mkdtempSync(join(tmpdir(), 'fault-route-'));
+  process.chdir(workingFolder);
+});
+
+afterAll(() => {
+  process.chdir(repository);
+  rmSync(workingFolder, { recursive: true, force: true });
+});
 
 /** Runs each case of the calling block in e2e mode with no fault armed. */
 function useFaultRunHooks(): void {

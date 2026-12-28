@@ -15,6 +15,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import {
   appExe,
+  copyToUserData,
   currentDatabase,
   expectReplay,
   installs,
@@ -224,7 +225,10 @@ async function expectOneNotice(exe: string): Promise<void> {
 
 async function newDatabaseExists(): Promise<void> {
   const directory = await installOld();
-  await saveOldMatch(directory, 'old-version');
+  await startApp(appExe(directory));
+  await killApp();
+  copyToUserData(oldDatabase(directory));
+  await seedMatch(directory, oldDatabase(directory), 'old-version');
   await startApp(newPortable);
   await killApp();
   await seedMatch(directory, currentDatabase(), 'new-version');
@@ -261,7 +265,8 @@ async function noOldMatches(): Promise<void> {
   await installOld();
   await update(['/S']);
   assert.deepEqual(rescueFolders(), []);
-  await expectMatches([]);
+  await startApp(appExe(newInstall().directory));
+  await killApp();
   assert.equal(olderMatchesWindows().length, 0);
 
   // Replays without a match database beside them are rescued too.

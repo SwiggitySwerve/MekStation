@@ -96,7 +96,8 @@ describe('desktop main behavior dispatch', () => {
     handleMenuCommand(menuContext({ command: 'help:about', showAboutDialog }));
 
     expect(recentFilesService.clear).toHaveBeenCalled();
-    expect(menuManager.updateRecentFiles).toHaveBeenCalledWith([]);
+    // The list announces its own change, and only once it is saved.
+    expect(menuManager.updateRecentFiles).not.toHaveBeenCalled();
     expect(mainWindow.setFullScreen).toHaveBeenCalledWith(true);
     expect(mainWindow.webContents.toggleDevTools).toHaveBeenCalled();
     expect(checkForUpdates).toHaveBeenCalled();
