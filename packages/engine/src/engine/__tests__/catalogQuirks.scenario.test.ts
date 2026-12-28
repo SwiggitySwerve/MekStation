@@ -23,6 +23,7 @@ import {
   payloads,
   reach,
 } from './catalogQuirks.test-helpers';
+import { destroySlot, duel, strike } from './meleeBattle';
 
 /** The opening initiative bonus of the attacker's side. */
 function initiativeBonus(attacker: CatalogUnitFile): number {
@@ -148,6 +149,22 @@ describe('arm quirks of a catalog unit in battle', () => {
       );
     },
   );
+
+  // PunchAttackAction.java:325-338: the bonus asks only that the punching arm
+  // was built with a hand; a destroyed one still adds its own +1.
+  it.each<[string, string | undefined, number]>([
+    ['neither hand lost', undefined, 0],
+    ['the right hand lost', 'right_arm', 0],
+    ['the left hand lost', 'left_arm', 1],
+  ])('punches left with battle fists, %s', (_name, lost, penalty) => {
+    const battle = duel('battlemechs/1-age-of-war/standard/Archer ARC-2R');
+    if (lost) destroySlot(battle, 'Hand Actuator', lost);
+
+    // Piloting 5, less 1 for the battle fist.
+    expect(strike(battle, 'punch', [], 'leftArm').declared.toHitNumber).toBe(
+      4 + penalty,
+    );
+  });
 
   it('cannot punch without arms', () => {
     expect(

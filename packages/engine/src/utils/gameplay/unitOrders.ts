@@ -124,7 +124,8 @@ function isECMOrder(order: UnitOrder): order is keyof typeof ECM_ORDER_MODES {
  * (Entity.java:14726), and a suite is not switched off under stealth armor that
  * is on or going on (ServerHelper.java:444-453). With the rule "Ghost Targets"
  * an Angel suite makes them beside its field and another suite in place of it
- * (Entity.java:14752-14762).
+ * (Entity.java:14752-14762). A squad's suite is only on or off
+ * (MiscType.java:11016,11048,11134,11169).
  */
 function mayOrderECMMode(
   { ghostTargets }: IGameState,
@@ -134,6 +135,8 @@ function mayOrderECMMode(
   const [suite] = intactECMSuites(unit);
   if (!suite || unit.shutdown) return false;
   if (mode === (unit.pendingECMMode ?? ecmSuiteMode(unit, suite))) return false;
+  if (unit.combatState?.kind === 'squad' && mode !== 'ecm' && mode !== 'off')
+    return false;
   const nova = /nova|ncews/i.test(suite.sourceEquipmentId);
   if (mode === 'eccm') return !nova;
   if (isGhostTargetMode(mode))

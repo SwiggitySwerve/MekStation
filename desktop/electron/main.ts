@@ -26,6 +26,7 @@ import {
   DEFAULT_DESKTOP_SETTINGS,
   IDesktopSettings,
   MenuCommand,
+  Result,
 } from '../types/BaseTypes';
 import {
   notifyUpdateAvailable as notifyUpdateAvailableAction,
@@ -235,7 +236,6 @@ class MekStationApp {
       checkForUpdates: () => this.checkForUpdates(),
       command,
       mainWindow: this.windows.main,
-      menuManager: this.menuManager,
       openNewWindow: () => {
         void openAppWindow(this.windowContext());
       },
@@ -367,9 +367,9 @@ class MekStationApp {
       dataImport: new DataImport({
         appOrigin: PACKAGED_APP_ORIGIN,
         appVersion: app.getVersion(),
-        applySettings: async (settings) => {
-          await this.settingsService?.setMultiple(settings);
-        },
+        applySettings: async (settings) =>
+          this.settingsService?.setMultiple(settings) ??
+          Result.error('Settings are not ready'),
         databases: () => serverDatabases(this.userDataPath),
         holdOtherWindows: (keep) => this.windows.holdOthers(keep),
         getSettings: () => this.settingsService?.getAll() ?? null,

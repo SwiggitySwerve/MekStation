@@ -1,12 +1,10 @@
 /**
- * Acknowledgement over the live socket, and the resume it buys
- * (task 5.5, design D4/D5).
+ * Acknowledgement over the live socket (task 5.5, design D4/D5).
  *
  * The module tests pin the cursor's laws. These pin the wiring: that an
  * acknowledgement arriving on a real bound socket actually persists,
  * that a socket cannot move a cursor it never authenticated for, and
- * that a later join with NO cursor picks up from the stored one instead
- * of re-reading the stream from the beginning.
+ * that a later join with NO cursor gets the whole stream again.
  */
 
 import assert from 'node:assert/strict';
@@ -170,7 +168,7 @@ describe('campaign grant acknowledgement over the socket', () => {
     expect(socket.closes).toHaveLength(0);
   });
 
-  it('resumes a later join from the stored cursor, with no cursor sent', async () => {
+  it('sends an emptied replica the whole stream after it had acknowledged', async () => {
     const { grant, token } = await issueSignedGrant(harness, {
       campaignId: CAMPAIGN_ID,
       participantId: PARTICIPANT_PLAYER,
@@ -196,11 +194,10 @@ describe('campaign grant acknowledgement over the socket', () => {
       fundsEvent(CAMPAIGN_ID, 3, 'campaign', 'pay-3'),
     );
 
-    // Reconnect knowing nothing. Before the durable cursor this replayed
-    // the entire stream; now it starts where the participant actually
-    // got to.
+    // Reconnect holding nothing: a restored or emptied device can only
+    // store a stream that starts at its first item.
     const second = await joinedSocket(grant.grantId, token);
 
-    expect(deliveredSequences(second)).toEqual([4]);
+    expect(deliveredSequences(second)).toEqual([1, 2, 3, 4]);
   });
 });

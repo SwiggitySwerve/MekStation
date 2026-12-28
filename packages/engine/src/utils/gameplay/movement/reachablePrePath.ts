@@ -27,6 +27,7 @@ import { immobileMovementRangeHex } from './immobilityProjection';
 import { clearingJamMoveRefusal } from './jamClearingMove';
 import { movementModeForPath } from './mode';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
+import { postureMoveRefusal } from './postureMove';
 import {
   insufficientMpRangeHex,
   occupiedRangeHex,
@@ -207,10 +208,15 @@ function derivePostureBlockedRangeHex(
     );
   }
 
-  if (input.unit.prone && input.standUpProjection.standUpMode === 'careful') {
-    const details = 'Careful stand consumes the movement for this turn';
+  const postureRefusal = postureMoveRefusal({
+    standUpMode: input.unit.prone
+      ? input.standUpProjection.standUpMode
+      : undefined,
+    leavesHex: true,
+  });
+  if (postureRefusal) {
     return input.withReservedProjection(
-      refusedRangeHex(input, 'InvalidDestination', details, {
+      refusedRangeHex(input, 'InvalidDestination', postureRefusal, {
         mpCost: input.reservedCost,
         path: [input.origin],
         ...input.standUpProjection,

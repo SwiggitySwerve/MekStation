@@ -5,8 +5,9 @@
  * Task 5.4 left every cursor in per-socket memory: a reconnect had to
  * supply its own, and a client that lost its cursor re-read the whole
  * stream. This records, per (campaign, grant, participant), the highest
- * per-grant delivery sequence the participant has reported APPLYING, so
- * a resume starts where the participant actually got to.
+ * per-grant delivery sequence the participant has reported APPLYING. A
+ * join does not resume from it: the replica sends its own cursor, or
+ * null when it holds nothing.
  *
  * Three things the record must never become:
  *

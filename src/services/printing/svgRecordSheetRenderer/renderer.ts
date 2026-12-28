@@ -26,6 +26,7 @@ import { renderSPASection } from './spaSection';
 import { fillStructurePips } from './structure';
 import { hideSecondCrewPanel, fixCopyrightYear } from './template';
 import { TemplateRecordSheetRenderer } from './templateRecordSheetRenderer';
+import { fitTemplateText } from './templateText';
 
 /**
  * Mech record-sheet renderer.
@@ -99,6 +100,13 @@ export class SVGRecordSheetRenderer {
     }
 
     renderEquipmentTable(svgDoc, data.equipment);
+    // Text can only be measured while the sheet is in the page.
+    this.core.mount();
+    try {
+      fitTemplateText(this.core.root, []);
+    } finally {
+      this.core.unmount();
+    }
     renderCriticalSlots(svgDoc, data.criticals);
 
     this.fillSpecialAbilities(data, nativeCrew);

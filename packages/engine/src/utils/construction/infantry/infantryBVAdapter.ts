@@ -11,10 +11,11 @@
  *     (InfantryBVCalculator.java at 48fcb2f64).
  *   - Older unit records without them use the legacy formula, with the same
  *     catalog BV per shooter.
- *   - A weapon that resolves nowhere is an `UnresolvedInfantryWeaponError`.
+ *   - A weapon that resolves nowhere, field guns included, is an
+ *     `UnresolvedInfantryWeaponError`.
  *   - Secondary weapon is optional — omitted when the state has no secondary.
- *   - Records without `fieldGunEquipment` get one synthesized ammo bin per
- *     field gun with `ammoRounds`.
+ *   - Records without `fieldGunEquipment` get the bins their saved file would
+ *     list for each gun's `ammoRounds`.
  */
 
 import type {
@@ -29,6 +30,8 @@ import {
   type IPlatoonComposition,
 } from '@/types/unit/InfantryInterfaces';
 
+import { getAmmunitionEntry } from '../equipmentBVResolver';
+import { fieldGunAmmoLines } from './fieldGuns';
 import {
   calculateInfantryBV,
   type IInfantryBVBreakdown,
@@ -43,8 +46,12 @@ import {
   infantryCatalogFacts,
   infantryCatalogState,
   infantrySourceFieldGuns,
+  unknownFieldGunLines,
 } from './infantrySourceMounts';
-import { resolveInfantryWeapon } from './infantryWeaponResolver';
+import {
+  resolveInfantryWeapon,
+  UnresolvedInfantryWeaponError,
+} from './infantryWeaponResolver';
 import { infantryMotiveForMotionType } from './libraryMappingHelpers';
 import {
   getInfantryKitDivisor,
@@ -107,42 +114,19 @@ function trooperWeapon(
 // Field gun ammo synthesis
 
 /**
- * Infer the ammo id for a field gun.
- *
- * The field-gun catalog uses canonical weapon ids (`ac5`, `lrm15`, `mg`).
- * Mech-scale ammo uses the `is-ammo-<weapon>` family — we map the gun id to
- * the conventional IS ammo id so the equipment catalog resolver can supply
- * a BV. When the resolver fails, the adapter gracefully emits a 0-BV entry.
- */
-function ammoIdForFieldGun(gunId: string): string {
-  return `isammo${gunId.replace(/[^a-z0-9]/gi, '')}`;
-}
-
-/**
- * Build `InfantryFieldGunMount[]` from store-shape field guns.
- *
- * Each field gun gets a single ammo bin (the standard 1-ton bin). The ammo
- * excessive-cap in `calculateAmmoBVPools` already handles scaling
- * when multiple guns of the same family share ammo.
+ * Build `InfantryFieldGunMount[]` from store-shape field guns, each with the
+ * bins its saved file would list, so a save and reopen keeps the value.
  */
 function adaptFieldGuns(
   guns: readonly IInfantryFieldGun[],
 ): InfantryFieldGunMount[] {
-  return guns.map((gun) => {
-    const ammoBins: InfantryFieldGunMount['ammo'] =
-      gun.ammoRounds && gun.ammoRounds > 0
-        ? [
-            {
-              id: ammoIdForFieldGun(gun.weaponId),
-              weaponTypeOverride: gun.weaponId,
-            },
-          ]
-        : [];
-    return {
-      id: gun.weaponId,
-      ammo: ammoBins,
-    };
-  });
+  return guns.map((gun) => ({
+    id: gun.weaponId,
+    ammo: fieldGunAmmoLines([gun]).map((line) => ({
+      id: getAmmunitionEntry(line.replace(/:Shots\d+#/i, ''))!.id,
+      weaponTypeOverride: gun.weaponId,
+    })),
+  }));
 }
 
 // Main adapter
@@ -166,6 +150,7 @@ export function computeInfantryBVFromState(
   } = assertValidInfantryStateBVInputs(state);
   const troopers = totalTroopers({ squads, troopersPerSquad });
   const sourced = state.bvOffense !== undefined;
+  const sourceGuns = state.bvOffense?.fieldGunEquipment;
 
   const primary = trooperWeapon(
     state.primaryWeaponId,
@@ -196,14 +181,20 @@ export function computeInfantryBVFromState(
     secondaryWeapon: secondary,
     armorKit: state.armorKit,
     hasAntiMechTraining: state.hasAntiMechTraining,
-    fieldGuns: state.bvOffense?.fieldGunEquipment
-      ? infantrySourceFieldGuns(state.bvOffense.fieldGunEquipment)
+    fieldGuns: sourceGuns
+      ? infantrySourceFieldGuns(sourceGuns)
       : adaptFieldGuns(fieldGuns),
     gunnery: options.gunnery,
     piloting: options.piloting,
   };
 
-  return calculateInfantryBV(input);
+  const breakdown = calculateInfantryBV(input);
+  // Thrown last, so reading the guns has logged the name first.
+  const [unknownGun] = unknownFieldGunLines(sourceGuns ?? []);
+  if (unknownGun) {
+    throw new UnresolvedInfantryWeaponError({ name: unknownGun });
+  }
+  return breakdown;
 }
 
 // IInfantry (handler-shape) adapter

@@ -52,6 +52,7 @@ import {
   refusePrepared,
   type PreparedSourceOutcome,
 } from './campaignAcceptContractCommand';
+import { campaignWorkFingerprint } from './campaignCommandProjection';
 import { canWriteCampaignMarket } from './campaignHealth';
 import { asRecord, readStoredSourceRecord } from './storedSourceRecord';
 
@@ -310,6 +311,7 @@ export async function appendDurableHireOffer(
           commandId: request.commandId,
           events: sequenced,
           expectedPostStateDigest: digest,
+          intentFingerprint: campaignWorkFingerprint(intent),
         }),
       };
     },

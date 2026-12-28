@@ -36,17 +36,16 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       intent.facing as Facing,
       parseMovementType(intent.movementType),
       intent.path,
-      undefined,
-      // A hull-down entry attempt carries no other order option.
-      intent.hullDownEntryAttempt
-        ? { hullDownEntryAttempt: true }
-        : {
-            backward: intent.backward,
-            backwardHexes: intent.backwardHexes,
-            shakeOffSwarm: intent.shakeOffSwarm,
-            cargo: intent.cargo,
-            stayProne: intent.stayProne,
-          },
+      intent.standUpMode,
+      {
+        backward: intent.backward,
+        backwardHexes: intent.backwardHexes,
+        shakeOffSwarm: intent.shakeOffSwarm,
+        cargo: intent.cargo,
+        stayProne: intent.stayProne,
+        hullDownEntryAttempt: intent.hullDownEntryAttempt || undefined,
+        goProneAttempt: intent.goProneAttempt,
+      },
     );
   },
   Stand: (session, intent) => {

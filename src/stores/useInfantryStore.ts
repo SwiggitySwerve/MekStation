@@ -13,7 +13,6 @@ import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions'
 import {
   InfantryMotive,
   IPlatoonComposition,
-  IInfantryFieldGun,
 } from '@/types/unit/InfantryInterfaces';
 import {
   InfantryState,
@@ -93,19 +92,10 @@ export function createInfantryStore(
           });
         };
 
-        const removeFieldGuns = (
-          matches: (gun: InfantryState['fieldGuns'][number]) => boolean,
-        ): void => {
-          setWithBV((state) => ({
-            fieldGuns: state.fieldGuns.filter((g) => !matches(g)),
-            isModified: true,
-            lastModifiedAt: Date.now(),
-          }));
-        };
-
         return {
           // Spread initial state (with seeded bvBreakdown)
           ...seededState,
+          removedFieldGuns: [],
 
           ...createUnitIdentityActions<InfantryStore>(set),
           ...createSmallUnitQuirkActions<InfantryStore>(set),
@@ -280,25 +270,13 @@ export function createInfantryStore(
           // Field Gun Actions
           // =================================================================
 
-          addFieldGun: (gun: IInfantryFieldGun) =>
-            setWithBV((state) => ({
-              fieldGuns: [
-                ...state.fieldGuns.map(normalizeInfantryFieldGun),
-                {
-                  ...normalizeInfantryFieldGun(gun),
-                  assignmentId: undefined,
-                  sourceRow: null,
-                },
-              ],
+          setFieldGuns: (guns, removed = []) =>
+            setWithBV({
+              fieldGuns: guns.map(normalizeInfantryFieldGun),
+              removedFieldGuns: removed,
               isModified: true,
               lastModifiedAt: Date.now(),
-            })),
-
-          removeFieldGun: (equipmentId: string) =>
-            removeFieldGuns((g) => g.equipmentId === equipmentId),
-
-          removeFieldGunAssignment: (assignmentId: string) =>
-            removeFieldGuns((g) => g.assignmentId === assignmentId),
+            }),
 
           removeMountedInstallation: (id: string) =>
             setWithBV((state) => {

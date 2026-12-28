@@ -406,6 +406,31 @@ describe('RecentFilesService', () => {
     });
   });
 
+  describe('when the list cannot be saved', () => {
+    it.each([
+      ['add', () => recentFilesService.add(createRecentFile('3'))],
+      ['remove', () => recentFilesService.remove('2')],
+      ['clear', () => recentFilesService.clear()],
+    ])('%s reports the failure and keeps the saved list', async (_, change) => {
+      mockLocalStorage.get.mockResolvedValue(
+        Result.success([createRecentFile('1'), createRecentFile('2')]),
+      );
+      await recentFilesService.initialize();
+      const updates = jest.fn();
+      recentFilesService.on('update', updates);
+      mockLocalStorage.set.mockResolvedValue(Result.error('disk is full'));
+
+      const result = await change();
+
+      expect(result).toEqual({ success: false, error: 'disk is full' });
+      expect(recentFilesService.list().map((file) => file.id)).toEqual([
+        '1',
+        '2',
+      ]);
+      expect(updates).not.toHaveBeenCalled();
+    });
+  });
+
   describe('cleanup', () => {
     beforeEach(async () => {
       await recentFilesService.initialize();

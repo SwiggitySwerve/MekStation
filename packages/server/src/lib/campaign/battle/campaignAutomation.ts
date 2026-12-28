@@ -194,7 +194,11 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       ...cargoAt(to),
     };
   }
-  if (holdsFireToLeave({ ...session, ...maps, grid }, unitId))
+  // `chooseAIPhysicalAttack` holds the blows itself.
+  if (
+    phase !== GamePhase.PhysicalAttack &&
+    holdsFireToLeave({ ...session, ...maps, grid }, unitId)
+  )
     return clearedJam(session, unitId) ?? pass;
   if (phase === GamePhase.WeaponAttack) {
     const bombing = chooseAIBombing(

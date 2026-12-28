@@ -743,17 +743,30 @@ describe('ServerMatchHost multiplayer hullDownEntryAttempt boundary', () => {
       /same-hex walk posture action/i,
     );
 
-    // 2. Displaced destination hex with hullDownEntryAttempt: true -> MovementInvalid, hullDown stays false.
+    // 2. A walk to another hex may end hull down (MegaMek HullDownStep).
     const moveMatch = await setupCoverMatch({
-      matchId: 'mp-hull-down-displaced-illegal',
+      matchId: 'mp-hull-down-after-move',
     });
-    await expectHullDownRefused(
-      moveMatch,
-      COVER_HEX,
-      'walk',
-      'illegal-displaced-hulldown',
-      /current hex and facing/i,
-    );
+    moveMatch.guestSocket.inbound({
+      kind: 'Intent',
+      matchId: moveMatch.matchId,
+      ts: nowIso(),
+      playerId: GUEST_PLAYER,
+      intent: toServerIntent(
+        declareMovementIntent(GUEST_PLAYER, {
+          unitId: 'opp-1',
+          to: COVER_HEX,
+          facing: Facing.South,
+          movementType: 'walk',
+          hullDownEntryAttempt: true,
+        }),
+      ),
+      intentId: 'move-then-hull-down',
+    });
+    await flushSocketQueue();
+    expect(
+      moveMatch.host.getSessionForTests().currentState.units['opp-1'],
+    ).toMatchObject({ position: COVER_HEX, hullDown: true });
 
     // 3. Non-Mek combat vehicle attempting hullDownEntryAttempt -> MovementInvalid, hullDown stays false.
     const vehicleUnit = makeMech(

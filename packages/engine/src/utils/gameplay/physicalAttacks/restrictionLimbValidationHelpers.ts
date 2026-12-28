@@ -111,15 +111,13 @@ export function selectedArmActuatorDestroyed(
 }
 
 /**
- * The actuator is destroyed, or the arm was built without it: its slots show a
- * shoulder but none by this name (ClubAttackAction.java:425-436, 532-539).
+ * The arm was built without the actuator: its slots show a shoulder but none by
+ * this name (ClubAttackAction.java:425-436, 532-539).
  */
-export function selectedArmActuatorDown(
+export function selectedArmBuiltWithout(
   input: IPhysicalAttackInput,
   actuator: ActuatorType,
 ): boolean {
-  if (selectedArmActuatorDestroyed(input, actuator)) return true;
-
   const slots =
     input.attackerCriticalSlots?.[selectedArmLocation(input)]?.map((slot) =>
       slot.componentName.toLowerCase().replace(/\([^)]*\)|[^a-z]/g, ''),
@@ -128,6 +126,17 @@ export function selectedArmActuatorDown(
   return (
     slots.some((name) => name.startsWith('shoulder')) &&
     !slots.some((name) => name.startsWith(slotName))
+  );
+}
+
+/** The actuator is destroyed, or the arm was built without it. */
+export function selectedArmActuatorDown(
+  input: IPhysicalAttackInput,
+  actuator: ActuatorType,
+): boolean {
+  return (
+    selectedArmActuatorDestroyed(input, actuator) ||
+    selectedArmBuiltWithout(input, actuator)
   );
 }
 

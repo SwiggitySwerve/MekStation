@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import type {
   IQuickReplayManifestEntry,
   IReplayManifestEntry,
@@ -9,6 +11,7 @@ import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import { scanReplayDirectory } from '../backfill-scan';
 import { readReplayIndex } from '../index-reader';
+import { resolveIndexPath } from '../index-writer';
 import { makeTmpCwd, writeIndexJson } from './backfill-scan.test-helpers';
 
 jest.mock('../backfill-scan', () => ({ scanReplayDirectory: jest.fn() }));
@@ -94,6 +97,27 @@ describe('readReplayIndex', () => {
       id: 'future-99',
       replaySource: 'lan-coop',
     });
+  });
+
+  it('leaves an entry of an unknown source as it is when it repairs the list', async () => {
+    const cwd = await makeTmpCwd();
+    const unrecorded = { ...quickFixture, bvTotal: 0 };
+    const futureVariant = {
+      ...swarmFixture,
+      id: 'future-99',
+      replaySource: 'lan-coop',
+      path: 'lan-coop/future-99.jsonl',
+      bvTotal: 0,
+    };
+    await writeIndexJson(cwd, [unrecorded, futureVariant]);
+
+    const entries = await readReplayIndex({ cwd, repairStored: true });
+
+    expect(entries.map((e) => e.id)).toEqual(['quick-1']);
+    const stored = JSON.parse(
+      await readFile(resolveIndexPath(cwd), 'utf8'),
+    ) as unknown[];
+    expect(stored).toEqual([{ ...unrecorded, bvTotal: null }, futureVariant]);
   });
 
   it('falls back to the backfill scan when replay-index.json is missing', async () => {

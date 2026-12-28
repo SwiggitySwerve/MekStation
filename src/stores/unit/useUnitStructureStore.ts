@@ -8,6 +8,7 @@ import type { MovementEnhancementType } from '@/types/construction/MovementEnhan
 import type { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import { TechBaseComponent } from '@/types/construction/TechBaseConfiguration';
+import { releaseSourceJumpJets } from '@/unit-editor/sourceJumpJets';
 import {
   modificationPatch,
   modifiedPatch,
@@ -21,6 +22,7 @@ import {
   applyDisplacement,
   getEquipmentDisplacedByCockpitChange,
 } from '@/utils/construction/displacementUtils';
+import { JUMP_JET_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
 import {
   addUnitQuirk,
   addWeaponQuirk,
@@ -110,8 +112,12 @@ export function createStructureSlice(
         if (!state.isOmni) {
           return state;
         }
+        // Jump jets stay, pod or fixed, as a stock design's locked ones do, so
+        // the jump MP stays true.
         const fixedEquipment = state.equipment.filter(
-          (eq) => !eq.isOmniPodMounted,
+          (eq) =>
+            !eq.isOmniPodMounted ||
+            JUMP_JET_EQUIPMENT_IDS.includes(eq.equipmentId),
         );
         return modifiedPatch({
           equipment: fixedEquipment,
@@ -294,16 +300,18 @@ export function createStructureSlice(
 
     setJumpMP: (jumpMP) =>
       set((state) => {
+        const released = releaseSourceJumpJets(state);
         const { equipment, jumpMP: clampedJumpMP } = applyJumpMPChange(
-          state.equipment,
+          released.equipment,
           state.tonnage,
           state.engineRating,
-          state.jumpJetType,
+          released.jumpJetType,
           jumpMP,
           state.cockpitType,
         );
 
         return modifiedPatch({
+          ...released,
           jumpMP: clampedJumpMP,
           equipment,
         });
@@ -311,8 +319,9 @@ export function createStructureSlice(
 
     setJumpJetType: (jumpJetType) =>
       set((state) => {
+        const released = releaseSourceJumpJets(state);
         const { equipment, jumpMP: clampedJumpMP } = applyJumpMPChange(
-          state.equipment,
+          released.equipment,
           state.tonnage,
           state.engineRating,
           jumpJetType,
@@ -321,6 +330,7 @@ export function createStructureSlice(
         );
 
         return modifiedPatch({
+          ...released,
           jumpJetType,
           jumpMP: clampedJumpMP,
           equipment,

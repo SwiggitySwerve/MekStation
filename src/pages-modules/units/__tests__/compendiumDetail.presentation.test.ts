@@ -34,3 +34,18 @@ it.each(['battlearmor', 'infantry'] as const)(
     );
   },
 );
+
+it("counts a vehicle's jump jets in its Jump MP", () => {
+  const unit: IUnitDetails = {
+    id: 'jumper',
+    tonnage: 30,
+    movement: { cruiseMP: 8, jumpMP: 0 },
+    equipment: [
+      { id: 'vehiclejumpjet', location: 'BODY' },
+      { id: 'vehiclejumpjet', location: 'BODY' },
+    ],
+  };
+  expect(
+    getCompendiumDetailPresentation(unit, 'vehicles').movementStats,
+  ).toContainEqual({ label: 'Jump MP', value: 2 });
+});

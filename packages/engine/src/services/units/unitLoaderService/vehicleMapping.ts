@@ -32,6 +32,7 @@ import {
   computeAllocatedVehicleArmorWeight,
   resolveSupportVehicleArmorTechRating,
 } from '@/utils/construction/vehicle/armor';
+import { isTrailerModification } from '@/utils/construction/vehicle/crew';
 import {
   computeFlankMP,
   computeStoredVehicleEngineRating,
@@ -41,6 +42,7 @@ import {
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
 import { infantryLightMGEquipmentId } from '@/utils/construction/vehicle/smallSupportWeapons';
+import { isSealingModification } from '@/utils/construction/vehicle/vehicleBVTypeModifier';
 import {
   mapVehicleInternalType,
   resolveSavedVehicleEquipmentId,
@@ -260,6 +262,12 @@ export function normalizeVehicleConfiguration(
     hasNoControlSystems: _defaultControls,
     ...configuration
   } = defaults;
+  const equipment = mapVehicleEquipment(
+    definition.equipment,
+    techBase,
+    mapTechBaseMode(definition.techBase ?? 'INNER_SPHERE'),
+    motionType === GroundMotionType.VTOL,
+  );
   return {
     ...configuration,
     structureType: mapVehicleInternalType(definition.internalType),
@@ -315,7 +323,13 @@ export function normalizeVehicleConfiguration(
       unitType === UnitType.SUPPORT_VEHICLE ? armorTechRating : undefined,
     turret: configuredTurret,
     secondaryTurret,
-    isTrailer: definition.isTrailer ?? false,
+    // The records state these two only as installed equipment.
+    hasEnvironmentalSealing: equipment.some(({ equipmentId }) =>
+      isSealingModification(equipmentId),
+    ),
+    isTrailer:
+      definition.isTrailer ??
+      equipment.some(({ equipmentId }) => isTrailerModification(equipmentId)),
     extraCrewSeats:
       unitType === UnitType.SUPPORT_VEHICLE
         ? 0
@@ -346,12 +360,7 @@ export function normalizeVehicleConfiguration(
       (tag) => definition[tag],
       unitType === UnitType.SUPPORT_VEHICLE,
     ),
-    equipment: mapVehicleEquipment(
-      definition.equipment,
-      techBase,
-      mapTechBaseMode(definition.techBase ?? 'INNER_SPHERE'),
-      motionType === GroundMotionType.VTOL,
-    ),
+    equipment,
     ...mapUnitTechBaseIdentity('vehicles', definition),
     ...carriedQuirkFacts(definition),
   };

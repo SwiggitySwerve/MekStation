@@ -59,6 +59,7 @@ function makeDelta(overrides?: Partial<IUnitCombatDelta>): IUnitCombatDelta {
     finalStatus: UnitFinalStatus.Damaged,
     armorRemaining: { CT: 10, LT: 8, RT: 8, LA: 6, RA: 6, LL: 6, RL: 6, HD: 5 },
     internalsRemaining: { ...baselineStructure },
+    openingStructure: baselineStructure,
     destroyedLocations: [],
     destroyedComponents: [],
     heatEnd: 0,
@@ -311,7 +312,6 @@ describe('classifyDamageLevel', () => {
           finalStatus: UnitFinalStatus.Intact,
           internalsRemaining: { ...baselineStructure },
         }),
-        baselineStructure,
       ),
     ).toBe(DamageLevel.Intact);
   });
@@ -331,9 +331,7 @@ describe('classifyDamageLevel', () => {
         HD: 3,
       },
     });
-    expect(classifyDamageLevel(delta, baselineStructure)).toBe(
-      DamageLevel.Light,
-    );
+    expect(classifyDamageLevel(delta)).toBe(DamageLevel.Light);
   });
 
   it('classifies MODERATE for 30–60% structure lost', () => {
@@ -351,9 +349,7 @@ describe('classifyDamageLevel', () => {
         HD: 0,
       },
     });
-    expect(classifyDamageLevel(delta, baselineStructure)).toBe(
-      DamageLevel.Moderate,
-    );
+    expect(classifyDamageLevel(delta)).toBe(DamageLevel.Moderate);
   });
 
   it('classifies HEAVY for 60–99% structure lost (Crippled)', () => {
@@ -370,9 +366,7 @@ describe('classifyDamageLevel', () => {
         HD: 0,
       },
     });
-    expect(classifyDamageLevel(delta, baselineStructure)).toBe(
-      DamageLevel.Heavy,
-    );
+    expect(classifyDamageLevel(delta)).toBe(DamageLevel.Heavy);
   });
 
   it('classifies DESTROYED when delta.destroyed is true', () => {
@@ -380,9 +374,7 @@ describe('classifyDamageLevel', () => {
       destroyed: true,
       finalStatus: UnitFinalStatus.Destroyed,
     });
-    expect(classifyDamageLevel(delta, baselineStructure)).toBe(
-      DamageLevel.Destroyed,
-    );
+    expect(classifyDamageLevel(delta)).toBe(DamageLevel.Destroyed);
   });
 
   it('classifies DESTROYED when CT is in destroyedLocations', () => {
@@ -390,9 +382,7 @@ describe('classifyDamageLevel', () => {
       destroyedLocations: ['CT'],
       finalStatus: UnitFinalStatus.Destroyed,
     });
-    expect(classifyDamageLevel(delta, baselineStructure)).toBe(
-      DamageLevel.Destroyed,
-    );
+    expect(classifyDamageLevel(delta)).toBe(DamageLevel.Destroyed);
   });
 });
 

@@ -767,6 +767,51 @@ describe('G6: Trusted assigned-pilot SPA projection into combat launches', () =>
     expect(directSession.units[0]?.abilities).toEqual(['sniper']);
   });
 
+  it('starts a skirmish played without Edge with no Edge points', async () => {
+    let launchedSession: InteractiveSession | undefined;
+    const { result } = renderHook(() =>
+      usePreBattleSkirmish({
+        encounter: makeEncounter(),
+        router: { push: jest.fn(async () => true) } as unknown as NextRouter,
+        setInteractiveSession: (session) => {
+          launchedSession = session;
+        },
+        showToast: jest.fn(),
+        seedOverride: 99,
+      }),
+    );
+    const atlasSelection = {
+      unitId: 'atlas-as7-d',
+      designation: 'Atlas AS7-D',
+      tonnage: 100,
+      bv: 1897,
+      pilot: {
+        pilotId: 'p-edge',
+        callsign: 'Edge',
+        gunnery: 4,
+        piloting: 5,
+        abilities: ['edge_when_headhit'],
+      },
+    };
+
+    await act(async () =>
+      result.current.launchSkirmish({
+        encounterId: 'enc-edge-off',
+        mapRadius: 5,
+        terrainPreset: TerrainPreset.Clear,
+        player: { units: [atlasSelection] },
+        opponent: { units: [atlasSelection] },
+        turnLimit: 10,
+        optionalRules: ['edge_off'],
+      }),
+    );
+
+    const session = launchedSession!.getSession();
+    expect(
+      session.currentState.units[session.units[0].id].edgePointsRemaining,
+    ).toBeUndefined();
+  });
+
   it('projects trusted assigned pilot SPAs in buildGameUnitsFromEncounter', () => {
     const playerForce = makeForce('force-p', [
       { unitId: 'atlas-as7-d', pilotId: 'pilot-enc' },

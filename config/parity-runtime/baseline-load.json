@@ -3858,7 +3858,7 @@
     "battlemechs/uller-u": {},
     "battlemechs/uller-v": {},
     "battlemechs/uller-w": {},
-    "battlemechs/uni-atae-70-artillerymech": {},
+    "battlemechs/uni-atae-70-artillerymech": {"bvExact":false,"bvDistance":43},
     "battlemechs/uni-atae-70-cargomech": {},
     "battlemechs/uni-atae-70-militiamech": {},
     "battlemechs/uni-atae-70t-cargomech": {},

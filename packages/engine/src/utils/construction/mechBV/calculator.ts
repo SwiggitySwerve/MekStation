@@ -36,7 +36,6 @@ import {
   getArmorBAR,
   mapArmorType,
 } from '../validate-bv-unit-derived';
-import { KNOWN_HD_GYRO_UNITS } from '../validate-bv-unit-overrides';
 import { resolveWeaponForUnit } from '../validate-bv-weapon-resolution';
 import { deriveMechArmorSections, patchworkArmorTypes } from './armorInputs';
 import { buildMechBVOffensiveInputs } from './weaponInputs';
@@ -67,11 +66,9 @@ export function calculateUnitBV(
   // Interface Cockpit: no gyro, so gyro BV = 0
   if (cs.detectedInterfaceCockpit) gyroType = 'none';
 
-  // Override gyro type from crit-based detection and known HD gyro unit list
-  if (gyroType !== 'none') {
-    if (unitId && KNOWN_HD_GYRO_UNITS.has(unitId)) gyroType = 'heavy-duty';
-    else if (cs.detectedGyroType) gyroType = cs.detectedGyroType;
-  }
+  // Override gyro type from crit-based detection
+  if (gyroType !== 'none' && cs.detectedGyroType)
+    gyroType = cs.detectedGyroType;
 
   const armorType = cs.detectedArmorType || mapArmorType(unit.armor.type);
   const { effectiveHSCount, heatDiss, bvWalk, runMP, jumpMP, jumpHeatMP } =

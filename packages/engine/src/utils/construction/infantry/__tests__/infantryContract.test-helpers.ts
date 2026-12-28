@@ -106,7 +106,7 @@ export function saveAndStripWrappers(state: InfantryState): IUnitContract {
  *   `customArmorDamageDivisor`, `customArmorName`, `armorFlags`,
  *   `prostheticEnhancements`, `prostheticEnhancementCounts`, `disposableWeapon`,
  *   `srmMunition`, `manualMPOverride`) did not exist on `smallUnitEditor`.
- * - `fieldGuns` mapped only the 13-entry `FIELD_GUN_CATALOG` without
+ * - `fieldGuns` mapped only the 13 guns the editor then offered, without
  *   `assignmentId` or `sourceRow` (non-catalog artillery/guns mapped to `[]`).
  * - `augmentationType` was `source.augmentations?.join(', ')` (`""` when `[]`).
  */

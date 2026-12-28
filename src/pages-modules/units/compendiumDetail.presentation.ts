@@ -1,6 +1,8 @@
 import type { IArmorConfig, IUnitDetails } from '@/types/pages';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
+import { getEditorVehicleJumpMP } from '@/utils/construction/vehicle/vehicleBVMovement';
+
 export interface IDetailMovementStat {
   readonly label: string;
   readonly value: number | undefined;
@@ -25,7 +27,15 @@ export function getCompendiumDetailPresentation(
         movementStats: [
           { label: 'Cruise MP', value: movement?.cruiseMP },
           { label: 'Flank MP', value: movement?.flankMP },
-          { label: 'Jump MP', value: movement?.jumpMP },
+          {
+            label: 'Jump MP',
+            value: getEditorVehicleJumpMP({
+              jumpMP: movement?.jumpMP,
+              equipment: (unit.equipment ?? []).map(({ id }) => ({
+                equipmentId: id,
+              })),
+            }),
+          },
         ],
       };
     case 'aerospace':

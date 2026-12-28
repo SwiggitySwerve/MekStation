@@ -9,6 +9,8 @@ import {
   defaultCatalogAmmoLookup,
 } from '@/simulation/runner/UnitHydrationAmmo';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
+import { GameEventType } from '@/types/gameplay';
+import { getTotalAmmo } from '@/utils/gameplay/ammoTracking/state';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import { applyCriticalHitEffect } from '@/utils/gameplay/criticalHitResolution/effects';
 import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
@@ -152,4 +154,34 @@ it('recognizes every ammunition slot in the catalog and nothing else', () => {
       ),
     ].sort(),
   ).toEqual(WITHOUT_CATALOG_RECORD);
+});
+
+describe('compact Narc rounds of a catalog battle armor squad', () => {
+  const SQUAD =
+    'battlearmor/Grenadier Battle Armor (Hunter-Killer) [NARC](Sqd4)';
+
+  it('gives each trooper three shots of their own launcher', () => {
+    const battle = catalogBattle(SQUAD, 2);
+    const launchers = battle.attacker.weapons
+      .filter(({ name }) => name === 'Narc (Compact)')
+      .map(({ id }) => id);
+    const left = () => {
+      const unit = battle.session.getSession().currentState.units.attacker;
+      return launchers.map((id) =>
+        getTotalAmmo(unit.ammoState ?? {}, 'Narc (Compact)', id),
+      );
+    };
+    expect(left()).toEqual([3, 3, 3, 3]);
+
+    for (const after of [2, 1, 0]) {
+      battle.fire([launchers[0]], [1, 1]);
+      expect(left()).toEqual([after, 3, 3, 3]);
+      battle.nextWeaponPhase();
+    }
+    // The other troopers' rounds are not this launcher's to fire.
+    const { events } = battle.fire([launchers[0]], [1, 1]);
+    expect(
+      events.filter(({ type }) => type === GameEventType.AttackDeclared),
+    ).toEqual([]);
+  });
 });

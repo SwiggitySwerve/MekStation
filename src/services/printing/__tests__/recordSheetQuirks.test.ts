@@ -69,7 +69,7 @@ const notesTemplate = svg(
 );
 const mechTemplate = svg(
   756,
-  `<g transform="translate(231.366,69.857)"><rect id="fluffSinglePilot" x="0" y="88" width="144.60001" height="213.14301"/><g transform="translate(3,18)"><rect id="spas0" x="0" y="52" width="142.60001" height="13.5"/></g></g><text id="type"/><text id="bv"/>`,
+  `<g transform="translate(231.366,69.857)"><rect id="fluffSinglePilot" x="0" y="88" width="144.60001" height="213.14301"/><g transform="translate(3,18)"><rect id="spas0" x="0" y="52" width="142.60001" height="13.5"/></g></g><text id="type"/><text id="bv"/><rect id="inventory" x="3" y="87.5" width="216.4" height="185.6"/>`,
 );
 
 function svg(height: number, body: string): string {

@@ -29,8 +29,10 @@ export function computeSupportTransportWeights(
     const [, amount, , , platoon, , flags] = parts;
     if (type === 'battlearmorhandles - troopers') continue; // BLKFile ignores it, including sentinel -1
     const capacity = Number(amount);
-    if (!Number.isFinite(capacity) || capacity < 0)
-      throw new Error(`Invalid support transporter: ${raw}`);
+    if (!Number.isFinite(capacity) || capacity < 0) {
+      unresolved.push(raw);
+      continue;
+    }
     let weight: number;
     // Quarters classes keep source tons, not berth counts (constructors :66-67).
     if (

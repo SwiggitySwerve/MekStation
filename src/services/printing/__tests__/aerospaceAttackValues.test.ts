@@ -43,7 +43,7 @@ it('an aircraft prints attack values by range, Artemis in its own location', () 
     `<svg xmlns="${SVG_NS}"><rect id="inventory" x="0" y="0" width="216" height="185"/></svg>`,
     'image/svg+xml',
   );
-  renderEquipmentTable(doc, data.equipment, { fitAll: true });
+  renderEquipmentTable(doc, data.equipment);
   const printed = [...doc.querySelectorAll('text')].map((t) => t.textContent);
   expect(printed).toEqual(expect.arrayContaining(['SRV', 'MRV', 'LRV', 'ERV']));
   expect(printed).not.toContain('Dmg');

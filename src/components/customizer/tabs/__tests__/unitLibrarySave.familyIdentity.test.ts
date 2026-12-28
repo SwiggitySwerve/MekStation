@@ -252,8 +252,7 @@ const EDIT_CASES: ReadonlyArray<{
     expected: (rows) => replaceOne(rows, 'is-ba-ecm|BODY|Squad||'),
   },
   {
-    // The editor removes field guns by weapon type (InfantryFieldGunsTab); a
-    // single gun of three identical ones cannot be removed alone.
+    // Every gun is taken away, as a gun count of zero does.
     family: 'infantry',
     id: 'clan-field-gun-point-motorized-ac5-basic',
     edit: 'removes the AC/5 field guns',
@@ -264,7 +263,7 @@ const EDIT_CASES: ReadonlyArray<{
         'ac5',
         'ac5',
       ]);
-      state.removeFieldGun('ac5');
+      state.setFieldGuns([]);
     },
     expected: (rows) => rows.filter((row) => !row.includes('|FIELD_GUNS|')),
   },

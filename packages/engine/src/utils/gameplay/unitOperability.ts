@@ -2,7 +2,7 @@ import { GamePhase, type IUnitGameState } from '@/types/gameplay';
 
 import { aircraftSitsOut } from './aerospace/flightStatus';
 import { swarmSitsOutPhase } from './battlearmor/swarm';
-import { chainWhipSitsOutPhase } from './chainWhipHold';
+import { grappleSitsOutPhase } from './chainWhipHold';
 import { demolitionSitsOutPhase } from './demolitionState';
 import { clearingTakesAttacks } from './movement/jamClearingMove';
 
@@ -125,7 +125,7 @@ export function isPhaseActivationEligible(
     ) &&
     !swarmSitsOutPhase(unit, phase) &&
     !demolitionSitsOutPhase(unit, phase) &&
-    !chainWhipSitsOutPhase(unit, phase) &&
+    !grappleSitsOutPhase(unit, phase) &&
     !aircraftSitsOut(unit, phase),
   );
 }

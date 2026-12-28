@@ -11,6 +11,7 @@ import { isBombBayName } from '@/utils/construction/aerospace/bombBays';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 
 import { resolveAerospaceStructuralIntegrity } from '../../conversion/BlkParserService.helpers';
+import { BlkProjectionError } from '../importBLKDefinition.helpers';
 import {
   mapLocationEquipment,
   getRawTagString,
@@ -83,7 +84,7 @@ export function parseAerospaceBasics(
     const raw = getRawTagString(document.rawTags, key);
     const code = Number(raw);
     if (!raw?.trim() || !Number.isInteger(code))
-      throw new TypeError(`Invalid aerospace armor type: ${key}`);
+      throw new BlkProjectionError(`Invalid aerospace armor type: ${key}`);
     armorTypeByArc[key.slice(0, -11).toUpperCase().replace(/ /g, '_')] = code;
   }
 

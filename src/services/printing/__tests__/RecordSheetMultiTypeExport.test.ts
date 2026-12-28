@@ -222,7 +222,7 @@ describe('multi-type record sheet export', () => {
     expect(data.armorKit).toBe('Flak');
     expect(data.primaryWeapon.name).toBe('Rifle');
     expect(data.secondaryWeapons[0]?.name).toBe('SRM Launcher');
-    expect(data.fieldGun?.count).toBe(4);
+    expect(data.fieldGuns).toMatchObject([{ count: 4 }]);
     expect(data.antiMechTraining).toBe(true);
     expect(RecordSheetDataSchema.safeParse(data).success).toBe(true);
 

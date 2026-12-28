@@ -115,6 +115,38 @@ describe('force controls through the API', () => {
     expect(copy.assignments[2].unitId).toBe('atlas-as7-d');
   });
 
+  it.each(['created', 'copied'])(
+    'keeps a force %s while the first list is still on its way',
+    async (how) => {
+      const source = await newForce();
+      let release = () => {};
+      const slow = new Promise<void>((resolve) => (release = resolve));
+      let held = false;
+      global.fetch = (async (input: string, init?: RequestInit) => {
+        const response = await appFetch(input, init);
+        // The first list is read now and answers only after the change.
+        if (!held && !init?.method) {
+          held = true;
+          await slow;
+        }
+        return response;
+      }) as typeof fetch;
+      const opening = store().loadForces();
+
+      const id =
+        how === 'created'
+          ? await store().createForce({
+              name: 'Bravo',
+              forceType: ForceType.Lance,
+            })
+          : await store().cloneForce(source.id, 'Bravo');
+      release();
+      await opening;
+
+      expect(store().getForce(id!)?.name).toBe('Bravo');
+    },
+  );
+
   it('warns when a force holds more than its type normally does', async () => {
     const force = await newForce(ForceType.Star);
     for (const slot of force.assignments) {

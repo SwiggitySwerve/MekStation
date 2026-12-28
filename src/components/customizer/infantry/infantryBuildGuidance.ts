@@ -28,11 +28,6 @@ import {
   isInfantryArmorKitAvailable,
 } from './InfantryBuildTab.logic';
 
-export interface IInfantryGuidanceContext {
-  /** The Field Guns tab is shown only for motives that may crew guns. */
-  readonly fieldGunsTabVisible: boolean;
-}
-
 const field = (
   tabId: string,
   tabLabel: string,
@@ -101,7 +96,6 @@ function issues(
 
 export function getInfantryBuildGuidance(
   state: InfantryState,
-  context: IInfantryGuidanceContext,
 ): IFamilyBuildIssue[] {
   const motive = state.infantryMotive;
   const troopers = calculatePlatoonStrength(state);
@@ -151,15 +145,12 @@ export function getInfantryBuildGuidance(
       'Choose a weapon this motive can carry.',
     ),
     ...issues(
-      validateFieldGuns(motive, troopers, state.fieldGuns),
+      validateFieldGuns(troopers, state.fieldGuns),
       'error',
       'VAL-INF-FIELD-GUN',
       ValidationCategory.EQUIPMENT,
-      // A hidden tab cannot take the user anywhere; the motive can.
-      context.fieldGunsTabVisible
-        ? INFANTRY_FIELDS.fieldGuns
-        : INFANTRY_FIELDS.motive,
-      'Adjust the field guns or the motive.',
+      INFANTRY_FIELDS.fieldGuns,
+      'Adjust the field guns or the platoon size.',
     ),
     ...issues(
       validateAntiMechTraining(motive, state.hasAntiMechTraining),

@@ -99,6 +99,9 @@ export function useServerOrders(
             ? { backwardHexes: [...move.backwardHexes] }
             : {}),
           ...(move.stayProne ? { stayProne: true } : {}),
+          ...(move.standUpMode ? { standUpMode: move.standUpMode } : {}),
+          ...(move.hullDownEntryAttempt ? { hullDownEntryAttempt: true } : {}),
+          ...(move.goProneAttempt ? { goProneAttempt: true } : {}),
           ...extraOrder(order),
         });
       },

@@ -37,6 +37,7 @@ import {
 } from './costContext';
 import { buildMovementEventPath } from './eventPath';
 import { groundTurnRulesForUnit } from './groundTurnRules';
+import { getHullDownEntryCost } from './hullDownExit';
 import { clearingJamMoveRefusal } from './jamClearingMove';
 import {
   lateralShiftUnitContextForUnit,
@@ -44,6 +45,8 @@ import {
 } from './lateralShift';
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
+import { mpSpentBeforeFall } from './movingOnAfterFall';
+import { postureMoveRefusal } from './postureMove';
 import { validateProneTurn } from './proneTurn';
 import { projectMovementRangeHexForDestination } from './reachableDestination';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
@@ -66,6 +69,10 @@ export interface ICommittedMovementValidationInput {
   readonly standUpMode?: StandUpMode;
   /** A prone unit turns in its hex and does not get up (`proneTurn.ts`). */
   readonly stayProne?: boolean;
+  /** The 'Mech goes hull down where the move ends. */
+  readonly hullDownEntryAttempt?: boolean;
+  /** The hull-down 'Mech goes prone. */
+  readonly goProneAttempt?: boolean;
   /**
    * True when the unit already completed a standalone successful stand-up
    * (`UnitStood`) in the current Movement phase and has not yet consumed it.
@@ -102,9 +109,57 @@ export type CommittedMovementValidationResult =
 /**
  * Validate a movement declaration at commit time and return the host-
  * authoritative MP, heat, and event path. Callers should pass a grid whose
- * occupant ids already reflect live unit state.
+ * occupant ids already reflect live unit state. A move that goes somewhere or
+ * turns before going hull down also pays for the hull down.
  */
 export function validateCommittedMovement(
+  input: ICommittedMovementValidationInput,
+): CommittedMovementValidationResult {
+  const move = validateMove(input);
+  const staysPut =
+    hexEquals(input.unit.position, input.to) &&
+    input.facing === input.unit.facing;
+  if (!input.hullDownEntryAttempt || staysPut || !move.valid) return move;
+  return withHullDownAfterMove(input, move);
+}
+
+/**
+ * MegaMek 48fcb2f64: a 'Mech that has moved on its feet pays 2 MP to go hull
+ * down (HullDownStep.java:94), and a jump cannot end that way
+ * (MoveStep.java:2276-2285).
+ */
+function withHullDownAfterMove(
+  input: ICommittedMovementValidationInput,
+  move: CommittedMovementValidationResult & { readonly valid: true },
+): CommittedMovementValidationResult {
+  const context = buildCommittedMovementContext(input);
+  if (!context || input.movementType === MovementType.Jump) {
+    return {
+      valid: false,
+      reason: 'InvalidDestination',
+      details: 'A jump cannot end hull down',
+    };
+  }
+  const mpCost =
+    move.mpCost +
+    getHullDownEntryCost(
+      { ...input.unit, prone: false, hullDown: false },
+      context.movementCapability,
+    );
+  if (mpCost + mpSpentBeforeFall(input.unit) > context.maxCost) {
+    return {
+      valid: false,
+      reason: 'InsufficientMP',
+      details: `Moving and going hull down costs ${mpCost} MP`,
+      mpCost,
+      heatGenerated: move.heatGenerated,
+    };
+  }
+  return { ...move, mpCost };
+}
+
+/** The move itself, without any hull down that ends it. */
+function validateMove(
   input: ICommittedMovementValidationInput,
 ): CommittedMovementValidationResult {
   const from = input.unit.position;
@@ -125,7 +180,7 @@ export function validateCommittedMovement(
         details: 'A unit moves backwards at walking speed only',
       };
     }
-    const planned = validateCommittedMovement({
+    const planned = validateMove({
       ...input,
       backward: false,
       unit: backwardMover(input.unit),
@@ -146,15 +201,20 @@ export function validateCommittedMovement(
     };
   }
 
-  if (
-    input.unit.prone &&
-    context.standUpMode === 'careful' &&
-    !hexEquals(from, input.to)
-  ) {
+  const leavesHex = !hexEquals(from, input.to);
+  const postureRefusal = postureMoveRefusal({
+    standUpMode: input.unit.prone ? context.standUpMode : undefined,
+    goProneAttempt: input.goProneAttempt,
+    hullDownEntryAttempt: input.hullDownEntryAttempt,
+    evades: input.movementType === MovementType.Evade,
+    leavesHex,
+    turns: !leavesHex && input.facing !== input.unit.facing,
+  });
+  if (postureRefusal) {
     return {
       valid: false,
       reason: 'InvalidDestination',
-      details: 'Careful stand consumes the movement for this turn',
+      details: postureRefusal,
       mpCost: context.reservedCost,
       heatGenerated: 0,
     };
@@ -302,7 +362,7 @@ function validateGearedMovement(
   }
   return gears.kind === 'mixed'
     ? validateMixedMovement(rest, gears.backwardHexes)
-    : validateCommittedMovement({
+    : validateMove({
         ...rest,
         backward: gears.kind === 'backward',
       });

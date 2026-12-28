@@ -24,6 +24,7 @@ import {
   REMOVE_LAST_WAYPOINT_KEY,
 } from '@/components/gameplay/help/tacticalShortcuts';
 import {
+  draftRefusal,
   selectIntentWithoutSameHexTurn,
   type IBudgetProjectionContext,
 } from '@/lib/battle-session/planning/movementIntent';
@@ -237,10 +238,18 @@ export function useIntentComposerMap({
       ...inputs,
       intent: movementIntent,
     });
-    const routing =
-      routingIntent === movementIntent
+    // A draft refused as it stands may still take the route that lifts it;
+    // conversely, an order that forbids leaving the hex (Careful Stand,
+    // Go Prone) projects no reachable route hexes.
+    const routing = draftRefusal(routingIntent, true)
+      ? []
+      : routingIntent === movementIntent && options.length > 0
         ? options
-        : selectIntentBudgetOptions({ ...inputs, intent: routingIntent });
+        : selectIntentBudgetOptions({
+            ...inputs,
+            budgetContext: { ...budgetContext, plottingRoute: true },
+            intent: routingIntent,
+          });
     return {
       budgetOptions: options,
       affordableBudgets: routing.filter((budget) => budget.affordable),

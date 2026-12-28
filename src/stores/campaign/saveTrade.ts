@@ -5,6 +5,7 @@
  */
 import type { ICommandActionResult } from './campaignCommandActions';
 
+import { logAction } from './campaignActionLog';
 import { hireCandidate } from './campaignCommandActions';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { saveBeforeTrade } from './saveBeforeTrade';
@@ -64,12 +65,21 @@ export async function saveTrade<R extends ICommandActionResult>(
   };
 }
 
-/** Hire from the market. The recruit gets a pilot record once that is saved. */
+/**
+ * Hire from the market. The hire is logged, and the recruit gets a pilot
+ * record, once it is saved.
+ */
 export async function hireFromMarket(
   offerId: string,
 ): Promise<ICommandActionResult> {
-  const result = await saveTrade(() => hireCandidate(offerId));
-  // A mission launch tries again if it fails.
-  if (result.applied) void syncCampaignPilotRecords();
+  const entries: Parameters<typeof logAction>[0][] = [];
+  const result = await saveTrade(() =>
+    hireCandidate(offerId, (entry) => entries.push(entry)),
+  );
+  if (result.applied) {
+    entries.forEach(logAction);
+    // A mission launch tries again if it fails.
+    void syncCampaignPilotRecords();
+  }
   return result;
 }

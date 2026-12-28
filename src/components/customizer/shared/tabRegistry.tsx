@@ -64,7 +64,6 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { AerospaceState } from '@/unit-editor/aerospaceState';
 import { InfantryState } from '@/unit-editor/infantryState';
-import { FIELD_GUN_ALLOWED_MOTIVES } from '@/utils/construction/infantry/platoonComposition';
 
 import { TabSpec } from './TabSpec';
 
@@ -349,8 +348,6 @@ export const INFANTRY_TABS: TabSpec<InfantryVisibilityState>[] = [
     label: 'Field Guns',
     icon: <AppIcon name="cannon" size="inline" />,
     component: InfantryFieldGunsTab,
-    // Only Foot and Motorized platoons can deploy field guns
-    visibleWhen: (s) => FIELD_GUN_ALLOWED_MOTIVES.has(s.infantryMotive),
   },
   {
     id: 'specialization',

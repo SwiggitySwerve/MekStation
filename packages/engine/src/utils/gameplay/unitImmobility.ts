@@ -1,6 +1,6 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
-import { isHeldByChainWhip } from './chainWhipHold';
+import { chainWhipPartnerId, isHeldInGrapple } from './chainWhipHold';
 import { legDamage } from './legDamage';
 
 export function representedUnitImmobileReason(
@@ -37,14 +37,17 @@ export function isRepresentedUnitImmobile(
 }
 
 /**
- * Why a unit may not move. A chain whip holds a unit in place without making
- * it immobile to whoever shoots it (Mek.java:6251-6261).
+ * Why a unit may not move. A grapple holds a unit in place without making it
+ * immobile to whoever shoots it (Mek.java:6250-6259).
  */
 export function representedUnitMoveRefusal(
   unit: IUnitGameState | undefined,
 ): string | null {
-  return (
-    representedUnitImmobileReason(unit) ??
-    (unit && isHeldByChainWhip(unit) ? 'Held by a chain whip' : null)
-  );
+  const held =
+    unit && isHeldInGrapple(unit)
+      ? chainWhipPartnerId(unit) === undefined
+        ? 'Held in a grapple'
+        : 'Held by a chain whip'
+      : null;
+  return representedUnitImmobileReason(unit) ?? held;
 }

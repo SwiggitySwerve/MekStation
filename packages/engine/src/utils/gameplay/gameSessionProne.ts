@@ -1,7 +1,7 @@
 import { GamePhase, GameStatus, type IGameSession } from '@/types/gameplay';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 
-import { isHeldByChainWhip } from './chainWhipHold';
+import { isHeldInGrapple } from './chainWhipHold';
 import {
   createGoProneMovementDeclaredEvent,
   createMovementLockedEvent,
@@ -19,7 +19,7 @@ export function canUnitGoProne(
     | 'isChainWhipGrappled'
   >,
 ): boolean {
-  if (isHeldByChainWhip(unit)) return false;
+  if (isHeldInGrapple(unit)) return false;
   if (unit.prone === true) return false;
   if (unit.isStuck === true) return false;
   return unit.unitType === undefined || isMechUnit({ unitType: unit.unitType });

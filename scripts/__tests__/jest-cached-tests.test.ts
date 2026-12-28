@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
 type Run = {
   exitCode: number;
-  results: Map<string, 'passed' | 'failed'>;
+  results: Map<string, 'passed' | 'failed' | 'focused'>;
   explained?: boolean;
 };
 type Keyed = {
@@ -1212,14 +1212,17 @@ describe('runCached', () => {
     const root = makeRepo(repo);
     const storeDir = path.join(root, '.cache');
     const calls: string[][] = [];
-    const outcome = new Map<string, 'passed' | 'failed'>();
+    const outcome = new Map<string, 'passed' | 'failed' | 'focused'>();
+    // Files that get no result line from Jest.
+    const silent = new Set<string>();
     // Jest can report every suite as passed and still exit non-zero (obsolete
     // snapshot under --ci, coverage threshold); `forceExit` simulates that.
     const knobs = { forceExit: null as number | null, explained: false };
     const execute = async (run: string[]): Promise<Run> => {
       calls.push(run);
-      const results = new Map<string, 'passed' | 'failed'>();
-      for (const file of run) results.set(file, outcome.get(file) ?? 'passed');
+      const results = new Map<string, 'passed' | 'failed' | 'focused'>();
+      for (const file of run)
+        if (!silent.has(file)) results.set(file, outcome.get(file) ?? 'passed');
       const failed = [...results.values()].includes('failed');
       return {
         exitCode: knobs.forceExit ?? (failed ? 1 : 0),
@@ -1250,7 +1253,7 @@ describe('runCached', () => {
         verifyHits: overrides.verifyHits ?? 0,
         seed: overrides.seed ?? 's',
       });
-    return { root, calls, outcome, knobs, go };
+    return { root, calls, outcome, silent, knobs, go };
   }
 
   it('skips every file on a second identical run', async () => {
@@ -1335,6 +1338,32 @@ describe('runCached', () => {
     expect(recorded).toMatchObject({ hits: 0, executed: 3 });
     expect(calls).toHaveLength(2);
     expect(await go()).toMatchObject({ hits: 3, executed: 0 });
+  });
+
+  it('forgets a pass once the same file fails with the same inputs', async () => {
+    const { calls, outcome, go } = setup();
+    await go();
+    outcome.set('src/c.test.ts', 'failed');
+    await go({ mode: 'record' });
+    outcome.clear();
+    expect(await go()).toMatchObject({ hits: 2, executed: 1 });
+    expect(calls[2]).toEqual(['src/c.test.ts']);
+  });
+
+  it('keeps a pass when a later run only skipped some of its tests', async () => {
+    const { outcome, go } = setup();
+    await go();
+    outcome.set('src/c.test.ts', 'focused');
+    await go({ mode: 'record' });
+    expect(await go()).toMatchObject({ hits: 3, executed: 0 });
+  });
+
+  it('fails a run that has no result for a file it asked for', async () => {
+    const { silent, go } = setup();
+    silent.add('src/b.test.ts');
+    const report = await go();
+    expect(report.exitCode).toBe(1);
+    expect(report.passes).toBeUndefined();
   });
 
   it('verify-hits re-runs a sample of hits and passes when they still pass', async () => {
@@ -1895,4 +1924,58 @@ describe('BV term tests key narrowly', () => {
       });
     },
   );
+});
+
+describe('the command line', () => {
+  const script = path.resolve(__dirname, '../jest/cached-tests.js');
+  // Lists one test file; writes a report for it unless told to stay silent.
+  const fakeJest = `
+    const fs = require('node:fs');
+    const file = require('node:path').resolve('example.test.js');
+    const out = process.argv.find((a) => a.startsWith('--outputFile='));
+    if (process.argv.includes('--listTests')) console.log(JSON.stringify([file]));
+    else if (process.env.FAKE_JEST !== 'no report')
+      fs.writeFileSync(out.slice('--outputFile='.length), JSON.stringify({
+        testResults: process.env.FAKE_JEST === 'empty report' ? []
+          : [{ name: file, status: 'passed', assertionResults: [{}] }],
+      }));
+  `;
+
+  function runCli(jest: string, ...args: string[]) {
+    const root = makeRepo({
+      'example.test.js': "test('a', () => {});\n",
+      'node_modules/jest/bin/jest.js': fakeJest,
+    });
+    const run = spawnSync(
+      process.execPath,
+      [script, '--cache-dir', 'store', ...args],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        // Nothing of this run's CI settings reaches the child.
+        env: { PATH: process.env.PATH, NODE_ENV: 'test', FAKE_JEST: jest },
+      },
+    );
+    return { ...run, store: path.join(root, 'store') };
+  }
+
+  it('passes when Jest reports the file it was given', () => {
+    expect(runCli('reports').status).toBe(0);
+  });
+
+  it.each(['no report', 'empty report'])(
+    'fails when Jest exits 0 with %s',
+    (jest) => {
+      const run = runCli(jest);
+      expect(run.stdout).toContain('no result for example.test.js');
+      expect(run.status).toBe(1);
+    },
+  );
+
+  it('leaves the cache folder alone in off mode', () => {
+    const run = runCli('reports', '--', '--testTimeout=2000');
+    expect(run.stdout).toContain('mode=off files=1 cache-hits=0 executed=1');
+    expect(run.status).toBe(0);
+    expect(fs.existsSync(run.store)).toBe(false);
+  });
 });

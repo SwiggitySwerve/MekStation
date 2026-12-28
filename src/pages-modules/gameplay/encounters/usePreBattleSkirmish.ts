@@ -173,7 +173,7 @@ function buildGameUnits(
     gunnery: unit.gunnery,
     piloting: unit.piloting,
     pilotToughness: unit.pilotToughness,
-    ...projectSkirmishPilotAbilities(unit),
+    ...projectSkirmishPilotAbilities(unit, session.config.optionalRules),
   }));
   return withForceLeaders(units);
 }

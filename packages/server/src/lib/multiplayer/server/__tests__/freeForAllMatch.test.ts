@@ -9,7 +9,7 @@ import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { sidesStanding } from '@/utils/gameplay/battleSides';
-import { hexDistance } from '@/utils/gameplay/hexMath';
+import { hexDistance, hexNeighbor } from '@/utils/gameplay/hexMath';
 import { DEFAULT_SENSOR_RANGE } from '@/utils/gameplay/visibility';
 
 import {
@@ -82,6 +82,30 @@ it('gives every seat its own side and lets each act in turn', async () => {
     expect(refusals(await battle.pass(owner, unitId))).toEqual([]);
   }
   expect(acted.sort()).toEqual([...PLAYERS].sort());
+});
+
+it('lets the third side walk after the host restarts', async () => {
+  // A journaled host decides each order on a session built from its own units.
+  await battle.dispose();
+  battle = await CrewBattle.open({
+    versus: true,
+    neverJoined: ['host', 'guest'],
+    meta: threeSides,
+  });
+  await battle.restart();
+  for (const playerId of PLAYERS) await battle.join(playerId);
+  await battle.untilPhase(GamePhase.Movement);
+  await battle.untilActive('unit-ally');
+  const { position, facing } = battle.state.units['unit-ally'];
+  const walk = {
+    kind: 'Move',
+    unitId: 'unit-ally',
+    to: hexNeighbor(position, facing),
+    facing,
+    movementType: 'walk',
+  } as const;
+  expect(refusals(await battle.order('ally', walk))).toEqual([]);
+  expect(battle.state.units['unit-ally'].position).toEqual(walk.to);
 });
 
 it('fights on when a player concedes, and ends with the next one', async () => {

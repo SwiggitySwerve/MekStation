@@ -56,6 +56,9 @@ describe('Pinned MegaMek vehicle defensive type modifier', () => {
     ['Vacuum Protection', 0.1],
     ['isarmoredmotivesystem', 0.1],
     ['clarmoredmotivesystem', 0.1],
+    // The catalog ids, which the editor adds.
+    ['armoredmotivesystem', 0.1],
+    ['clarmoredmotivesystem-registry', 0.1],
     ['amphibiouschassis', 0],
     ['unknown-fully-amphibious', 0],
   ])('recognizes only the applicable mounted flag for %s', (id, bonus) => {

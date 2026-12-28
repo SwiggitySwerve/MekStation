@@ -122,6 +122,11 @@ function supportGunnerNeeds(
   return Math.ceil(tonnage / (basic ? 3 : 2));
 }
 
+/** The support chassis modification that makes a trailer (catalog or BLK id). */
+export function isTrailerModification(id: string): boolean {
+  return /chassis-mod-\[?trailer\]?$/i.test(id);
+}
+
 /**
  * Entity.isTrailer: a combat Tank's own trailer flag (Tank.java); a support
  * vehicle is a trailer when it mounts the trailer chassis modification
@@ -136,8 +141,8 @@ function isTrailer(
   return mounts.some(
     (mount) =>
       isMisc(mount) &&
-      (mount.id === 'sv-chassis-mod-trailer' ||
-        /chassis-mod-\[?trailer\]?$/i.test(mount.sourceId)),
+      (isTrailerModification(mount.id) ||
+        isTrailerModification(mount.sourceId)),
   );
 }
 

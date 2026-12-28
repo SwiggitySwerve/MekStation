@@ -226,3 +226,8 @@ test('a page break keeps a bay whole and repeats the column headings', () => {
     all.filter((line) => line.sources).map((line) => line.text);
   expect(names(pages.flat())).toEqual(names(lines));
 });
+
+test('arc heat is read at the year of the ship, which fixes its PPC capacitors', () => {
+  const { heatByArc } = load('leviathan-iii-battleship');
+  expect(heatByArc.filter((arc) => arc.heat === undefined)).toEqual([]);
+});

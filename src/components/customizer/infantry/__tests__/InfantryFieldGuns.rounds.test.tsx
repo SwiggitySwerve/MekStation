@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
+import { addGun } from '@/stores/__tests__/fieldGunEdits.test-helpers';
 import {
   createInfantryStore,
   InfantryStoreContext,
@@ -16,7 +17,7 @@ import { InfantryFieldGunsTab } from '../InfantryFieldGunsTab';
 /** The rounds of the gun after typing `typed` in its Ammo field. */
 function roundsAfter(gunId: string, typed: string): number | undefined {
   const store = createInfantryStore(createDefaultInfantryState());
-  store.getState().addFieldGun(buildFieldGun(findFieldGunById(gunId)!));
+  addGun(store, buildFieldGun(findFieldGunById(gunId)!));
   render(
     <CustomizerConfirmationProvider
       scope={{ unitId: store.getState().id, unitType: 'Infantry' }}

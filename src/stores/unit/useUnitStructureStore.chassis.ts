@@ -26,6 +26,10 @@ import {
 } from '@/types/construction/MechConfigurationSystem';
 import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 import {
+  applyDisplacement,
+  getEquipmentDisplacedByCockpitChange,
+} from '@/utils/construction/displacementUtils';
+import {
   createFrankenStructure,
   fitArmorToStructure,
   frankenMekRefusal,
@@ -49,6 +53,7 @@ import type { UnitSliceSetFn } from './unitSliceTypes';
 
 import { fitArmorPatch } from './useUnitArmorStore';
 import {
+  applyGyroTypeChange,
   applyInternalStructureTypeChange,
   applyTonnageChange,
   enhancementTechBase,
@@ -140,7 +145,19 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
   return {
     setTonnage: (tonnage) =>
       set((state) => {
-        const { equipment, engineRating } = applyTonnageChange({
+        const cockpitType =
+          tonnage > 100
+            ? CockpitType.SUPER_HEAVY
+            : state.cockpitType === CockpitType.SUPER_HEAVY
+              ? CockpitType.STANDARD
+              : state.cockpitType;
+        const gyroType =
+          tonnage > 100
+            ? GyroType.SUPERHEAVY
+            : state.gyroType === GyroType.SUPERHEAVY
+              ? GyroType.STANDARD
+              : state.gyroType;
+        const resized = applyTonnageChange({
           equipment: state.equipment,
           oldTonnage: state.tonnage,
           newTonnage: tonnage,
@@ -151,6 +168,22 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
           enhancement: state.enhancement,
           techBase: enhancementTechBase(state),
         });
+        const { engineRating } = resized;
+        // Past 100 tons the gyro and cockpit change too and take other cells.
+        const clearedOfGyro = applyGyroTypeChange(
+          resized.equipment,
+          state.engineType,
+          engineRating,
+          state.gyroType,
+          gyroType,
+        );
+        const equipment = applyDisplacement(
+          clearedOfGyro,
+          getEquipmentDisplacedByCockpitChange(
+            { ...state, equipment: clearedOfGyro, engineRating, gyroType },
+            cockpitType,
+          ),
+        );
         const jump = refitJump(state, {
           equipment,
           tonnage,
@@ -168,22 +201,11 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
           );
 
         return {
+          ...jump,
           tonnage,
-          cockpitType:
-            tonnage > 100
-              ? CockpitType.SUPER_HEAVY
-              : state.cockpitType === CockpitType.SUPER_HEAVY
-                ? CockpitType.STANDARD
-                : state.cockpitType,
-          gyroType:
-            tonnage > 100
-              ? GyroType.SUPERHEAVY
-              : state.gyroType === GyroType.SUPERHEAVY
-                ? GyroType.STANDARD
-                : state.gyroType,
+          cockpitType,
+          gyroType,
           engineRating,
-          jumpMP: jump.jumpMP,
-          jumpJetType: jump.jumpJetType,
           // The new engine may hold more or fewer heat sinks.
           equipment: fitHeatSinks(
             jump.equipment,

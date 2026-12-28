@@ -71,6 +71,19 @@ it('takes back a hire, an order and a refund the server refuses', async () => {
   expect(syncCampaignPilotRecords).not.toHaveBeenCalled();
 });
 
+it('logs a hire only once the save stands', async () => {
+  const hires = () =>
+    useCampaignStore()
+      .getState()
+      .activityLog.filter(({ category }) => category === 'personnel');
+  saveCampaign.mockResolvedValueOnce(refused);
+  expect((await hireFromMarket(SAMPLE_CANDIDATES[0].id)).applied).toBe(false);
+  expect(hires()).toEqual([]);
+
+  expect((await hireFromMarket(SAMPLE_CANDIDATES[0].id)).applied).toBe(true);
+  expect(hires()).toHaveLength(1);
+});
+
 it.each([
   ['on the server', false],
   ['only in this browser', true],

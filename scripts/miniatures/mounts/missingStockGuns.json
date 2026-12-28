@@ -1747,10 +1747,7 @@
     ]
   },
   "uni-atae-70-cargomech": {
-    "uni-atae-70-artillerymech": [
-      "withheld: Thumper (Center Torso)",
-      "withheld: Thumper (Right Torso)"
-    ],
+    "uni-atae-70-artillerymech": ["withheld: Thumper (Center Torso)"],
     "uni-atae-70-militiamech": [
       "missing: SRM 4 (Left Torso)",
       "missing: SRM 4 (Right Torso)"

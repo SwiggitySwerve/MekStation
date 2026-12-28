@@ -65,7 +65,7 @@ describe('mount instance ids are deterministic across loads', () => {
   it('gives identical VAL-UNIV-015 fields on two loads of ATAE-70 ArtilleryMech', () => {
     const first = slotRuleFields(atae70);
     const second = slotRuleFields(atae70);
-    expect(first.length).toBeGreaterThan(0); // the unplaced thumpers fire it
+    expect(first.length).toBeGreaterThan(0); // the unplaced thumper fires it
     expect(second).toEqual(first);
   });
 
@@ -78,8 +78,8 @@ describe('mount instance ids are deterministic across loads', () => {
       ],
     };
     const ids = load(doubled).equipment.map((item) => item.instanceId);
-    // Two source thumpers + the recovered thumper ammo bin + the added one.
-    expect(ids).toHaveLength(4);
+    // The source thumper + the recovered thumper ammo bin + the added one.
+    expect(ids).toHaveLength(3);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual(load(doubled).equipment.map((item) => item.instanceId));
   });

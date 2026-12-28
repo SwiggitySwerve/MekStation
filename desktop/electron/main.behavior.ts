@@ -19,7 +19,6 @@ interface IMenuCommandContext {
   readonly checkForUpdates: () => Promise<void>;
   readonly command: MenuCommand;
   readonly mainWindow: BrowserWindow | null;
-  readonly menuManager: MenuManager | null;
   readonly openNewWindow: () => void;
   readonly recentFilesService: RecentFilesService | null;
   readonly sendToRenderer: (channel: string, ...args: unknown[]) => void;
@@ -34,9 +33,8 @@ const menuCommandActions: Record<AppMenuCommand, MenuCommandAction> = {
   'file:preferences': ({ sendToRenderer }) => {
     sendToRenderer(APP_IPC_CHANNELS.OPEN_SETTINGS);
   },
-  'file:clear-recent': ({ menuManager, recentFilesService }) => {
+  'file:clear-recent': ({ recentFilesService }) => {
     recentFilesService?.clear();
-    menuManager?.updateRecentFiles([]);
   },
   'view:fullscreen': ({ mainWindow }) => {
     mainWindow?.setFullScreen(!mainWindow.isFullScreen());

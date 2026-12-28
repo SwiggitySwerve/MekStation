@@ -32,6 +32,7 @@ import {
   actuatorDestroyedAt,
   selectedArm,
   selectedArmActuatorDown,
+  selectedArmBuiltWithout,
 } from './restrictionLimbValidationHelpers';
 import { meleeWeaponIsArmMounted } from './restrictionMeleeWeaponValidationHelpers';
 import { legacyOrMekUnitType } from './restrictionValidationShared';
@@ -408,8 +409,12 @@ export function appendBattleFistModifier(
   modifiers: IPhysicalModifier[],
   input: IPhysicalAttackInput,
 ): void {
-  const actuators = input.componentDamage.actuators;
-  if (input.handActuatorPresent === false || actuators[ActuatorType.HAND]) {
+  // PunchAttackAction.java:325-338: the arm must have been built with a hand.
+  // A destroyed one keeps the bonus and adds its own penalty.
+  if (
+    input.handActuatorPresent === false ||
+    selectedArmBuiltWithout(input, ActuatorType.HAND)
+  ) {
     return;
   }
 

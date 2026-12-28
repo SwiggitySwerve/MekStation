@@ -7,19 +7,17 @@ import {
 } from './equipment.test-helpers';
 
 describe('basic rendering', () => {
-  it('should do nothing when inventory area is not found', () => {
+  it('refuses a template with no inventory area for its rows', () => {
     const emptyDoc = document.implementation.createDocument(
       SVG_NS,
       'svg',
       null,
     );
 
-    // Should not throw
-    expect(() =>
-      renderEquipmentTable(emptyDoc, [createEquipment()]),
-    ).not.toThrow();
-
-    // Should not add any equipment rows
+    expect(() => renderEquipmentTable(emptyDoc, [createEquipment()])).toThrow(
+      'no inventory region',
+    );
+    expect(() => renderEquipmentTable(emptyDoc, [])).not.toThrow();
     expect(emptyDoc.getElementById('equipment-rows')).toBeNull();
   });
 

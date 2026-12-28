@@ -193,6 +193,7 @@ export function skirmishGameUnit(
   selection: ISkirmishUnitSelection,
   side: GameSide,
   index: number,
+  optionalRules?: readonly string[],
 ): IGameUnit {
   const pilot = selection.pilot;
   const pilotToughness =
@@ -209,7 +210,7 @@ export function skirmishGameUnit(
     gunnery: pilot?.gunnery ?? 4,
     piloting: pilot?.piloting ?? 5,
     ...(pilotToughness !== undefined ? { pilotToughness } : {}),
-    ...projectSkirmishPilotAbilities(pilot),
+    ...projectSkirmishPilotAbilities(pilot, optionalRules),
   };
 }
 
@@ -245,10 +246,10 @@ export function buildFromSkirmishConfig(
   validateSkirmishConfig(config);
 
   const playerUnits = config.player.units.map((selection, index) =>
-    skirmishGameUnit(selection, GameSide.Player, index),
+    skirmishGameUnit(selection, GameSide.Player, index, config.optionalRules),
   );
   const opponentUnits = config.opponent.units.map((selection, index) =>
-    skirmishGameUnit(selection, GameSide.Opponent, index),
+    skirmishGameUnit(selection, GameSide.Opponent, index, config.optionalRules),
   );
 
   const gameConfig: IGameConfig = {

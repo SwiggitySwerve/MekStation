@@ -575,9 +575,11 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   },
   stepSpectatorTurn: () => {
     const { interactiveSession } = get();
-    if (!interactiveSession) return { continued: false };
+    if (!interactiveSession || interactiveSession.isGameOver()) {
+      return { continued: false };
+    }
     const step = runSpectatorTurn(interactiveSession);
-    if (step.continued) set({ session: interactiveSession.getSession() });
+    set({ session: interactiveSession.getSession() });
     return step;
   },
 
@@ -672,18 +674,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     // Feed the EXISTING movement declaration path: stage the equivalent
     // planned movement, then delegate to the legacy commit so animation,
     // event emission, and phase reset stay byte-identical to a normal move.
-    set({
-      plannedMovement: {
-        unitId,
-        destination: declaration.destination,
-        facing: declaration.facing,
-        movementType: declaration.movementType,
-        path: declaration.path,
-        backward: declaration.backward,
-        backwardHexes: declaration.backwardHexes,
-        stayProne: declaration.stayProne,
-      },
-    });
+    set({ plannedMovement: { unitId, ...declaration } });
     if (commitPlannedMovementLogic(get, set, order)) {
       set({ movementIntent: resetCompositionReducer() });
       return;

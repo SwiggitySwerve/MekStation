@@ -155,8 +155,10 @@ export interface IInfantryFieldGun extends IFieldGun {
 export interface IFieldGunCatalogEntry {
   /** Stable equipment ID */
   readonly id: string;
-  /** Display name */
+  /** The name a saved platoon and a unit file hold */
   readonly name: string;
+  /** The name the editor shows, where the list offers the gun */
+  readonly label?: string;
   /** Deployed weapon tonnage for transport/reference display */
   readonly tonnage: number;
   /** Minimum crew required */

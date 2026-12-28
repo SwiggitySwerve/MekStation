@@ -1,8 +1,8 @@
 /**
- * What a chain whip grapple lets its two 'Mechs do. They stay a hex apart
- * (only a full grapple moves the attacker in, TWGameManager.java:15114-15121,
- * MegaMek 48fcb2f64a1b). `attackLinks.ts` sets and ends the grip,
- * `physicalAttacks/chainWhip.ts` rolls for it.
+ * What a grapple lets its two units do, a chain whip's above all. Those two
+ * stay a hex apart (only a full grapple moves the attacker in,
+ * TWGameManager.java:15114-15121, MegaMek 48fcb2f64a1b). `attackLinks.ts` sets
+ * and ends a chain whip's grip, `physicalAttacks/chainWhip.ts` rolls for it.
  */
 import {
   GamePhase,
@@ -58,21 +58,22 @@ export function chainWhipArm(unit: GrippedUnit): ChainWhipArm | undefined {
 }
 
 /**
- * The caught 'Mech may not move; its holder may, which lets go
- * (Mek.java:6251-6261).
+ * Neither unit in a grapple may move, so neither walks off the map. A chain
+ * whip's holder may, which lets go (Mek.java:6250-6259, ProtoMek.java:1176-1182).
  */
-export function isHeldByChainWhip(unit: GrippedUnit): boolean {
+export function isHeldInGrapple(unit: GrippedUnit): boolean {
   return (
-    chainWhipPartnerId(unit) !== undefined && unit.isGrappleAttacker !== true
+    unit.grappledUnitId !== undefined &&
+    !(unit.isChainWhipGrappled === true && unit.isGrappleAttacker === true)
   );
 }
 
-/** A caught 'Mech takes no movement turn. */
-export function chainWhipSitsOutPhase(
+/** A held unit takes no movement turn. */
+export function grappleSitsOutPhase(
   unit: GrippedUnit,
   phase: GamePhase | undefined,
 ): boolean {
-  return phase === GamePhase.Movement && isHeldByChainWhip(unit);
+  return phase === GamePhase.Movement && isHeldInGrapple(unit);
 }
 
 /**

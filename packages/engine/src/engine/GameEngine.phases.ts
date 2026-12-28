@@ -11,7 +11,7 @@ import { homingGunsLast } from '@/simulation/ai/AITagMarks';
 import { openingOf } from '@/simulation/ai/AIUnitProjection';
 import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
-import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
+import { isHeldInGrapple } from '@/utils/gameplay/chainWhipHold';
 import {
   type D6Roller,
   defaultD6Roller,
@@ -90,7 +90,7 @@ export function runMovementPhase(
     if (
       !canUnitAct(unit) ||
       swarmHostId(unit) !== undefined ||
-      isHeldByChainWhip(unit)
+      isHeldInGrapple(unit)
     )
       continue;
 
@@ -316,13 +316,6 @@ export function runPhysicalAttackPhase(input: {
     const unit = entryAt(updatedSession.currentState.units, unitId);
     if (isActivationComplete(unit)) continue;
     if (!canUnitAct(unit)) continue;
-    if (
-      holdsFireToLeave(
-        { ...updatedSession, grid, movementByUnit: input.movementByUnit },
-        unitId,
-      )
-    )
-      continue;
 
     updatedSession = declareAIPhysicalAttack({
       session: updatedSession,

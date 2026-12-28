@@ -75,6 +75,41 @@ describe('weaponEffectMap', () => {
     },
   );
 
+  // A battle names a mount `<attacker>-<catalog id>-<count>`.
+  it.each([
+    ['hag20', 'ballistic'],
+    ['magshotgr', 'ballistic'],
+    ['rifle-cannon-heavy', 'ballistic'],
+    ['islongtom-registry', 'ballistic'],
+    ['issniper-registry', 'ballistic'],
+    ['isthumper-registry', 'ballistic'],
+    ['ams', 'ballistic'],
+    ['sub-capital-missile-launcher-swordfish-registry', 'missile'],
+    ['er-large-laser', 'laser'],
+    ['ppc', 'energy'],
+  ])('takes the category of %s from the catalog', (catalogId, category) => {
+    const effect = resolveWeaponEffect(
+      attackPayload({
+        attackerId: 'player-1',
+        weaponId: `player-1-${catalogId}-1`,
+      }),
+    );
+
+    expect(effect.category).toBe(category);
+  });
+
+  it('falls back cleanly when hidden information omits weaponId', () => {
+    const effect = resolveWeaponEffect(
+      attackPayload({
+        attackerId: 'opponent-1',
+        weaponId: undefined as unknown as string,
+        weaponName: undefined,
+      }),
+    );
+
+    expect(effect.category).toBe('energy');
+  });
+
   it.each([
     ['rocket-launcher-10-1', 10],
     ['rocket-launcher-20', 20],

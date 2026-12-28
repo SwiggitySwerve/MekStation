@@ -469,3 +469,23 @@ describe('BattleMech critical slots', () => {
     });
   });
 });
+
+describe('BattleMech movement', () => {
+  it('gives no jump MP to the two designs that state it without a jet', () => {
+    const movement = (chassis: string, model: string) =>
+      mtfUnit([
+        `chassis:${chassis}`,
+        `model:${model}`,
+        'mass:50',
+        'walk mp:4',
+        'jump mp:4',
+      ]).movement;
+    const aquatic = 'Spindrift Aquatic SecurityMech';
+    expect(movement('Hatamoto-Kaeru', 'HTM-35X')).toStrictEqual({
+      walk: 4,
+      jump: 0,
+    });
+    expect(movement(aquatic, 'SDT-1A')).toStrictEqual({ walk: 4, jump: 0 });
+    expect(movement(aquatic, 'SDT-1')).toStrictEqual({ walk: 4, jump: 4 });
+  });
+});

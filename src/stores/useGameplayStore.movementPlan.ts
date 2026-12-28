@@ -80,11 +80,13 @@ export function commitPlannedMovementLogic(
     plannedMovement.facing,
     plannedMovement.movementType,
     plannedMovement.path,
-    undefined,
+    plannedMovement.standUpMode,
     {
       backward: plannedMovement.backward,
       backwardHexes: plannedMovement.backwardHexes,
       stayProne: plannedMovement.stayProne,
+      hullDownEntryAttempt: plannedMovement.hullDownEntryAttempt,
+      goProneAttempt: plannedMovement.goProneAttempt,
       ...order,
     },
   );

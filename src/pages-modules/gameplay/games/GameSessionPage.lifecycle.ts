@@ -209,8 +209,9 @@ export function useGameSessionLifecycle({
   }, [session, completedRouteId]);
 
   useEffect(() => {
-    if (completedRouteId !== null && !isCampaignBound) {
+    // A watched battle shows its results where it is.
+    if (completedRouteId !== null && !isCampaignBound && !isSpectatorMode) {
       void router.replace(`/gameplay/games/${completedRouteId}/victory`);
     }
-  }, [completedRouteId, isCampaignBound, router]);
+  }, [completedRouteId, isCampaignBound, isSpectatorMode, router]);
 }

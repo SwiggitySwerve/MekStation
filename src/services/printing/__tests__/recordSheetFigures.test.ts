@@ -769,7 +769,7 @@ it('keeps explicit empty field-gun ammo pools on infantry state dispatch', () =>
   ).toBe(computeInfantryStateBV(source)?.final);
   const data = service.extractData(buildInfantryUnitObject(source));
   if (data.unitType !== 'infantry') throw new Error('Wrong sheet');
-  expect(data.fieldGun?.ammoRounds).toBe(20);
+  expect(data.fieldGuns[0]?.ammoRounds).toBe(20);
 });
 
 it('carries ProtoMech equipment locations into the printed model', () => {

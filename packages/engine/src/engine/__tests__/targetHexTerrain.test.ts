@@ -169,6 +169,34 @@ describe("the terrain of the target's hex", () => {
     expect(shotAt([aim, FIELD, SMOKE])).toBe(plain);
   });
 
+  // ComputeToHitIsImpossible.java:397-416 refuses a hex like any other target.
+  it('gives no shot at a hex to a Mek with destroyed sensors', () => {
+    const session = twoHexBattle(MEK);
+    const { p1 } = session.currentState.units;
+    const blind = {
+      ...p1,
+      componentDamage: { ...p1.componentDamage!, sensorHits: 2 },
+    };
+    const { units } = session.currentState;
+    const [weapon] = previewHexAttack({
+      session: {
+        ...session,
+        currentState: {
+          ...session.currentState,
+          units: { ...units, p1: blind },
+        },
+      },
+      grid: boardWith([BUILDING]),
+      attackerId: 'p1',
+      hex: TARGET_HEX,
+      targetKind: 'building',
+      unitWeapons: [laser],
+    }).weapons;
+
+    expect(weapon).toMatchObject({ blocked: 'Attacker sensors destroyed' });
+    expect(weapon.shot).toBeUndefined();
+  });
+
   it('counts only woods and smoke in the hex a strafing run comes from', () => {
     // Compute.java:3339-3405, getStrafingTerrainModifier.
     const terrain = (features: readonly ITerrainFeature[]) => ({

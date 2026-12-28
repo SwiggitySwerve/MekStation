@@ -41,6 +41,50 @@ describe('outcome salvage provenance', () => {
     });
   });
 
+  it('grades a wreck by the share of its structure the battle took', () => {
+    const opening = {
+      center_torso: 23,
+      left_torso: 16,
+      right_torso: 16,
+      left_arm: 12,
+      right_arm: 12,
+      left_leg: 16,
+      right_leg: 16,
+      head: 3,
+    };
+    // 46 of the 114 points are gone, and no location is empty.
+    const left = {
+      center_torso: 13,
+      left_torso: 10,
+      right_torso: 10,
+      left_arm: 6,
+      right_arm: 6,
+      left_leg: 10,
+      right_leg: 10,
+      head: 3,
+    };
+    const session = buildCompletedSession();
+    const { units } = session.currentState;
+    const outcome = deriveCombatOutcome({
+      ...session,
+      units: session.units.map((unit) =>
+        unit.id === 'target' ? { ...unit, structureByLocation: opening } : unit,
+      ),
+      currentState: {
+        ...session.currentState,
+        units: { ...units, target: { ...units.target, structure: left } },
+      },
+    });
+
+    expect(aggregateSalvageCandidates(outcome).candidates).toContainEqual(
+      expect.objectContaining({
+        unitId: 'target',
+        damageLevel: 'moderate',
+        recoveryPercentage: 0.5,
+      }),
+    );
+  });
+
   it('records the weight of the wreck a part came off', () => {
     const outcome = deriveCombatOutcome(
       injectKillEvents(buildCompletedSession(), 'attacker', 'target', 50, true),

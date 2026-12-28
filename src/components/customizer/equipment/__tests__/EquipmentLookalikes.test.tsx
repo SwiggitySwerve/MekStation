@@ -19,7 +19,7 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { EquipmentCategory } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { FIELD_GUN_CATALOG } from '@/utils/construction/infantry/fieldGuns';
+import { offeredFieldGuns } from '@/utils/construction/infantry/fieldGuns';
 import { getInfantryWeaponTable } from '@/utils/construction/infantry/weaponTable';
 import { equipmentTechLabel } from '@/utils/equipment/equipmentTechSide';
 
@@ -145,7 +145,7 @@ describe('rows a player cannot tell apart', () => {
         (w) => `${w.name}${w.isHeavy ? ' (Heavy)' : ''}`,
       ),
     );
-    unique(FIELD_GUN_CATALOG.map((gun) => gun.name));
+    unique(offeredFieldGuns().map((gun) => gun.label!));
   });
 });
 

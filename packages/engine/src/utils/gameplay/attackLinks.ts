@@ -132,7 +132,7 @@ export function detachedSwarmer(unit: IUnitGameState): IUnitGameState {
 /**
  * Release only relationships involving an off-field participant. Call at the
  * existing exit commit, including direct destruction before UnitDestroyed.
- * See ATTACK_LINK_RULES.md for pinned rules and the grappled-retreat deviation.
+ * See ATTACK_LINK_RULES.md for the pinned rules.
  */
 export function clearAttackLinks(
   state: IGameState,

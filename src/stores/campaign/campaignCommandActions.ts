@@ -255,7 +255,10 @@ export function removeAcquisitionRequest(
 // =============================================================================
 
 /** Hire a personnel-market offer; refused when it is no longer on the market. */
-export function hireCandidate(offerId: string): ICommandActionResult {
+export function hireCandidate(
+  offerId: string,
+  log: typeof logAction = logAction,
+): ICommandActionResult {
   const store = getCampaignStore();
   const campaign: ICampaignWithCommand | null = store.getState().campaign;
   if (!campaign) return { applied: false, reason: 'No campaign loaded' };
@@ -305,7 +308,7 @@ export function hireCandidate(offerId: string): ICommandActionResult {
           : 'Could not enroll the candidate.',
     };
   }
-  logAction({
+  log({
     id: `act-hired-${offerId}`,
     category: 'personnel',
     message: hiredMessage(hired.name, cost.amount),
