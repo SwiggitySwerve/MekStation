@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import type { IMiniatureCredit } from '@/components/gameplay/miniatureAssets/pack';
 import type { IMiniatureLoadout } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
@@ -21,6 +22,7 @@ interface IMiniatureProps {
   configuration: MechConfiguration;
   loadout: IMiniatureLoadout;
   angle: number;
+  onCredit: (credit?: IMiniatureCredit) => void;
 }
 
 const miniatureModule = { loaded: false };
@@ -268,4 +270,35 @@ it('follows a switch to another unit without saving', async () => {
   expect(
     atlas.getState().equipment.find((e) => e.instanceId === 'laser-1'),
   ).toMatchObject({ isRearMounted: true });
+});
+
+it('credits the model it shows, under the model, and nothing without one', async () => {
+  const store = makeStore('cicada', 'Cicada', 40);
+  render(editor(store, 'overview'));
+  await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));
+  await screen.findByTestId('edited-miniature');
+  const panel = screen.getByRole('region', { name: 'Live Model' });
+  expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
+
+  act(() =>
+    lastProps().onCredit({
+      title: 'Cicada 3M for Battletech',
+      author: 'JediMaveriC',
+      originalAuthor: 'olve3dtlac',
+      listing: 'https://makerworld.com/en/models/2116719',
+      license: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+      licenseCovers: 'changes',
+    }),
+  );
+  expect(panel).toHaveTextContent('Cicada 3M for Battletech');
+  expect(panel).toHaveTextContent('after a design by olve3dtlac');
+  expect(
+    within(panel).getByRole('link', { name: 'JediMaveriC' }),
+  ).toHaveAttribute('href', 'https://makerworld.com/en/models/2116719');
+  expect(
+    within(panel).getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+  ).toHaveTextContent('CC BY-NC-SA 4.0 for MekStation’s changes');
+
+  act(() => lastProps().onCredit(undefined));
+  expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
 });

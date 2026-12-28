@@ -287,7 +287,7 @@ itWithModels.each([
   ['vindicator-vnd-1r', 'vindicator-original', 45],
   ['zeus-zeu-6s', 'zeus-original', 80],
 ] as const)(
-  'takes a lost arm or leg off %s in whole parts',
+  'takes a lost arm, leg, torso side or head off %s in whole parts',
   async (design, body, tonnage) => {
     const asset = availableModels(design, tonnage).find((m) => m.id === body)!;
     const data = readFileSync('public/miniatures/' + assetFile(body, 'board'));
@@ -314,12 +314,25 @@ itWithModels.each([
     ))!;
     const name = cornerNames();
     const intact = faces(parts, name);
-    for (const lost of ['left_arm', 'right_arm', 'left_leg', 'right_leg']) {
+    // A side torso takes its arm with it, so it has to leave less than the
+    // arm alone does, or the torso itself stayed.
+    const left = new Map<string, number>();
+    for (const lost of [
+      'left_arm',
+      'right_arm',
+      'left_leg',
+      'right_leg',
+      'left_torso',
+      'right_torso',
+      'head',
+    ]) {
       const rest = faces(
         omittedParts(parts, omittedSectionsForLocations([lost])),
         name,
       );
-      expect([lost, rest.size < intact.size]).toEqual([lost, true]);
+      const whole = left.get(lost.replace('torso', 'arm')) ?? intact.size;
+      expect([lost, rest.size < whole]).toEqual([lost, true]);
+      left.set(lost, rest.size);
       // A plain plane slices a fitting and draws a cut face over the slice.
       const made = [...rest].filter((face) => !intact.has(face));
       expect([lost, made.length]).toEqual([lost, 0]);

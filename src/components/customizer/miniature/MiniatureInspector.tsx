@@ -12,10 +12,12 @@ import React, {
   useState,
 } from 'react';
 
+import type { IMiniatureCredit } from '@/components/gameplay/miniatureAssets/pack';
 import type { VoxelDetail } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { ErrorBoundary } from '@/components/common';
 import { getEquipmentNeedingPlacement } from '@/components/customizer/tabs/CriticalSlotsTab.placement';
+import { CreditLine } from '@/components/gameplay/miniatureAssets/CreditLine';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { useUnitStore } from '@/stores/useUnitStore';
@@ -122,6 +124,7 @@ function MiniatureInspector({
   const [showInternals, setShowInternals] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const drag = useRef<{ x: number; angle: number } | null>(null);
+  const [credit, setCredit] = useState<IMiniatureCredit>();
   const headingId = useId();
   const bodyId = useId();
   const detailName = useId();
@@ -235,10 +238,16 @@ function MiniatureInspector({
                   configuration={configuration}
                   loadout={loadout}
                   angle={angle}
+                  onCredit={setCredit}
                 />
               </Suspense>
             </ErrorBoundary>
           </div>
+          {credit && (
+            <p className={styles.credit}>
+              <CreditLine credit={credit} />
+            </p>
+          )}
           <p className={styles.selection}>
             {selection ?? 'Select an item in the loadout to highlight it.'}
           </p>

@@ -16,6 +16,8 @@ test('the customizer model panel tracks rotation, edits, collapse and narrow scr
   const before = await storedEquipment(page);
   await toggle.click();
   await expect(panel).toBeVisible();
+  const licence = panel.getByRole('link', { name: /^CC / });
+  await expect(licence).toBeInViewport();
   await panel.getByRole('button', { name: 'Rotate Right' }).click();
   await expect(panel.getByRole('slider', { name: 'Model Angle' })).toHaveValue(
     '173',
@@ -25,6 +27,8 @@ test('the customizer model panel tracks rotation, edits, collapse and narrow scr
   await expect(toggle).toBeInViewport();
   await panel.getByRole('button', { name: 'Collapse Model' }).click();
   await panel.getByRole('button', { name: 'Expand Model' }).click();
+  await licence.scrollIntoViewIfNeeded();
+  await expect(licence).toBeInViewport();
   await toggle.click();
   await expect(panel).toHaveCount(0);
   expect(await storedEquipment(page, atlas)).toEqual(before);

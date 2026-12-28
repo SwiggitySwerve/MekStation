@@ -19,6 +19,10 @@ import {
   type IRecipe,
 } from '../recipes';
 
+// No source file is at hand here, so a build which starts to convert fails on
+// reading one.
+jest.mock('../sourceFiles', () => ({ findSourceFiles: () => new Map() }));
+
 const readPack = (): IMiniaturePack =>
   JSON.parse(readFileSync('public/miniatures/manifest.json', 'utf8'));
 
@@ -217,17 +221,81 @@ describe('a partial build', () => {
     expect(written['manifest.json']).toBe(committed);
   });
 
+  /** The installed manifest after `change`, kept whole by a partial build. */
+  const keeping = (
+    change: (installed: IMiniaturePack) => void,
+    models = nothing,
+    save: (name: string, data: Buffer) => void = () => undefined,
+  ) => {
+    const installed = readPack();
+    change(installed);
+    return build([], save, { models, installed });
+  };
+  const bodyOf = (pack: IMiniaturePack, id: string) =>
+    pack.bodies.find((body) => body.models.some((m) => m.id === id))!;
+  const modelOf = (pack: IMiniaturePack, id: string) =>
+    bodyOf(pack, id).models.find((m) => m.id === id)!;
+  const set = (target: object, field: string, value: unknown) =>
+    Object.assign(target, { [field]: value });
+
   it('refuses an installed entry which was not built from its recipe', async () => {
-    const installed = JSON.parse(
-      committed.replace(
-        readRecipes().find((r) => r.default === 'zeus-original')!.models[0]
-          .sha256,
-        '0'.repeat(64),
-      ),
-    ) as IMiniaturePack;
     await expect(
-      build([], () => undefined, { models: nothing, installed }),
+      keeping((pack) =>
+        set(modelOf(pack, 'zeus-original'), 'sourceHash', '0'.repeat(64)),
+      ),
     ).rejects.toThrow(/zeus-original/);
+  });
+
+  it.each(['title', 'author', 'listing', 'license'])(
+    'refuses a kept model whose files name another %s',
+    async (field) => {
+      await expect(
+        keeping((pack) =>
+          set(
+            pack.sources[modelOf(pack, 'zeus-original').source],
+            field,
+            'other',
+          ),
+        ),
+      ).rejects.toThrow(/zeus-original/);
+    },
+  );
+
+  it('refuses a kept model built with another second part', async () => {
+    const id = readPack()
+      .bodies.flatMap((body) => body.models)
+      .find((m) => m.attachment)!.id;
+    await expect(
+      keeping((pack) =>
+        set(modelOf(pack, id).attachment!, 'sha256', '0'.repeat(64)),
+      ),
+    ).rejects.toThrow(new RegExp(id));
+  });
+
+  it('converts and writes nothing when a later model is refused', async () => {
+    const recipes = readRecipes();
+    const first = recipes[0].models[0].id;
+    const last = recipes[recipes.length - 1].models[0].id;
+    const save = jest.fn();
+    await expect(
+      keeping(
+        (pack) => set(modelOf(pack, last), 'sourceHash', '0'.repeat(64)),
+        new Set([first]),
+        save,
+      ),
+    ).rejects.toThrow('no entry for this recipe of ' + last);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('works out the versions without weapons again', async () => {
+    let written = '';
+    await keeping(
+      (pack) =>
+        set(bodyOf(pack, 'zeus-original'), 'emptyRosterIds', ['zeus-zeu-6s']),
+      nothing,
+      (_name, data) => (written = data.toString('utf8')),
+    );
+    expect(written).toBe(committed);
   });
 });
 

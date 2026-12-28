@@ -10552,6 +10552,7 @@
       "listing": "https://makerworld.com/en/models/2116719",
       "title": "Cicada 3M for Battletech",
       "author": "JediMaveriC",
+      "originalAuthor": "olve3dtlac",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
       "licenseCovers": "changes",
       "note": "Original design by olve3dtlac, adapted with permission according to JediMaveriC. The listing says BY-NC-SA without specifying a version. The 4.0 link covers MekStation's changes. MekStation adapted the walking print for the CDA-2A. Joined the hull halves, removed the print connectors and original weapons, reworked the walking stance and shield arms, and added armor, window panes, vents, toes and three laser seats. Simplified and scaled for tabletop display."
@@ -10742,7 +10743,7 @@
       "title": "Hatchetman (original design)",
       "author": "MekStation",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original model made for MekStation; no outside model was used. It holds a hatchet, which HCT-3FX and HCT-5K do not carry."
     },
     "treatment": {
       "waist": 62,

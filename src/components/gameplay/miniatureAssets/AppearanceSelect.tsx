@@ -46,7 +46,7 @@ export function AppearanceSelect({
         <span>{label}</span>
         <select
           aria-label={label}
-          className="bg-surface-base focus-visible:ring-tactical-primary border-border-theme text-text-theme-primary min-h-11 w-full min-w-0 rounded-lg border px-2 text-sm focus-visible:ring-2"
+          className="bg-surface-base focus-visible:ring-tactical-primary border-border-theme text-text-theme-primary min-h-11 w-full min-w-0 truncate rounded-lg border pr-9 pl-2 text-sm focus-visible:ring-2"
           value={choice}
           onChange={(event) => {
             setMiniatureChoice(designId, event.currentTarget.value);
@@ -70,7 +70,9 @@ export function AppearanceSelect({
               {m.mountTrial
                 ? 'Weapon mount · ' + m.name
                 : m.name +
-                  (modelCredit(m).licenseCovers ? ' · adapted from ' : ' · ') +
+                  (modelCredit(m).licenseCovers === 'changes'
+                    ? ' · adapted from '
+                    : ' · ') +
                   modelCredit(m).author}
             </option>
           ))}

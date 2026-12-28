@@ -161,6 +161,16 @@
   text-align: center;
 }
 
+.credit {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
 .selection {
   flex-shrink: 0;
   overflow: hidden;

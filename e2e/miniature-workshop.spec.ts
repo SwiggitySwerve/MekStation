@@ -21,7 +21,9 @@ test('compares both models, rotates them together and filters the catalog @game'
   ).toHaveCount(2);
   const sculptures = comparison.locator('svg[data-sculpt]');
   await expect(sculptures).toHaveCount(2);
-  await expect(comparison.locator('summary')).toContainText('stock items');
+  await expect(
+    comparison.locator('summary').filter({ hasText: 'stock items' }),
+  ).toBeVisible();
   await page.screenshot({ path: info.outputPath('workshop.png') });
   const shapes = () =>
     sculptures.evaluateAll((els) =>
@@ -71,6 +73,14 @@ test('compares both models, rotates them together and filters the catalog @game'
     comparison.getByRole('heading', { name: 'King Crab' }),
   ).toBeInViewport();
   await page.screenshot({ path: info.outputPath('narrow-workshop.png') });
+  // The select draws its arrow over its own right 29 px, so the text has to
+  // stop before that.
+  await page.getByRole('searchbox').fill('AS7-D');
+  expect(
+    await comparison
+      .getByRole('combobox', { name: 'Battle miniature' })
+      .evaluate((el) => parseFloat(getComputedStyle(el).paddingRight)),
+  ).toBeGreaterThanOrEqual(29);
   expect(
     await page
       .locator('main')

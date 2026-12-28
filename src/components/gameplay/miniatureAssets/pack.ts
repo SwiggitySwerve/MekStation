@@ -7,11 +7,13 @@ import type { IMiniatureIdentity, MiniatureLevel } from './format';
 export interface IMiniatureCredit {
   readonly title: string;
   readonly author: string;
+  /** Whose design `author` adapted, where the source says so. */
+  readonly originalAuthor?: string;
   readonly listing: string;
   readonly license: string;
   /** 'changes' on an adaptation whose source states other terms: `license`
    * then covers only the changes, and `note` states the source's own terms. */
-  readonly licenseCovers?: string;
+  readonly licenseCovers?: 'changes';
   readonly note?: string;
 }
 export interface IAssetDigest {

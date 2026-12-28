@@ -1245,6 +1245,7 @@
     "cicada-original": {
       "title": "Cicada 3M for Battletech",
       "author": "JediMaveriC",
+      "originalAuthor": "olve3dtlac",
       "listing": "https://makerworld.com/en/models/2116719",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
       "licenseCovers": "changes",
@@ -1297,7 +1298,7 @@
       "author": "MekStation",
       "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
       "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "note": "Original model made for MekStation; no outside model was used."
+      "note": "Original model made for MekStation; no outside model was used. It holds a hatchet, which HCT-3FX and HCT-5K do not carry."
     },
     "hunchback-original": {
       "title": "Hunchback (original design)",
@@ -5000,7 +5001,6 @@
       ],
       "emptyRosterIds": [
         "celerity-clr-02-x-d",
-        "celerity-clr-03-o",
         "celerity-clr-03-ob",
         "celerity-clr-03-oc",
         "celerity-clr-05-x"
@@ -5422,13 +5422,13 @@
           "sourceHash": "b1f6620d4e9b2752c9e5547aa31781d56403c71b140cb8249e3e40702afbaedb",
           "unarmed": true,
           "board": {
-            "sha256": "7cf2504025a8c56b209ca8198a3a9afc746745313e18c7c19af486b36cb8df03",
-            "bytes": 496768,
+            "sha256": "548880bfe486f227e5f015c6f6f9c446d7b10fd299a445485888cd54ffffa699",
+            "bytes": 496828,
             "triangles": 8800
           },
           "studio": {
-            "sha256": "a58acc3349b52d6e37486d59dc6d17e2e0fee4ee77728399c550db79529ce205",
-            "bytes": 1142820,
+            "sha256": "fb0b48f7c8ec10b9f88d533d234eeac42727ca1b1d4bfbd7a7b062da2f008372",
+            "bytes": 1142884,
             "triangles": 27966
           },
           "thumbnail": {
@@ -11786,9 +11786,6 @@
         "ostscout-ott-8j",
         "ostscout-ott-9cs",
         "ostscout-ott-9s"
-      ],
-      "emptyRosterIds": [
-        "ostscout-ott-7k"
       ],
       "defaultModel": "ostscout-mid-jump",
       "models": [

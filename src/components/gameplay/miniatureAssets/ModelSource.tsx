@@ -1,9 +1,12 @@
 import React from 'react';
 
+import { useMediaQuery } from '@/utils/responsive';
+
 import type { IMiniatureAsset } from './pack';
 
 import { modelCredit } from './catalog';
-import { assetUrl, licenseLabel } from './pack';
+import { CreditLine } from './CreditLine';
+import { assetUrl } from './pack';
 
 const link =
   'text-tactical-primary inline-flex min-h-9 items-center underline underline-offset-4';
@@ -16,11 +19,12 @@ export function ModelSource({
 }): React.ReactElement {
   const credit = modelCredit(asset);
   const assembled = Boolean(asset.mountTrial?.parts);
-  const adapted = credit.licenseCovers === 'changes';
-  // An adaptation's source states terms of its own, so its note is shown
-  // without a click and the linked licence is named for the changes only.
+  const phone = useMediaQuery('(max-width: 639px)');
+  // An adaptation's source states terms of its own, so its note is open from
+  // the start. A phone has no room for it and keeps it closed, under the
+  // credit line which names the licence for the changes only.
   const notes = credit.note && (
-    <details open={adapted}>
+    <details open={credit.licenseCovers === 'changes' && !phone}>
       <summary className="min-h-11 cursor-pointer py-3">Source notes</summary>
       {credit.note}
     </details>
@@ -36,24 +40,7 @@ export function ModelSource({
               : 'Shared chassis'}{' '}
           · {asset.name}
         </span>
-        <span>{credit.title}</span>
-        <a
-          className={link}
-          href={credit.listing}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {credit.author}
-        </a>
-        <a
-          className={link}
-          href={credit.license}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {licenseLabel(credit.license)}
-          {adapted ? ' for MekStation’s changes' : ''}
-        </a>
+        <CreditLine credit={credit} />
         {!assembled && (
           <>
             <a className={link} href={assetUrl(asset, 'board')} download>
@@ -82,7 +69,7 @@ export function ModelSource({
         <>
           <p>
             {asset.unarmed
-              ? 'This body shows no weapons, whatever the design carries.'
+              ? 'This body shows no guns, whatever the design carries.'
               : 'Adapted from the artist’s STL. The sculpt has fixed weapons.'}{' '}
             Choose a stock item or Internals to inspect the fitted equipment.
             Your miniature choice applies to this design on this device.

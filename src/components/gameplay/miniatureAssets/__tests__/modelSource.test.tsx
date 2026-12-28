@@ -59,17 +59,35 @@ describe('ModelSource', () => {
       screen.getByText('Cicada 3M for Battletech', { exact: false }),
     ).toBeVisible();
     expect(screen.getByRole('link', { name: 'JediMaveriC' })).toBeVisible();
-    expect(screen.getByText(/olve3dtlac/)).toBeVisible();
+    expect(screen.getByText('after a design by olve3dtlac')).toBeVisible();
     expect(
       screen.getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
     ).toHaveTextContent('CC BY-NC-SA 4.0 for MekStation’s changes');
   });
 
-  it('says of an unarmed body that it shows no weapons', () => {
+  it('keeps a long note closed on a phone and leaves the licence line in view', () => {
+    const stub = window.matchMedia;
+    window.matchMedia = (media) =>
+      ({
+        ...stub(media),
+        matches: media === '(max-width: 639px)',
+      }) as MediaQueryList;
+    const designId = 'cicada-cda-2a';
+    render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
+    expect(
+      screen.getByText('Source notes').closest('details'),
+    ).not.toHaveProperty('open', true);
+    expect(
+      screen.getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+    ).toHaveTextContent('for MekStation’s changes');
+    window.matchMedia = stub;
+  });
+
+  it('says of an unarmed body that it shows no guns', () => {
     render(
       <ModelSource asset={stockModel('zeus-zeu-6s')!} designId="zeus-zeu-6s" />,
     );
-    expect(document.body.textContent).toMatch(/shows no weapons/i);
+    expect(document.body.textContent).toMatch(/shows no guns/i);
     expect(document.body.textContent).not.toMatch(/fixed weapons|artist’s STL/);
   });
 });

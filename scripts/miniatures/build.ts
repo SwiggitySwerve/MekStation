@@ -60,22 +60,60 @@ function sourceIndex(
   );
 }
 
-/** The installed entry of a model which is not converted again. It must still
- * say what its recipe says, or it was made from something else. */
+/** The credit written into a model's files. */
+function fileCredit(
+  source: IMiniatureCredit,
+  originals: readonly string[],
+): string {
+  const { title, author, originalAuthor, listing, license } = source;
+  return [
+    title,
+    author,
+    ...(originalAuthor ? ['after a design by ' + originalAuthor] : []),
+    ...originals,
+    listing,
+    source.licenseCovers === 'changes'
+      ? license + ' for MekStation’s changes only'
+      : license,
+    changes,
+  ].join(' | ');
+}
+
+const originalsOf = (model: {
+  readonly original: string;
+  readonly attachment?: { readonly original: string };
+}) => [
+  model.original,
+  ...(model.attachment ? [model.attachment.original] : []),
+];
+
+/**
+ * The installed entry of a model which is not converted again. Refused unless
+ * these say what the recipe says: the name, the hashes of the source file and
+ * its second part, the source, the design, whether it is modelled without
+ * guns, and the credit written into its files. The manifest does not record
+ * the treatment, `yUp` or the offset of a second part, so a change to one of
+ * those is not noticed: name such a model in --models.
+ */
 function keptModel(
+  pack: IMiniaturePack,
   installed: ReadonlyMap<string, IMiniatureAsset>,
+  row: IRecipe,
   entry: IRecipe['models'][number],
-  source: string,
 ): IMiniatureAsset {
   const asset = installed.get(entry.id);
+  const credit = asset && pack.sources[asset.source];
   if (
     !asset ||
+    !credit ||
     asset.sourceHash !== entry.sha256 ||
-    asset.source !== source ||
+    asset.attachment?.sha256 !== entry.attachment?.sha256 ||
+    asset.source !== row.sourceId ||
     asset.name !== entry.name ||
-    asset.original !== entry.original ||
     asset.designId !== entry.designId ||
-    asset.unarmed !== entry.bare
+    asset.unarmed !== entry.bare ||
+    fileCredit(credit, originalsOf(asset)) !==
+      fileCredit(row.source, originalsOf(entry))
   )
     throw Error(
       'The installed manifest has no entry for this recipe of ' +
@@ -94,7 +132,6 @@ async function compile(
   save: Save,
 ): Promise<IMiniatureAsset> {
   const { id, name, sha256: sourceHash, original, designId } = entry;
-  const { title, author, listing, license } = row.source;
   const read = (part: { sha256: string; original: string }) => {
     const bytes = readFileSync(files.get(part.sha256)!);
     if (hash(bytes) !== part.sha256)
@@ -108,15 +145,7 @@ async function compile(
     entry.yUp,
   );
   const treatment = modelTreatment(row, tonnage, entry);
-  const credit = [
-    title,
-    author,
-    original,
-    ...(extra ? [extra.original] : []),
-    listing,
-    license,
-    changes,
-  ].join(' | ');
+  const credit = fileCredit(row.source, originalsOf(entry));
   const levelFiles = async (level: MiniatureLevel) => {
     const identity = { id, sourceHash, level };
     const geometry = await prepareSculpture(
@@ -179,17 +208,14 @@ export async function build(
   const installed = new Map(
     partial?.installed.bodies.flatMap((b) => b.models).map((m) => [m.id, m]),
   );
+  // Every model kept from the installed manifest is checked before the first
+  // conversion, so that a refused build writes nothing.
+  const kept = new Map<string, IMiniatureAsset>();
+  for (const row of recipes)
+    for (const model of row.models)
+      if (partial && !wanted(model.id))
+        kept.set(model.id, keptModel(partial.installed, installed, row, model));
   const files = sourceIndex(paths, recipes, wanted);
-  // A body which is already installed keeps its list of unarmed versions, so
-  // that a partial build changes nothing it was not asked to change.
-  const before = new Map(
-    partial?.installed.bodies.map((b) => [b.referenceId, b]),
-  );
-  const unarmed = (referenceId: string, ids: readonly string[]) => {
-    const kept = before.get(referenceId);
-    if (!kept) return emptyRosters(ids);
-    return kept.emptyRosterIds ? { emptyRosterIds: kept.emptyRosterIds } : {};
-  };
   const bodies = new Map<
     string,
     IMiniatureBody & { models: IMiniatureAsset[] }
@@ -206,15 +232,16 @@ export async function build(
       chassis,
       tonnage,
       variantIds: variantIds!,
-      ...unarmed(referenceId, variantIds!),
+      ...emptyRosters(variantIds!),
       defaultModel: recipes.find(
         (r) => r.referenceId === referenceId && r.default,
       )!.default!,
       models: [] as IMiniatureAsset[],
     };
     for (const model of row.models) {
-      if (!wanted(model.id)) {
-        body.models.push(keptModel(installed, model, source));
+      const unchanged = kept.get(model.id);
+      if (unchanged) {
+        body.models.push(unchanged);
         continue;
       }
       const asset = await compile(row, model, tonnage, source, files, save);

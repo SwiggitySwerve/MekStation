@@ -10,7 +10,7 @@ import { logger } from '@/utils/logger';
 
 import type { IEditedMiniatureProps } from './loadout/types';
 
-import { modelBody, stockModel } from '../miniatureAssets/catalog';
+import { modelBody, modelCredit, stockModel } from '../miniatureAssets/catalog';
 import { liveBody } from '../miniatureAssets/liveBody';
 import { useBodyOrPrint } from '../miniatureAssets/useLiveModel';
 import {
@@ -29,6 +29,7 @@ export function EditedMiniature({
   configuration,
   angle,
   loadout,
+  onCredit,
 }: IEditedMiniatureProps): React.ReactElement {
   const [index, setIndex] = useState<Bodies | null>();
   useEffect(() => {
@@ -71,7 +72,9 @@ export function EditedMiniature({
       tonnage,
       found.referenceId,
     );
-    return { item, defaultAsset, bareBody: body && liveBody(body) };
+    const bareBody = body && liveBody(body);
+    const bodyPrint = body?.models.find((m) => m.id === bareBody?.baseId);
+    return { item, defaultAsset, bareBody, bodyPrint };
   }, [index, chassis, tonnage, configuration]);
 
   const { parts: fixed, loading } = useBodyOrPrint(
@@ -81,6 +84,20 @@ export function EditedMiniature({
     loadout.equipment,
     tonnage,
   );
+
+  // What is drawn is the print itself, or a live body made from a print.
+  const drawn = fixed?.[0]?.assetId;
+  const shown =
+    drawn && drawn === matched?.bareBody?.id
+      ? matched.bodyPrint
+      : drawn
+        ? matched?.defaultAsset
+        : undefined;
+  const credit = shown && modelCredit(shown);
+  useEffect(() => {
+    onCredit?.(credit);
+    return () => onCredit?.(undefined);
+  }, [credit, onCredit]);
 
   if (index === undefined) {
     return (
