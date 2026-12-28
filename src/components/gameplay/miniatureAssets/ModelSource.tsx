@@ -16,6 +16,15 @@ export function ModelSource({
 }): React.ReactElement {
   const credit = modelCredit(asset);
   const assembled = Boolean(asset.mountTrial?.parts);
+  const adapted = credit.licenseCovers === 'changes';
+  // An adaptation's source states terms of its own, so its note is shown
+  // without a click and the linked licence is named for the changes only.
+  const notes = credit.note && (
+    <details open={adapted}>
+      <summary className="min-h-11 cursor-pointer py-3">Source notes</summary>
+      {credit.note}
+    </details>
+  );
   return (
     <div className="text-tactical-text-secondary text-xs leading-relaxed">
       <div className="flex flex-wrap items-center gap-x-3">
@@ -27,6 +36,7 @@ export function ModelSource({
               : 'Shared chassis'}{' '}
           · {asset.name}
         </span>
+        <span>{credit.title}</span>
         <a
           className={link}
           href={credit.listing}
@@ -42,6 +52,7 @@ export function ModelSource({
           rel="noreferrer"
         >
           {licenseLabel(credit.license)}
+          {adapted ? ' for MekStation’s changes' : ''}
         </a>
         {!assembled && (
           <>
@@ -65,21 +76,19 @@ export function ModelSource({
             To show the original for this design on this device, choose it under
             Battle miniature.
           </p>
-          {credit.note && (
-            <details>
-              <summary className="min-h-11 cursor-pointer py-3">
-                Source notes
-              </summary>
-              {credit.note}
-            </details>
-          )}
+          {notes}
         </>
       ) : (
-        <p>
-          Adapted from the artist’s STL. The sculpt has fixed weapons. Choose a
-          stock item or Internals to inspect the fitted equipment. Your
-          miniature choice applies to this design on this device.
-        </p>
+        <>
+          <p>
+            {asset.unarmed
+              ? 'This body shows no weapons, whatever the design carries.'
+              : 'Adapted from the artist’s STL. The sculpt has fixed weapons.'}{' '}
+            Choose a stock item or Internals to inspect the fitted equipment.
+            Your miniature choice applies to this design on this device.
+          </p>
+          {notes}
+        </>
       )}
     </div>
   );

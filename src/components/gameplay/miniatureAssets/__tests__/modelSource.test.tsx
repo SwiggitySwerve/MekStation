@@ -51,4 +51,25 @@ describe('ModelSource', () => {
     expect(screen.getByRole('link', { name: /CC /i })).toBeVisible();
     expect(document.body.textContent).not.toMatch(/\btrial\b|\bpilot\b/i);
   });
+
+  it('shows the whole source record of an adapted body and claims no licence for its source', () => {
+    const designId = 'cicada-cda-2a';
+    render(<ModelSource asset={stockModel(designId)!} designId={designId} />);
+    expect(
+      screen.getByText('Cicada 3M for Battletech', { exact: false }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'JediMaveriC' })).toBeVisible();
+    expect(screen.getByText(/olve3dtlac/)).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /CC BY-NC-SA 4\.0/ }),
+    ).toHaveTextContent('CC BY-NC-SA 4.0 for MekStation’s changes');
+  });
+
+  it('says of an unarmed body that it shows no weapons', () => {
+    render(
+      <ModelSource asset={stockModel('zeus-zeu-6s')!} designId="zeus-zeu-6s" />,
+    );
+    expect(document.body.textContent).toMatch(/shows no weapons/i);
+    expect(document.body.textContent).not.toMatch(/fixed weapons|artist’s STL/);
+  });
 });

@@ -30,6 +30,7 @@ import {
 } from '../miniatureAssets/liveBody';
 import { loadAssetSurfaces, loadModel } from '../miniatureAssets/load';
 import { PREPARED_HARDPOINTS } from '../miniatureHierarchy/preparedHardpointRegistry';
+import { unarmedBodyCuts } from '../miniatureHierarchy/unarmedBodyCuts';
 import { modelConfiguration } from '../miniatureWorkshop/catalog';
 import { loadStockMounts } from '../miniatureWorkshop/stockLoadout';
 import { boardScale } from './boardScale';
@@ -179,7 +180,10 @@ async function loadSegmentedAsset(
       kind: 'surfaces',
       assetId: asset.id,
       surfaces: rawSurfaces,
-      sectionCuts: PREPARED_HARDPOINTS.table(baseId)?.sectionCuts,
+      // A body without weapon points has its cuts written down on their own.
+      sectionCuts:
+        PREPARED_HARDPOINTS.table(baseId)?.sectionCuts ??
+        unarmedBodyCuts(baseId),
       tonnage,
     });
   } catch {

@@ -69,7 +69,9 @@ export function AppearanceSelect({
             <option key={m.id} value={m.id}>
               {m.mountTrial
                 ? 'Weapon mount · ' + m.name
-                : m.name + ' · ' + modelCredit(m).author}
+                : m.name +
+                  (modelCredit(m).licenseCovers ? ' · adapted from ' : ' · ') +
+                  modelCredit(m).author}
             </option>
           ))}
         </select>

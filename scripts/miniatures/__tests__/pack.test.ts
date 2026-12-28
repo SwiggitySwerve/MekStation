@@ -11,6 +11,7 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
 
+import { build } from '../build';
 import {
   readRecipes,
   checkRecipes,
@@ -198,3 +199,50 @@ itWithModels.each(['board', 'studio'] as const)(
     ).toEqual(atlas[level].triangles);
   },
 );
+
+describe('a partial build', () => {
+  const committed = readFileSync('public/miniatures/manifest.json', 'utf8');
+  const nothing = new Set<string>();
+
+  it('writes the committed manifest from the recipes and installed entries', async () => {
+    const written: Record<string, string> = {};
+    await build(
+      [],
+      (name, data) => {
+        written[name] = data.toString('utf8');
+      },
+      { models: nothing, installed: readPack() },
+    );
+    expect(Object.keys(written)).toEqual(['manifest.json']);
+    expect(written['manifest.json']).toBe(committed);
+  });
+
+  it('refuses an installed entry which was not built from its recipe', async () => {
+    const installed = JSON.parse(
+      committed.replace(
+        readRecipes().find((r) => r.default === 'zeus-original')!.models[0]
+          .sha256,
+        '0'.repeat(64),
+      ),
+    ) as IMiniaturePack;
+    await expect(
+      build([], () => undefined, { models: nothing, installed }),
+    ).rejects.toThrow(/zeus-original/);
+  });
+});
+
+it('has section cuts for every body modelled without guns', () => {
+  // Read by path: importing the cut writer would pull every gallery builder
+  // into the tests a pull request runs.
+  const cuts = JSON.parse(
+    readFileSync(
+      'src/components/gameplay/miniatureHierarchy/data/unarmedBodyCuts.json',
+      'utf8',
+    ),
+  ) as object;
+  const bare = readRecipes()
+    .flatMap((row) => row.models)
+    .filter((model) => model.bare)
+    .map((model) => model.id);
+  expect(Object.keys(cuts).sort()).toEqual(bare.sort());
+});

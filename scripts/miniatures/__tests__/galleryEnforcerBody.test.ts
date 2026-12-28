@@ -15,8 +15,6 @@ describeBodyLosses('enforcer', {
   chassisId: 'enforcer-original',
   waist: 60.5,
   panes: ['hd-glass-lamp', 'hd-glass-visor'],
-  // Both arms end in a sleeve for a gun.
-  missing: [S.LEFT_HAND, S.RIGHT_HAND],
   losses: [
     ...UPPER_LOSSES,
     [S.LEFT_FOREARM, RegExp('^la-' + forearm)],

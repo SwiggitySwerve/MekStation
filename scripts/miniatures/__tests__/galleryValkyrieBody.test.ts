@@ -43,7 +43,6 @@ describeBodyLosses('valkyrie', {
   chassisId: 'valkyrie-original',
   waist,
   panes: ['hd-glass', 'hd-glass-1', 'hd-glass-2', 'hd-glass-3', 'hd-glass-4'],
-  missing: [S.RIGHT_HAND],
   losses: [
     ...UPPER_LOSSES,
     [

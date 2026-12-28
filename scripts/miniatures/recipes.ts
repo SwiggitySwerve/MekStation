@@ -51,6 +51,8 @@ const recipe = z.strictObject({
     author: text,
     listing: z.url().startsWith('https://'),
     license: z.url().startsWith('https://creativecommons.org/'),
+    /** The source of an adaptation states other terms than `license`. */
+    licenseCovers: z.literal('changes').optional(),
     note: text.optional(),
   }),
   treatment,

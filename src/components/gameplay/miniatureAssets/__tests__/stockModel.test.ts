@@ -1,11 +1,102 @@
 import { readFileSync } from 'node:fs';
 
-import { stockModel, modelBody, mountBodyForBase } from '../catalog';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+
+import {
+  availableModels,
+  stockModel,
+  modelBody,
+  mountBodyForBase,
+} from '../catalog';
 import { createModelLoader } from '../load';
 import { assetFile, assetUrl } from '../pack';
 import { itWithModels } from './modelFiles.test-support';
 
 const atlas = 'atlas-as7-d';
+
+/** The 'Mechs with an unarmed body modelled for MekStation: the chassis, its
+ * weight, the body and the number of versions of that weight. */
+const UNARMED_BODIES = [
+  ['BattleMaster', 85, 'battlemaster-original', 32],
+  ['Centurion', 50, 'centurion-original', 25],
+  ['Cicada', 40, 'cicada-original', 10],
+  ['Commando', 25, 'commando-original', 24],
+  ['Crusader', 65, 'crusader-original', 29],
+  ['Dragon', 60, 'dragon-original', 11],
+  ['Enforcer', 50, 'enforcer-original', 4],
+  ['Grasshopper', 70, 'grasshopper-original', 13],
+  ['Griffin', 55, 'griffin-original', 23],
+  ['Hatchetman', 45, 'hatchetman-original', 15],
+  ['Hunchback', 50, 'hunchback-original', 22],
+  ['Phoenix Hawk', 45, 'phoenix-hawk-original', 35],
+  ['Quickdraw', 60, 'quickdraw-original', 15],
+  ['Rifleman', 60, 'rifleman-original', 25],
+  ['Spider', 30, 'spider-original', 16],
+  ['Stalker', 85, 'stalker-original', 14],
+  ['Valkyrie', 30, 'valkyrie-original', 16],
+  ['Vindicator', 45, 'vindicator-original', 12],
+  ['Zeus', 80, 'zeus-original', 13],
+] as const;
+
+it('gives every version of the unarmed bodies a model of its own weight', async () => {
+  const units = await getNodeCanonicalUnitService().getIndex({
+    family: 'battlemechs',
+    strict: true,
+  });
+  for (const [chassis, tonnage, body, count] of UNARMED_BODIES) {
+    const versions = units.filter(
+      (u) => u.chassis === chassis && u.tonnage === tonnage,
+    );
+    expect([chassis, versions.length]).toEqual([chassis, count]);
+    const without = versions.filter(
+      (u) => !availableModels(u.id, tonnage).some((m) => m.id === body),
+    );
+    expect(without.map((u) => u.id)).toEqual([]);
+    // Another weight under the same name never takes this body.
+    const others = units.filter(
+      (u) => u.chassis === chassis && u.tonnage !== tonnage,
+    );
+    for (const other of others)
+      expect(availableModels(other.id).map((m) => m.id)).not.toContain(body);
+  }
+});
+
+it('shows the unarmed body unless a version has a print to itself', () => {
+  expect(stockModel('phoenix-hawk-pxh-1')?.id).toBe('phoenix-hawk-original');
+  expect(stockModel('rifleman-rfl-3n')?.id).toBe('rifleman-original');
+  // The 50 ton Rifleman keeps the print it had.
+  expect(stockModel('rifleman-rfl-1n')?.id).not.toBe('rifleman-original');
+});
+
+/** The versions of the 50 ton Centurion which have a print to themselves. */
+const CENTURION_PRINTS = ['o', 'oa', 'ob', 'oc', 'od', 'oe'].map(
+  (code) => 'centurion-cn11-' + code,
+);
+
+it('shows the unarmed Centurion on every version without a print of its own', async () => {
+  const units = await getNodeCanonicalUnitService().getIndex({
+    family: 'battlemechs',
+    strict: true,
+  });
+  const versions = units
+    .filter((u) => u.chassis === 'Centurion' && u.tonnage === 50)
+    .map((u) => u.id);
+  const others = versions.filter((id) => !CENTURION_PRINTS.includes(id));
+  expect([versions.length, others.length]).toEqual([25, 19]);
+  for (const id of CENTURION_PRINTS) {
+    expect(stockModel(id)?.id).toBe(id);
+    expect(stockModel(id, 'centurion-original')?.id).toBe('centurion-original');
+  }
+  for (const id of others) {
+    expect([id, stockModel(id)?.id]).toEqual([id, 'centurion-original']);
+    // The print these versions showed before stays one of their choices.
+    expect([id, stockModel(id, 'centurion-cn11-o')?.id]).toEqual([
+      id,
+      'centurion-cn11-o',
+    ]);
+    expect(availableModels(id).map((m) => m.id)).toContain('centurion-cn11-o');
+  }
+});
 it('binds exact variant files first and then the chosen model of this one body', () => {
   const argus = stockModel('argus-ags-6f')!;
   expect(argus.designId).toBe('argus-ags-6f');

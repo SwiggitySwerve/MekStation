@@ -61,7 +61,6 @@ describeBodyLosses('awesome', {
     },
   },
   panes: ['hd-glass', 'hd-sight-glass'],
-  missing: [S.RIGHT_HAND],
   losses: [
     ...UPPER_LOSSES,
     [S.LEFT_FOREARM, RegExp('^la-' + forearm)],

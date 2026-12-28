@@ -1227,6 +1227,140 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "battlemaster-original": {
+      "title": "BattleMaster (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "This is an original MekStation design. No outside model was used."
+    },
+    "centurion-original": {
+      "title": "Centurion (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "cicada-original": {
+      "title": "Cicada 3M for Battletech",
+      "author": "JediMaveriC",
+      "listing": "https://makerworld.com/en/models/2116719",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "licenseCovers": "changes",
+      "note": "Original design by olve3dtlac, adapted with permission according to JediMaveriC. The listing says BY-NC-SA without specifying a version. The 4.0 link covers MekStation's changes. MekStation adapted the walking print for the CDA-2A. Joined the hull halves, removed the print connectors and original weapons, reworked the walking stance and shield arms, and added armor, window panes, vents, toes and three laser seats. Simplified and scaled for tabletop display."
+    },
+    "commando-original": {
+      "title": "Commando (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "crusader-original": {
+      "title": "Crusader (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "dragon-original": {
+      "title": "Dragon (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "enforcer-original": {
+      "title": "Enforcer (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "grasshopper-original": {
+      "title": "Grasshopper (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "griffin-original": {
+      "title": "Griffin (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation. No outside model was used."
+    },
+    "hatchetman-original": {
+      "title": "Hatchetman (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "hunchback-original": {
+      "title": "Hunchback (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
+    },
+    "phoenix-hawk-original": {
+      "title": "Phoenix Hawk (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "quickdraw-original": {
+      "title": "Quickdraw (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "rifleman-original": {
+      "title": "Rifleman (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
+    },
+    "spider-original": {
+      "title": "Spider (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
+    },
+    "stalker-original": {
+      "title": "Stalker (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "valkyrie-original": {
+      "title": "Valkyrie (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "vindicator-original": {
+      "title": "Vindicator (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
+    },
+    "zeus-original": {
+      "title": "Zeus (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation; no outside model was used."
     }
   },
   "bodies": [
@@ -3372,6 +3506,70 @@
       ]
     },
     {
+      "referenceId": "battlemaster-blr-1g",
+      "chassis": "BattleMaster",
+      "tonnage": 85,
+      "variantIds": [
+        "battlemaster-blr-10s",
+        "battlemaster-blr-10s2",
+        "battlemaster-blr-1d",
+        "battlemaster-blr-1g",
+        "battlemaster-blr-1g-red-corsair",
+        "battlemaster-blr-1g-dc",
+        "battlemaster-blr-1ghe-hellslinger",
+        "battlemaster-blr-1gb",
+        "battlemaster-blr-1gbc",
+        "battlemaster-blr-1gc",
+        "battlemaster-blr-1gd",
+        "battlemaster-blr-1s",
+        "battlemaster-blr-2c",
+        "battlemaster-blr-3m",
+        "battlemaster-blr-3m-rogers",
+        "battlemaster-blr-3m-dc",
+        "battlemaster-blr-3s",
+        "battlemaster-blr-4l",
+        "battlemaster-blr-4s",
+        "battlemaster-blr-5m",
+        "battlemaster-blr-6c",
+        "battlemaster-blr-6g",
+        "battlemaster-blr-6m",
+        "battlemaster-blr-6r",
+        "battlemaster-blr-6x",
+        "battlemaster-blr-cm",
+        "battlemaster-blr-k3",
+        "battlemaster-blr-k4",
+        "battlemaster-blr-m3",
+        "battlemaster-c",
+        "battlemaster-c-2",
+        "battlemaster-c-3"
+      ],
+      "defaultModel": "battlemaster-original",
+      "models": [
+        {
+          "id": "battlemaster-original",
+          "name": "Unarmed body",
+          "source": "battlemaster-original",
+          "original": "battlemaster.stl",
+          "sourceHash": "62540a9526aacfcf9be5972e2eac2788167e65e0358cda84a0e9308c2d97cd48",
+          "unarmed": true,
+          "board": {
+            "sha256": "f44b7f4903cb1fb96598976ff77b01b4cef7faeb14fc22a0403dfe3e866b7379",
+            "bytes": 452996,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "24c1518792c1bc8a515274c2a79c324c22415e75ff66bcd0383598439ee9eff4",
+            "bytes": 1461680,
+            "triangles": 32652
+          },
+          "thumbnail": {
+            "sha256": "b93c5b45a26a5c8bc42b71859668f51d6e12d717ea77b52555a814bce9e74051",
+            "bytes": 15490
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "beowulf-beo-12",
       "chassis": "Beowulf",
       "tonnage": 45,
@@ -5040,7 +5238,7 @@
         "centurion-cn9-ylw2-yen-lo-wang",
         "centurion-cn9-ylw3-yen-lo-wang"
       ],
-      "defaultModel": "centurion-cn11-o",
+      "defaultModel": "centurion-original",
       "models": [
         {
           "id": "centurion-cn11-o",
@@ -5173,6 +5371,70 @@
             "sha256": "f375165a7e9e6dffa7cfba20a282697c9dd1d8f6db94b215cf9d9605fce11d4a",
             "bytes": 14622
           }
+        },
+        {
+          "id": "centurion-original",
+          "name": "Unarmed body",
+          "source": "centurion-original",
+          "original": "centurion.stl",
+          "sourceHash": "690722d514c2249fa42092fbb7863baf25c895cc44c6d4d52d99b68487b27246",
+          "unarmed": true,
+          "board": {
+            "sha256": "c81d9cd5f9d43679e2bf7cc5861af048699f27d6d7794b79df15ba4a5774fc28",
+            "bytes": 503216,
+            "triangles": 8798
+          },
+          "studio": {
+            "sha256": "e41d05e39ea3b90ab8e3b5735306a6a0b6a5108666114f74c6e219f93a597f7e",
+            "bytes": 1653332,
+            "triangles": 41962
+          },
+          "thumbnail": {
+            "sha256": "3fc35a317a81df213487d6c1b4fd02822851016012ca7ea42cea4083d720ca83",
+            "bytes": 15440
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "cicada-cda-2a",
+      "chassis": "Cicada",
+      "tonnage": 40,
+      "variantIds": [
+        "cicada-cda-2a",
+        "cicada-cda-2b",
+        "cicada-cda-2c",
+        "cicada-cda-3c",
+        "cicada-cda-3f",
+        "cicada-cda-3g",
+        "cicada-cda-3m",
+        "cicada-cda-3ma",
+        "cicada-cda-3p",
+        "cicada-cda-4a"
+      ],
+      "defaultModel": "cicada-original",
+      "models": [
+        {
+          "id": "cicada-original",
+          "name": "Unarmed body",
+          "source": "cicada-original",
+          "original": "cicada.stl",
+          "sourceHash": "b1f6620d4e9b2752c9e5547aa31781d56403c71b140cb8249e3e40702afbaedb",
+          "unarmed": true,
+          "board": {
+            "sha256": "7cf2504025a8c56b209ca8198a3a9afc746745313e18c7c19af486b36cb8df03",
+            "bytes": 496768,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "a58acc3349b52d6e37486d59dc6d17e2e0fee4ee77728399c550db79529ce205",
+            "bytes": 1142820,
+            "triangles": 27966
+          },
+          "thumbnail": {
+            "sha256": "f79065ff56763a21c6d2a63da04f264d1ef30b60be638ce88c5ac325b41973fb",
+            "bytes": 17316
+          }
         }
       ]
     },
@@ -5214,6 +5476,62 @@
           "thumbnail": {
             "sha256": "397031d75dcc2a20ef608d730fb1adaf690a1a2873b2de55fadc9f7c2ea3a0ad",
             "bytes": 12664
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "commando-com-2d",
+      "chassis": "Commando",
+      "tonnage": 25,
+      "variantIds": [
+        "commando-com-1a",
+        "commando-com-1ak",
+        "commando-com-1b",
+        "commando-com-1c",
+        "commando-com-1d",
+        "commando-com-2d",
+        "commando-com-2dr",
+        "commando-com-3a",
+        "commando-com-4h",
+        "commando-com-5s",
+        "commando-com-7a",
+        "commando-com-7b",
+        "commando-com-7j",
+        "commando-com-7s",
+        "commando-com-7s2-freyr",
+        "commando-com-7t-blazing-inferno-ii",
+        "commando-com-7w",
+        "commando-com-7x",
+        "commando-com-7y",
+        "commando-com-7y2-blazing-inferno",
+        "commando-com-7z",
+        "commando-com-7z2",
+        "commando-com-8s",
+        "commando-com-9s"
+      ],
+      "defaultModel": "commando-original",
+      "models": [
+        {
+          "id": "commando-original",
+          "name": "Unarmed body",
+          "source": "commando-original",
+          "original": "Commando-COM-2D.stl",
+          "sourceHash": "79067036a70b0fa395947e9d6548844092897f5ca14c38b59b469129a587355b",
+          "unarmed": true,
+          "board": {
+            "sha256": "73f63595b6aa388d90aa5cd4fd7eac48eddd2f3b569033ea5ac567f207c076d5",
+            "bytes": 507008,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "7e9d19aed2d6c06dfe0cf6e14e87f7ff700d163346550a5bf898ac86cb4b2f6a",
+            "bytes": 1829948,
+            "triangles": 42000
+          },
+          "thumbnail": {
+            "sha256": "e6d9606ee46197ec4ff6c76e3e11bb287d7cd58dc58af905ee68ace00d392edc",
+            "bytes": 10844
           }
         }
       ]
@@ -5495,6 +5813,67 @@
           "thumbnail": {
             "sha256": "59b503833e59cd19aab88f7f7b114d38e6f192991724c95d57b582ad64a6a01f",
             "bytes": 20614
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "crusader-crd-3r",
+      "chassis": "Crusader",
+      "tonnage": 65,
+      "variantIds": [
+        "crusader-crd-10s",
+        "crusader-crd-2r",
+        "crusader-crd-3d",
+        "crusader-crd-3k",
+        "crusader-crd-3l",
+        "crusader-crd-3r",
+        "crusader-crd-3r-bear",
+        "crusader-crd-3r-crael",
+        "crusader-crd-4br",
+        "crusader-crd-4d",
+        "crusader-crd-4k",
+        "crusader-crd-4l",
+        "crusader-crd-5k",
+        "crusader-crd-5m",
+        "crusader-crd-5s",
+        "crusader-crd-6d",
+        "crusader-crd-6m",
+        "crusader-crd-6t",
+        "crusader-crd-7d",
+        "crusader-crd-7l",
+        "crusader-crd-7m",
+        "crusader-crd-7m2",
+        "crusader-crd-7w",
+        "crusader-crd-8l",
+        "crusader-crd-8r",
+        "crusader-crd-8s",
+        "crusader-crd-9br",
+        "crusader-crd-9r",
+        "crusader-crd-9s"
+      ],
+      "defaultModel": "crusader-original",
+      "models": [
+        {
+          "id": "crusader-original",
+          "name": "Unarmed body",
+          "source": "crusader-original",
+          "original": "crusader.stl",
+          "sourceHash": "56776fd0ab5e826f767293d634323643836c21245a8b1b55717b3f47f3dd0f9d",
+          "unarmed": true,
+          "board": {
+            "sha256": "d133fd7fc1465af2a229a78f77da339fe002297bd260f8ea7d82c38c5e73790d",
+            "bytes": 471468,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "23d0fd108bf5b4bb95026d9cdc26392e083bcabb76ba2843b47578714d8caf2f",
+            "bytes": 1200432,
+            "triangles": 26084
+          },
+          "thumbnail": {
+            "sha256": "ed5471878e57d36edf259b0c4cbc9f7129ae1bcf0fadc915b54d6167528cf2cd",
+            "bytes": 17450
           }
         }
       ]
@@ -6043,6 +6422,49 @@
       ]
     },
     {
+      "referenceId": "dragon-drg-1n",
+      "chassis": "Dragon",
+      "tonnage": 60,
+      "variantIds": [
+        "dragon-drg-1alag",
+        "dragon-drg-1c",
+        "dragon-drg-1n",
+        "dragon-drg-2alag",
+        "dragon-drg-2y-yoriyoshi",
+        "dragon-drg-5alag",
+        "dragon-drg-5n",
+        "dragon-drg-5nr",
+        "dragon-drg-7alag",
+        "dragon-drg-7n",
+        "dragon-drg-8alag"
+      ],
+      "defaultModel": "dragon-original",
+      "models": [
+        {
+          "id": "dragon-original",
+          "name": "Unarmed body",
+          "source": "dragon-original",
+          "original": "dragon.stl",
+          "sourceHash": "8f1fe40744fcbdbf3eec4bb7937e5c5d71385dbf94e1cab3444483d556e65f96",
+          "unarmed": true,
+          "board": {
+            "sha256": "5aca06a4f159bd66f82dd175ca3445ce22dcbf177ee2fc62afe2e6a06c9fbc9b",
+            "bytes": 480972,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "1da603255e583078d23f3c128a4d739062fbb21aadf04ba0d66f24dbb64c0536",
+            "bytes": 1569532,
+            "triangles": 33456
+          },
+          "thumbnail": {
+            "sha256": "12c062e8493ecbc3952ba7d4686ceb12b1d0a63723647a6a296f274ff4680a89",
+            "bytes": 14274
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "duan-gung-d9-g9",
       "chassis": "Duan Gung",
       "tonnage": 25,
@@ -6093,6 +6515,42 @@
           "thumbnail": {
             "sha256": "b2d14e99cef1212a076105f2d1108c5ed4b3fe86f97efd027bc8feed6454ca50",
             "bytes": 12250
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "enforcer-enf-4r",
+      "chassis": "Enforcer",
+      "tonnage": 50,
+      "variantIds": [
+        "enforcer-enf-4r",
+        "enforcer-enf-5a-enforcer-ii",
+        "enforcer-enf-5d",
+        "enforcer-enf-5r"
+      ],
+      "defaultModel": "enforcer-original",
+      "models": [
+        {
+          "id": "enforcer-original",
+          "name": "Unarmed body",
+          "source": "enforcer-original",
+          "original": "enforcer.stl",
+          "sourceHash": "2f10965de2be09f3818c6e48f8e342f45c7664bed13c67c3ef53314f7b6bce18",
+          "unarmed": true,
+          "board": {
+            "sha256": "c260c79d9c9e022f1ccb0a71d0eed92f4458a7e462c9dce499a27f3d941923b7",
+            "bytes": 491680,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "f9ab7013c0a704bf2b4ebd951174b3c38272e1eb1fff12b148eef7d8ee6a1888",
+            "bytes": 1589020,
+            "triangles": 41930
+          },
+          "thumbnail": {
+            "sha256": "d20b8045de881d02776ad85bdaeba18ddc361214317d63c5b7a9bbbba3752a14",
+            "bytes": 14366
           }
         }
       ]
@@ -7199,6 +7657,106 @@
       ]
     },
     {
+      "referenceId": "grasshopper-ghr-5h",
+      "chassis": "Grasshopper",
+      "tonnage": 70,
+      "variantIds": [
+        "grasshopper-reynolds",
+        "grasshopper-ghr-5h",
+        "grasshopper-ghr-5hh",
+        "grasshopper-ghr-5j",
+        "grasshopper-ghr-5n",
+        "grasshopper-ghr-5s",
+        "grasshopper-ghr-6k",
+        "grasshopper-ghr-7k",
+        "grasshopper-ghr-7k-gravedigger",
+        "grasshopper-ghr-7p",
+        "grasshopper-ghr-7x",
+        "grasshopper-ghr-8k",
+        "grasshopper-ghr-c"
+      ],
+      "defaultModel": "grasshopper-original",
+      "models": [
+        {
+          "id": "grasshopper-original",
+          "name": "Unarmed body",
+          "source": "grasshopper-original",
+          "original": "grasshopper.stl",
+          "sourceHash": "5e29fce94552f225513a430792572d28d1681ccc74b0ec64800f698232012b98",
+          "unarmed": true,
+          "board": {
+            "sha256": "de926161bc9e52bc53b652c5f2be648e62da87a454f4dc498d70dc066f0cafba",
+            "bytes": 489732,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "aa3669fcc1bb8318a3c84fcfea212548f09cf9d60785788f3d87a97ccd06eb40",
+            "bytes": 1747828,
+            "triangles": 35010
+          },
+          "thumbnail": {
+            "sha256": "08683e969f78a4b74d25b157d716f418a316d6924a50ec391b22adbc4934c35d",
+            "bytes": 12732
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "griffin-grf-1n",
+      "chassis": "Griffin",
+      "tonnage": 55,
+      "variantIds": [
+        "griffin-c",
+        "griffin-grf-1ds",
+        "griffin-grf-1ds-almstedt",
+        "griffin-grf-1e-sparky",
+        "griffin-grf-1e2-sparky-20",
+        "griffin-grf-1m",
+        "griffin-grf-1n",
+        "griffin-grf-1rg",
+        "griffin-grf-1s",
+        "griffin-grf-2n",
+        "griffin-grf-2n2",
+        "griffin-grf-3m",
+        "griffin-grf-3n",
+        "griffin-grf-3rg",
+        "griffin-grf-4n",
+        "griffin-grf-4r",
+        "griffin-grf-5k",
+        "griffin-grf-5l",
+        "griffin-grf-5m",
+        "griffin-grf-6cs",
+        "griffin-grf-6r",
+        "griffin-grf-6s",
+        "griffin-grf-6s2"
+      ],
+      "defaultModel": "griffin-original",
+      "models": [
+        {
+          "id": "griffin-original",
+          "name": "Unarmed body",
+          "source": "griffin-original",
+          "original": "griffin.stl",
+          "sourceHash": "8ba479cd6751dc48a29157db40e2f15b6189b7ff36329cce7f020491d95b9d82",
+          "unarmed": true,
+          "board": {
+            "sha256": "6f874b04a1fd26feaa659e1cbfd791eb6eec6c000eb50bb4ac47fe3d7767b824",
+            "bytes": 490104,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "763433e15a2bfedf9609768e7b38207b345ed4e625287e642cc18c52e53e048b",
+            "bytes": 1429772,
+            "triangles": 32608
+          },
+          "thumbnail": {
+            "sha256": "e3bf636245e98ab8e707770bab7065c1fafd94c5015e4ed85451fd76cfaeb70b",
+            "bytes": 14188
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "grigori-c-grg-o-invictus",
       "chassis": "Grigori",
       "tonnage": 60,
@@ -7783,6 +8341,53 @@
           "thumbnail": {
             "sha256": "93160a1449c07df82e8233e24a5428726f484db1e025bce13738b11a6fb97493",
             "bytes": 15656
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "hatchetman-hct-3f",
+      "chassis": "Hatchetman",
+      "tonnage": 45,
+      "variantIds": [
+        "hatchetman-hct-3f",
+        "hatchetman-hct-3fx",
+        "hatchetman-hct-3fy",
+        "hatchetman-hct-5d",
+        "hatchetman-hct-5dd",
+        "hatchetman-hct-5dt",
+        "hatchetman-hct-5k",
+        "hatchetman-hct-5s",
+        "hatchetman-hct-6d",
+        "hatchetman-hct-6m",
+        "hatchetman-hct-6s",
+        "hatchetman-hct-7d",
+        "hatchetman-hct-7r",
+        "hatchetman-hct-7s",
+        "hatchetman-hct-8s"
+      ],
+      "defaultModel": "hatchetman-original",
+      "models": [
+        {
+          "id": "hatchetman-original",
+          "name": "Unarmed body",
+          "source": "hatchetman-original",
+          "original": "hatchetman.stl",
+          "sourceHash": "7295941e1d58af0ebef62d5b05639acc1bafce2deb02885f3c9154407c3d629a",
+          "unarmed": true,
+          "board": {
+            "sha256": "433c6894fd212848e6cd596a94dbacba31bf3789920777a110577b76222fb357",
+            "bytes": 527884,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "7aaf268a024bf45900ed77b439b761fb29fa3500857c4c8e378326024a47560a",
+            "bytes": 1640500,
+            "triangles": 40898
+          },
+          "thumbnail": {
+            "sha256": "11dbd3ac8f252e0e817b4493d84dc761fbe0b7409c5adc62d6522909b4a60151",
+            "bytes": 15712
           }
         }
       ]
@@ -8405,6 +9010,60 @@
           "thumbnail": {
             "sha256": "587536447053a29beb51ba1cf20d963953bf577672a2614db13213dd2ef78688",
             "bytes": 14570
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "hunchback-hbk-4g",
+      "chassis": "Hunchback",
+      "tonnage": 50,
+      "variantIds": [
+        "hunchback-c",
+        "hunchback-hbk-4g",
+        "hunchback-hbk-4h",
+        "hunchback-hbk-4j",
+        "hunchback-hbk-4n",
+        "hunchback-hbk-4p",
+        "hunchback-hbk-4sp",
+        "hunchback-hbk-5h",
+        "hunchback-hbk-5m",
+        "hunchback-hbk-5n",
+        "hunchback-hbk-5p",
+        "hunchback-hbk-5s",
+        "hunchback-hbk-5sg",
+        "hunchback-hbk-5ss",
+        "hunchback-hbk-6n",
+        "hunchback-hbk-6p",
+        "hunchback-hbk-6s",
+        "hunchback-hbk-7r",
+        "hunchback-hbk-7s",
+        "hunchback-hbk-7x-4",
+        "hunchback-hbk-lgn-pin-anastasia",
+        "hunchback-hbk-lgn-pin-drizella"
+      ],
+      "defaultModel": "hunchback-original",
+      "models": [
+        {
+          "id": "hunchback-original",
+          "name": "Unarmed body",
+          "source": "hunchback-original",
+          "original": "hunchback.stl",
+          "sourceHash": "c2dfeb8e297ecb29e6b83df501f9710d7361e28cca7e7c3da98b293abf071ed8",
+          "unarmed": true,
+          "board": {
+            "sha256": "6ecd8e7b5798d4c61d7136dbff090eb4c20c2dae55223ba7ef652dc3a24834bd",
+            "bytes": 513528,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "d3a25d95bcb8e5f9006b641c4361500f50534481742c158f587d47222dde7d53",
+            "bytes": 2043652,
+            "triangles": 42000
+          },
+          "thumbnail": {
+            "sha256": "f88149c1261baa8d926f63c7cca2c62f41ce40fa7f4f92360a0c1a6bb9d851ec",
+            "bytes": 13824
           }
         }
       ]
@@ -11808,6 +12467,73 @@
       ]
     },
     {
+      "referenceId": "phoenix-hawk-pxh-1",
+      "chassis": "Phoenix Hawk",
+      "tonnage": 45,
+      "variantIds": [
+        "phoenix-hawk-c",
+        "phoenix-hawk-c-2",
+        "phoenix-hawk-pxh-1",
+        "phoenix-hawk-pxh-1-ec",
+        "phoenix-hawk-pxh-1d",
+        "phoenix-hawk-pxh-1gu-special",
+        "phoenix-hawk-pxh-1k",
+        "phoenix-hawk-pxh-1kk",
+        "phoenix-hawk-pxh-1t",
+        "phoenix-hawk-pxh-1vc",
+        "phoenix-hawk-pxh-1b-special",
+        "phoenix-hawk-pxh-1bc",
+        "phoenix-hawk-pxh-1c-special",
+        "phoenix-hawk-pxh-2",
+        "phoenix-hawk-pxh-2k",
+        "phoenix-hawk-pxh-3d",
+        "phoenix-hawk-pxh-3d-jiemin",
+        "phoenix-hawk-pxh-3k",
+        "phoenix-hawk-pxh-3m",
+        "phoenix-hawk-pxh-3m-masters",
+        "phoenix-hawk-pxh-3pl",
+        "phoenix-hawk-pxh-3s",
+        "phoenix-hawk-pxh-4l",
+        "phoenix-hawk-pxh-4l-sante",
+        "phoenix-hawk-pxh-4m",
+        "phoenix-hawk-pxh-4w",
+        "phoenix-hawk-pxh-5l",
+        "phoenix-hawk-pxh-6d",
+        "phoenix-hawk-pxh-7cs",
+        "phoenix-hawk-pxh-7k",
+        "phoenix-hawk-pxh-7kj-jasmine",
+        "phoenix-hawk-pxh-7s",
+        "phoenix-hawk-pxh-8cs",
+        "phoenix-hawk-pxh-9",
+        "phoenix-hawk-pxh-99"
+      ],
+      "defaultModel": "phoenix-hawk-original",
+      "models": [
+        {
+          "id": "phoenix-hawk-original",
+          "name": "Unarmed body",
+          "source": "phoenix-hawk-original",
+          "original": "phoenixhawk.stl",
+          "sourceHash": "e0af2d99b1e5de892337f024a36ffb030d191322ea3f4b207b94f8673487b816",
+          "unarmed": true,
+          "board": {
+            "sha256": "3aa59053dcabc86f10a8e4be5dfdd3659a57cebf5bb76bbaa365d4a8dde94871",
+            "bytes": 494580,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "22554e1dd0f95a46f185e09226d553ec7d06a53059879384ae1ac5794ff3ac3b",
+            "bytes": 1834084,
+            "triangles": 41998
+          },
+          "thumbnail": {
+            "sha256": "ea53640019c48d76cd9bc7f4c989455b4476ccc24313196d9c5bd9918cdb67c6",
+            "bytes": 16040
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "pouncer-prime",
       "chassis": "Pouncer",
       "tonnage": 40,
@@ -12242,6 +12968,53 @@
       ]
     },
     {
+      "referenceId": "quickdraw-qkd-4g",
+      "chassis": "Quickdraw",
+      "tonnage": 60,
+      "variantIds": [
+        "quickdraw-qkd-4g",
+        "quickdraw-qkd-4gh",
+        "quickdraw-qkd-4h",
+        "quickdraw-qkd-4r",
+        "quickdraw-qkd-5a",
+        "quickdraw-qkd-5k",
+        "quickdraw-qkd-5k2",
+        "quickdraw-qkd-5m",
+        "quickdraw-qkd-5mr",
+        "quickdraw-qkd-8k",
+        "quickdraw-qkd-8p",
+        "quickdraw-qkd-8x",
+        "quickdraw-qkd-9g",
+        "quickdraw-qkd-9m",
+        "quickdraw-qkd-c"
+      ],
+      "defaultModel": "quickdraw-original",
+      "models": [
+        {
+          "id": "quickdraw-original",
+          "name": "Unarmed body",
+          "source": "quickdraw-original",
+          "original": "quickdraw.stl",
+          "sourceHash": "d5e558c704948b1e00a3620984f9048e962170b3fc4d3cc024f9fadda49a91e6",
+          "unarmed": true,
+          "board": {
+            "sha256": "4ae5bca2ab4a2fe032635b70f22e1da61481091aede6b073003c920f9736a029",
+            "bytes": 503700,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "aec49236dbaf15e708dd5403da8f7d973b03d5be405024c626c12f27b031d8f9",
+            "bytes": 1687708,
+            "triangles": 35058
+          },
+          "thumbnail": {
+            "sha256": "67e9375d85d1233c29711e5017fa016d2dba2f1a4540b98562822f4749ef42cd",
+            "bytes": 16098
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "rakshasa-mdg-1a",
       "chassis": "Rakshasa",
       "tonnage": 75,
@@ -12662,6 +13435,63 @@
           "thumbnail": {
             "sha256": "8360ed46807882f71f887b717deb22598287ae6580c228027d6c028a63385d2b",
             "bytes": 16508
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "rifleman-rfl-3n",
+      "chassis": "Rifleman",
+      "tonnage": 60,
+      "variantIds": [
+        "rifleman-c",
+        "rifleman-c-2",
+        "rifleman-c-3",
+        "rifleman-rfl-3b",
+        "rifleman-rfl-3c",
+        "rifleman-rfl-3cr",
+        "rifleman-rfl-3k-cool-head",
+        "rifleman-rfl-3n",
+        "rifleman-rfl-3n-legend-killer-2",
+        "rifleman-rfl-4d",
+        "rifleman-rfl-4d-cyrus",
+        "rifleman-rfl-5cs",
+        "rifleman-rfl-5d",
+        "rifleman-rfl-5m",
+        "rifleman-rfl-6d",
+        "rifleman-rfl-6x",
+        "rifleman-rfl-7g",
+        "rifleman-rfl-7m",
+        "rifleman-rfl-7n",
+        "rifleman-rfl-7n2",
+        "rifleman-rfl-7x",
+        "rifleman-rfl-8d",
+        "rifleman-rfl-8x",
+        "rifleman-rfl-9t",
+        "rifleman-rfl-x3-muse-wind"
+      ],
+      "defaultModel": "rifleman-original",
+      "models": [
+        {
+          "id": "rifleman-original",
+          "name": "Unarmed body",
+          "source": "rifleman-original",
+          "original": "Rifleman-RFL-3N.stl",
+          "sourceHash": "e18d0fccefa06b5236deeb07b2d0d234eef0faede26597342a845cd1235bc467",
+          "unarmed": true,
+          "board": {
+            "sha256": "f27f40f090ccf1cf2ffbd2c9038f6493045bf66b6bfe13c38928716773078f29",
+            "bytes": 497068,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "ef51264a1205fdd725c0afe6b7f8ea45bfd4c714fe7b25309649a9362533d1ba",
+            "bytes": 2043052,
+            "triangles": 42000
+          },
+          "thumbnail": {
+            "sha256": "75fd00987ff11c1e8241d57da5e97ba86249c2fd1fe691ff7010782fda4b7194",
+            "bytes": 13720
           }
         }
       ]
@@ -14011,6 +14841,100 @@
           "thumbnail": {
             "sha256": "591158048828d10b52c96f4d9c45d846e5a95e5d4ef81646492111aed1043bde",
             "bytes": 12582
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "spider-sdr-5v",
+      "chassis": "Spider",
+      "tonnage": 30,
+      "variantIds": [
+        "spider-sdr-10k",
+        "spider-sdr-5d",
+        "spider-sdr-5k",
+        "spider-sdr-5v",
+        "spider-sdr-7k",
+        "spider-sdr-7k2",
+        "spider-sdr-7kc",
+        "spider-sdr-7kr",
+        "spider-sdr-7m",
+        "spider-sdr-8k",
+        "spider-sdr-8m",
+        "spider-sdr-8r",
+        "spider-sdr-8x",
+        "spider-sdr-8xr",
+        "spider-sdr-9m",
+        "spider-sdr-c"
+      ],
+      "defaultModel": "spider-original",
+      "models": [
+        {
+          "id": "spider-original",
+          "name": "Unarmed body",
+          "source": "spider-original",
+          "original": "Spider-SDR-5V.stl",
+          "sourceHash": "dfd25237c409ed766ab78dad2afb418bd5b0145b409fc81f688ca4886d9bc4e9",
+          "unarmed": true,
+          "board": {
+            "sha256": "05bbf06cdc821d6c30a718ee8022d0ccbc1ed7065a9566a133b50e4aa9ad0531",
+            "bytes": 485224,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "2301689a6c7e7cd72f8e0494d00708d48942b02f53355e95f0b8e24733be32cc",
+            "bytes": 1936488,
+            "triangles": 42000
+          },
+          "thumbnail": {
+            "sha256": "902cb5f7aacdf64e9b5137b46b152ecc410dc6abb2c575cf1234ab782e7d9162",
+            "bytes": 13234
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "stalker-stk-3f",
+      "chassis": "Stalker",
+      "tonnage": 85,
+      "variantIds": [
+        "stalker-stk-3f",
+        "stalker-stk-3f-jagawen",
+        "stalker-stk-3f-jamison",
+        "stalker-stk-3fb",
+        "stalker-stk-3fk",
+        "stalker-stk-3h",
+        "stalker-stk-4n",
+        "stalker-stk-5m",
+        "stalker-stk-5s",
+        "stalker-stk-6m",
+        "stalker-stk-7c3bs",
+        "stalker-stk-7d",
+        "stalker-stk-8s",
+        "stalker-stk-9f"
+      ],
+      "defaultModel": "stalker-original",
+      "models": [
+        {
+          "id": "stalker-original",
+          "name": "Unarmed body",
+          "source": "stalker-original",
+          "original": "stalker.stl",
+          "sourceHash": "e2651b214f0099faa781fe4b5a5e895e722bbf9f86b6df13a155a42723cfd712",
+          "unarmed": true,
+          "board": {
+            "sha256": "fb8938a23e4f379e3fe5c5011a468e7d9082c7cd2c0e3d1482b6f992a2d266f7",
+            "bytes": 473536,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "201e9a123d054e7b783d610be020db78583c1479d3257666bbf9f9a1ea1f294f",
+            "bytes": 1422108,
+            "triangles": 28560
+          },
+          "thumbnail": {
+            "sha256": "ba75bda676c6ba2b34405741f63cbab32c061fdebf7e29ac9d826474f89dc37d",
+            "bytes": 15896
           }
         }
       ]
@@ -15982,6 +16906,54 @@
       ]
     },
     {
+      "referenceId": "valkyrie-vlk-qa",
+      "chassis": "Valkyrie",
+      "tonnage": 30,
+      "variantIds": [
+        "valkyrie-c",
+        "valkyrie-vlk-qa",
+        "valkyrie-vlk-qd",
+        "valkyrie-vlk-qd-karano",
+        "valkyrie-vlk-qd1",
+        "valkyrie-vlk-qd2",
+        "valkyrie-vlk-qd3",
+        "valkyrie-vlk-qd4",
+        "valkyrie-vlk-qd5",
+        "valkyrie-vlk-qd6",
+        "valkyrie-vlk-qd8",
+        "valkyrie-vlk-qdd",
+        "valkyrie-vlk-qf",
+        "valkyrie-vlk-qs5",
+        "valkyrie-vlk-qt2",
+        "valkyrie-vlk-qw5"
+      ],
+      "defaultModel": "valkyrie-original",
+      "models": [
+        {
+          "id": "valkyrie-original",
+          "name": "Unarmed body",
+          "source": "valkyrie-original",
+          "original": "valkyrie.stl",
+          "sourceHash": "5022853af9401f40513c88a781f2479797665bbf1cb3b513fc3e98a02b519d97",
+          "unarmed": true,
+          "board": {
+            "sha256": "738ca8a4ddc71ae921e475cc00e19021536bd85e6d60d890c8ce7c2efa0f41b4",
+            "bytes": 479180,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "6535b82853ed66e8ceefecaa129f17f77c0aad629078ee2a19ae3ee822515353",
+            "bytes": 1524616,
+            "triangles": 34596
+          },
+          "thumbnail": {
+            "sha256": "2e2330a597bc098fd8290b0cb076078fb70c443f3059bb530e588ac23ffb8d37",
+            "bytes": 15034
+          }
+        }
+      ]
+    },
+    {
       "referenceId": "vanquisher-vqr-2a",
       "chassis": "Vanquisher",
       "tonnage": 100,
@@ -16598,6 +17570,50 @@
           "thumbnail": {
             "sha256": "53f89ac2181db1de750dbb1046c8e965821fc6a1262164fb2009bc999de92769",
             "bytes": 16474
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "vindicator-vnd-1r",
+      "chassis": "Vindicator",
+      "tonnage": 45,
+      "variantIds": [
+        "vindicator-vnd-1aa-avenging-angel",
+        "vindicator-vnd-1r",
+        "vindicator-vnd-1r-vong",
+        "vindicator-vnd-1sic",
+        "vindicator-vnd-1x",
+        "vindicator-vnd-3l",
+        "vindicator-vnd-3ld-dao",
+        "vindicator-vnd-3lr",
+        "vindicator-vnd-4l",
+        "vindicator-vnd-5l",
+        "vindicator-vnd-6l",
+        "vindicator-vnd-7l"
+      ],
+      "defaultModel": "vindicator-original",
+      "models": [
+        {
+          "id": "vindicator-original",
+          "name": "Unarmed body",
+          "source": "vindicator-original",
+          "original": "vindicator.stl",
+          "sourceHash": "cc933749a92412d48d971bb2e5ca51243982856ba85d49b5441f6abeb6f0f3ad",
+          "unarmed": true,
+          "board": {
+            "sha256": "f7bd9e3d8b2a7a9b5590ee1b818a28c3cbad99554d64a398dcd49bcaa6075eee",
+            "bytes": 506912,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "0dfea5d7d1013b31470ab23cd7e7a89c3b3fea4064bd05fd3c44127cd33e47b2",
+            "bytes": 1998692,
+            "triangles": 42000
+          },
+          "thumbnail": {
+            "sha256": "6283cac20589b3f5565fae2f69735c2722fbcf2acf4965226637172061556988",
+            "bytes": 12816
           }
         }
       ]
@@ -17422,6 +18438,51 @@
           "thumbnail": {
             "sha256": "66cfe571509ec1bbbee9030ca1403f042102903e7bd60eaf0bf9b9d3a61c4b80",
             "bytes": 16978
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "zeus-zeu-6s",
+      "chassis": "Zeus",
+      "tonnage": 80,
+      "variantIds": [
+        "zeus-leonidas",
+        "zeus-zeu-10wb",
+        "zeus-zeu-11s",
+        "zeus-zeu-5s",
+        "zeus-zeu-5t",
+        "zeus-zeu-6a",
+        "zeus-zeu-6s",
+        "zeus-zeu-6t",
+        "zeus-zeu-6y",
+        "zeus-zeu-9s",
+        "zeus-zeu-9s-dc",
+        "zeus-zeu-9s2",
+        "zeus-zeu-9t"
+      ],
+      "defaultModel": "zeus-original",
+      "models": [
+        {
+          "id": "zeus-original",
+          "name": "Unarmed body",
+          "source": "zeus-original",
+          "original": "zeus.stl",
+          "sourceHash": "cc88e36ad37dc62c1c227f17e6d1e1b8b748085b496c6386babec8efa5873db3",
+          "unarmed": true,
+          "board": {
+            "sha256": "df5cf37a8cb62361170161dfed515937fd87aceefaef48581368afc8548bae54",
+            "bytes": 476164,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "424b714bb51aae76dc15b24c3834e2ade0a893757a5d50b0c426b524a915c298",
+            "bytes": 1294440,
+            "triangles": 27992
+          },
+          "thumbnail": {
+            "sha256": "e6826f8922e9744ea25b7bc45632050b6b452730910ccfe5c1211dc4cf461c44",
+            "bytes": 13876
           }
         }
       ]

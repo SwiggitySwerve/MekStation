@@ -9,6 +9,9 @@ export interface IMiniatureCredit {
   readonly author: string;
   readonly listing: string;
   readonly license: string;
+  /** 'changes' on an adaptation whose source states other terms: `license`
+   * then covers only the changes, and `note` states the source's own terms. */
+  readonly licenseCovers?: string;
   readonly note?: string;
 }
 export interface IAssetDigest {
@@ -67,6 +70,8 @@ export interface IMiniatureAsset {
   readonly attachment?: { readonly original: string; readonly sha256: string };
   /** Maker-described variant, without any assertion about the visible equipment. */
   readonly designId?: string;
+  /** A body modelled without any guns, so it shows none of a design's. */
+  readonly unarmed?: boolean;
   readonly mountTrial?: IMountTrial;
   readonly board: IGeometryDigest;
   readonly studio: IGeometryDigest;

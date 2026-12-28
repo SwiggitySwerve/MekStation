@@ -1,9 +1,11 @@
 /**
  * Build the same-origin GLB pack using only local, hash-pinned STL inputs.
  * No network, artist scripts, archive extraction or changes to unit data.
+ * With `--models` only the named models are converted and every other entry
+ * is taken from the installed manifest.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import type { MiniatureLevel } from '@/components/gameplay/miniatureAssets/format';
@@ -37,13 +39,50 @@ import { assemble } from './stl';
 const changes =
   'MekStation adaptation. Print bases removed where present. Reoriented, scaled, simplified, split for posing, shaded, painted and converted to binary glTF with a rendered preview. Each adaptation retains the source terms.';
 
-function sourceIndex(paths: readonly string[], recipes: readonly IRecipe[]) {
+/** Which models to convert, and the installed entries to keep for the rest. */
+export interface IPartialBuild {
+  readonly models: ReadonlySet<string>;
+  readonly installed: IMiniaturePack;
+}
+
+function sourceIndex(
+  paths: readonly string[],
+  recipes: readonly IRecipe[],
+  wanted: (id: string) => boolean,
+) {
   return findSourceFiles(
     paths,
     recipes.flatMap((r) =>
-      r.models.flatMap((m) => (m.attachment ? [m, m.attachment] : [m])),
+      r.models
+        .filter((m) => wanted(m.id))
+        .flatMap((m) => (m.attachment ? [m, m.attachment] : [m])),
     ),
   );
+}
+
+/** The installed entry of a model which is not converted again. It must still
+ * say what its recipe says, or it was made from something else. */
+function keptModel(
+  installed: ReadonlyMap<string, IMiniatureAsset>,
+  entry: IRecipe['models'][number],
+  source: string,
+): IMiniatureAsset {
+  const asset = installed.get(entry.id);
+  if (
+    !asset ||
+    asset.sourceHash !== entry.sha256 ||
+    asset.source !== source ||
+    asset.name !== entry.name ||
+    asset.original !== entry.original ||
+    asset.designId !== entry.designId ||
+    asset.unarmed !== entry.bare
+  )
+    throw Error(
+      'The installed manifest has no entry for this recipe of ' +
+        entry.id +
+        '. Name it in --models.',
+    );
+  return asset;
 }
 
 async function compile(
@@ -105,6 +144,7 @@ async function compile(
       ? { attachment: { original: extra.original, sha256: extra.sha256 } }
       : {}),
     ...(designId ? { designId } : {}),
+    ...(entry.bare ? { unarmed: true as const } : {}),
     board: board.info,
     studio: studio.info,
     thumbnail: digest(preview),
@@ -125,10 +165,31 @@ function emptyRosters(ids: readonly string[]) {
   return emptyRosterIds.length ? { emptyRosterIds } : {};
 }
 
-async function build(paths: readonly string[], save: Save) {
+export async function build(
+  paths: readonly string[],
+  save: Save,
+  partial?: IPartialBuild,
+) {
   const recipes = readRecipes();
   const roster = checkRecipes(recipes, workshopEntries());
-  const files = sourceIndex(paths, recipes);
+  const wanted = (id: string) => !partial || partial.models.has(id);
+  const known = new Set(recipes.flatMap((r) => r.models.map((m) => m.id)));
+  const unknown = [...(partial?.models ?? [])].filter((id) => !known.has(id));
+  if (unknown.length) throw Error('No recipe for ' + unknown.join(', '));
+  const installed = new Map(
+    partial?.installed.bodies.flatMap((b) => b.models).map((m) => [m.id, m]),
+  );
+  const files = sourceIndex(paths, recipes, wanted);
+  // A body which is already installed keeps its list of unarmed versions, so
+  // that a partial build changes nothing it was not asked to change.
+  const before = new Map(
+    partial?.installed.bodies.map((b) => [b.referenceId, b]),
+  );
+  const unarmed = (referenceId: string, ids: readonly string[]) => {
+    const kept = before.get(referenceId);
+    if (!kept) return emptyRosters(ids);
+    return kept.emptyRosterIds ? { emptyRosterIds: kept.emptyRosterIds } : {};
+  };
   const bodies = new Map<
     string,
     IMiniatureBody & { models: IMiniatureAsset[] }
@@ -145,13 +206,17 @@ async function build(paths: readonly string[], save: Save) {
       chassis,
       tonnage,
       variantIds: variantIds!,
-      ...emptyRosters(variantIds!),
+      ...unarmed(referenceId, variantIds!),
       defaultModel: recipes.find(
         (r) => r.referenceId === referenceId && r.default,
       )!.default!,
       models: [] as IMiniatureAsset[],
     };
     for (const model of row.models) {
+      if (!wanted(model.id)) {
+        body.models.push(keptModel(installed, model, source));
+        continue;
+      }
       const asset = await compile(row, model, tonnage, source, files, save);
       body.models.push(asset);
       process.stdout.write(
@@ -181,23 +246,40 @@ async function build(paths: readonly string[], save: Save) {
 
 async function main() {
   const {
-    values: { out, check },
+    values: { out, check, models },
     positionals,
   } = parseArgs({
     allowPositionals: true,
     options: {
       out: { type: 'string', default: 'public/miniatures' },
       check: { type: 'boolean', default: false },
+      models: { type: 'string' },
     },
   });
-  if (!positionals.length)
+  const partial: IPartialBuild | undefined =
+    models === undefined
+      ? undefined
+      : {
+          models: new Set(models.split(',').filter(Boolean)),
+          installed: JSON.parse(
+            readFileSync('public/miniatures/manifest.json', 'utf8'),
+          ) as IMiniaturePack,
+        };
+  if (!positionals.length && (!partial || partial.models.size))
     throw Error(
       'Provide the local source directory and any standalone STL files. Add --check to compare without writing.',
     );
   const root = resolve(out);
+  // A partial build adds to its folder. A full one replaces the folder.
+  const add: Save = (name, data) => {
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, name), data);
+  };
   const pack = check
-    ? await build(positionals, checkPack(root))
-    : await writePack(root, (save) => build(positionals, save));
+    ? await build(positionals, checkPack(root), partial)
+    : partial
+      ? await build(positionals, add, partial)
+      : await writePack(root, (save) => build(positionals, save));
   const total = (selector: (body: IMiniatureBody) => number) =>
     pack.bodies.reduce((n, b) => n + selector(b), 0);
   process.stdout.write(
@@ -211,9 +293,10 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  process.stderr.write(
-    String(error instanceof Error ? error.stack : error) + '\n',
-  );
-  process.exitCode = 1;
-});
+if (require.main === module)
+  main().catch((error) => {
+    process.stderr.write(
+      String(error instanceof Error ? error.stack : error) + '\n',
+    );
+    process.exitCode = 1;
+  });
