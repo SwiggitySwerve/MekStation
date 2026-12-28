@@ -245,6 +245,14 @@ describe('posture orders drafted in the movement composer', () => {
     expect(atlas.unit().hullDown).toBe(true);
   });
 
+  it('puts a prone unit hull down from its button', () => {
+    const atlas = movingAtlas('prone');
+
+    act(() => useGameplayStore.getState().enterHullDownActiveUnit());
+
+    expect(atlas.unit()).toMatchObject({ hullDown: true, prone: false });
+  });
+
   it('gets a prone unit up, moves it and puts it hull down', () => {
     const atlas = movingAtlas('prone');
     const intent = draft(atlas, [['HULL_DOWN', 1]], 1);

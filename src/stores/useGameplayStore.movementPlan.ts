@@ -257,9 +257,8 @@ export function standActiveUnitLogic(
 }
 
 /**
- * Commit MegaMek's standing HULL_DOWN posture transition as a same-hex
- * walking movement declaration. The engine owns MP/heat legality and rejects
- * non-Mek-style or damaged-gyro branches before state changes.
+ * The Hull Down button: a standing or prone 'Mech goes hull down where it is.
+ * The engine decides whether it may, and whether that is a walk or a run.
  */
 export function enterHullDownActiveUnitLogic(get: GetFn, set: SetFn): void {
   const { interactiveSession, session, ui } = get();
@@ -279,9 +278,7 @@ export function enterHullDownActiveUnitLogic(get: GetFn, set: SetFn): void {
   const unitId = ui.selectedUnitId;
   const beforeSession = interactiveSession.getSession();
   const unitState = beforeSession.currentState.units[unitId];
-  if (!unitState || unitState.prone === true || unitState.hullDown === true) {
-    return;
-  }
+  if (!unitState || unitState.hullDown === true) return;
 
   const beforeEventCount = beforeSession.events.length;
   interactiveSession.applyMovement(
