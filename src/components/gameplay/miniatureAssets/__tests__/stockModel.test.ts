@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
+import manifest from '../../../../../public/miniatures/manifest.json';
 import {
   availableModels,
   stockModel,
@@ -61,6 +63,25 @@ it('gives every version of the unarmed bodies a model of its own weight', async 
     for (const other of others)
       expect(availableModels(other.id).map((m) => m.id)).not.toContain(body);
   }
+});
+
+/** The game lets a version listed here be drawn by a print without weapons,
+ * so the list must say what the game itself finds: a TAG is a weapon to it. */
+it('lists a version as unarmed exactly when the game finds no weapon on it', () => {
+  const service = getNodeCanonicalUnitService();
+  const options = { family: 'battlemechs' as const, strict: true };
+  const listed: string[] = [];
+  const unarmed: string[] = [];
+  for (const body of manifest.bodies) {
+    listed.push(...('emptyRosterIds' in body ? body.emptyRosterIds! : []));
+    for (const id of body.variantIds) {
+      const unit = service.getByIdSync(id, options)!;
+      if (adaptUnitFromData(unit, options).weapons.length === 0)
+        unarmed.push(id);
+    }
+  }
+  expect(listed.sort()).toEqual(unarmed.sort());
+  expect(unarmed).toHaveLength(10);
 });
 
 it('shows the unarmed body unless a version has a print to itself', () => {

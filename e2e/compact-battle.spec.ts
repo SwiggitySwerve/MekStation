@@ -2766,6 +2766,8 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
       await checkAimLabels(page);
       // The selected Thunderbolt stands directly in front of the Awesome.
       // Its price should stay beside its sights instead of above both.
+      // Centre to centre it is about 45 px over a bare marker, and 49.5 px
+      // where the model pack draws the Awesome, whose body the price clears.
       const need = page.getByTestId('cover-shot-preview-need');
       const sights = page.getByTestId('compact-target-reticle');
       await expect(need).toHaveText('11+ → 12+');
@@ -2778,7 +2780,7 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
             a.y + a.height / 2 - b.y - b.height / 2,
           );
         })
-        .toBeLessThan(48);
+        .toBeLessThan(52);
       await capture('wheel-split-320');
     }
   }
