@@ -131,7 +131,8 @@ function nativeCockpit(
     ...(clanIntroductionYear === undefined ? {} : { clanIntroductionYear }),
     techBase,
     name: cockpitName(type),
-    // Native Dual is unofficial; the app maps that level to Experimental.
+    // MegaMek's Dual is unofficial, a level `RulesLevel` lacks; a campaign's
+    // part limits read that one from the technology table.
     rulesLevel:
       type === CockpitType.DUAL ? RulesLevel.EXPERIMENTAL : RulesLevel.ADVANCED,
     headSlots: systems.head.size,
