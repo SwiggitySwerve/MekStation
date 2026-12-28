@@ -29,10 +29,10 @@ it('imports the platoon with a gun the catalog has', async () => {
 
 it('names the gun the catalog lacks', async () => {
   const result = await importBLKDefinition(
-    platoon('Light Auto Cannon/10\nIS Ammo LAC/10'),
+    platoon('Light Auto Cannon/30\nIS Ammo LAC/10'),
   );
   if (result.success) throw new Error('imported a gun it cannot weigh');
   expect(result.error.validationErrors).toContain(
-    'Field guns equipment not in the equipment catalog: Light Auto Cannon/10',
+    'Field guns equipment not in the equipment catalog: Light Auto Cannon/30',
   );
 });

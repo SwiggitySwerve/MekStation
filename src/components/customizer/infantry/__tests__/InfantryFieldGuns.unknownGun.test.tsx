@@ -1,7 +1,7 @@
 /**
- * A platoon from a file may carry a gun the equipment catalog lacks, such as
- * MegaMek's LAC/10. It is listed by name, can be taken off, and no price or
- * sheet leaves it out without saying so.
+ * A platoon from a file may carry a gun the equipment catalog lacks. It is
+ * listed by name, can be taken off, and no price or sheet leaves it out
+ * without saying so.
  */
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -23,7 +23,8 @@ import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapp
 import { buildInfantryUnitObject } from '../buildInfantryUnitObject';
 import { InfantryFieldGunsTab } from '../InfantryFieldGunsTab';
 
-const GUN = 'Light Auto Cannon/10';
+/** No weapon of MegaMek's or of the catalog's: a name that stays unknown. */
+const GUN = 'Light Auto Cannon/30';
 /** The catalog has this bin, not the gun. */
 const BIN = 'IS Ammo LAC/10';
 
@@ -63,7 +64,7 @@ const load = (platoon = definition) => {
 it.each([
   [GUN, BIN],
   // The catalog ties this bin to no gun it has.
-  ['ISTHBLBXAC2', 'IS LB 2-X Cluster Ammo (THB)'],
+  ['ISTHBLBXAC10', 'IS LB 2-X Cluster Ammo (THB)'],
 ])('lists %s by name and takes it off with its bin', (gun, bin) => {
   const store = load(platoonWith(gun, bin));
   render(

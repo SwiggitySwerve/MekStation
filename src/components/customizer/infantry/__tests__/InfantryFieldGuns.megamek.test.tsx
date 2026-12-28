@@ -113,7 +113,7 @@ function platoonWith(id: string): InfantryState {
   return store.getState();
 }
 
-/** MegaMekLab's list, as far as the catalog has it. */
+/** MegaMekLab's list, as far as the catalog has it, unofficial guns included. */
 const OFFERED = [
   'ac2 ac5 ac10 ac20 lac-2 lac-5 uac-2 uac-5 uac-10 uac-20 rac-2 rac-5',
   'lb-2-x-ac lb-5-x-ac lb-10-x-ac lb-20-x-ac',
@@ -134,7 +134,9 @@ const OFFERED = [
   'improved-gauss-rifle islongtom-registry isprimitivelongtom-registry',
   'issniper-registry isthumper-registry arrow-iv-launcher',
   'clan-arrow-iv-launcher prototypearrowiv-registry long-tom sniper-cannon',
-  'thumper-cannon',
+  'thumper-cannon ultra-ac-2-thb ultra-ac-10-thb ultra-ac-20-thb',
+  'lb-2-x-ac-thb lb-5-x-ac-thb lb-20-x-ac-thb lac-10 lac-20',
+  'clan-rac-10 clan-rac-20 ac-10i ac-15 gac-2 gac-4 gac-6 gac-8 rail-gun',
 ]
   .join(' ')
   .split(' ');
@@ -207,8 +209,8 @@ it('accepts any catalog weapon and refuses what the catalog does not have', () =
     name: weaponId,
   });
   expect(validateFieldGuns(28, [gun('medium-laser')])).toEqual([]);
-  expect(validateFieldGuns(28, [gun('gac-2')])).toEqual([
-    expect.stringContaining('gac-2 is not a weapon in the catalog'),
+  expect(validateFieldGuns(28, [gun('gac-30')])).toEqual([
+    expect.stringContaining('gac-30 is not a weapon in the catalog'),
   ]);
 });
 
@@ -257,7 +259,7 @@ it('leaves Battle Value and cost unavailable for a gun the catalog does not have
       readFileSync(
         'public/data/units/infantry/clan-field-gunners-gauss.json',
         'utf8',
-      ).replace(/CLGaussRifle|clgaussrifle/g, 'CLRotaryAC10'),
+      ).replace(/CLGaussRifle|clgaussrifle/g, 'CLRotaryAC30'),
     ),
   );
   const mapped = mapInfantryDefinition(imported);
@@ -268,7 +270,7 @@ it('leaves Battle Value and cost unavailable for a gun the catalog does not have
   const state = store.getState();
 
   expect(state.bvBreakdown).toBeUndefined();
-  expect(state.bvUnavailableReason).toContain('CLRotaryAC10');
+  expect(state.bvUnavailableReason).toContain('CLRotaryAC30');
 
   render(
     <CustomizerConfirmationProvider
@@ -278,7 +280,7 @@ it('leaves Battle Value and cost unavailable for a gun the catalog does not have
     </CustomizerConfirmationProvider>,
   );
   expect(
-    screen.getAllByTitle(/CLRotaryAC10/).map((item) => item.textContent),
+    screen.getAllByTitle(/CLRotaryAC30/).map((item) => item.textContent),
   ).toEqual(['Transport WtUnavailable', 'BVUnavailable']);
   expect(screen.queryByTestId('infantry-bv-status-item')).toBeNull();
 
@@ -289,11 +291,11 @@ it('leaves Battle Value and cost unavailable for a gun the catalog does not have
 
   const { saved, reopened } = saveAndReopen(state);
   expect(reopened.bvBreakdown).toBeUndefined();
-  expect(() => calculateUnitBV(saved)).toThrow('CLRotaryAC10');
+  expect(() => calculateUnitBV(saved)).toThrow('CLRotaryAC30');
   // A file may list the gun among its equipment rows alone.
   for (const unit of [imported, saved, { ...imported, fieldGuns: undefined }]) {
     expect(calculateUnitCost(unit, catalogPrice)!.unpriced).toContain(
-      'CLRotaryAC10',
+      'CLRotaryAC30',
     );
   }
 });
