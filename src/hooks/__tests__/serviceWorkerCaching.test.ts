@@ -119,6 +119,8 @@ function workerHarness(
     }
     const contents = entries;
     return {
+      keys: async () => [...contents.keys()].map((url) => ({ url })),
+      delete: async (request: WorkerRequest) => contents.delete(request.url),
       match: async (request: WorkerRequest | string) => {
         // A URL string asks for one precached file: no stand-in body for it.
         if (typeof request === 'string')
@@ -446,6 +448,40 @@ describe('API GETs are network-only', () => {
       expect(worker.caches.match).not.toHaveBeenCalled();
     },
   );
+
+  it('does not retain a no-store response or intercept a downloaded model', async () => {
+    const worker = workerHarness(null, 'build-A');
+    worker.network.mockResolvedValueOnce(
+      Object.assign(assetResponse('private'), {
+        headers: { get: () => 'private, no-store' },
+      }),
+    );
+    await worker.dispatch('/manifest.json', '');
+    worker.network.mockRejectedValueOnce(new Error('OFFLINE'));
+    await expect(worker.dispatch('/manifest.json', '')).rejects.toThrow(
+      'OFFLINE',
+    );
+    for (const path of ['/miniatures/a.board.glb', '/miniature-mounts/b.webp'])
+      expect(await worker.dispatch(path, '')).toBeUndefined();
+  });
+
+  it('Remove clears old miniature cache entries but keeps other assets', async () => {
+    const origin = 'http://127.0.0.1:3642';
+    const cache = new Map(
+      [
+        '/miniatures/a.studio.glb?v=1',
+        '/miniature-mounts/b.webp',
+        '/manifest.json',
+      ].map((path) => [origin + path, assetResponse('old')]),
+    );
+    const worker = workerHarness(
+      null,
+      'build-A',
+      new Map([['mekstation-runtime-older', cache]]),
+    );
+    await worker.lifecycle('message', { type: 'REMOVE_MINIATURES' });
+    expect([...cache.keys()]).toEqual([origin + '/manifest.json']);
+  });
 
   it('still caches a non-API GET and replays it offline', async () => {
     const worker = workerHarness(null, 'build-A');

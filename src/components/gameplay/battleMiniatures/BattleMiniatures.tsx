@@ -84,8 +84,17 @@ function useFittedParts(disclosed: readonly IDisplayModel[]): Loaded {
         }
         // Retain the fallback while offline. Removing a request aborts both
         // its fetch and its listener, including after permission is revoked.
-        if (!parts || unavailable)
-          window.addEventListener('online', load, { once: true, signal });
+        if (!parts || unavailable) {
+          const retry = () => {
+            window.removeEventListener('online', retry);
+            window.removeEventListener('mekstation:miniatures-ready', retry);
+            void load();
+          };
+          window.addEventListener('online', retry, { signal });
+          window.addEventListener('mekstation:miniatures-ready', retry, {
+            signal,
+          });
+        }
       };
       void load();
     }

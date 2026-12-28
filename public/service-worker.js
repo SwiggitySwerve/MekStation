@@ -137,7 +137,7 @@ self.addEventListener('fetch', (event) => {
 
   // API responses are user data (campaigns, units, sessions) and the app keeps
   // its own local copies, so they never go into or come out of a worker cache.
-  if (url.pathname.startsWith('/api/')) {
+  if (url.pathname.startsWith('/api/') || isMiniature(url.pathname)) {
     return;
   }
 
@@ -223,6 +223,19 @@ async function matchOldAsset(request) {
   }
 }
 
+function isMiniature(pathname) {
+  return /^\/miniature(s|-mounts)\//.test(pathname);
+}
+
+function mayStore(response) {
+  return (
+    response.ok &&
+    !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(
+      response.headers?.get('Cache-Control') ?? '',
+    )
+  );
+}
+
 async function cacheFirst(event, request, clientId) {
   if (retiringClients.has(clientId)) {
     const oldResponse = await matchOldAsset(request);
@@ -251,7 +264,7 @@ async function cacheFirst(event, request, clientId) {
     const oldResponse = await matchOldAsset(request);
     if (oldResponse) return oldResponse;
   }
-  if (response.ok) {
+  if (mayStore(response)) {
     event.waitUntil(cache.put(request, response.clone()));
   }
   return response;
@@ -263,7 +276,7 @@ async function networkFirst(request) {
   try {
     const response = await fetch(request);
 
-    if (response.ok) {
+    if (mayStore(response)) {
       cache.put(request, response.clone());
     }
     return response;
@@ -288,7 +301,7 @@ async function staleWhileRevalidate(request) {
 
   const fetchPromise = fetch(request)
     .then((response) => {
-      if (response.ok) {
+      if (mayStore(response)) {
         cache.put(request, response.clone());
       }
       return response;
@@ -303,7 +316,20 @@ async function staleWhileRevalidate(request) {
   return cached || fetchPromise;
 }
 
+async function forgetMiniatures() {
+  for (const name of await caches.keys()) {
+    if (!name.startsWith('mekstation-')) continue;
+    const cache = await caches.open(name);
+    for (const request of await cache.keys()) {
+      if (isMiniature(new URL(request.url).pathname))
+        await cache.delete(request);
+    }
+  }
+}
+
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'REMOVE_MINIATURES')
+    event.waitUntil(forgetMiniatures());
   if (event.data && event.data.type === 'SKIP_WAITING') {
     event.waitUntil(self.skipWaiting());
   }

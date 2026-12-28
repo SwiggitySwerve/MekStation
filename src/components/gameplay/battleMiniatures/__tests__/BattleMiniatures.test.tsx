@@ -189,38 +189,43 @@ it('withdraws an equipped rendering immediately when the roster changes to an em
   expect(result()).toBe('');
   await waitFor(() => expect(result()).toContain('empty'));
 });
-it('restores a failed visible miniature on reconnect without fetching healthy or withdrawn copies', async () => {
-  const second = { ...token, unitId: 'second' };
-  const other = { ...token, unitId: 'third' };
-  const roster = {
-    ...open,
-    units: [
-      unit,
-      { ...unit, id: 'second', unitRef: 'wolverine-wvr-6r' },
-      { ...unit, id: 'third', unitRef: 'marauder-mad-3r' },
-    ],
-  };
-  load
-    .mockRejectedValueOnce(new Error('offline'))
-    .mockResolvedValueOnce([part])
-    .mockResolvedValueOnce(undefined);
-  const { rerender } = render(board([token, second, other], roster));
-  await waitFor(() => expect(result()).toBe('second/shell/0/0/standing'));
-  rerender(board([token, second], roster));
-  expect(load).toHaveBeenCalledTimes(3);
-  await act(async () => {
-    window.dispatchEvent(new Event('online'));
-  });
-  await waitFor(() =>
-    expect(result()).toBe('first/shell/0/0/standing second/shell/0/0/standing'),
-  );
-  expect(load).toHaveBeenCalledTimes(4);
-  expect(load.mock.calls[3][0].reference).toBe(unit.unitRef);
-  await act(async () => {
-    window.dispatchEvent(new Event('online'));
-  });
-  expect(load).toHaveBeenCalledTimes(4);
-});
+it.each(['online', 'mekstation:miniatures-ready'])(
+  'restores only missing, visible miniatures after %s',
+  async (eventName) => {
+    const second = { ...token, unitId: 'second' };
+    const other = { ...token, unitId: 'third' };
+    const roster = {
+      ...open,
+      units: [
+        unit,
+        { ...unit, id: 'second', unitRef: 'wolverine-wvr-6r' },
+        { ...unit, id: 'third', unitRef: 'marauder-mad-3r' },
+      ],
+    };
+    load
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([part])
+      .mockResolvedValueOnce(undefined);
+    const { rerender } = render(board([token, second, other], roster));
+    await waitFor(() => expect(result()).toBe('second/shell/0/0/standing'));
+    rerender(board([token, second], roster));
+    expect(load).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      window.dispatchEvent(new Event(eventName));
+    });
+    await waitFor(() =>
+      expect(result()).toBe(
+        'first/shell/0/0/standing second/shell/0/0/standing',
+      ),
+    );
+    expect(load).toHaveBeenCalledTimes(4);
+    expect(load.mock.calls[3][0].reference).toBe(unit.unitRef);
+    await act(async () => {
+      window.dispatchEvent(new Event(eventName));
+    });
+    expect(load).toHaveBeenCalledTimes(4);
+  },
+);
 
 it('withdraws recorded equipment immediately when only the construction proof is lost', async () => {
   const recorded = {

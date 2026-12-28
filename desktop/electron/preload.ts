@@ -61,6 +61,25 @@ const APP_IPC_CHANNELS = {
  * Electron API implementation
  */
 const electronAPI: IElectronAPI = {
+  ...(process.argv.includes('--desktop-miniatures')
+    ? ({
+        onMiniaturesArrived: (callback) => {
+          const listener = (_event: Electron.IpcRendererEvent, kind: unknown) =>
+            callback(kind === 'previews');
+          ipcRenderer.on('miniatures:arrived', listener);
+          return () => {
+            ipcRenderer.removeListener('miniatures:arrived', listener);
+          };
+        },
+        miniatures: (action) =>
+          ipcRenderer.invoke('miniatures:command', action),
+        miniatureNotice: (which) =>
+          ipcRenderer.invoke('miniatures:notice', which),
+      } satisfies Pick<
+        IElectronAPI,
+        'miniatures' | 'miniatureNotice' | 'onMiniaturesArrived'
+      >)
+    : {}),
   // Settings operations
   async getSettings(): Promise<IDesktopSettings | null> {
     return await ipcRenderer.invoke(SETTINGS_IPC_CHANNELS.GET);
